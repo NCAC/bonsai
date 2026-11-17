@@ -6,10 +6,10 @@
  *
  * Full flow:
  *   click on @addButton, admitted as a fact of the View's part
- *     => CartView.onAddButtonClick(fact, ctx) => ctx.trigger("cart:addItem", payload)
- *     => (deferred, G5) CartFeature.onAddItemCommand(payload, ctx)
- *     => ctx.mutate("addItem", recipe) ; ctx.emit("itemAdded", { item })
- *     => (deferred) CartView.onCartItemAddedEvent(payload, ctx)
+ *     => CartView.onAddButtonClick(fact, context) => context.trigger("cart:addItem", payload)
+ *     => (deferred, G5) CartFeature.onAddItemCommand(payload, context)
+ *     => context.mutate("addItem", recipe) ; context.emit("itemAdded", { item })
+ *     => (deferred) CartView.onCartItemAddedEvent(payload, context)
  *     => this.getUI("itemCount").text(...)  // N1 projection, engaged after validation (C.3)
  */
 
@@ -112,13 +112,13 @@ export class CartFeature
   }
 
   // C2 — Command handler auto-discovered (I48)
-  onAddItemCommand(payload: TCartItem, ctx: TFeatureContext<TCartChannelDef, CartEntity>): void {
-    ctx.mutate("addItem", (draft) => {
+  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannelDef, CartEntity>): void {
+    context.mutate("addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price * payload.qty;
     });
     // C1 — emit on own Channel
-    ctx.emit("itemAdded", { item: payload });
+    context.emit("itemAdded", { item: payload });
   }
 
   // C4 — Reply auto-discovered
@@ -191,14 +191,14 @@ export class CartView
   }
 
   // I48 UI — fait de l'hôte admis dans la partie (events: ["click"] sur addButton)
-  onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
-    ctx.trigger("cart:addItem", { productId: "prod", qty: 1, price: 9.99 });
+  onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+    context.trigger("cart:addItem", { productId: "prod", qty: 1, price: 9.99 });
   }
 
   // I48 channel — la View projette ce que la Feature a décidé ; elle ne tient pas d'état
-  onCartItemAddedEvent(_payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
-    this.getUI("itemCount").text(String(ctx.query("cart:getItemCount", null)));
-    this.getUI("total").text(ctx.query("cart:getTotal", null).toFixed(2));
+  onCartItemAddedEvent(_payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+    this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
+    this.getUI("total").text(context.query("cart:getTotal", null).toFixed(2));
     this.getUI("emptyMessage").visible(false);
   }
 }

@@ -62,16 +62,16 @@ class TodoFeature
   get listens() { return [] as const; }
   get queries() { return [] as const; }
   protected get Entity() { return TodoEntity; }
-  onRemoveCommand(payload: { id: string }, ctx: TFeatureContext<TTodoDef, TodoEntity>): void {
-    ctx.mutate("remove", (d) => { d.todos = d.todos.filter((t) => t.id !== payload.id); });
-    ctx.emit("changed", null);
+  onRemoveCommand(payload: { id: string }, context: TFeatureContext<TTodoDef, TodoEntity>): void {
+    context.mutate("remove", (d) => { d.todos = d.todos.filter((t) => t.id !== payload.id); });
+    context.emit("changed", null);
   }
-  onToggleCommand(payload: { id: string }, ctx: TFeatureContext<TTodoDef, TodoEntity>): void {
-    ctx.mutate("toggle", (d) => {
+  onToggleCommand(payload: { id: string }, context: TFeatureContext<TTodoDef, TodoEntity>): void {
+    context.mutate("toggle", (d) => {
       const todo = d.todos.find((t) => t.id === payload.id);
       if (todo !== undefined) todo.done = !todo.done;
     });
-    ctx.emit("changed", null);
+    context.emit("changed", null);
   }
   onTodosQuery(): readonly TTodo[] { return this.entity.state.todos; }
 }
@@ -104,11 +104,11 @@ class TodoView extends View<TContract> implements TViewCallbacks<TContract, type
   get template() { return `<div data-ui="list"></div>`; }
   override get templates(): TViewTemplates<TContract> { return templates; }
 
-  onRemoveClick(fact: TFact<"itemId">, ctx: TFactContext<TContract>): void {
-    if (fact.data.itemId !== null) ctx.trigger("todo:remove", { id: fact.data.itemId });
+  onRemoveClick(fact: TFact<"itemId">, context: TFactContext<TContract>): void {
+    if (fact.data.itemId !== null) context.trigger("todo:remove", { id: fact.data.itemId });
   }
-  onTitleClick(fact: TFact<"itemId">, ctx: TFactContext<TContract>): void {
-    if (fact.data.itemId !== null) ctx.trigger("todo:toggle", { id: fact.data.itemId });
+  onTitleClick(fact: TFact<"itemId">, context: TFactContext<TContract>): void {
+    if (fact.data.itemId !== null) context.trigger("todo:toggle", { id: fact.data.itemId });
   }
 }
 

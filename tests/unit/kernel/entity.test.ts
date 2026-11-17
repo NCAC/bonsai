@@ -75,10 +75,10 @@ function start(log: string[] = []) {
   const root = new Root({ causalBound: 20 });
   const seen: number[] = [];
   let view!: TComponentHandle;
-  root.start((ctx) => {
-    ctx.create({ name: "tax", channel: { namespace: "tax", queries: { rate: () => 20 } } });
-    ctx.create(cartSpec(log));
-    view = ctx.create({
+  root.start((context) => {
+    context.create({ name: "tax", channel: { namespace: "tax", queries: { rate: () => 20 } } });
+    context.create(cartSpec(log));
+    view = context.create({
       name: "cartView",
       listens: [{ namespace: "cart", event: "changed", handler: (_p, c) => { seen.push(c.query<number>("cart", "total")); } }],
       locals: {
@@ -114,13 +114,13 @@ describe("M2 — Entity journaled in the validation unit (G7)", () => {
   it("forbids mutating an Entity while answering a Query (A3.g)", () => {
     const root = new Root({ causalBound: 10 });
     let view!: TComponentHandle;
-    root.start((ctx) => {
-      ctx.create({
+    root.start((context) => {
+      context.create({
         name: "counter",
         entity: { name: "counter", initial: { n: 0 } },
         channel: { namespace: "counter", queries: { peek: (_p, c) => { (c as unknown as { mutate: (r: (d: { n: number }) => void) => void }).mutate((d) => { d.n++; }); return 0; } } }
       });
-      view = ctx.create({ name: "v", locals: { go: (_p, c) => c.query("counter", "peek") } });
+      view = context.create({ name: "v", locals: { go: (_p, c) => c.query("counter", "peek") } });
     });
     root.admit(view, "go", {}, click);
     expect((failures(root)[0] as TransportError).code).toBe("READ_ONLY");
@@ -149,8 +149,8 @@ describe("M2 — business invariants at the end of each unit (A4.a)", () => {
     let total = -1;
     const root = new Root({ causalBound: 10 });
     let cart!: TComponentHandle;
-    root.start((ctx) => {
-      cart = ctx.create({
+    root.start((context) => {
+      cart = context.create({
         name: "cart",
         entity: fragile,
         locals: {
@@ -180,8 +180,8 @@ describe("M2 — startup and publication (§2.5, C.1)", () => {
   it("abandons startup when an initial state violates an invariant", () => {
     const root = new Root({ causalBound: 10 });
     expect(() =>
-      root.start((ctx) => {
-        ctx.create({ name: "bad", entity: { ...cartEntity, initial: { lines: [1], total: 0 } } });
+      root.start((context) => {
+        context.create({ name: "bad", entity: { ...cartEntity, initial: { lines: [1], total: 0 } } });
       })
     ).toThrow(StartupError);
   });
@@ -191,9 +191,9 @@ describe("M2 — startup and publication (§2.5, C.1)", () => {
     let first!: TComponentHandle;
     let delivered = false;
     expect(() =>
-      root.start((ctx) => {
-        first = ctx.create({ name: "first", locals: { ping: () => { delivered = true; } } });
-        ctx.create({ name: "second", init: () => { throw new Error("late failure"); } });
+      root.start((context) => {
+        first = context.create({ name: "first", locals: { ping: () => { delivered = true; } } });
+        context.create({ name: "second", init: () => { throw new Error("late failure"); } });
       })
     ).toThrow(StartupError);
     root.admit(first, "ping", {}, click);

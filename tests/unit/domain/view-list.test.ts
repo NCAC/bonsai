@@ -54,13 +54,13 @@ class TodoFeature
   get listens() { return todoListens; }
   get queries() { return [] as const; }
   protected get Entity() { return TodoEntity; }
-  onRemoveCommand(payload: { id: string }, ctx: TFeatureContext<TTodoDef, TodoEntity>): void {
-    ctx.mutate("remove", (d) => { d.todos = d.todos.filter((t) => t.id !== payload.id); });
-    ctx.emit("changed", null);
+  onRemoveCommand(payload: { id: string }, context: TFeatureContext<TTodoDef, TodoEntity>): void {
+    context.mutate("remove", (d) => { d.todos = d.todos.filter((t) => t.id !== payload.id); });
+    context.emit("changed", null);
   }
-  onReverseCommand(_p: null, ctx: TFeatureContext<TTodoDef, TodoEntity>): void {
-    ctx.mutate("reverse", (d) => { d.todos.reverse(); });
-    ctx.emit("changed", null);
+  onReverseCommand(_p: null, context: TFeatureContext<TTodoDef, TodoEntity>): void {
+    context.mutate("reverse", (d) => { d.todos.reverse(); });
+    context.emit("changed", null);
   }
   onTodosQuery(): readonly TTodo[] { return this.entity.state.todos; }
 }
@@ -117,12 +117,12 @@ class TodoView extends View<TContract> implements TViewCallbacks<TContract, type
   get template() { return `<div data-ui="list"></div><button data-ui="reverse">⇅</button>`; }
   override get templates(): TViewTemplates<TContract> { return templates; }
 
-  onRemoveClick(fact: TFact<"todoId" | "missing">, ctx: TFactContext<TContract>): void {
+  onRemoveClick(fact: TFact<"todoId" | "missing">, context: TFactContext<TContract>): void {
     facts.push(fact);
-    if (fact.data.todoId !== null) ctx.trigger("todo:remove", { id: fact.data.todoId });
+    if (fact.data.todoId !== null) context.trigger("todo:remove", { id: fact.data.todoId });
   }
-  onReverseClick(_fact: TFact, ctx: TFactContext<TContract>): void {
-    ctx.trigger("todo:reverse", null);
+  onReverseClick(_fact: TFact, context: TFactContext<TContract>): void {
+    context.trigger("todo:reverse", null);
   }
 }
 

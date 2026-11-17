@@ -62,8 +62,8 @@ function setup() {
 
   const root = new Root({ causalBound: 20, document });
   let reader!: TComponentHandle;
-  root.start((ctx) => {
-    ctx.create({
+  root.start((context) => {
+    context.create({
       name: "foundation",
       init: (c) => {
         const body = c.admitDistributable("#app");
@@ -82,7 +82,7 @@ function setup() {
         }, { part: { resource: body, portion: "main" } });
       }
     });
-    reader = ctx.create({ name: "reader", locals: { read: (p, c) => { (reports.read ??= []).push(c.query(p as string, "label")); } } });
+    reader = context.create({ name: "reader", locals: { read: (p, c) => { (reports.read ??= []).push(c.query(p as string, "label")); } } });
   });
   return { root, reports, seenDuringInit, h, reader };
 }
@@ -140,8 +140,8 @@ describe("M6.2 — declared slots and UI keys", () => {
   it("adopts an existing element of the container as the part of a declared slot", () => {
     document.body.innerHTML = `<div id="app"><section data-slot="main"></section><aside data-slot="side"></aside></div>`;
     const root = new Root({ causalBound: 10, document });
-    root.start((ctx) => {
-      ctx.create({
+    root.start((context) => {
+      context.create({
         name: "foundation",
         init: (c) => {
           const app = c.admitDistributable("#app");
@@ -158,8 +158,8 @@ describe("M6.2 — declared slots and UI keys", () => {
   it("refuses a slot that does not match exactly one element, and reports it", () => {
     document.body.innerHTML = `<div id="app"><i data-slot="x"></i><i data-slot="x"></i></div>`;
     const root = new Root({ causalBound: 10, document });
-    root.start((ctx) => {
-      ctx.create({
+    root.start((context) => {
+      context.create({
         name: "foundation",
         init: (c) => {
           const app = c.admitDistributable("#app");
@@ -179,8 +179,8 @@ describe("M6.2 — declared slots and UI keys", () => {
     document.body.innerHTML = `<div id="app"></div>`;
     const seen: unknown[] = [];
     const root = new Root({ causalBound: 10, document });
-    root.start((ctx) => {
-      ctx.create({
+    root.start((context) => {
+      context.create({
         name: "foundation",
         init: (c) => {
           const app = c.admitDistributable("#app");
@@ -205,8 +205,8 @@ describe("D20 — the host's default action is cancelled by declaration, at capt
   function links(options: { onFact?: () => void; inner?: boolean } = {}): Root {
     document.body.innerHTML = `<div id="app"></div>`;
     const root = new Root({ causalBound: 10, document });
-    root.start((ctx) => {
-      ctx.create({
+    root.start((context) => {
+      context.create({
         name: "foundation",
         init: (c) => {
           const app = c.admitDistributable("#app");
@@ -272,8 +272,8 @@ describe("C.3 — a synchronous failure closes the resource it aims at, not the 
     for (const order of [["lost", "main"], ["main", "lost"]] as const) {
       document.body.innerHTML = `<div id="app"><section data-slot="main"></section></div>`;
       const root = new Root({ causalBound: 10, document });
-      root.start((ctx) => {
-        ctx.create({
+      root.start((context) => {
+        context.create({
           name: "foundation",
           init: (c) => {
             const app = c.admitDistributable("#app");
@@ -295,8 +295,8 @@ describe("C.3 — a synchronous failure closes the resource it aims at, not the 
   it("closes the parts below a failing part: their materialization and writes are not attempted", () => {
     document.body.innerHTML = `<div id="app"></div>`;
     const root = new Root({ causalBound: 10, document });
-    root.start((ctx) => {
-      ctx.create({
+    root.start((context) => {
+      context.create({
         name: "foundation",
         init: (c) => {
           const app = c.admitDistributable("#app");
@@ -330,8 +330,8 @@ describe("C.3 — a synchronous failure closes the resource it aims at, not the 
   it("any failed effect closes its part: a later write into the same part is not attempted, a sibling's is", () => {
     document.body.innerHTML = `<div id="app"></div>`;
     const root = new Root({ causalBound: 10, document });
-    root.start((ctx) => {
-      ctx.create({
+    root.start((context) => {
+      context.create({
         name: "foundation",
         init: (c) => {
           const app = c.admitDistributable("#app");
@@ -357,9 +357,9 @@ describe("C.3 — a synchronous failure closes the resource it aims at, not the 
   it("an effect on a resource of the host that fails at startup does not prevent the user interface", () => {
     document.body.innerHTML = `<div id="app"></div>`;
     const root = new Root({ causalBound: 10, document });
-    root.start((ctx) => {
-      ctx.create({ name: "adapter", init: (a) => { a.prepareEffect("history.observe", () => { throw new Error("no history"); }); } });
-      ctx.create({
+    root.start((context) => {
+      context.create({ name: "adapter", init: (a) => { a.prepareEffect("history.observe", () => { throw new Error("no history"); }); } });
+      context.create({
         name: "foundation",
         init: (c) => {
           const app = c.admitDistributable("#app");
@@ -377,8 +377,8 @@ describe("C.3 — a synchronous failure closes the resource it aims at, not the 
   it("a part placed before an unmaterialized sibling goes to the end of its container, without failing", () => {
     document.body.innerHTML = `<div id="app"><p id="first"></p></div>`;
     const root = new Root({ causalBound: 10, document });
-    root.start((ctx) => {
-      ctx.create({
+    root.start((context) => {
+      context.create({
         name: "foundation",
         init: (c) => {
           const app = c.admitDistributable("#app");

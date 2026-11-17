@@ -35,15 +35,15 @@ class ListFeature
   get listens() { return listListens; }
   get queries() { return [] as const; }
   protected get Entity() { return ListEntity; }
-  onSetCommand(rows: TRow[], ctx: TFeatureContext<TListDef, ListEntity>): void {
-    ctx.mutate("set", (d) => { d.rows = rows; });
-    ctx.emit("changed", null);
+  onSetCommand(rows: TRow[], context: TFeatureContext<TListDef, ListEntity>): void {
+    context.mutate("set", (d) => { d.rows = rows; });
+    context.emit("changed", null);
   }
   /** Two Events in one unit: both are reserved before the first is delivered (C.6). */
-  onSetTwiceCommand(rows: TRow[], ctx: TFeatureContext<TListDef, ListEntity>): void {
-    ctx.mutate("set", (d) => { d.rows = rows; });
-    ctx.emit("changed", null);
-    ctx.emit("changed", null);
+  onSetTwiceCommand(rows: TRow[], context: TFeatureContext<TListDef, ListEntity>): void {
+    context.mutate("set", (d) => { d.rows = rows; });
+    context.emit("changed", null);
+    context.emit("changed", null);
   }
   onRowsQuery(): TRow[] { return this.entity.state.rows; }
 }
@@ -77,9 +77,9 @@ const causes: TCausalContext[] = [];
 class ListComposer extends Composer<TC> {
   get features() { return features; }
   get views() { return views; }
-  resolve(ctx: TComposeContext<TC>): TComposition<TC> {
-    causes.push(ctx.cause);
-    return ctx.query("list:rows", null).map((r) => ({ view: viewOf(r), key: r.id, params: paramsOf(r) }));
+  resolve(context: TComposeContext<TC>): TComposition<TC> {
+    causes.push(context.cause);
+    return context.query("list:rows", null).map((r) => ({ view: viewOf(r), key: r.id, params: paramsOf(r) }));
   }
 }
 class Page extends Foundation {

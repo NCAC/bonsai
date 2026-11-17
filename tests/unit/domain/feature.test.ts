@@ -12,7 +12,7 @@
  *   I68  — the namespace is carried by the manifest, not by a static
  *   I94  — the constructor is inert
  *   D17  — a Feature never addresses a Command
- *   I54  — handlers read the kernel's causal context through `ctx.cause` (ADR-04)
+ *   I54  — handlers read the kernel's causal context through `context.cause` (ADR-04)
  *   C.1  — a Feature starts after the Features it queries
  */
 
@@ -109,26 +109,26 @@ class CartFeature
   get dependsOn(): readonly TChannelToken<TPricingDef, "pricing">[] { return [PRICING]; }
   protected get Entity() { return CartEntity; }
 
-  onInit(ctx: TFeatureContext<TCartDef, CartEntity>): void {
+  onInit(context: TFeatureContext<TCartDef, CartEntity>): void {
     // C.1 — the Feature queried at initialisation is already ready.
-    PricingFeature.started.push(`cart saw ${String(ctx.query(PRICING, "getItemPrice", { productId: "prod-1" }))}`);
+    PricingFeature.started.push(`cart saw ${String(context.query(PRICING, "getItemPrice", { productId: "prod-1" }))}`);
   }
 
-  onAddItemCommand(payload: TItem, ctx: TFeatureContext<TCartDef, CartEntity>): void {
-    ctx.mutate("addItem", (draft) => {
+  onAddItemCommand(payload: TItem, context: TFeatureContext<TCartDef, CartEntity>): void {
+    context.mutate("addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price * payload.qty;
     });
-    ctx.emit("itemAdded", { item: payload });
+    context.emit("itemAdded", { item: payload });
   }
 
-  onEmitUndeclaredCommand(_payload: null, ctx: TFeatureContext<TCartDef, CartEntity>): void {
+  onEmitUndeclaredCommand(_payload: null, context: TFeatureContext<TCartDef, CartEntity>): void {
     // "priced" is declared by the token; this one is not.
-    (ctx as unknown as { emit(e: string, p: unknown): void }).emit("secret", {});
+    (context as unknown as { emit(e: string, p: unknown): void }).emit("secret", {});
   }
 
-  onAskPricingOnCommandCommand(payload: { productId: string }, ctx: TFeatureContext<TCartDef, CartEntity>): void {
-    ctx.emit("priced", { price: ctx.query(PRICING, "getItemPrice", payload) });
+  onAskPricingOnCommandCommand(payload: { productId: string }, context: TFeatureContext<TCartDef, CartEntity>): void {
+    context.emit("priced", { price: context.query(PRICING, "getItemPrice", payload) });
   }
 
   onGetTotalQuery(_p: null, _ctx: TFeatureQueryContext): number { return this.entity.query.getTotal(); }
@@ -151,8 +151,8 @@ class ListenerFeature extends Feature<ListenerEntity, TListenerDef, "listener"> 
   protected get Entity() { return ListenerEntity; }
 
   // I48 — on{Channel}{EventName}Event
-  onCartItemAddedEvent(_payload: { item: unknown }, ctx: TFeatureContext<TListenerDef, ListenerEntity>): void {
-    ctx.mutate("recordEvent", (draft) => { draft.lastEvent = "itemAdded"; });
+  onCartItemAddedEvent(_payload: { item: unknown }, context: TFeatureContext<TListenerDef, ListenerEntity>): void {
+    context.mutate("recordEvent", (draft) => { draft.lastEvent = "itemAdded"; });
   }
   onLastEventQuery(): string | null { return this.entity.state.lastEvent; }
 }
@@ -270,7 +270,7 @@ describe("Feature on the kernel — lot M6.1", () => {
     });
   });
 
-  describe("I17 / C5 — ctx.query to a declared Channel (read-only)", () => {
+  describe("I17 / C5 — context.query to a declared Channel (read-only)", () => {
     it("a handler obtains the typed answer of another Feature", () => {
       const d = drive(features, { listen: [{ namespace: "cart", event: "priced" }] });
       d.send("cart", "askPricingOnCommand", { productId: "prod-2" });
@@ -284,19 +284,19 @@ describe("Feature on the kernel — lot M6.1", () => {
     });
   });
 
-  describe("I54 / ADR-04 — ctx.cause, the kernel's causal context", () => {
+  describe("I54 / ADR-04 — context.cause, the kernel's causal context", () => {
     it("Command, Query and Event handlers read the context of their delivery, frozen", () => {
       const seen: Record<string, TCausalContext> = {};
       class CartSpy extends CartFeature {
-        override onAskPricingOnCommandCommand(payload: { productId: string }, ctx: TFeatureContext<TCartDef, CartEntity>): void {
-          seen.command = ctx.cause;
-          super.onAskPricingOnCommandCommand(payload, ctx);
+        override onAskPricingOnCommandCommand(payload: { productId: string }, context: TFeatureContext<TCartDef, CartEntity>): void {
+          seen.command = context.cause;
+          super.onAskPricingOnCommandCommand(payload, context);
         }
       }
       class PricingSpy extends PricingFeature {
-        override onGetItemPriceQuery(params: { productId: string }, ctx: TFeatureQueryContext): number | null {
-          if (seen.command !== undefined) seen.query = ctx.cause;
-          return super.onGetItemPriceQuery(params, ctx);
+        override onGetItemPriceQuery(params: { productId: string }, context: TFeatureQueryContext): number | null {
+          if (seen.command !== undefined) seen.query = context.cause;
+          return super.onGetItemPriceQuery(params, context);
         }
       }
       const d = drive({ pricing: PricingSpy, cart: CartSpy }, {
@@ -315,15 +315,15 @@ describe("Feature on the kernel — lot M6.1", () => {
       let command!: TCausalContext;
       let event!: TCausalContext;
       class CartSpy extends CartFeature {
-        override onAddItemCommand(payload: TItem, ctx: TFeatureContext<TCartDef, CartEntity>): void {
-          command = ctx.cause;
-          super.onAddItemCommand(payload, ctx);
+        override onAddItemCommand(payload: TItem, context: TFeatureContext<TCartDef, CartEntity>): void {
+          command = context.cause;
+          super.onAddItemCommand(payload, context);
         }
       }
       class ListenerSpy extends ListenerFeature {
-        override onCartItemAddedEvent(payload: { item: unknown }, ctx: TFeatureContext<TListenerDef, ListenerEntity>): void {
-          event = ctx.cause;
-          super.onCartItemAddedEvent(payload, ctx);
+        override onCartItemAddedEvent(payload: { item: unknown }, context: TFeatureContext<TListenerDef, ListenerEntity>): void {
+          event = context.cause;
+          super.onCartItemAddedEvent(payload, context);
         }
       }
       const d = drive({ pricing: PricingFeature, cart: CartSpy, listener: ListenerSpy });
@@ -337,8 +337,8 @@ describe("Feature on the kernel — lot M6.1", () => {
     it("its context offers no trigger at runtime", () => {
       let seen: Record<string, unknown> | null = null;
       class Spy extends CartFeature {
-        override onAddItemCommand(_p: TItem, ctx: TFeatureContext<TCartDef, CartEntity>): void {
-          seen = ctx as unknown as Record<string, unknown>;
+        override onAddItemCommand(_p: TItem, context: TFeatureContext<TCartDef, CartEntity>): void {
+          seen = context as unknown as Record<string, unknown>;
         }
       }
       // Registered under the same namespace: Spy overrides the handler of CartFeature.

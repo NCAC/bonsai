@@ -16,8 +16,8 @@ const lists = (root: Root): TEffectsEntry[] => root.trace.filter((e): e is TEffe
 function twoSlots(order: readonly ("lost" | "main")[], options: { onTrace?: (entry: TTraceEntry) => void } = {}): Root {
   document.body.innerHTML = `<div id="app"><section data-slot="main"></section></div>`;
   const root = new Root({ causalBound: 10, document, ...options });
-  root.start((ctx) => {
-    ctx.create({
+  root.start((context) => {
+    context.create({
       name: "foundation",
       init: (c) => {
         const app = c.admitDistributable("#app");
@@ -71,8 +71,8 @@ describe("6.2 — one trace entry per engagement list, in the real order of enga
     const received: unknown[] = [];
     let handle!: TComponentHandle;
     const root = new Root({ causalBound: 10 });
-    root.start((ctx) => {
-      handle = ctx.create({
+    root.start((context) => {
+      handle = context.create({
         name: "client",
         locals: {
           go: (_p, c) => {
@@ -125,8 +125,8 @@ describe("6.1 — technical sink of the trace (O2)", () => {
       const out = output();
       const root = new Root({ causalBound: 10, onTrace: (e) => reportToConsole(e, out) });
       let handle!: TComponentHandle;
-      root.start((ctx) => {
-        handle = ctx.create({
+      root.start((context) => {
+        handle = context.create({
           name: "client",
           locals: { go: (_p, c) => { c.prepareEffect("send", () => { throw new Error("refused"); }); }, $effects: () => undefined }
         });
@@ -139,8 +139,8 @@ describe("6.1 — technical sink of the trace (O2)", () => {
       const out = output();
       const root = new Root({ causalBound: 10, onTrace: (e) => reportToConsole(e, out) });
       let handle!: TComponentHandle;
-      root.start((ctx) => {
-        handle = ctx.create({ name: "view", locals: { go: () => { throw new Error("boom"); } } });
+      root.start((context) => {
+        handle = context.create({ name: "view", locals: { go: () => { throw new Error("boom"); } } });
       });
       root.admit(handle, "go", {}, click);
       expect(out.error).toHaveBeenCalledTimes(1);
@@ -155,8 +155,8 @@ describe("6.1 — technical sink of the trace (O2)", () => {
       const out = output();
       const root = new Root({ causalBound: 10, onTrace: (e) => reportToConsole(e, out) });
       let handle!: TComponentHandle;
-      root.start((ctx) => {
-        handle = ctx.create({ name: "client", locals: { go: (_p, c) => { c.prepareEffect("send", () => { throw new Error("refused"); }); } } });
+      root.start((context) => {
+        handle = context.create({ name: "client", locals: { go: (_p, c) => { c.prepareEffect("send", () => { throw new Error("refused"); }); } } });
       });
       root.admit(handle, "go", {}, click);
       expect(out.warn.mock.calls.map((c) => c[0])).toEqual([`[Bonsai] effect "send" of "client" failed (C.3)`]);
@@ -167,8 +167,8 @@ describe("6.1 — technical sink of the trace (O2)", () => {
       const root = new Root({ causalBound: 10, onTrace: (e) => reportToConsole(e, out) });
       let src!: TComponentHandle;
       let sub!: TComponentHandle;
-      root.start((ctx) => {
-        src = ctx.create({
+      root.start((context) => {
+        src = context.create({
           name: "src",
           channel: { namespace: "src", events: ["e"] },
           init: (c) => { sub = c.create({ name: "sub", listens: [{ namespace: "src", event: "e", handler: () => undefined }] }); },

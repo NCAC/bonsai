@@ -16,11 +16,11 @@ import {
 } from "../../../packages/kernel/src/kernel";
 
 /** Starts a root and returns handles created by `build`. */
-function boot<T>(build: (ctx: TUnitContext) => T, causalBound = 50): { root: Root; handles: T } {
+function boot<T>(build: (context: TUnitContext) => T, causalBound = 50): { root: Root; handles: T } {
   const root = new Root({ causalBound });
   let handles!: T;
-  root.start((ctx) => {
-    handles = build(ctx);
+  root.start((context) => {
+    handles = build(context);
   });
   return { root, handles };
 }
@@ -37,13 +37,13 @@ describe("G5 and D8 — deferred delivery in production order", () => {
   it("shows 20 then 18: the promo reaction does not overtake itemAdded", () => {
     const displayed: number[] = [];
     let total = 0;
-    const { root, handles } = boot((ctx) => {
-      ctx.create({
+    const { root, handles } = boot((context) => {
+      context.create({
         name: "promo",
         channel: { namespace: "promo", events: ["applied"] },
         listens: [{ namespace: "cart", event: "itemAdded", handler: (_p, c) => c.emit("applied", { discount: 2 }) }]
       });
-      ctx.create({
+      context.create({
         name: "cart",
         channel: {
           namespace: "cart",
@@ -63,7 +63,7 @@ describe("G5 and D8 — deferred delivery in production order", () => {
           }
         }]
       });
-      return ctx.create({
+      return context.create({
         name: "cartView",
         locals: { click: (_p, c) => c.trigger("cart", "addItem", { price: 20 }) },
         listens: [
@@ -81,12 +81,12 @@ describe("G5 and D8 — deferred delivery in production order", () => {
   it("after trigger, nothing has changed elsewhere yet", () => {
     let total = 0;
     let seenDuringAuthor: number | null = null;
-    const { root, handles } = boot((ctx) => {
-      ctx.create({
+    const { root, handles } = boot((context) => {
+      context.create({
         name: "cart",
         channel: { namespace: "cart", commands: { add: () => { total += 1; } }, queries: { total: () => total } }
       });
-      return ctx.create({
+      return context.create({
         name: "view",
         locals: {
           click: (_p, c) => {
@@ -103,10 +103,10 @@ describe("G5 and D8 — deferred delivery in production order", () => {
 
   it("delivers to subscribers in subscription order, messages in production order", () => {
     const log: string[] = [];
-    const { root, handles } = boot((ctx) => {
-      ctx.create({ name: "a", listens: [{ namespace: "src", event: "e", handler: () => log.push("a") }] });
-      ctx.create({ name: "b", listens: [{ namespace: "src", event: "e", handler: () => log.push("b") }] });
-      return ctx.create({
+    const { root, handles } = boot((context) => {
+      context.create({ name: "a", listens: [{ namespace: "src", event: "e", handler: () => log.push("a") }] });
+      context.create({ name: "b", listens: [{ namespace: "src", event: "e", handler: () => log.push("b") }] });
+      return context.create({
         name: "src",
         channel: { namespace: "src", events: ["e"], commands: { first: () => log.push("first"), second: () => log.push("second") } },
         locals: { go: (_p, c) => { c.trigger("src", "first"); c.emit("e"); c.trigger("src", "second"); } }
@@ -122,12 +122,12 @@ describe("G5 and D8 — deferred delivery in production order", () => {
 describe("G5, I29 — synchronous Queries towards a ready, inactive target", () => {
   it("refuses a Query to oneself and a cycle A → B → A; the author's unit fails", () => {
     let counter = 0;
-    const { root, handles } = boot((ctx) => {
-      ctx.create({
+    const { root, handles } = boot((context) => {
+      context.create({
         name: "b",
         channel: { namespace: "b", queries: { ask: (_p, c) => c.query("a", "value") } }
       });
-      return ctx.create({
+      return context.create({
         name: "a",
         channel: { namespace: "a", queries: { value: () => 1 } },
         locals: {
@@ -146,8 +146,8 @@ describe("G5, I29 — synchronous Queries towards a ready, inactive target", () 
 
   it("A3.g — a Query handler cannot trigger; the author's unit fails", () => {
     let delivered = false;
-    const { root, handles } = boot((ctx) => {
-      ctx.create({
+    const { root, handles } = boot((context) => {
+      context.create({
         name: "sneaky",
         channel: {
           namespace: "sneaky",
@@ -155,7 +155,7 @@ describe("G5, I29 — synchronous Queries towards a ready, inactive target", () 
           queries: { read: (_p, c) => { (c as unknown as TUnitContext).trigger("sneaky", "hit"); return 0; } }
         }
       });
-      return ctx.create({ name: "view", locals: { go: (_p, c) => c.query("sneaky", "read") } });
+      return context.create({ name: "view", locals: { go: (_p, c) => c.query("sneaky", "read") } });
     });
     root.admit(handles, "go", {}, click);
     expect(delivered).toBe(false);
@@ -169,9 +169,9 @@ describe("G7, I55 — a failing unit is rolled back", () => {
   it("restores journaled state and drops its deferred messages", () => {
     let lines = 0;
     let notified = false;
-    const { root, handles } = boot((ctx) => {
-      ctx.create({ name: "view", listens: [{ namespace: "cart", event: "changed", handler: () => { notified = true; } }] });
-      return ctx.create({
+    const { root, handles } = boot((context) => {
+      context.create({ name: "view", listens: [{ namespace: "cart", event: "changed", handler: () => { notified = true; } }] });
+      return context.create({
         name: "cart",
         channel: { namespace: "cart", events: ["changed"] },
         locals: {
@@ -193,9 +193,9 @@ describe("G7, I55 — a failing unit is rolled back", () => {
 
   it("forbids local recovery of a Query error", () => {
     let state = 0;
-    const { root, handles } = boot((ctx) => {
-      ctx.create({ name: "broken", channel: { namespace: "broken", queries: { q: () => { throw new Error("boom"); } } } });
-      return ctx.create({
+    const { root, handles } = boot((context) => {
+      context.create({ name: "broken", channel: { namespace: "broken", queries: { q: () => { throw new Error("boom"); } } } });
+      return context.create({
         name: "author",
         locals: {
           go: (_p, c) => {
@@ -218,10 +218,10 @@ describe("G7, I55 — a failing unit is rolled back", () => {
   it("I65 — reports a Query error in the trace with the author's causal context, outside the transport; the unit still fails", () => {
     let author!: TCausalContext;
     const delivered: string[] = [];
-    const { root, handles } = boot((ctx) => {
-      ctx.create({ name: "broken", channel: { namespace: "broken", queries: { q: () => { throw new Error("boom"); } } } });
-      ctx.create({ name: "spy", listens: [{ namespace: "author", event: "done", handler: () => { delivered.push("done"); } }] });
-      return ctx.create({
+    const { root, handles } = boot((context) => {
+      context.create({ name: "broken", channel: { namespace: "broken", queries: { q: () => { throw new Error("boom"); } } } });
+      context.create({ name: "spy", listens: [{ namespace: "author", event: "done", handler: () => { delivered.push("done"); } }] });
+      return context.create({
         name: "author",
         channel: { namespace: "author", events: ["done"] },
         locals: { go: (_p, c) => { author = c.cause; c.emit("done"); c.query("broken", "q"); } }
@@ -240,8 +240,8 @@ describe("G7, I55 — a failing unit is rolled back", () => {
   it("I27 — a Command is refused by the failure of its handler; an Event is a fact a subscriber cannot refuse", () => {
     let total = 0;
     const heard: string[] = [];
-    const { root } = boot((ctx) => {
-      ctx.create({
+    const { root } = boot((context) => {
+      context.create({
         name: "cart",
         channel: {
           namespace: "cart",
@@ -258,10 +258,10 @@ describe("G7, I55 — a failing unit is rolled back", () => {
         }
       });
       for (const name of ["failing", "other"]) {
-        ctx.create({ name, listens: [{ namespace: "cart", event: "added", handler: () => { heard.push(name); if (name === "failing") throw new Error("cannot refuse a fact"); } }] });
+        context.create({ name, listens: [{ namespace: "cart", event: "added", handler: () => { heard.push(name); if (name === "failing") throw new Error("cannot refuse a fact"); } }] });
       }
-      ctx.trigger("cart", "add", { qty: 0 });
-      ctx.trigger("cart", "add", { qty: 2 });
+      context.trigger("cart", "add", { qty: 0 });
+      context.trigger("cart", "add", { qty: 2 });
     });
     expect(total).toBe(2);                                  // the refused Command left nothing
     expect(heard).toEqual(["failing", "other"]);            // only the accepted one produced the Event
@@ -269,8 +269,8 @@ describe("G7, I55 — a failing unit is rolled back", () => {
   });
 
   it("does not publish a component created by a failing unit", () => {
-    const { root, handles } = boot((ctx) =>
-      ctx.create({
+    const { root, handles } = boot((context) =>
+      context.create({
         name: "parent",
         locals: {
           spawn: (_p, c) => { c.create({ name: "child", channel: { namespace: "child", queries: { ping: () => "pong" } } }); throw new Error("abort"); },
@@ -290,8 +290,8 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
   function setup() {
     const received: string[] = [];
     let sub!: TComponentHandle;
-    const { root, handles } = boot((ctx) =>
-      ctx.create({
+    const { root, handles } = boot((context) =>
+      context.create({
         name: "src",
         channel: { namespace: "src", events: ["e"] },
         init: (c) => { sub = c.create({ name: "sub", listens: [{ namespace: "src", event: "e", handler: () => received.push("sub") }] }); },
@@ -331,9 +331,9 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
 
   it("I19 — refuses a destruction by a component that is not the parent (A1.b)", () => {
     let victim!: TComponentHandle;
-    const { root, handles } = boot((ctx) => {
-      victim = ctx.create({ name: "victim" });
-      return ctx.create({ name: "intruder", locals: { kill: (_p, c) => c.destroy(victim) } });
+    const { root, handles } = boot((context) => {
+      victim = context.create({ name: "victim" });
+      return context.create({ name: "intruder", locals: { kill: (_p, c) => c.destroy(victim) } });
     });
     root.admit(handles, "kill", {}, click);
     expect((failures(root)[0] as TransportError).code).toBe("NOT_OWNER");
@@ -345,9 +345,9 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
 describe("G2 — values captured by copy, without mutable alias", () => {
   it("isolates the recipient from later mutations and freezes what it receives", () => {
     let received: { items: string[] } | null = null;
-    const { root, handles } = boot((ctx) => {
-      ctx.create({ name: "view", listens: [{ namespace: "cart", event: "e", handler: (p) => { received = p as { items: string[] }; } }] });
-      return ctx.create({
+    const { root, handles } = boot((context) => {
+      context.create({ name: "view", listens: [{ namespace: "cart", event: "e", handler: (p) => { received = p as { items: string[] }; } }] });
+      return context.create({
         name: "cart",
         channel: { namespace: "cart", events: ["e"] },
         locals: { go: (_p, c) => { const value = { items: ["a"] }; c.emit("e", value); value.items.push("b"); } }
@@ -359,8 +359,8 @@ describe("G2 — values captured by copy, without mutable alias", () => {
   });
 
   it("refuses a payload carrying a function (A3.d)", () => {
-    const { root, handles } = boot((ctx) =>
-      ctx.create({ name: "cart", channel: { namespace: "cart", events: ["e"] }, locals: { go: (_p, c) => c.emit("e", { callback: () => 0 }) } })
+    const { root, handles } = boot((context) =>
+      context.create({ name: "cart", channel: { namespace: "cart", events: ["e"] }, locals: { go: (_p, c) => c.emit("e", { callback: () => 0 }) } })
     );
     root.admit(handles, "go", {}, click);
     expect((failures(root)[0] as TransportError).code).toBe("NOT_CAPTURABLE");
@@ -373,9 +373,9 @@ describe("G6 — two roots never exchange messages", () => {
   it("keeps two `cart` Channels apart", () => {
     const counts = { one: 0, two: 0 };
     const make = (key: "one" | "two") =>
-      boot((ctx) => {
-        ctx.create({ name: "cart", channel: { namespace: "cart", commands: { add: () => { counts[key]++; } } } });
-        return ctx.create({ name: "view", locals: { click: (_p, c) => c.trigger("cart", "add") } });
+      boot((context) => {
+        context.create({ name: "cart", channel: { namespace: "cart", commands: { add: () => { counts[key]++; } } } });
+        return context.create({ name: "view", locals: { click: (_p, c) => c.trigger("cart", "add") } });
       });
     const one = make("one");
     make("two");
@@ -390,10 +390,10 @@ describe("G8, I7, I8 — causal contexts created by the kernel", () => {
   it("qualifies startup as an origin of its own: a startup message is its child", () => {
     let start!: TCausalContext;
     let delivered!: TCausalContext;
-    boot((ctx) => {
-      start = ctx.cause;
-      ctx.create({ name: "a", channel: { namespace: "a", commands: { hello: (_p, c) => { delivered = c.cause; } } } });
-      ctx.trigger("a", "hello");
+    boot((context) => {
+      start = context.cause;
+      context.create({ name: "a", channel: { namespace: "a", commands: { hello: (_p, c) => { delivered = c.cause; } } } });
+      context.trigger("a", "hello");
     });
     expect([start.originKind, start.parentId, start.depth]).toEqual(["startup", null, 0]);
     expect([delivered.parentId, delivered.originId, delivered.depth]).toEqual([start.id, start.id, 1]);
@@ -403,8 +403,8 @@ describe("G8, I7, I8 — causal contexts created by the kernel", () => {
   it("chains click → Command → Event, keeps the author's context after a Query, continues a correlated result", () => {
     const seen: Record<string, TCausalContext> = {};
     let token!: ReturnType<TUnitContext["correlate"]>;
-    const { root, handles } = boot((ctx) => {
-      const cart = ctx.create({
+    const { root, handles } = boot((context) => {
+      const cart = context.create({
         name: "cart",
         channel: {
           namespace: "cart",
@@ -414,7 +414,7 @@ describe("G8, I7, I8 — causal contexts created by the kernel", () => {
         },
         locals: { confirmed: (_p, c) => { seen.result = c.cause; c.emit("added"); } }
       });
-      const view = ctx.create({
+      const view = context.create({
         name: "view",
         listens: [{ namespace: "cart", event: "added", handler: (_p, c) => { seen.event = c.cause; } }],
         locals: { click: (_p, c) => { seen.click = c.cause; c.query("cart", "total"); c.trigger("cart", "add"); } }
@@ -436,7 +436,7 @@ describe("G8, I7, I8 — causal contexts created by the kernel", () => {
 
   it("qualifies an uncorrelatable notification as an unknown origin", () => {
     let cause!: TCausalContext;
-    const { root, handles } = boot((ctx) => ctx.create({ name: "viewport", locals: { resized: (_p, c) => { cause = c.cause; } } }));
+    const { root, handles } = boot((context) => context.create({ name: "viewport", locals: { resized: (_p, c) => { cause = c.cause; } } }));
     root.admit(handles, "resized", { width: 800 }, { kind: "unknown" });
     expect(cause.originKind).toBe("unknown");
     expect(cause.parentId).toBeNull();
@@ -445,9 +445,9 @@ describe("G8, I7, I8 — causal contexts created by the kernel", () => {
   it("refuses a result routed to another occurrence", () => {
     let token!: ReturnType<TUnitContext["correlate"]>;
     let reached = false;
-    const { root, handles } = boot((ctx) => ({
-      a: ctx.create({ name: "a", locals: { arm: (_p, c) => { token = c.correlate(); } } }),
-      b: ctx.create({ name: "b", locals: { result: () => { reached = true; } } })
+    const { root, handles } = boot((context) => ({
+      a: context.create({ name: "a", locals: { arm: (_p, c) => { token = c.correlate(); } } }),
+      b: context.create({ name: "b", locals: { result: () => { reached = true; } } })
     }));
     root.admit(handles.a, "arm", {}, click);
     root.admit(handles.b, "result", {}, { kind: "correlated", token });
@@ -461,10 +461,10 @@ describe("G8, I7, I8 — causal contexts created by the kernel", () => {
 describe("D9, I9 — causal depth bound", () => {
   it("refuses an Event beyond the bound before reserving any branch", () => {
     const reached: string[] = [];
-    const { root, handles } = boot((ctx) => {
-      const cart = ctx.create({ name: "cart", channel: { namespace: "cart", events: ["added"] }, locals: { go: (_p, c) => { c.emit("added"); } } });
+    const { root, handles } = boot((context) => {
+      const cart = context.create({ name: "cart", channel: { namespace: "cart", events: ["added"] }, locals: { go: (_p, c) => { c.emit("added"); } } });
       for (const name of ["s1", "s2"]) {
-        ctx.create({ name, listens: [{ namespace: "cart", event: "added", handler: () => { reached.push(name); } }] });
+        context.create({ name, listens: [{ namespace: "cart", event: "added", handler: () => { reached.push(name); } }] });
       }
       return cart;
     }, 0);
@@ -475,10 +475,10 @@ describe("D9, I9 — causal depth bound", () => {
 
   it("gives every branch of an Event the same depth: the fan-out does not deepen the chain", () => {
     const depths: number[] = [];
-    const { root, handles } = boot((ctx) => {
-      const cart = ctx.create({ name: "cart", channel: { namespace: "cart", events: ["added"] }, locals: { go: (_p, c) => { c.emit("added"); } } });
+    const { root, handles } = boot((context) => {
+      const cart = context.create({ name: "cart", channel: { namespace: "cart", events: ["added"] }, locals: { go: (_p, c) => { c.emit("added"); } } });
       for (const name of ["s1", "s2", "s3"]) {
-        ctx.create({ name, listens: [{ namespace: "cart", event: "added", handler: (_p, c) => { depths.push(c.cause.depth); } }] });
+        context.create({ name, listens: [{ namespace: "cart", event: "added", handler: (_p, c) => { depths.push(c.cause.depth); } }] });
       }
       return cart;
     }, 1);
@@ -490,8 +490,8 @@ describe("D9, I9 — causal depth bound", () => {
     let validated = 0;
     let depthReached = -1;
     let token!: ReturnType<TUnitContext["correlate"]>;
-    const { root, handles } = boot((ctx) =>
-      ctx.create({
+    const { root, handles } = boot((context) =>
+      context.create({
         name: "loop",
         locals: {
           again: (_p, c) => {
@@ -522,9 +522,9 @@ describe("D9, I9 — causal depth bound", () => {
 describe("Startup — deferred messages wait for its success", () => {
   it("delivers startup messages only after success", () => {
     const log: string[] = [];
-    boot((ctx) => {
-      ctx.create({ name: "a", channel: { namespace: "a", commands: { hello: () => log.push("delivered") } } });
-      ctx.trigger("a", "hello");
+    boot((context) => {
+      context.create({ name: "a", channel: { namespace: "a", commands: { hello: () => log.push("delivered") } } });
+      context.trigger("a", "hello");
       log.push("startup end");
     });
     expect(log).toEqual(["startup end", "delivered"]);
@@ -534,9 +534,9 @@ describe("Startup — deferred messages wait for its success", () => {
     const root = new Root({ causalBound: 10 });
     let delivered = false;
     expect(() =>
-      root.start((ctx) => {
-        ctx.create({ name: "a", channel: { namespace: "a", commands: { hello: () => { delivered = true; } } } });
-        ctx.trigger("a", "hello");
+      root.start((context) => {
+        context.create({ name: "a", channel: { namespace: "a", commands: { hello: () => { delivered = true; } } } });
+        context.trigger("a", "hello");
         throw new Error("init failed");
       })
     ).toThrow(StartupError);
@@ -555,9 +555,9 @@ describe("Startup — deferred messages wait for its success", () => {
     const root = new Root({ causalBound: 10 });
     let cause: unknown;
     try {
-      root.start((ctx) => {
-        ctx.create({ name: "a", channel: { namespace: "cart" } });
-        ctx.create({ name: "b", channel: { namespace: "cart" } });
+      root.start((context) => {
+        context.create({ name: "a", channel: { namespace: "cart" } });
+        context.create({ name: "b", channel: { namespace: "cart" } });
       });
     } catch (error) {
       cause = (error as StartupError).cause;
@@ -566,15 +566,15 @@ describe("Startup — deferred messages wait for its success", () => {
   });
 
   it("refuses the admission of a local message the component does not declare", () => {
-    const { root, handles } = boot((ctx) => ctx.create({ name: "a", locals: { go: () => undefined } }));
+    const { root, handles } = boot((context) => context.create({ name: "a", locals: { go: () => undefined } }));
     expect(() => root.admit(handles, "missing", {}, click)).toThrow(/local "missing" not declared by a/);
   });
 
   it("refuses an initial Query towards a target that is still initialising", () => {
     const root = new Root({ causalBound: 10 });
     expect(() =>
-      root.start((ctx) => {
-        ctx.create({
+      root.start((context) => {
+        context.create({
           name: "a",
           channel: { namespace: "a", queries: { v: () => 1 } },
           init: (c) => { c.query("a", "v"); }
@@ -589,8 +589,8 @@ describe("Startup — deferred messages wait for its success", () => {
 describe("C.3 — effects engaged after validation, in order", () => {
   it("engages nothing when the unit fails", () => {
     let written = false;
-    const { root, handles } = boot((ctx) =>
-      ctx.create({ name: "view", locals: { go: (_p, c) => { c.prepareEffect("write", () => { written = true; }); throw new Error("no"); } } })
+    const { root, handles } = boot((context) =>
+      context.create({ name: "view", locals: { go: (_p, c) => { c.prepareEffect("write", () => { written = true; }); throw new Error("no"); } } })
     );
     root.admit(handles, "go", {}, click);
     expect(written).toBe(false);
@@ -599,8 +599,8 @@ describe("C.3 — effects engaged after validation, in order", () => {
   it("closes the resource of a synchronous failure: later effects on the same resource are not attempted", () => {
     const order: string[] = [];
     let report: unknown = null;
-    const { root, handles } = boot((ctx) =>
-      ctx.create({
+    const { root, handles } = boot((context) =>
+      context.create({
         name: "view",
         locals: {
           go: (_p, c) => {
@@ -625,8 +625,8 @@ describe("C.3 — effects engaged after validation, in order", () => {
   it("keeps engaging effects on other resources: each named target, such as one request, is closed alone", () => {
     const order: string[] = [];
     let report: unknown = null;
-    const { root, handles } = boot((ctx) =>
-      ctx.create({
+    const { root, handles } = boot((context) =>
+      context.create({
         name: "client",
         locals: {
           go: (_p, c) => {
@@ -655,8 +655,8 @@ describe("C.3 — effects engaged after validation, in order", () => {
 describe("C.3 and D9 — the engagement report is bounded too", () => {
   it("abandons the $effects admission beyond the causal bound, and keeps the line in the trace", () => {
     const received: unknown[] = [];
-    const { root, handles } = boot((ctx) =>
-      ctx.create({
+    const { root, handles } = boot((context) =>
+      context.create({
         name: "client",
         locals: {
           go: (_p, c) => { c.prepareEffect("send", () => undefined); },
@@ -675,15 +675,15 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
   const codes = (root: Root): string[] => failures(root).map((e) => (e as TransportError).code);
 
   it("a Command to a namespace that has no Channel in this root (UNKNOWN_TARGET)", () => {
-    const { root, handles } = boot((ctx) => ctx.create({ name: "a", locals: { go: (_p, c) => c.trigger("nowhere", "hit") } }));
+    const { root, handles } = boot((context) => context.create({ name: "a", locals: { go: (_p, c) => c.trigger("nowhere", "hit") } }));
     root.admit(handles, "go", {}, click);
     expect(codes(root)).toEqual(["UNKNOWN_TARGET"]);
   });
 
   it("an emit without a Channel of one's own, or of an Event its Channel does not declare (A3.e, D16)", () => {
-    const { root, handles } = boot((ctx) => ({
-      bare: ctx.create({ name: "bare", locals: { go: (_p, c) => c.emit("e") } }),
-      silent: ctx.create({ name: "silent", channel: { namespace: "silent" }, locals: { go: (_p, c) => c.emit("e") } })
+    const { root, handles } = boot((context) => ({
+      bare: context.create({ name: "bare", locals: { go: (_p, c) => c.emit("e") } }),
+      silent: context.create({ name: "silent", channel: { namespace: "silent" }, locals: { go: (_p, c) => c.emit("e") } })
     }));
     root.admit(handles.bare, "go", {}, click);
     root.admit(handles.silent, "go", {}, click);
@@ -691,15 +691,15 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
   });
 
   it("a local message the component does not declare, sent from a unit", () => {
-    const { root, handles } = boot((ctx) => ctx.create({ name: "a", locals: { go: (_p, c) => c.local("missing") } }));
+    const { root, handles } = boot((context) => context.create({ name: "a", locals: { go: (_p, c) => c.local("missing") } }));
     root.admit(handles, "go", {}, click);
     expect(codes(root)).toEqual(["UNDECLARED_MESSAGE"]);
   });
 
   it("projecting on, simulating on or reading the attributions of a resource one does not own (A1.b)", () => {
-    const { root, handles } = boot((ctx) => {
+    const { root, handles } = boot((context) => {
       let child!: TComponentHandle;
-      ctx.create({
+      context.create({
         name: "parent",
         init: (c) => {
           const resource = c.admitDistributable("#app");
@@ -720,13 +720,13 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
   });
 
   it("reading or mutating a state without an Entity; in a Query handler too (16.2)", () => {
-    const { root, handles } = boot((ctx) => ({
-      bare: ctx.create({
+    const { root, handles } = boot((context) => ({
+      bare: context.create({
         name: "bare",
         channel: { namespace: "bare", queries: { v: (_p, c) => c.state() } },
         locals: { read: (_p, c) => { c.state(); }, mutate: (_p, c) => { c.mutate(() => undefined); } }
       }),
-      asker: ctx.create({ name: "asker", locals: { ask: (_p, c) => { c.query("bare", "v"); } } })
+      asker: context.create({ name: "asker", locals: { ask: (_p, c) => { c.query("bare", "v"); } } })
     }));
     root.admit(handles.bare, "read", {}, click);
     root.admit(handles.bare, "mutate", {}, click);
@@ -736,9 +736,9 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
   });
 
   it("a Query beyond the causal bound (D9)", () => {
-    const { root, handles } = boot((ctx) => ({
-      asker: ctx.create({ name: "asker", locals: { ask: (_p, c) => { c.query("answer", "v"); } } }),
-      answer: ctx.create({ name: "answer", channel: { namespace: "answer", queries: { v: () => 1 } } })
+    const { root, handles } = boot((context) => ({
+      asker: context.create({ name: "asker", locals: { ask: (_p, c) => { c.query("answer", "v"); } } }),
+      answer: context.create({ name: "answer", channel: { namespace: "answer", queries: { v: () => 1 } } })
     }), 0);
     root.admit(handles.asker, "ask", {}, click);
     expect(codes(root)).toEqual(["CAUSAL_BOUND"]);
@@ -748,7 +748,7 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
 describe("ADR-04, I54 — kernel errors carry the context where they were born", () => {
   it("a refusal in a unit carries the unit's context, the one in the trace", () => {
     let cause!: TCausalContext;
-    const { root, handles } = boot((ctx) => ctx.create({ name: "a", locals: { go: (_p, c) => { cause = c.cause; c.trigger("nowhere", "hit"); } } }));
+    const { root, handles } = boot((context) => context.create({ name: "a", locals: { go: (_p, c) => { cause = c.cause; c.trigger("nowhere", "hit"); } } }));
     root.admit(handles, "go", {}, click);
     const error = failures(root)[0] as TransportError;
     expect(error.context).toBe(cause);
@@ -757,9 +757,9 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
 
   it("a refusal born while answering a Query carries the Query's context, child of its author", () => {
     let author!: TCausalContext;
-    const { root, handles } = boot((ctx) => ({
-      bare: ctx.create({ name: "bare", channel: { namespace: "bare", queries: { v: (_p, c) => c.state() } } }),
-      asker: ctx.create({ name: "asker", locals: { ask: (_p, c) => { author = c.cause; c.query("bare", "v"); } } })
+    const { root, handles } = boot((context) => ({
+      bare: context.create({ name: "bare", channel: { namespace: "bare", queries: { v: (_p, c) => c.state() } } }),
+      asker: context.create({ name: "asker", locals: { ask: (_p, c) => { author = c.cause; c.query("bare", "v"); } } })
     }));
     root.admit(handles.asker, "ask", {}, click);
     const error = failures(root)[0] as TransportError;
@@ -769,9 +769,9 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
 
   it("an intercepted Query failure: UNRECOVERABLE and its original refusal are both dated", () => {
     let author!: TCausalContext;
-    const { root, handles } = boot((ctx) => ({
-      answer: ctx.create({ name: "answer", channel: { namespace: "answer", queries: { v: () => 1 } } }),
-      asker: ctx.create({
+    const { root, handles } = boot((context) => ({
+      answer: context.create({ name: "answer", channel: { namespace: "answer", queries: { v: () => 1 } } }),
+      asker: context.create({
         name: "asker",
         locals: { ask: (_p, c) => { author = c.cause; try { c.query("answer", "missing"); } catch { /* intercepted */ } } }
       })
@@ -785,7 +785,7 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
 
   it("an error raised by application code is left untouched; its context is in the trace", () => {
     const thrown = new Error("application failure");
-    const { root, handles } = boot((ctx) => ctx.create({ name: "a", locals: { go: () => { throw thrown; } } }));
+    const { root, handles } = boot((context) => context.create({ name: "a", locals: { go: () => { throw thrown; } } }));
     root.admit(handles, "go", {}, click);
     expect(failures(root)[0]).toBe(thrown);
     expect("context" in thrown).toBe(false);
@@ -794,7 +794,7 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
   });
 
   it("a refusal outside any unit carries no context", () => {
-    const { root, handles } = boot((ctx) => ctx.create({ name: "a" }));
+    const { root, handles } = boot((context) => context.create({ name: "a" }));
     let error: unknown;
     try { root.admit(handles, "undeclared", {}, click); } catch (e) { error = e; }
     expect((error as TransportError).code).toBe("UNDECLARED_MESSAGE");
@@ -806,8 +806,8 @@ describe("C.6 — a delivery whose target is gone is abandoned, not run", () => 
   it("a Command whose Channel was destroyed before its delivery", () => {
     let hits = 0;
     let child!: TComponentHandle;
-    const { root, handles } = boot((ctx) =>
-      ctx.create({
+    const { root, handles } = boot((context) =>
+      context.create({
         name: "parent",
         init: (c) => { child = c.create({ name: "child", channel: { namespace: "child", commands: { hit: () => { hits++; } } } }); },
         locals: {
@@ -827,8 +827,8 @@ describe("C.6 — a delivery whose target is gone is abandoned, not run", () => 
   it("a local message whose recipient was destroyed by a delivery that came before it", () => {
     let next = 0;
     let child!: TComponentHandle;
-    const { root } = boot((ctx) =>
-      ctx.create({
+    const { root } = boot((context) =>
+      context.create({
         name: "parent",
         channel: { namespace: "parent", commands: { kill: (_p, c) => c.destroy(child) } },
         init: (c) => {
@@ -851,9 +851,9 @@ describe("C.6 — a delivery whose target is gone is abandoned, not run", () => 
 describe("A5.a, I66 — no operation outside a validation unit", () => {
   it("refuses a context kept and used after its unit (e.g. in a .then())", () => {
     let kept!: TUnitContext;
-    const { root, handles } = boot((ctx) => {
-      ctx.create({ name: "cart", channel: { namespace: "cart", commands: { add: () => undefined } } });
-      return ctx.create({ name: "view", locals: { go: (_p, c) => { kept = c; } } });
+    const { root, handles } = boot((context) => {
+      context.create({ name: "cart", channel: { namespace: "cart", commands: { add: () => undefined } } });
+      return context.create({ name: "view", locals: { go: (_p, c) => { kept = c; } } });
     });
     root.admit(handles, "go", {}, click);
     expect(() => kept.trigger("cart", "add")).toThrow(TransportError);
@@ -865,10 +865,10 @@ describe("A5.a, I66 — no operation outside a validation unit", () => {
 describe("ADR-35 — synchronous drain, long units reported", () => {
   it("finishes the whole chain before admit returns", () => {
     const log: string[] = [];
-    const { root, handles } = boot((ctx) => {
-      ctx.create({ name: "b", channel: { namespace: "b", events: ["done"], commands: { step: (_p, c) => { log.push("b"); c.emit("done"); } } } });
-      ctx.create({ name: "c", listens: [{ namespace: "b", event: "done", handler: () => log.push("c") }] });
-      return ctx.create({ name: "a", locals: { go: (_p, c) => { log.push("a"); c.trigger("b", "step"); } } });
+    const { root, handles } = boot((context) => {
+      context.create({ name: "b", channel: { namespace: "b", events: ["done"], commands: { step: (_p, c) => { log.push("b"); c.emit("done"); } } } });
+      context.create({ name: "c", listens: [{ namespace: "b", event: "done", handler: () => log.push("c") }] });
+      return context.create({ name: "a", locals: { go: (_p, c) => { log.push("a"); c.trigger("b", "step"); } } });
     });
     root.admit(handles, "go", {}, click);
     expect(log).toEqual(["a", "b", "c"]);
@@ -878,9 +878,9 @@ describe("ADR-35 — synchronous drain, long units reported", () => {
     let clock = 0;
     const root = new Root({ causalBound: 10, longUnitMs: 50, now: () => clock });
     let view!: TComponentHandle;
-    root.start((ctx) => {
-      ctx.create({ name: "fast", channel: { namespace: "fast", commands: { go: () => { clock += 10; } } } });
-      view = ctx.create({
+    root.start((context) => {
+      context.create({ name: "fast", channel: { namespace: "fast", commands: { go: () => { clock += 10; } } } });
+      view = context.create({
         name: "slowView",
         locals: { render: (_p, c) => { clock += 80; c.trigger("fast", "go"); } }
       });

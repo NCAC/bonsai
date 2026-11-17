@@ -59,17 +59,17 @@ class ListFeature
   get listens() { return listListens; }
   get queries() { return [] as const; }
   protected get Entity() { return ListEntity; }
-  onAddCommand(item: TItem, ctx: TFeatureContext<TListDef, ListEntity>): void {
-    ctx.mutate("add", (d) => { d.items.push(item); });
-    ctx.emit("added", { id: item.id });
+  onAddCommand(item: TItem, context: TFeatureContext<TListDef, ListEntity>): void {
+    context.mutate("add", (d) => { d.items.push(item); });
+    context.emit("added", { id: item.id });
   }
-  onRenameCommand(label: string, ctx: TFeatureContext<TListDef, ListEntity>): void {
-    ctx.mutate("rename", (d) => { d.label = label; });
-    ctx.emit("renamed", null);
+  onRenameCommand(label: string, context: TFeatureContext<TListDef, ListEntity>): void {
+    context.mutate("rename", (d) => { d.label = label; });
+    context.emit("renamed", null);
   }
   /** Emits without changing anything: the projected output stays equal. */
-  onTouchCommand(_p: null, ctx: TFeatureContext<TListDef, ListEntity>): void {
-    ctx.emit("touched", null);
+  onTouchCommand(_p: null, context: TFeatureContext<TListDef, ListEntity>): void {
+    context.emit("touched", null);
   }
   onFailCommand(): void {}
   onItemsQuery(): readonly TItem[] { counts.items++; return this.entity.state.items; }
@@ -174,8 +174,8 @@ class ListView extends View<TContract> implements TViewCallbacks<TContract, type
   }
   override get templates(): TViewTemplates<TContract> { return templates; }
 
-  onAddClick(_fact: TFact, ctx: TFactContext<TContract>): void {
-    ctx.trigger("list:add", { id: "b", qty: 2 });
+  onAddClick(_fact: TFact, context: TFactContext<TContract>): void {
+    context.trigger("list:add", { id: "b", qty: 2 });
   }
   // Optional (cited in an `on`): runs before the pass, may still project on a free key.
   onListAddedEvent(payload: { id: string }, _ctx: TEventContext<TContract>): void {

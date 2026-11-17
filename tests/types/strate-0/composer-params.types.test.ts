@@ -78,9 +78,9 @@ const _productParams: TViewParamsOf<typeof ProductView> = { productId: "p" };
 class _Composer extends Composer<TC> {
   get features() { return { catalog: { feature: CatalogFeature, listens: ["changed"] as const, queries: ["ids"] as const } }; }
   get views() { return views; }
-  resolve(ctx: TComposeContext<TC>): TComposition<TC> {
+  resolve(context: TComposeContext<TC>): TComposition<TC> {
     return [
-      ...ctx.query("catalog:ids", null).map((id) => ({ view: "product" as const, key: id, params: { productId: id } })),
+      ...context.query("catalog:ids", null).map((id) => ({ view: "product" as const, key: id, params: { productId: id } })),
       { view: "filter", key: "f" },                          // nothing required: params may be omitted
       { view: "filter", key: "g", params: { query: "a" } },
       { view: "empty", key: "e" }

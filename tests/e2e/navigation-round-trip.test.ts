@@ -52,14 +52,14 @@ class NavView extends View<TContract> implements TViewCallbacks<TContract> {
   get template() {
     return `<a href="/a" data-ui="toA">A</a><a href="/b?x=1" data-ui="toB">B</a><span data-ui="current"></span>`;
   }
-  onToAClick(_fact: TFact, ctx: TFactContext<TContract>): void {
-    ctx.trigger("router:navigate", { location: "/a", mode: "push" });
+  onToAClick(_fact: TFact, context: TFactContext<TContract>): void {
+    context.trigger("router:navigate", { location: "/a", mode: "push" });
   }
-  onToBClick(_fact: TFact, ctx: TFactContext<TContract>): void {
-    ctx.trigger("router:navigate", { location: "/b?x=1", mode: "push" });
+  onToBClick(_fact: TFact, context: TFactContext<TContract>): void {
+    context.trigger("router:navigate", { location: "/b?x=1", mode: "push" });
   }
-  onRouterRouteChangedEvent(_payload: unknown, ctx: TEventContext<TContract>): void {
-    const route = ctx.query("router:currentRoute", null);
+  onRouterRouteChangedEvent(_payload: unknown, context: TEventContext<TContract>): void {
+    const route = context.query("router:currentRoute", null);
     this.getUI("current").text(`${route.path}${route.hash}`);
   }
 }

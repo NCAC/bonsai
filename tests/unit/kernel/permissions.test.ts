@@ -59,8 +59,8 @@ function setup() {
   });
 
   const root = new Root({ causalBound: 30, document });
-  root.start((ctx) => {
-    ctx.create({
+  root.start((context) => {
+    context.create({
       name: "cart",
       channel: {
         namespace: "cart",
@@ -69,7 +69,7 @@ function setup() {
         commands: { add: (_p, c) => { added++; c.journal(() => { added--; }); c.emit("added"); } }
       }
     });
-    ctx.create({
+    context.create({
       name: "foundation",
       init: (c) => {
         const body = c.admitDistributable("#app");
@@ -128,9 +128,9 @@ describe("M5 — D18, I13: the right to command follows the trigger", () => {
     const root = new Root({ causalBound: 10 });
     let count = 0;
     let view!: TComponentHandle;
-    root.start((ctx) => {
-      ctx.create({ name: "cart", channel: { namespace: "cart", events: ["added"], commands: { add: (_p, c) => { count++; c.emit("added"); } } } });
-      view = ctx.create({
+    root.start((context) => {
+      context.create({ name: "cart", channel: { namespace: "cart", events: ["added"], commands: { add: (_p, c) => { count++; c.emit("added"); } } } });
+      view = context.create({
         name: "view",
         ui: true,
         listens: [{ namespace: "cart", event: "added", handler: (_p, c) => { if (count === 1) c.local("relay"); } }],
@@ -154,9 +154,9 @@ describe("M5 — D18, I13: the right to command follows the trigger", () => {
     let count = 0;
     let view!: TComponentHandle;
     const tokens: TCorrelationToken[] = [];
-    root.start((ctx) => {
-      ctx.create({ name: "cart", channel: { namespace: "cart", events: ["added"], commands: { add: (_p, c) => { count++; c.emit("added"); } } } });
-      view = ctx.create({
+    root.start((context) => {
+      context.create({ name: "cart", channel: { namespace: "cart", events: ["added"], commands: { add: (_p, c) => { count++; c.emit("added"); } } } });
+      view = context.create({
         name: "view",
         ui: true,
         listens: [{ namespace: "cart", event: "added", handler: (_p, c) => { tokens.push(c.correlate()); } }],
@@ -178,9 +178,9 @@ describe("M5 — closed world (C.4, I8): a simulated occurrence is correlated, n
     let count = 0;
     let view!: TComponentHandle;
     let part!: TResourceHandle;
-    root.start((ctx) => {
-      ctx.create({ name: "cart", channel: { namespace: "cart", events: ["added"], commands: { add: (_p, c) => { count++; c.emit("added"); } } } });
-      ctx.create({
+    root.start((context) => {
+      context.create({ name: "cart", channel: { namespace: "cart", events: ["added"], commands: { add: (_p, c) => { count++; c.emit("added"); } } } });
+      context.create({
         name: "foundation",
         init: (c) => {
           const body = c.admitDistributable("#app");
@@ -224,7 +224,7 @@ describe("M5 — closed world (C.4, I8): a simulated occurrence is correlated, n
 describe("A4.b — the domain neither addresses nor receives a Channel of the user interface", () => {
   const uiAdapter: TComponentSpec = { name: "adapter", ui: true, channel: { namespace: "ui", events: ["changed"] } };
 
-  function startupCode(build: (ctx: Parameters<Parameters<Root["start"]>[0]>[0]) => void): string {
+  function startupCode(build: (context: Parameters<Parameters<Root["start"]>[0]>[0]) => void): string {
     const root = new Root({ causalBound: 10 });
     try {
       root.start(build);
@@ -236,34 +236,34 @@ describe("A4.b — the domain neither addresses nor receives a Channel of the us
   }
 
   it("refuses a domain component that subscribes to a Channel of the interface created before it", () => {
-    const code = startupCode((ctx) => {
-      ctx.create(uiAdapter);
-      ctx.create({ name: "feature", listens: [{ namespace: "ui", event: "changed", handler: () => undefined }] });
+    const code = startupCode((context) => {
+      context.create(uiAdapter);
+      context.create({ name: "feature", listens: [{ namespace: "ui", event: "changed", handler: () => undefined }] });
     });
     expect(code).toBe("NOT_AUTHORIZED");
   });
 
   it("refuses it as well when the Channel of the interface is created after the subscription", () => {
-    const code = startupCode((ctx) => {
-      ctx.create({ name: "feature", listens: [{ namespace: "ui", event: "changed", handler: () => undefined }] });
-      ctx.create(uiAdapter);
+    const code = startupCode((context) => {
+      context.create({ name: "feature", listens: [{ namespace: "ui", event: "changed", handler: () => undefined }] });
+      context.create(uiAdapter);
     });
     expect(code).toBe("NOT_AUTHORIZED");
   });
 
   it("accepts a component of the interface that subscribes to a Channel of the interface", () => {
-    const code = startupCode((ctx) => {
-      ctx.create(uiAdapter);
-      ctx.create({ name: "view", ui: true, listens: [{ namespace: "ui", event: "changed", handler: () => undefined }] });
+    const code = startupCode((context) => {
+      context.create(uiAdapter);
+      context.create({ name: "view", ui: true, listens: [{ namespace: "ui", event: "changed", handler: () => undefined }] });
     });
     expect(code).toBe("started");
   });
 
   it("accepts a domain component that subscribes to a Channel of the domain, and a View that subscribes to the domain", () => {
-    const code = startupCode((ctx) => {
-      ctx.create({ name: "cart", channel: { namespace: "cart", events: ["added"] } });
-      ctx.create({ name: "promo", listens: [{ namespace: "cart", event: "added", handler: () => undefined }] });
-      ctx.create({ name: "view", ui: true, listens: [{ namespace: "cart", event: "added", handler: () => undefined }] });
+    const code = startupCode((context) => {
+      context.create({ name: "cart", channel: { namespace: "cart", events: ["added"] } });
+      context.create({ name: "promo", listens: [{ namespace: "cart", event: "added", handler: () => undefined }] });
+      context.create({ name: "view", ui: true, listens: [{ namespace: "cart", event: "added", handler: () => undefined }] });
     });
     expect(code).toBe("started");
   });

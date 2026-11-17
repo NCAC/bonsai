@@ -7,14 +7,14 @@
  *
  * Covers:
  *   I1  — a Feature emits only on its own Channel, through its handler context
- *         (`ctx.emit`); the Feature itself has no `emit()` any more (lot M6.1).
+ *         (`context.emit`); the Feature itself has no `emit()` any more (lot M6.1).
  *   I4  — a View has no `emit()` (the declared-Channels part is I77,
  *         view-contract.types.test.ts).
  *   I23 — Application exposes no Channel capability (dormant at runtime).
  *   I25 — only Views (and Behaviors, ⏳) have `trigger()`: not Feature
  *         (nor its handler context, D17), Composer nor Foundation.
  *   I46 — an Entity state must be `TJsonSerializable`.
- *   I79 — `ctx.query()` takes a typed `TChannelToken`, never a string.
+ *   I79 — `context.query()` takes a typed `TChannelToken`, never a string.
  *
  * @jest-environment node
  */
@@ -79,27 +79,27 @@ class CartFeature extends Feature<CounterEntity, TCartDef, "cart"> {
     return CounterEntity;
   }
 
-  handle(ctx: TFeatureContext<TCartDef, CounterEntity>): void {
-    ctx.emit("itemAdded", { id: "a" });
+  handle(context: TFeatureContext<TCartDef, CounterEntity>): void {
+    context.emit("itemAdded", { id: "a" });
   }
 
-  emitForeignEvent(ctx: TFeatureContext<TCartDef, CounterEntity>): void {
+  emitForeignEvent(context: TFeatureContext<TCartDef, CounterEntity>): void {
     // @ts-expect-error — `priceChanged` belongs to another Channel (I1)
-    ctx.emit("priceChanged", { id: "a" });
+    context.emit("priceChanged", { id: "a" });
   }
 
-  queryWithToken(ctx: TFeatureContext<TCartDef, CounterEntity>): void {
-    ctx.query(PricingFeature.channel, "price", { id: "a" });
+  queryWithToken(context: TFeatureContext<TCartDef, CounterEntity>): void {
+    context.query(PricingFeature.channel, "price", { id: "a" });
   }
 
-  queryWithString(ctx: TFeatureContext<TCartDef, CounterEntity>): void {
+  queryWithString(context: TFeatureContext<TCartDef, CounterEntity>): void {
     // @ts-expect-error — a namespace string is not a TChannelToken (I79)
-    ctx.query("pricing", "price", { id: "a" });
+    context.query("pricing", "price", { id: "a" });
   }
 
-  sendCommand(ctx: TFeatureContext<TCartDef, CounterEntity>): void {
+  sendCommand(context: TFeatureContext<TCartDef, CounterEntity>): void {
     // @ts-expect-error — a Feature's context has no `trigger()` (I25, D17)
-    ctx.trigger("pricing:refresh", {});
+    context.trigger("pricing:refresh", {});
   }
 }
 

@@ -45,9 +45,9 @@ class CounterFeature
   get listens() { return counterListens; }
   get queries() { return [] as const; }
   protected get Entity() { return CounterEntity; }
-  onIncCommand(_p: null, ctx: TFeatureContext<TCounterDef, CounterEntity>): void {
-    ctx.mutate("inc", (d) => { d.n += 1; });
-    ctx.emit("changed", { n: this.entity.state.n });
+  onIncCommand(_p: null, context: TFeatureContext<TCounterDef, CounterEntity>): void {
+    context.mutate("inc", (d) => { d.n += 1; });
+    context.emit("changed", { n: this.entity.state.n });
   }
   onGetQuery(): number { return this.entity.state.n; }
 }
@@ -77,17 +77,17 @@ class CounterView extends View<TContract> implements TViewCallbacks<TContract> {
   get uiElements() { declarationReads.uiElements++; return uiElements; }
   get template() { return `<b data-ui="label">0</b><button data-ui="button">+</button>`; }
 
-  onButtonClick(fact: TFact, ctx: TFactContext<TContract>): void {
+  onButtonClick(fact: TFact, context: TFactContext<TContract>): void {
     seen.fact = fact;
-    seen.ctxKeys = Object.keys(ctx).sort();
-    seen.factCause = ctx.cause;
-    ctx.trigger("counter:inc", null);
+    seen.ctxKeys = Object.keys(context).sort();
+    seen.factCause = context.cause;
+    context.trigger("counter:inc", null);
   }
-  onCounterChangedEvent(payload: { n: number }, ctx: TEventContext<TContract>): void {
-    seen.eventCtxKeys = Object.keys(ctx).sort();
-    seen.eventCause = ctx.cause;
+  onCounterChangedEvent(payload: { n: number }, context: TEventContext<TContract>): void {
+    seen.eventCtxKeys = Object.keys(context).sort();
+    seen.eventCause = context.cause;
     const label = this.getUI("label");
-    label.text(String(ctx.query("counter:get", null)));
+    label.text(String(context.query("counter:get", null)));
     label.attr("title", `n=${payload.n}`);
     label.toggleClass("big", payload.n > 1);
     label.style("color", "red");
@@ -157,7 +157,7 @@ describe("View on the kernel", () => {
     expect(seen.eventCtxKeys).toEqual(["cause", "query"]);
   });
 
-  it("I54 / ADR-04 — ctx.cause: a click is a spontaneous origin, the Event continues its chain", () => {
+  it("I54 / ADR-04 — context.cause: a click is a spontaneous origin, the Event continues its chain", () => {
     page();
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
     expect([seen.factCause!.originKind, seen.factCause!.parentId, seen.factCause!.depth]).toEqual(["spontaneous", null, 0]);
@@ -197,8 +197,8 @@ describe("View on the kernel", () => {
 
   it("a projection prepared in a unit that fails is never engaged (C.3, G7)", () => {
     class Failing extends CounterView {
-      override onCounterChangedEvent(payload: { n: number }, ctx: TEventContext<TContract>): void {
-        super.onCounterChangedEvent(payload, ctx);
+      override onCounterChangedEvent(payload: { n: number }, context: TEventContext<TContract>): void {
+        super.onCounterChangedEvent(payload, context);
         throw new Error("boom");
       }
     }
@@ -219,8 +219,8 @@ describe("View on the kernel", () => {
       get features() { return features; }
       get uiEvents() { return uiEvents; }
       get uiElements() { return uiElements; }
-      onButtonClick(_fact: TFact, ctx: TFactContext<TContract>): void {
-        (ctx.trigger as (key: string, payload: unknown) => void)("inc", null);
+      onButtonClick(_fact: TFact, context: TFactContext<TContract>): void {
+        (context.trigger as (key: string, payload: unknown) => void)("inc", null);
       }
       onCounterChangedEvent(): void {}
     }
@@ -410,9 +410,9 @@ describe("View on the kernel", () => {
   describe("a View whose element cannot be created is destroyed by its Composer (D12, C.3)", () => {
     class Probing extends CounterView {
       static reactions = 0;
-      onCounterChangedEvent(payload: { n: number }, ctx: TEventContext<TContract>): void {
+      onCounterChangedEvent(payload: { n: number }, context: TEventContext<TContract>): void {
         Probing.reactions++;
-        super.onCounterChangedEvent(payload, ctx);
+        super.onCounterChangedEvent(payload, context);
       }
     }
     const probingViews = { counter: Probing };

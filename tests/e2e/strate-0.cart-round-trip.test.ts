@@ -11,12 +11,12 @@
  *   1. new Application({ features, foundation, document }).start()
  *   2. MainComposer resolves CartView; the kernel creates its part in AppFoundation's slot
  *   3. Click on @ui.addButton, admitted as a fact of the part
- *      → CartView.onAddButtonClick(fact, ctx)
- *      → ctx.trigger("cart:addItem", { productId: "prod", qty: 1, price: 9.99 })
- *   4. CartFeature.onAddItemCommand(payload, ctx), in its own validation unit
- *      → ctx.mutate("addItem", draft => { draft.items.push(...) })
- *      → ctx.emit("itemAdded", { item })
- *   5. CartView.onCartItemAddedEvent(payload, ctx) queries the cart
+ *      → CartView.onAddButtonClick(fact, context)
+ *      → context.trigger("cart:addItem", { productId: "prod", qty: 1, price: 9.99 })
+ *   4. CartFeature.onAddItemCommand(payload, context), in its own validation unit
+ *      → context.mutate("addItem", draft => { draft.items.push(...) })
+ *      → context.emit("itemAdded", { item })
+ *   5. CartView.onCartItemAddedEvent(payload, context) queries the cart
  *      → N1 projection: this.getUI("itemCount").text(count), engaged after validation
  *   6. DOM assertion: the item count is updated, and no unit failed
  *

@@ -47,8 +47,8 @@ describe("Cart journey — domain on the kernel", () => {
 
   it("the state is a coherent whole: either the unit applied entirely or not at all", () => {
     class Strict extends CartFeature {
-      override onAddItemCommand(payload: TCartItem, ctx: Parameters<CartFeature["onAddItemCommand"]>[1]): void {
-        super.onAddItemCommand(payload, ctx);
+      override onAddItemCommand(payload: TCartItem, context: Parameters<CartFeature["onAddItemCommand"]>[1]): void {
+        super.onAddItemCommand(payload, context);
         if (payload.qty < 0) throw new Error("negative quantity");
       }
     }

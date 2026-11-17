@@ -13,7 +13,7 @@
  *   click on a card → fact → `cart:addProduct` → `cart.productAdded` →
  *   `stock.levelChanged` → views. One click is one origin: every delivery of the
  *   chain carries the same `originId`, the `parentId` of each is the previous
- *   link, and `depth` grows by one. Handlers read it through `ctx.cause`.
+ *   link, and `depth` grows by one. Handlers read it through `context.cause`.
  *   Discontinuing a product destroys its card only, and the nested View with it.
  *
  * @jest-environment jsdom
@@ -83,12 +83,12 @@ class CatalogFeature
   get listens() { return [] as const; }
   get queries() { return [] as const; }
   protected get Entity() { return CatalogEntity; }
-  onDiscontinueCommand(payload: { productId: string }, ctx: TFeatureContext<TCatalogDef, CatalogEntity>): void {
-    ctx.mutate("discontinue", (d) => {
+  onDiscontinueCommand(payload: { productId: string }, context: TFeatureContext<TCatalogDef, CatalogEntity>): void {
+    context.mutate("discontinue", (d) => {
       const product = d.products.find((p) => p.id === payload.productId);
       if (product !== undefined) product.discontinued = true;
     });
-    ctx.emit("changed", null);
+    context.emit("changed", null);
   }
   onProductsQuery(): readonly TProduct[] { return this.entity.state.products.filter((p) => !p.discontinued); }
   onProductQuery(params: { id: string }): TProduct { return this.entity.state.products.find((p) => p.id === params.id)!; }
@@ -114,15 +114,15 @@ class CartFeature
   get listens() { return [] as const; }
   get queries() { return [CatalogFeature.channel] as const; }
   protected get Entity() { return CartEntity; }
-  onAddProductCommand(payload: { productId: string }, ctx: TFeatureContext<TCartDef, CartEntity>): void {
-    seen.push({ step: "cart.addProduct", cause: ctx.cause });
-    const price = ctx.query(CatalogFeature.channel, "price", { id: payload.productId });
-    ctx.mutate("addProduct", (d) => {
+  onAddProductCommand(payload: { productId: string }, context: TFeatureContext<TCartDef, CartEntity>): void {
+    seen.push({ step: "cart.addProduct", cause: context.cause });
+    const price = context.query(CatalogFeature.channel, "price", { id: payload.productId });
+    context.mutate("addProduct", (d) => {
       const line = d.lines.find((l) => l.productId === payload.productId);
       if (line === undefined) d.lines.push({ productId: payload.productId, qty: 1, price });
       else line.qty++;
     });
-    ctx.emit("productAdded", { productId: payload.productId });
+    context.emit("productAdded", { productId: payload.productId });
   }
   onCountQuery(_p: null, _ctx: TFeatureQueryContext): number { return this.entity.state.lines.reduce((n, l) => n + l.qty, 0); }
   onTotalQuery(_p: null, _ctx: TFeatureQueryContext): number { return this.entity.state.lines.reduce((n, l) => n + l.qty * l.price, 0); }
@@ -147,11 +147,11 @@ class StockFeature
   get listens() { return stockListens; }
   get queries() { return [] as const; }
   protected get Entity() { return StockEntity; }
-  onCartProductAddedEvent(payload: { productId: string }, ctx: TFeatureContext<TStockDef, StockEntity>): void {
-    seen.push({ step: "stock.productAdded", cause: ctx.cause });
+  onCartProductAddedEvent(payload: { productId: string }, context: TFeatureContext<TStockDef, StockEntity>): void {
+    seen.push({ step: "stock.productAdded", cause: context.cause });
     let level = 0;
-    ctx.mutate("decrement", (d) => { level = --d.levels[payload.productId]; });
-    ctx.emit("levelChanged", { productId: payload.productId, level });
+    context.mutate("decrement", (d) => { level = --d.levels[payload.productId]; });
+    context.emit("levelChanged", { productId: payload.productId, level });
   }
   onTotalQuery(): number { return Object.values(this.entity.state.levels).reduce((n, l) => n + l, 0); }
 }
@@ -169,8 +169,8 @@ class StockBadgeView extends View<TBadgeContract> implements TViewCallbacks<TBad
   get uiEvents() { return badgeUiEvents; }
   get uiElements() { return badgeUiElements; }
   get template() { return `<span data-ui="level">…</span>`; }
-  onStockLevelChangedEvent(_payload: unknown, ctx: TEventContext<TBadgeContract>): void {
-    this.getUI("level").text(String(ctx.query("stock:total", null)));
+  onStockLevelChangedEvent(_payload: unknown, context: TEventContext<TBadgeContract>): void {
+    this.getUI("level").text(String(context.query("stock:total", null)));
   }
 }
 class BadgeComposer extends Composer<TComposerContract<Record<string, never>, { badge: typeof StockBadgeView }>> {
@@ -208,8 +208,8 @@ class ProductView extends View<TProductContract> implements TViewCallbacks<TProd
   get template() { return `<div data-ui="card"></div><div class="stock-slot"></div>`; }
   override get templates(): TViewTemplates<TProductContract> { return productTemplates; }
   override get composers() { return { stock: { slot: ".stock-slot", composer: BadgeComposer } } as const; }
-  onAddClick(_fact: TFact, ctx: TFactContext<TProductContract>): void {
-    ctx.trigger("cart:addProduct", { productId: this.params.productId });
+  onAddClick(_fact: TFact, context: TFactContext<TProductContract>): void {
+    context.trigger("cart:addProduct", { productId: this.params.productId });
   }
 }
 
@@ -226,9 +226,9 @@ class CartSummaryView extends View<TSummaryContract> implements TViewCallbacks<T
   get uiEvents() { return summaryUiEvents; }
   get uiElements() { return summaryUiElements; }
   get template() { return `<span data-ui="count">0</span><span data-ui="total">0.00</span>`; }
-  onCartProductAddedEvent(_payload: unknown, ctx: TEventContext<TSummaryContract>): void {
-    this.getUI("count").text(String(ctx.query("cart:count", null)));
-    this.getUI("total").text(ctx.query("cart:total", null).toFixed(2));
+  onCartProductAddedEvent(_payload: unknown, context: TEventContext<TSummaryContract>): void {
+    this.getUI("count").text(String(context.query("cart:count", null)));
+    this.getUI("total").text(context.query("cart:total", null).toFixed(2));
   }
 }
 
@@ -242,9 +242,9 @@ type TCatalogComposer = TComposerContract<typeof catalogComposerFeatures, typeof
 class CatalogComposer extends Composer<TCatalogComposer> {
   get features() { return catalogComposerFeatures; }
   get views() { return catalogViews; }
-  resolve(ctx: TComposeContext<TCatalogComposer>): TComposition<TCatalogComposer> {
-    seen.push({ step: "catalogComposer.resolve", cause: ctx.cause });
-    return ctx.query("catalog:products", null).map((p) => ({ view: "product" as const, key: p.id, params: { productId: p.id } }));
+  resolve(context: TComposeContext<TCatalogComposer>): TComposition<TCatalogComposer> {
+    seen.push({ step: "catalogComposer.resolve", cause: context.cause });
+    return context.query("catalog:products", null).map((p) => ({ view: "product" as const, key: p.id, params: { productId: p.id } }));
   }
 }
 class SummaryComposer extends Composer<TComposerContract<Record<string, never>, { summary: typeof CartSummaryView }>> {
@@ -287,7 +287,7 @@ describe("🚪 GATE Strate 1 — catalog / cart / stock, causal context [ADR-31]
     expect(d.failures()).toEqual([]);
   });
 
-  it("a click crosses three Features under one origin; handlers read the chain through ctx.cause", () => {
+  it("a click crosses three Features under one origin; handlers read the chain through context.cause", () => {
     const d = mount();
     seen.length = 0;
     (card("p2").querySelector(".add") as HTMLElement).click();

@@ -69,8 +69,8 @@ function setup() {
   };
 
   const root = new Root({ causalBound: 20 });
-  root.start((ctx) => {
-    h.foundation = ctx.create({
+  root.start((context) => {
+    h.foundation = context.create({
       name: "foundation",
       init: (c) => {
         const body = c.admitDistributable("body");
@@ -100,9 +100,9 @@ describe("M3, I37 — parts and attribution (6.5, T7, A1.b)", () => {
     const root = new Root({ causalBound: 10 });
     let stolen!: TResourceHandle;
     let thief!: TComponentHandle;
-    root.start((ctx) => {
-      ctx.create({ name: "owner", init: (c) => { stolen = c.admitDistributable("body"); } });
-      thief = ctx.create({ name: "thief", locals: { go: (_p, c) => { c.create({ name: "x" }, { part: { resource: stolen, portion: "p" } }); } } });
+    root.start((context) => {
+      context.create({ name: "owner", init: (c) => { stolen = c.admitDistributable("body"); } });
+      thief = context.create({ name: "thief", locals: { go: (_p, c) => { c.create({ name: "x" }, { part: { resource: stolen, portion: "p" } }); } } });
     });
     root.admit(thief, "go", {}, click);
     expect(failures(root)[0]!.code).toBe("NOT_OWNER");
@@ -176,8 +176,8 @@ describe("M3 — creation parameters (6.2, A3.d)", () => {
     const root = new Root({ causalBound: 10 });
     let received: unknown;
     let parent!: TComponentHandle;
-    root.start((ctx) => {
-      parent = ctx.create({
+    root.start((context) => {
+      parent = context.create({
         name: "parent",
         init: (c) => { c.create({ name: "child", init: (cc) => { received = cc.params(); } }, { params: { productId: 42 } }); },
         locals: { bad: (_p, c) => { c.create({ name: "child2" }, { params: { onDone: () => 0 } }); } }

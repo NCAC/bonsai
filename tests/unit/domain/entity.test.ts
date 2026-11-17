@@ -72,49 +72,49 @@ class CounterFeature extends Feature<CounterEntity, TDef, "counter"> {
   get queries() { return [] as const; }
   protected get Entity() { return CounterEntity; }
 
-  onIncCommand(p: { by: number }, ctx: TCtx): void {
-    const event = ctx.mutate("inc", (d) => { d.count += p.by; });
+  onIncCommand(p: { by: number }, context: TCtx): void {
+    const event = context.mutate("inc", (d) => { d.count += p.by; });
     if (event !== null) events.push(event);
   }
-  onSetLabelCommand(p: { label: string }, ctx: TCtx): void {
-    events.push(ctx.mutate("setLabel", (d) => { d.label = p.label; })!);
+  onSetLabelCommand(p: { label: string }, context: TCtx): void {
+    events.push(context.mutate("setLabel", (d) => { d.label = p.label; })!);
   }
-  onNoopCommand(_p: null, ctx: TCtx): void {
-    log.push(`noop returned ${String(ctx.mutate("noop", (d) => { d.label = d.label; }))}`);
+  onNoopCommand(_p: null, context: TCtx): void {
+    log.push(`noop returned ${String(context.mutate("noop", (d) => { d.label = d.label; }))}`);
   }
-  onNoopWithPayloadCommand(_p: null, ctx: TCtx): void {
-    ctx.mutate("noop", { payload: 1 }, () => undefined);
+  onNoopWithPayloadCommand(_p: null, context: TCtx): void {
+    context.mutate("noop", { payload: 1 }, () => undefined);
   }
-  onTagTwiceCommand(_p: null, ctx: TCtx): void {
-    ctx.mutate("tag", (d) => { d.tags.push("a"); });
-    ctx.mutate("tag", (d) => { d.tags.push("b"); });
+  onTagTwiceCommand(_p: null, context: TCtx): void {
+    context.mutate("tag", (d) => { d.tags.push("a"); });
+    context.mutate("tag", (d) => { d.tags.push("b"); });
   }
-  onExplodeCommand(_p: null, ctx: TCtx): void {
-    ctx.mutate("explode", (d) => { d.count = 99; throw new Error("recipe failed"); });
+  onExplodeCommand(_p: null, context: TCtx): void {
+    context.mutate("explode", (d) => { d.count = 99; throw new Error("recipe failed"); });
   }
-  onBreakAndRepairCommand(_p: null, ctx: TCtx): void {
+  onBreakAndRepairCommand(_p: null, context: TCtx): void {
     // Intermediate violation, repaired before the end of the unit (A4.a).
-    ctx.mutate("break", (d) => { d.count = -5; });
-    ctx.mutate("repair", (d) => { d.count = 5; });
+    context.mutate("break", (d) => { d.count = -5; });
+    context.mutate("repair", (d) => { d.count = 5; });
   }
-  onBreakCountCommand(_p: null, ctx: TCtx): void {
-    ctx.mutate("break", (d) => { d.count = -1; });
+  onBreakCountCommand(_p: null, context: TCtx): void {
+    context.mutate("break", (d) => { d.count = -1; });
   }
-  onWithPayloadCommand(p: { payload: unknown }, ctx: TCtx): void {
-    causes.push(ctx.cause);
-    events.push(ctx.mutate("withPayload", { payload: p.payload }, (d) => { d.count += 1; })!);
+  onWithPayloadCommand(p: { payload: unknown }, context: TCtx): void {
+    causes.push(context.cause);
+    events.push(context.mutate("withPayload", { payload: p.payload }, (d) => { d.count += 1; })!);
   }
-  onSetBothCommand(_p: null, ctx: TCtx): void {
+  onSetBothCommand(_p: null, context: TCtx): void {
     // label is written before count: changedKeys follow the patches, handlers follow the alphabet.
-    ctx.mutate("both", (d) => { d.label = "both"; d.count = 9; });
+    context.mutate("both", (d) => { d.label = "both"; d.count = 9; });
   }
-  onLoopCommand(_p: null, ctx: TCtx): void {
+  onLoopCommand(_p: null, context: TCtx): void {
     handlerBehaviour = "loop";
-    ctx.mutate("loop", (d) => { d.count += 1; });
+    context.mutate("loop", (d) => { d.count += 1; });
   }
-  onEmitThenFailCommand(_p: null, ctx: TCtx): void {
-    ctx.mutate("x", (d) => { d.count = 7; });
-    ctx.emit("changed", { count: 7 });
+  onEmitThenFailCommand(_p: null, context: TCtx): void {
+    context.mutate("x", (d) => { d.count = 7; });
+    context.emit("changed", { count: 7 });
     throw new Error("late failure");
   }
 
@@ -125,9 +125,9 @@ class CounterFeature extends Feature<CounterEntity, TDef, "counter"> {
   }
   onLabelEntityUpdated(prev: string, next: string): void { log.push(`label ${prev}->${next}`); }
   onTagsEntityUpdated(prev: string[], next: string[]): void { log.push(`tags ${prev.length}->${next.length}`); }
-  onAnyEntityUpdated(event: TEntityEvent<TState>, ctx: TCtx): void {
+  onAnyEntityUpdated(event: TEntityEvent<TState>, context: TCtx): void {
     log.push(`any ${event.intent} [${event.changedKeys.join(",")}]`);
-    if (handlerBehaviour === "loop") ctx.mutate("loop", (d) => { d.count += 1; });
+    if (handlerBehaviour === "loop") context.mutate("loop", (d) => { d.count += 1; });
   }
 
   onStateQuery(_p: null, _c: TFeatureQueryContext): TState { return this.entity.state; }
@@ -171,7 +171,7 @@ describe("Entity on the kernel — lot M6.1", () => {
     });
   });
 
-  describe("ctx.mutate — immutable update (ADR-10)", () => {
+  describe("context.mutate — immutable update (ADR-10)", () => {
     it("applies the recipe and returns the notification event", () => {
       const d = drive(features);
       d.send("counter", "inc", { by: 2 });
@@ -216,7 +216,7 @@ describe("Entity on the kernel — lot M6.1", () => {
       const d = drive(features);
       d.send("counter", "withPayload", { payload: { id: 1 } });
       expect(events[0]!.payload).toEqual({ id: 1 });
-      expect(events[0]!.context).toBe(causes[0]);                 // the kernel's context, as read by ctx.cause
+      expect(events[0]!.context).toBe(causes[0]);                 // the kernel's context, as read by context.cause
       expect(events[0]!.context.depth).toBe(1);                   // continuation of the probe's independent fact
       expect(events[0]!.context.originKind).toBe("spontaneous");
     });

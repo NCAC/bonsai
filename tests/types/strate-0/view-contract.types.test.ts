@@ -123,43 +123,43 @@ class CartOnlyView
   }
 
   // ── trigger() — clé namespacée déclarée, payload bien typé ─────────────
-  callOK_trigger(ctx: TFactContext<TCartOnlyContract>): void {
-    ctx.trigger("cart:addItem", { productId: "abc", qty: 1 }); // ✅
+  callOK_trigger(context: TFactContext<TCartOnlyContract>): void {
+    context.trigger("cart:addItem", { productId: "abc", qty: 1 }); // ✅
   }
 
-  callKO_triggerUnknownNamespace(ctx: TFactContext<TCartOnlyContract>): void {
+  callKO_triggerUnknownNamespace(context: TFactContext<TCartOnlyContract>): void {
     // @ts-expect-error — "user:signIn" n'est pas dans features.user (user absent).
-    ctx.trigger("user:signIn", { email: "x@y" });
+    context.trigger("user:signIn", { email: "x@y" });
   }
 
-  callKO_triggerUnknownCommand(ctx: TFactContext<TCartOnlyContract>): void {
+  callKO_triggerUnknownCommand(context: TFactContext<TCartOnlyContract>): void {
     // @ts-expect-error — "cart:noSuchCommand" n'existe pas dans cart.triggers.
-    ctx.trigger("cart:noSuchCommand", { productId: "x", qty: 1 });
+    context.trigger("cart:noSuchCommand", { productId: "x", qty: 1 });
   }
 
-  callKO_triggerWrongPayload(ctx: TFactContext<TCartOnlyContract>): void {
+  callKO_triggerWrongPayload(context: TFactContext<TCartOnlyContract>): void {
     // @ts-expect-error — qty doit être un number.
-    ctx.trigger("cart:addItem", { productId: "x", qty: "1" });
+    context.trigger("cart:addItem", { productId: "x", qty: "1" });
   }
 
-  callKO_triggerListenAsTrigger(ctx: TFactContext<TCartOnlyContract>): void {
+  callKO_triggerListenAsTrigger(context: TFactContext<TCartOnlyContract>): void {
     // @ts-expect-error — "cart:itemAdded" est dans listens, pas triggers.
-    ctx.trigger("cart:itemAdded", { productId: "x" });
+    context.trigger("cart:itemAdded", { productId: "x" });
   }
 
   // ── request() — clé namespacée déclarée, params + result typés ─────────
-  callOK_request(ctx: TFactContext<TCartOnlyContract>): number {
-    return ctx.query("cart:getCount", undefined); // ✅
+  callOK_request(context: TFactContext<TCartOnlyContract>): number {
+    return context.query("cart:getCount", undefined); // ✅
   }
 
-  callKO_requestUnknownNamespace(ctx: TFactContext<TCartOnlyContract>): void {
+  callKO_requestUnknownNamespace(context: TFactContext<TCartOnlyContract>): void {
     // @ts-expect-error — "user:getProfile" n'est pas déclaré dans cart.queries.
-    ctx.query("user:getProfile", undefined);
+    context.query("user:getProfile", undefined);
   }
 
-  callKO_requestUnknownName(ctx: TFactContext<TCartOnlyContract>): void {
+  callKO_requestUnknownName(context: TFactContext<TCartOnlyContract>): void {
     // @ts-expect-error — "cart:nope" n'est pas dans cart.queries.
-    ctx.query("cart:nope", undefined);
+    context.query("cart:nope", undefined);
   }
 
   // ── handler channel — payload inféré depuis TCartChannelDef.events.itemAdded ─
@@ -203,9 +203,9 @@ class ListenOnlyView
     return listenOnlyUiElements;
   }
 
-  callKO_anyTrigger(ctx: TFactContext<TListenOnlyContract>): void {
+  callKO_anyTrigger(context: TFactContext<TListenOnlyContract>): void {
     // @ts-expect-error — features.cart.triggers est vide, aucune clé valide.
-    ctx.trigger("cart:addItem", { productId: "x", qty: 1 });
+    context.trigger("cart:addItem", { productId: "x", qty: 1 });
   }
 
   onCartItemAddedEvent(_payload: { productId: string }, _ctx: TEventContext<TListenOnlyContract>): void {}
@@ -350,7 +350,7 @@ class UIHandlerMissing
 // L'enforcement de I87 se fait au site d'**usage** : si la clé d'objet ne
 // correspond pas au namespace de la Feature référencée, les helpers
 // `TCommandPayloadFor` / `TFlatTriggers` / `TEventPayloadFor` retournent
-// `never` lors de l'extraction, ce qui rejette l'appel `ctx.trigger(...)`
+// `never` lors de l'extraction, ce qui rejette l'appel `context.trigger(...)`
 // au compile-time.
 //
 // Le test `callKO_triggerListenAsTrigger` ci-dessus illustre ce mécanisme :
