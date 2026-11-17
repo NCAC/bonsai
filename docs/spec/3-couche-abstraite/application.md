@@ -72,7 +72,7 @@ Les phases 0 n'ont **aucun effet de bord** : un Manifest invalide échoue avant 
 | **0c** | Lecture de `listens`, `queries` et `dependsOn` ; tout namespace référencé existe dans le Manifest (`router` s'il est activé) ; toute dépendance initiale est une Query déclarée | I70, I93 |
 | **1** | Une `Root` ; dans **une seule unité de démarrage** (§2.5), création des enfants, dans cet ordre : Features (et `router`), adaptateurs, Foundation, `components` ; les Features respectent leurs dépendances initiales `queries` (C.1) | I56, G6 |
 
-- Chaque Feature est créée avec son Entity, ses handlers, puis `onInit(ctx)` (I56) ; la Foundation admet son ancre et crée ses Composers, qui créent leurs Views.
+- Chaque Feature est créée avec son Entity, ses handlers, puis `onInit(context)` (I56) ; la Foundation admet son ancre et crée ses Composers, qui créent leurs Views.
 - Si un composant échoue, tout le modèle en construction est abandonné (`StartupError`, cause conservée). Les messages différés et les admissions attendent le succès du démarrage.
 - Les effets sur l'hôte (matérialisation des parts, écriture dans le document) sont engagés **après** validation du démarrage (C.3) : une erreur de slot y figure dans la trace du noyau, non dans une exception de `start()`.
 - `start()` est la frontière de confiance (I66) : ce que le typage garantit et qu'un `as any` pourrait contourner y est revérifié.

@@ -26,7 +26,7 @@ Les formulaires combinent **saisie utilisateur**, **validation**, **état transi
 L'état complet (valeurs, touched, errors) vit dans une Entity dédiée.
 
 ```text
-View (fait de saisie) → ctx.trigger(Command) → Feature → ctx.mutate() → Event → View (projection)
+View (fait de saisie) → context.trigger(Command) → Feature → context.mutate() → Event → View (projection)
 ```
 
 | Avantage | Inconvénient |
@@ -43,7 +43,7 @@ L'état pré-soumission vit dans le `localState` de la View (I42, ADR-17). La so
 
 ```text
 View (fait de saisie) → updateLocal() → re-projection locale
-View (fait submit) → ctx.trigger(Command) → Feature → ctx.mutate()
+View (fait submit) → context.trigger(Command) → Feature → context.mutate()
 ```
 
 | Avantage | Inconvénient |
@@ -61,7 +61,7 @@ Un Behavior encapsule la logique de formulaire (touched, dirty, validation). Plu
 
 ```text
 View + FormBehavior → Behavior gère l'état local du formulaire
-View (fait submit) → ctx.trigger(Command) → Feature
+View (fait submit) → context.trigger(Command) → Feature
 ```
 
 | Avantage | Inconvénient |
@@ -78,7 +78,7 @@ L'état transitoire (saisie, validation) vit dans le `localState`. Le domain sta
 
 ```text
 View (fait de saisie) → localState → validation locale
-View (fait submit) → ctx.trigger(Command) → Feature → ctx.mutate() → Event
+View (fait submit) → context.trigger(Command) → Feature → context.mutate() → Event
 ```
 
 | Avantage | Inconvénient |

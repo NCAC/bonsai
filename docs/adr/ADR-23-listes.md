@@ -44,8 +44,8 @@ cible dans la part (C.5), et le fait les porte comme données.
 ```ts
 remove: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }) // lit data-item-id
 
-onRemoveClick(fact: TFact<"itemId">, ctx) {
-  if (fact.data.itemId !== null) ctx.trigger("cart:removeItem", { itemId: fact.data.itemId });
+onRemoveClick(fact: TFact<"itemId">, context) {
+  if (fact.data.itemId !== null) context.trigger("cart:removeItem", { itemId: fact.data.itemId });
 }
 ```
 

@@ -88,7 +88,7 @@ elle doit atterrir.
 
 **Quoi** : un littéral runtime qui porte le namespace **en valeur**, cette
 fois — c'est le pont entre la classe et son `Channel` typé, consommé par les
-autres Features (`ctx.query(OtherFeature.channel, …)`) et par les Views (`TFeatureContract`).
+autres Features (`context.query(OtherFeature.channel, …)`) et par les Views (`TFeatureContract`).
 
 ```typescript
 // app/cart/cart.feature.ts (suite)

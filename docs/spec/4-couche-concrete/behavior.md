@@ -89,9 +89,9 @@ class TrackingBehavior
   get initialState() { return { clicks: 0 }; }
 
   // Fait de l'hôte admis par la View : le contexte offre trigger et query (D18)
-  onTrackedClick(event: MouseEvent, ctx: TFactContext<TTrackingContract>): void {
+  onTrackedClick(event: MouseEvent, context: TFactContext<TTrackingContract>): void {
     this.setState({ clicks: this.state.clicks + 1 });
-    ctx.trigger("analytics:trackInteraction",
+    context.trigger("analytics:trackInteraction",
       { category: this.params.category, label: (event.target as HTMLElement).dataset.track ?? "" });
   }
 }

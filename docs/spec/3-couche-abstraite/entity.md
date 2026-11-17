@@ -19,7 +19,7 @@
 
 1. [Rôle](#1-rôle)
 2. [Le state](#2-le-state)
-3. [Écrire : `ctx.mutate`](#3-écrire--ctxmutate)
+3. [Écrire : `context.mutate`](#3-écrire--ctxmutate)
 4. [Lire](#4-lire)
 5. [Invariants](#5-invariants)
 6. [Notifications](#6-notifications)
@@ -29,11 +29,11 @@
 
 ## 1. Rôle
 
-L'Entity **décrit** l'état du domaine d'une Feature ; elle ne le détient pas. Le **noyau** crée l'état à partir de `defineInitialState()`, le modifie seulement dans une unité de validation (`ctx.mutate`), le journalise (G7) et vérifie les invariants à la fin de l'unité (A4.a).
+L'Entity **décrit** l'état du domaine d'une Feature ; elle ne le détient pas. Le **noyau** crée l'état à partir de `defineInitialState()`, le modifie seulement dans une unité de validation (`context.mutate`), le journalise (G7) et vérifie les invariants à la fin de l'unité (A4.a).
 
 - Une Feature a **exactement une** Entity (D4, I22) ; l'Entity ne connaît pas sa Feature (I6).
 - L'Entity ne contient **aucun état mutable** et n'a pas de méthode `mutate` : une mutation hors unité n'est pas exprimable (A5.a).
-- L'état est **gelé en profondeur** ; le modifier autrement que par `ctx.mutate` est impossible.
+- L'état est **gelé en profondeur** ; le modifier autrement que par `context.mutate` est impossible.
 
 ## 2. Le state
 
@@ -52,13 +52,13 @@ class CartEntity extends Entity<TCartState> {
 - `TEntityState<E>` extrait le type du state d'une classe d'Entity.
 - `initialState` renvoie la copie de l'état initial prise à la construction (ADR-10).
 
-## 3. Écrire : `ctx.mutate`
+## 3. Écrire : `context.mutate`
 
 Seul un handler de la Feature propriétaire écrit, par son contexte ([feature.md §3](feature.md#3-handlers-et-contextes)) :
 
 ```typescript
-onAddItemCommand(payload: TCartItem, ctx: TFeatureContext<TCartChannelDef, CartEntity>): void {
-  const event = ctx.mutate("addItem", (draft) => {
+onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannelDef, CartEntity>): void {
+  const event = context.mutate("addItem", (draft) => {
     draft.items.push(payload);
     draft.total += payload.price * payload.qty;
   });
@@ -117,11 +117,11 @@ Chaque invariant `{ name, check(state) }` est vérifié **à la fin de toute uni
 
 ## 6. Notifications
 
-Le noyau ne notifie personne directement. Chaque mutation effective envoie à la **Feature** un message local différé (G5, D8), que celle-ci reçoit dans `on<Clé>EntityUpdated(previous, next, patches, ctx)` puis `onAnyEntityUpdated(event, ctx)` ([feature.md §4](feature.md#4-lentity-et-ses-notifications)). Aucun autre composant ne s'abonne à une Entity : il écoute l'Event que la Feature décide d'émettre (A3.e).
+Le noyau ne notifie personne directement. Chaque mutation effective envoie à la **Feature** un message local différé (G5, D8), que celle-ci reçoit dans `on<Clé>EntityUpdated(previous, next, patches, context)` puis `onAnyEntityUpdated(event, context)` ([feature.md §4](feature.md#4-lentity-et-ses-notifications)). Aucun autre composant ne s'abonne à une Entity : il écoute l'Event que la Feature décide d'émettre (A3.e).
 
 | Ancien mécanisme | Aujourd'hui |
 | --- | --- |
-| `entity.mutate(…)` | `ctx.mutate(…)` |
+| `entity.mutate(…)` | `context.mutate(…)` |
 | `entity.onAnyEntityUpdated(listener)` | handlers de la Feature, message local différé |
 | File FIFO de ré-entrance et profondeur maximale (I98) | file différée du noyau, borne causale D9 |
 | `MutationError`, `EntityReentrancyError`, `BroadcastError` (supprimées, ADR-05) | l'erreur de la recette ; échec de l'unité ; un handler de notification qui lève échoue seul |

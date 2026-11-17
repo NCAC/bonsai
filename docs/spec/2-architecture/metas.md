@@ -6,7 +6,7 @@
 
 > **Statut normatif — V0.9.4, lot 2, 30 octobre 2026.** La [théorie validée](../../theorie.md), notamment C.2–C.4, §9.11, §10, G8 et D9/D18/D19, fait autorité. Ce document décline les contrats du [registre P4](../../invariants/P4.yaml) et les permissions du [registre P3](../../invariants/P3.yaml). Les obligations déjà fixées ne sont pas remises en discussion par les choix de représentation restant ouverts. Les anciens exemples sont conservés dans git ; ils ne sont plus un contrat cible admissible lorsqu’ils coupent ou inventent un lien causal.
 >
-> **État de réalisation (lots M1 à M6, 1er novembre 2026).** Le noyau (`Root`) établit le contexte causal de chaque message : qualification de l’origine (démarrage, spontanée, inconnue) selon le protocole du monde fermé (C.4), parent unique, profondeur bornée par `causalBound` (D9), droit de commander contrôlé (D18, `NOT_AUTHORIZED`) ; il voyage par le contexte `ctx` du handler ([ADR-04](../../adr/ADR-04-metas-explicites.md)). **Strate 1b (4 novembre 2026)** : les handlers de Feature et de View le lisent par `ctx.cause` (`TCausalContext` gelé) ; le noyau le joint au `TEntityEvent` (`context`) et à ses propres erreurs (`context`) ; le `metas` libre de `ctx.mutate` est retiré. Au registre, I7, I8, I9, I13 et I54 sont livrés.
+> **État de réalisation (lots M1 à M6, 1er novembre 2026).** Le noyau (`Root`) établit le contexte causal de chaque message : qualification de l’origine (démarrage, spontanée, inconnue) selon le protocole du monde fermé (C.4), parent unique, profondeur bornée par `causalBound` (D9), droit de commander contrôlé (D18, `NOT_AUTHORIZED`) ; il voyage par le paramètre `context` du handler ([ADR-04](../../adr/ADR-04-metas-explicites.md)). **Strate 1b (4 novembre 2026)** : les handlers de Feature et de View le lisent par `context.cause` (`TCausalContext` gelé) ; le noyau le joint au `TEntityEvent` (`context`) et à ses propres erreurs (`context`) ; le `metas` libre de `context.mutate` est retiré. Au registre, I7, I8, I9, I13 et I54 sont livrés.
 
 ## 1. Structure des metas
 
@@ -57,9 +57,9 @@ Dans le profil navigateur, une notification générale de défilement, redimensi
 
 Une omission de contexte ne crée jamais implicitement une nouvelle origine. Une réémission, un relais local ou un callback corrélé continue son déclenchement ; leur forme d’enveloppe ne blanchit pas la chaîne. Un type opaque peut aider le compilateur, mais ne prouve seul ni l’authenticité runtime ni la durée de conservation.
 
-### Lecture par `ctx.cause`
+### Lecture par `context.cause`
 
-**Le handler reçoit `(payload, ctx)` ; `ctx.cause` est le contexte de la délivrance, en lecture seule** ([ADR-04](../../adr/ADR-04-metas-explicites.md)). Tout ce que le handler soumet par `ctx` (`emit`, `trigger`, `query`, `mutate`) est rattaché à ce contexte par le noyau : la propagation est explicite par le paramètre, sans qu’aucune API n’accepte un contexte fourni par l’application. Une signature historique `(payload, metas)` ou `emit(name, payload, { metas })` est donc écartée.
+**Le handler reçoit `(payload, context)` ; `context.cause` est le contexte de la délivrance, en lecture seule** ([ADR-04](../../adr/ADR-04-metas-explicites.md)). Tout ce que le handler soumet par `context` (`emit`, `trigger`, `query`, `mutate`) est rattaché à ce contexte par le noyau : la propagation est explicite par le paramètre, sans qu’aucune API n’accepte un contexte fourni par l’application. Une signature historique `(payload, metas)` ou `emit(name, payload, { metas })` est donc écartée.
 
 ### Decisions rejetees
 
@@ -107,7 +107,7 @@ La borne limite **la profondeur des segments connus**, pas la largeur, le travai
 
 ## 7. API d'implementation
 
-**Les mécanismes doivent satisfaire les contrats ci-dessus avant d’être présentés comme une API conforme.** Réalisation livrée : `ctx.cause` dans les contextes de handler (ADR-04), `TEntityEvent.context`, champ `context` de toute `BonsaiError` levée pendant une unité ou une Query (ADR-05) — l’erreur la plus interne gagne, une erreur levée par le code applicatif n’est pas modifiée et son contexte figure dans l’entrée `unit-failed` de la trace.
+**Les mécanismes doivent satisfaire les contrats ci-dessus avant d’être présentés comme une API conforme.** Réalisation livrée : `context.cause` dans les contextes de handler (ADR-04), `TEntityEvent.context`, champ `context` de toute `BonsaiError` levée pendant une unité ou une Query (ADR-05) — l’erreur la plus interne gagne, une erreur levée par le code applicatif n’est pas modifiée et son contexte figure dans l’entrée `unit-failed` de la trace.
 
 ### 7.1 Création au point d'entree
 

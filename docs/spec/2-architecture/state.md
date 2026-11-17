@@ -17,7 +17,7 @@ L'Entity est le **seul conteneur d'état du domaine** dans Bonsai. Chaque Featur
 | # | Propriété | Invariant | Conséquence |
 | --- | --- | --- | --- |
 | 1 | **JsonSerializable** | I46, ADR-10 | L'état peut être capturé par copie (G2), sérialisé, snapshotté. Pas de `Date`, `Map`, `Set`, `class` |
-| 2 | **Modifiable par intention seulement** | I97, ADR-10 | Toute modification passe par `ctx.mutate(intent, recipe)` dans un handler de la Feature ; l'état exposé est gelé |
+| 2 | **Modifiable par intention seulement** | I97, ADR-10 | Toute modification passe par `context.mutate(intent, recipe)` dans un handler de la Feature ; l'état exposé est gelé |
 | 3 | **Propriété exclusive de la Feature** | I6 | `this.entity.state` n'est lisible que pendant un handler de la Feature propriétaire ; hors handler, la lecture est refusée. Les autres composants l'observent par une Query (I17) |
 | 4 | **Notificante** | I96, I97 | Chaque mutation effective produit patches et `changedKeys`, puis une notification différée (`on<Key>EntityUpdated`, `onAnyEntityUpdated`) |
 | 5 | **Transactionnelle** | G7, A4.a | La mutation est journalisée dans l'unité de validation : si l'unité échoue (handler qui lève, invariant violé en fin d'unité), l'état revient exactement à ce qu'il était |
@@ -30,16 +30,16 @@ Le type de la structure est le générique `TStructure extends TJsonSerializable
 
 | Composant | Lit l'état ? | Modifie l'état ? | Accès à l'Entity ? |
 | --- | --- | --- | --- |
-| **Feature** | ✅ `this.entity.state`, dans un handler | ✅ `ctx.mutate(intent, recipe)`, dans un handler de Command ou de notification | ✅ propriétaire |
-| **View** | ✅ indirectement, `ctx.query("ns:name", params)` | ❌ jamais | ❌ |
-| **Composer** | ✅ indirectement, `ctx.query(…)` dans `resolve(ctx)` | ❌ | ❌ |
+| **Feature** | ✅ `this.entity.state`, dans un handler | ✅ `context.mutate(intent, recipe)`, dans un handler de Command ou de notification | ✅ propriétaire |
+| **View** | ✅ indirectement, `context.query("ns:name", params)` | ❌ jamais | ❌ |
+| **Composer** | ✅ indirectement, `context.query(…)` dans `resolve(context)` | ❌ | ❌ |
 | **Foundation** | ❌ (pas de Channel ni de Query, V1) | ❌ | ❌ |
 | **Behavior** | ⏳ strate 2 : par la View qui le porte | ❌ | ❌ |
 
 Un handler de Query de la Feature reçoit un contexte en lecture seule (`TFeatureQueryContext`) : il lit son Entity et peut interroger d'autres Features, mais une mutation y est refusée (A3.g, 16.2).
 
 > **Mécanisme d'accès indirect** : la View qui a besoin d'une donnée appelle
-> `ctx.query("cart:total", null)`. Le noyau délivre la Query, de manière
+> `context.query("cart:total", null)`. Le noyau délivre la Query, de manière
 > synchrone, au handler `onTotalQuery` de la Feature propriétaire, qui
 > consulte son Entity et retourne la valeur. La valeur est capturée par copie
 > (G2) : la View ne reçoit jamais de référence vers l'état. Une Query en échec

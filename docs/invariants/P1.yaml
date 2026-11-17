@@ -65,7 +65,7 @@
   nature: D
   parents: [P1]
   roles: [Entity]
-  enonce: "`ctx.mutate()` utilise `Immer.produceWithPatches`."
+  enonce: "`context.mutate()` utilise `Immer.produceWithPatches`."
   pourquoi: >
     Immer donne l'immutabilité sans code de copie manuel ; `produceWithPatches` fournit les
     `patches`/`changedKeys` nécessaires à la détection de no-op (I51/I96) ; la mutation est

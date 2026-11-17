@@ -58,7 +58,7 @@
   nature: C
   parents: [P3, P2]
   roles: [View, Behavior]
-  enonce: Une View ou un Behavior commande (`ctx.trigger`), écoute et interroge (`ctx.query`) uniquement les Features déclarées dans son contrat — jamais il n'émet.
+  enonce: Une View ou un Behavior commande (`context.trigger`), écoute et interroge (`context.query`) uniquement les Features déclarées dans son contrat — jamais il n'émet.
   mode: type
   # Livré pour la View (capabilities.types, view.test.ts) ; le Behavior n'existe pas encore (strate 2b).
   etat: partiel
@@ -88,9 +88,9 @@
   nature: C
   parents: [P3, P2]
   roles: [Feature]
-  enonce: Une Feature n'interroge (`ctx.query`) que les Channels déclarés en `queries`, en lecture seule — sans mutation ni side-effect.
+  enonce: Une Feature n'interroge (`context.query`) que les Channels déclarés en `queries`, en lecture seule — sans mutation ni side-effect.
   mode: type
-  # Lecture seule livrée (READ_ONLY, A3.g) ; `ctx.query` accepte tout jeton typé, sans contrôle contre `queries` (même écart que I14).
+  # Lecture seule livrée (READ_ONLY, A3.g) ; `context.query` accepte tout jeton typé, sans contrôle contre `queries` (même écart que I14).
   etat: partiel
 
 - id: I29

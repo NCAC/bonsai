@@ -33,7 +33,7 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | [ADR-01](ADR-01-channels-tri-lane.md) | Channels à trois voies déclaratifs, chorégraphie pure | 🟢 ⚠️ |
 | [ADR-02](ADR-02-request-synchrone.md) | Query synchrone : une valeur, jamais une `Promise` ni un `null` de substitution | 🔵 |
 | [ADR-03](ADR-03-channel-runtime.md) | Sémantique d'exécution des messages : l'unité comme frontière d'échec | 🔵 ✅ |
-| [ADR-04](ADR-04-metas-explicites.md) | Contexte causal établi par le noyau, lu par le handler via `ctx.cause` | 🔵 ✅ |
+| [ADR-04](ADR-04-metas-explicites.md) | Contexte causal établi par le noyau, lu par le handler via `context.cause` | 🔵 ✅ |
 | [ADR-05](ADR-05-propagation-erreurs.md) | Propagation des erreurs : l'unité de validation comme frontière, racine `BonsaiError` | 🔵 ✅ |
 | [ADR-06](ADR-06-modes-validation.md) | Modes de validation | 🟢 ⚠️ |
 | [ADR-35](ADR-35-vidage-file-differee.md) | Vidage synchrone de la file des messages différés ; unités longues signalées | 🟢 |
@@ -63,7 +63,7 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | --- | --- | --- |
 | [ADR-16](ADR-16-view-scope-projection.md) | View : part exclusive, `getUI`, niveaux N1/N2/N3 | 🟢 ⚠️ |
 | [ADR-17](ADR-17-local-state.md) | `localState` de présentation | 🟢 ⏳ |
-| [ADR-18](ADR-18-composer.md) | Composer : décideur pur, `resolve(ctx)`, composition par clé | 🔵 ✅ |
+| [ADR-18](ADR-18-composer.md) | Composer : décideur pur, `resolve(context)`, composition par clé | 🔵 ✅ |
 | [ADR-19](ADR-19-root-element.md) | Part de la View : attribuée par le Composer, créée par le noyau | 🟢 ⚠️ |
 | [ADR-20](ADR-20-foundation.md) | Foundation : un élément admis, des slots stables, aucun Channel en V1 | 🟢 ⚠️ |
 | [ADR-21](ADR-21-behavior-reutilisation.md) | Behavior et réutilisation de View | 🟢 ⏳ |

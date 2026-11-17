@@ -49,7 +49,7 @@
     compatible de l'ADR-18, non une conséquence nécessaire de la théorie. §16.6 impose
     les frontières de propriété indépendamment de la forme du résultat.
   mode: type
-  # Une seule classe `Composer` ; `resolve(ctx)` rend une composition ordonnée de 0..N Views par clé ;
+  # Une seule classe `Composer` ; `resolve(context)` rend une composition ordonnée de 0..N Views par clé ;
   # le noyau refuse une portion déjà attribuée (T7) (composer.test.ts, structure.test.ts, « I37 »).
   etat: livre
 

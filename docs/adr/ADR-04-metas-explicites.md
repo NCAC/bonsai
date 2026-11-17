@@ -1,10 +1,10 @@
-# ADR-04 — Contexte causal établi par le noyau, lu par le handler via `ctx.cause`
+# ADR-04 — Contexte causal établi par le noyau, lu par le handler via `context.cause`
 
 | Champ | Valeur |
 | --- | --- |
 | **Statut** | 🔵 Tested |
 | **Invariants impactés** | I7, I8, I9, I54 |
-| **Livré** | ✅ — `Root` établit le contexte causal de chaque message (qualification de l'origine, parent unique, profondeur, G8) et borne la profondeur (`causalBound`, D9) ; strate 1b : `ctx.cause` dans les contextes de Feature, de View et du Composer (`resolve`), contexte joint au `TEntityEvent` et aux erreurs du framework (`BonsaiError`), `metas` libre de `ctx.mutate` retiré |
+| **Livré** | ✅ — `Root` établit le contexte causal de chaque message (qualification de l'origine, parent unique, profondeur, G8) et borne la profondeur (`causalBound`, D9) ; strate 1b : `context.cause` dans les contextes de Feature, de View et du Composer (`resolve`), contexte joint au `TEntityEvent` et aux erreurs du framework (`BonsaiError`), `metas` libre de `context.mutate` retiré |
 | **Spec** | [metas.md](../spec/2-architecture/metas.md) · théorie G8, C.4, D9 |
 
 ## Contexte
@@ -25,17 +25,17 @@ le fabrique, ne le choisit ni ne le remplace (I8, I54).
 - **Continuation** : tout message soumis par un handler a exactement un parent, la délivrance qui l'a déclenché (I7).
 - **Profondeur** : chaque continuation l'incrémente ; au-delà de `causalBound`, le message n'est pas soumis (I9, D9).
 
-**Le contexte voyage par le paramètre explicite du handler** (`ctx`), propre à
-son unité de validation : tout ce qui est soumis par `ctx` lui est rattaché.
-**Le handler le lit par `ctx.cause`**, un `TCausalContext` figé, présent dans
+**Le contexte voyage par le paramètre explicite du handler** (`context`), propre à
+son unité de validation : tout ce qui est soumis par `context` lui est rattaché.
+**Le handler le lit par `context.cause`**, un `TCausalContext` figé, présent dans
 tous les contextes de handler (Command, Event, Query, fait du DOM) et dans celui du `resolve` du Composer. Aucune API
 n'accepte de contexte venant de l'application.
 
 ```ts
-onAddItemCommand(payload: TAddItem, ctx: TFeatureContext<TCartDef, CartEntity>): void {
-  ctx.cause; // { id, parentId, originId, originKind, depth } — lecture seule
-  ctx.mutate("addItem", (d) => { d.items.push(payload.item); }); // TEntityEvent.context = ctx.cause
-  ctx.emit("itemAdded", { item: payload.item });                // parent : cette délivrance
+onAddItemCommand(payload: TAddItem, context: TFeatureContext<TCartDef, CartEntity>): void {
+  context.cause; // { id, parentId, originId, originKind, depth } — lecture seule
+  context.mutate("addItem", (d) => { d.items.push(payload.item); }); // TEntityEvent.context = context.cause
+  context.emit("itemAdded", { item: payload.item });                // parent : cette délivrance
 }
 ```
 
@@ -48,10 +48,10 @@ l'entrée `unit-failed` de la trace (ADR-05).
 ## Alternatives rejetées
 
 - **Contexte implicite global** (`this.currentMetas`) — faux dès que deux traitements s'entrelacent ; contraire à « Explicit > Implicit ».
-- **Metas forgées par le développeur** (`usr-` / `sys-`, `metas` libre de `ctx.mutate`) — chaîne falsifiable ; un rôle ou un appel de `trigger()` n'établit pas l'indépendance d'un fait.
-- **Propagation manuelle `emit(name, payload, { metas })`** — un oubli coupe la chaîne ou crée une origine, ce que G8 interdit ; `ctx` porte déjà le contexte.
+- **Metas forgées par le développeur** (`usr-` / `sys-`, `metas` libre de `context.mutate`) — chaîne falsifiable ; un rôle ou un appel de `trigger()` n'établit pas l'indépendance d'un fait.
+- **Propagation manuelle `emit(name, payload, { metas })`** — un oubli coupe la chaîne ou crée une origine, ce que G8 interdit ; `context` porte déjà le contexte.
 - **Type opaque non constructible** — aucune API ne consomme le contexte : rien à protéger, et un type opaque ne prouve rien à lui seul (metas.md §4).
-- **Nom `ctx.metas`** — vocabulaire historique ; la théorie parle de contexte causal, et le noyau le nomme déjà `cause`.
+- **Nom `context.metas`** — vocabulaire historique ; la théorie parle de contexte causal, et le noyau le nomme déjà `cause`.
 - **Compteur `hop` et constante `MAX_HOPS`** — remplacés par la profondeur causale et la borne du Manifest (D9).
 
 ## Conséquences

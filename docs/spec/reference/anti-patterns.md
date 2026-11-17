@@ -84,7 +84,7 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 **Viole** : I1
 
-**Détection** : `[Compile]` + `[Runtime]` — `ctx.emit()` n'accepte que les clés de `TChannel['events']` du Channel propre, et le noyau émet toujours sur le Channel de l'auteur : un Event absent de son token est refusé (`UNDECLARED_MESSAGE`, D16), une émission sans Channel propre aussi (`NOT_OWNER`).
+**Détection** : `[Compile]` + `[Runtime]` — `context.emit()` n'accepte que les clés de `TChannel['events']` du Channel propre, et le noyau émet toujours sur le Channel de l'auteur : un Event absent de son token est refusé (`UNDECLARED_MESSAGE`, D16), une émission sans Channel propre aussi (`NOT_OWNER`).
 
 **Alternative** : Feature A émet sur SON propre Channel, Feature B écoute si elle le souhaite.
 
@@ -116,9 +116,9 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 **Viole** : I6
 
-**Détection** : `[Compile]` + `[Runtime]` — `entity` est un getter `protected` de la Feature : tout accès externe produit `TS2445`. Les types `View`, `Composer` n'ont pas de propriété `entity`. À l'exécution, `entity.state` n'est lisible que pendant un handler de la Feature, et l'état n'est modifiable que par `ctx.mutate`. Preuves : `tests/types/strate-0/encapsulation.types.test.ts`, `tests/unit/domain/feature.test.ts`.
+**Détection** : `[Compile]` + `[Runtime]` — `entity` est un getter `protected` de la Feature : tout accès externe produit `TS2445`. Les types `View`, `Composer` n'ont pas de propriété `entity`. À l'exécution, `entity.state` n'est lisible que pendant un handler de la Feature, et l'état n'est modifiable que par `context.mutate`. Preuves : `tests/types/strate-0/encapsulation.types.test.ts`, `tests/unit/domain/feature.test.ts`.
 
-**Alternative** : La Feature expose son état par ses handlers de Query (C4) ; les consommateurs l'interrogent par `ctx.query` (C5).
+**Alternative** : La Feature expose son état par ses handlers de Query (C4) ; les consommateurs l'interrogent par `context.query` (C5).
 
 ---
 
@@ -140,7 +140,7 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 ### ❌ Meta-driven logic
 
-**Description** : Logique métier qui branche sur le contexte causal (`ctx.cause.originKind`, `depth`, identifiants).
+**Description** : Logique métier qui branche sur le contexte causal (`context.cause.originKind`, `depth`, identifiants).
 
 **Pourquoi c'est dangereux** :
 
@@ -150,7 +150,7 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 **Viole** : principe de traçabilité causale (cf. [metas.md](../2-architecture/metas.md), ADR-04)
 
-**Détection** : `[Code review]` — le contexte causal est créé par le noyau (G8) et lu par `ctx.cause` (ADR-04) ; tout branchement (`if (ctx.cause.originKind …)`) dans la logique métier est un signal d'alarme. Le droit de commander (D18) est contrôlé par le noyau, pas par le code.
+**Détection** : `[Code review]` — le contexte causal est créé par le noyau (G8) et lu par `context.cause` (ADR-04) ; tout branchement (`if (context.cause.originKind …)`) dans la logique métier est un signal d'alarme. Le droit de commander (D18) est contrôlé par le noyau, pas par le code.
 
 **Alternative** : La logique métier branche sur le payload du message, jamais sur le contexte causal.
 
@@ -187,7 +187,7 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 **Viole** : I14, I16, I70
 
-**Détection** : `[Compile + Bootstrap]` partielle — compile : `ctx.trigger()`/`ctx.query()` d'une View ou d'un Composer n'acceptent qu'une clé référencée par `get features()` (I77) ; ⚠️ `ctx.query()` d'une Feature accepte **n'importe quel** `TChannelToken` (I79) et le noyau ne compare pas encore l'appel à `get queries()` : un Channel non déclaré y passe (I17, partiel). Bootstrap (Phase 0c) : si `listens`/`queries` référence un namespace absent du manifest, `Application.start()` lève une `BonsaiNamespaceError` — message réel (`packages/application/src/bonsai-application.ts`) : `Feature "{ownNs}" declares unknown channel "{ref}". Known namespaces: {...}` — pas le message générique montré dans les versions antérieures de cette entrée.
+**Détection** : `[Compile + Bootstrap]` partielle — compile : `context.trigger()`/`context.query()` d'une View ou d'un Composer n'acceptent qu'une clé référencée par `get features()` (I77) ; ⚠️ `context.query()` d'une Feature accepte **n'importe quel** `TChannelToken` (I79) et le noyau ne compare pas encore l'appel à `get queries()` : un Channel non déclaré y passe (I17, partiel). Bootstrap (Phase 0c) : si `listens`/`queries` référence un namespace absent du manifest, `Application.start()` lève une `BonsaiNamespaceError` — message réel (`packages/application/src/bonsai-application.ts`) : `Feature "{ownNs}" declares unknown channel "{ref}". Known namespaces: {...}` — pas le message générique montré dans les versions antérieures de cette entrée.
 
 **Alternative** : Toujours déclarer le Channel dans `get listens()`/`get queries()`/`get features()`.
 
@@ -297,7 +297,7 @@ onTotalQuery(_params: null, _ctx: TFeatureQueryContext): number {
 - Convention d'équipe et code review
 - Règle ESLint custom (future) : détecter `fetch`, `async`, `await`, `new Promise`, `setTimeout`, `setInterval` dans les fichiers `*.view.ts`, `*.behavior.ts`, `*.foundation.ts`, `*.composer.ts`
 
-**Alternative** : La View commande (`ctx.trigger`) depuis le handler du fait ; la Feature décide, mute son Entity, émet un Event ; la View projette à la réception. Une opération réellement asynchrone de l'hôte (requête, minuterie) relève d'un adaptateur dont le résultat revient comme un message corrélé (D7, C.4 ; ⏳ non livré hors historique).
+**Alternative** : La View commande (`context.trigger`) depuis le handler du fait ; la Feature décide, mute son Entity, émet un Event ; la View projette à la réception. Une opération réellement asynchrone de l'hôte (requête, minuterie) relève d'un adaptateur dont le résultat revient comme un message corrélé (D7, C.4 ; ⏳ non livré hors historique).
 
 ```typescript
 // ❌ Anti-pattern : fetch dans une View
@@ -311,8 +311,8 @@ class ServiceListView extends View<TServiceListViewContract> {
 
 // ✅ Pattern correct : une Command depuis le handler du fait — clé plate (I80)
 class ServiceListView extends View<TServiceListViewContract> {
-  onRefreshButtonClick(_fact: TFact, ctx: TFactContext<TServiceListViewContract>): void {
-    ctx.trigger("services:refresh", null);
+  onRefreshButtonClick(_fact: TFact, context: TFactContext<TServiceListViewContract>): void {
+    context.trigger("services:refresh", null);
     // la View projettera à la réception de l'Event services:listLoaded
   }
 }

@@ -31,7 +31,7 @@ class CartFeature extends Feature<CartEntity, TCartDef, "cart"> {
 
 `TChannelToken` porte le namespace et les Events émis au runtime, et `TDef` en
 champ fantôme. Les contextes de handler n'acceptent que `keyof TDef[voie]` (I76) ;
-le `ctx.query` d'une Feature prend un jeton typé, jamais une string (I79).
+le `context.query` d'une Feature prend un jeton typé, jamais une string (I79).
 
 **2. La Feature est l'unité publique** (I80) : un consommateur référence
 `typeof CartFeature`, jamais un jeton ni la racine du noyau (`@bonsai/core` n'exporte pas `Root`).
@@ -54,11 +54,11 @@ class CartView extends View<TVC> implements TViewCallbacks<TVC> {
   get features()   { return features; }        // lus une seule fois, à la description
   get uiEvents()   { return uiEvents; }
   get uiElements() { return uiElements; }
-  onCartItemAddedEvent(p: { productId: string }, ctx: TEventContext<TVC>) { … }
+  onCartItemAddedEvent(p: { productId: string }, context: TEventContext<TVC>) { … }
 }
 ```
 
-`ctx.trigger("cart:addItem", …)`, `ctx.query("cart:total", …)` et `getUI(key)` sont
+`context.trigger("cart:addItem", …)`, `context.query("cart:total", …)` et `getUI(key)` sont
 contraints par ce contrat (I77, I78).
 
 **4. Symétrie Contract/Callbacks** (I82, I88) : tout `T{X}Contract` a son

@@ -24,9 +24,9 @@
 | `TJsonSerializable` | Contrainte de type : valeurs serialisables en JSON (ADR-10) | ✅ | [entity.md](../3-couche-abstraite/entity.md) |
 | `TEntityStructure` | Type decrivant la structure de donnees d'une Entity — alias formel de `TStructure`, contraint a `TJsonSerializable` (ADR-10) | ⏳ alias non exporté — `TStructure` est un paramètre de type, pas un alias public | [entity.md](../3-couche-abstraite/entity.md) |
 | `TChannelDefinition` | Contrat à trois voies : `commands`, `events`, `queries` d'un Channel | ✅ | [communication.md](../2-architecture/communication.md) |
-| `TCausalContext` | Contexte causal de chaque message, établi et gelé par le noyau (G8, ADR-04) : `id`, `parentId`, `originId`, `originKind`, `depth`. Déclaré dans `@bonsai/types`, réexporté par `@bonsai/kernel`. Lu par `ctx.cause` ; porté par `TEntityEvent.context` et `BonsaiError.context` | ✅ | [metas.md](../2-architecture/metas.md) |
+| `TCausalContext` | Contexte causal de chaque message, établi et gelé par le noyau (G8, ADR-04) : `id`, `parentId`, `originId`, `originKind`, `depth`. Déclaré dans `@bonsai/types`, réexporté par `@bonsai/kernel`. Lu par `context.cause` ; porté par `TEntityEvent.context` et `BonsaiError.context` | ✅ | [metas.md](../2-architecture/metas.md) |
 | `TApplicationConfig` | Configuration globale de l'application | ⏳ cible — point d'entrée non tranché (application.md §5) | [application.md](../3-couche-abstraite/application.md) |
-| `TMutationParams` | Paramètres de `ctx.mutate()` : `{ payload?: unknown }` (le contexte causal est posé par le noyau, ADR-04) | ✅ | [entity.md](../3-couche-abstraite/entity.md) |
+| `TMutationParams` | Paramètres de `context.mutate()` : `{ payload?: unknown }` (le contexte causal est posé par le noyau, ADR-04) | ✅ | [entity.md](../3-couche-abstraite/entity.md) |
 | `RESERVED_NAMESPACES` | Constante `["local", "router"] as const` | ✅ | [reference/invariants.md](invariants.md) |
 
 ## Types bootstrap
@@ -41,7 +41,7 @@
 
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
-| `TEntityEvent` | Retourné par `ctx.mutate()` après une mutation non no-op (`null` sinon). Contient `intent`, `payload?`, `context` (contexte causal, ADR-04), `changedKeys`, `patches`, `inversePatches`, `previousState`, `nextState`, `timestamp` — tous `readonly`. Consommé par le handler catch-all `onAnyEntityUpdated` | ✅ | [entity.md](../3-couche-abstraite/entity.md) |
+| `TEntityEvent` | Retourné par `context.mutate()` après une mutation non no-op (`null` sinon). Contient `intent`, `payload?`, `context` (contexte causal, ADR-04), `changedKeys`, `patches`, `inversePatches`, `previousState`, `nextState`, `timestamp` — tous `readonly`. Consommé par le handler catch-all `onAnyEntityUpdated` | ✅ | [entity.md](../3-couche-abstraite/entity.md) |
 
 ## Types Channel et handlers
 
@@ -63,7 +63,7 @@
 | `TFact<TData>` | Fait du DOM admis dans la part d'une View : `{ type, ui, data }`, `data` = attributs déclarés capturés à l'admission (ADR-23) | ✅ | [view.md](../4-couche-concrete/view.md) |
 | `TFactContext<TVC>` | Contexte du handler d'un fait : `trigger`, `query` (D18) | ✅ | [view.md](../4-couche-concrete/view.md) |
 | `TEventContext<TVC>` / `TQueryContext<TVC>` | Contexte du handler d'un Event de View : `query` seulement | ✅ | [view.md](../4-couche-concrete/view.md) |
-| `TComposeContext<TCC>` | Contexte de `resolve(ctx)` : `query` (D12) | ✅ | [composer.md](../4-couche-concrete/composer.md) |
+| `TComposeContext<TCC>` | Contexte de `resolve(context)` : `query` (D12) | ✅ | [composer.md](../4-couche-concrete/composer.md) |
 
 ## Types View et UI (ADR-14 — pattern modulaire)
 
@@ -76,7 +76,7 @@
 | `TFeatureContract` | Map `{ namespace → { feature, listens, triggers, queries } }` (ADR-14). La clé d'objet ≡ le namespace (I87) ; `feature` est `TFeatureRefForNS<NS>` ; les trois lanes sont des `readonly string[]` | ✅ | [feature.md](../3-couche-abstraite/feature.md), [view.md](../4-couche-concrete/view.md) |
 | `TFeatureRef<TDef, NS>` | Référence Feature : tout objet exposant `channel: TChannelToken<TDef, NS>` (ADR-14) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TFeatureRefForNS<NS>` | Référence Feature dont le namespace est imposé par la clé du contrat (I87 — vérifié compile-time) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
-| `TFlatListens<F>` / `TFlatTriggers<F>` / `TFlatQueries<F>` | Aplatissent `TFeatureContract` en **union** de clés `"ns:event"` / `"ns:cmd"` / `"ns:query"`. Alimentent `ctx.trigger`, `ctx.query` et la génération des handlers | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
+| `TFlatListens<F>` / `TFlatTriggers<F>` / `TFlatQueries<F>` | Aplatissent `TFeatureContract` en **union** de clés `"ns:event"` / `"ns:cmd"` / `"ns:query"`. Alimentent `context.trigger`, `context.query` et la génération des handlers | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TCommandPayloadFor<F, K>` / `TEventPayloadFor<F, K>` / `TQueryParamsFor<F, K>` / `TQueryResultFor<F, K>` | Extracteurs de payload typé pour une clé `"ns:name"` du contrat | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TChannelCallbacks<F>` | Mapped type : signature des handlers `on{NS}{Event}Event` requise par `implements`. Symétrie avec `F.{ns}.listens` (I48 channel) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 
@@ -91,7 +91,7 @@
 | `ExtractEl<TEntry>` | Extrait `TEl` d'une `TUIEntry` via le phantom — utilisé par `getUI(key)` pour préserver le sous-type DOM | ✅ | [view.md](../4-couche-concrete/view.md) |
 | `TDOMEventFor<S>` | Mappe un nom d'event DOM (`"click"`) vers son type natif (`MouseEvent`) via `HTMLElementEventMap` | ✅ | [view.md](../4-couche-concrete/view.md) |
 | `TEventsFor<TEl>` | Mapping sémantique sous-type `HTMLElement` → events DOM autorisés (ADR-15) — plus strict que `lib.dom.d.ts` pour les éléments connus, sous-type de `keyof HTMLElementEventMap` (I89). Contraint `events` dans `ui<TEl>()(events)` | ✅ | [view.md](../4-couche-concrete/view.md) |
-| `TUIEntryHandlers<TKey, TEntry>` / `TUICallbacks<U, TVC>` | Génèrent les signatures `on{Key}{Event}(fact, ctx)` requises par `implements` à partir de `TUIContract`. Symétrie Contract/Callbacks (I88, I48 UI) | ✅ | [view.md](../4-couche-concrete/view.md) |
+| `TUIEntryHandlers<TKey, TEntry>` / `TUICallbacks<U, TVC>` | Génèrent les signatures `on{Key}{Event}(fact, context)` requises par `implements` à partir de `TUIContract`. Symétrie Contract/Callbacks (I88, I48 UI) | ✅ | [view.md](../4-couche-concrete/view.md) |
 
 ### Composition View
 
@@ -125,7 +125,7 @@
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
 | `TComposerContract<F, V>` | Contrat d'un Composer : `{ features: F; views: V }`, sans module UI (I35) ; `V` est le catalogue des Views (`Record<string, TViewClass>`) | ✅ | [composer.md](../4-couche-concrete/composer.md) |
-| `TComposition<TCC>` | Retour de `resolve(ctx)` : `{ view: keyof V; key: string; params? }[]`, ordonné. Une View hors catalogue ou une entrée sans clé ne compile pas (I37) | ✅ | [composer.md](../4-couche-concrete/composer.md) |
+| `TComposition<TCC>` | Retour de `resolve(context)` : `{ view: keyof V; key: string; params? }[]`, ordonné. Une View hors catalogue ou une entrée sans clé ne compile pas (I37) | ✅ | [composer.md](../4-couche-concrete/composer.md) |
 | `TComposerClass` | Surface structurelle d'une classe Composer, pour `TViewSlotDeclaration` | ✅ | [composer.md](../4-couche-concrete/composer.md) |
 
 ## Types localState
@@ -144,8 +144,8 @@
 
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
-| `on<Key>EntityUpdated` | Handler Entity par clé, optionnel, sur la Feature : notification différée quand la propriété `<Key>` change. Reçoit `(prev, next, patches, ctx)` | ✅ (I96) | [entity.md](../3-couche-abstraite/entity.md) |
-| `onAnyEntityUpdated` | Handler Entity catch-all, optionnel, sur la Feature : notification différée après les handlers par clé. Reçoit `(event: TEntityEvent, ctx)` | ✅ (I96) | [entity.md](../3-couche-abstraite/entity.md) |
+| `on<Key>EntityUpdated` | Handler Entity par clé, optionnel, sur la Feature : notification différée quand la propriété `<Key>` change. Reçoit `(prev, next, patches, context)` | ✅ (I96) | [entity.md](../3-couche-abstraite/entity.md) |
+| `onAnyEntityUpdated` | Handler Entity catch-all, optionnel, sur la Feature : notification différée après les handlers par clé. Reçoit `(event: TEntityEvent, context)` | ✅ (I96) | [entity.md](../3-couche-abstraite/entity.md) |
 | `populateFromServer(state)` | Méthode **interne framework** sur Entity. Pre-peuple silencieusement le state (aucun Event, aucune notification). Appele en phase 3 si `serverState` fourni (ADR-24 H5) | ⏳ cible — n'existe pas sur `Entity` (`packages/entity/src/bonsai-entity.ts`) | [entity.md](../3-couche-abstraite/entity.md) |
 
 ## Autres types framework

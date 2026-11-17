@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🟢 Accepted |
 | **Invariants impactés** | I1, I2, I3, I4, I10, I11, I13, I14, I15, I16, I17, I25, I27 |
-| **Livré** | ⚠️ partiel — le `ctx.query` d'une Feature n'est pas contrôlé contre ses `queries` : elle peut interroger un jeton qu'elle n'a pas déclaré (I14, I17) |
+| **Livré** | ⚠️ partiel — le `context.query` d'une Feature n'est pas contrôlé contre ses `queries` : elle peut interroger un jeton qu'elle n'a pas déclaré (I14, I17) |
 | **Spec** | [communication.md](../spec/2-architecture/communication.md) |
 
 ## Contexte
@@ -20,9 +20,9 @@ de sémantique distincte :
 
 | Voie | Envoi | Réception | Cardinalité | Nature |
 | --- | --- | --- | --- | --- |
-| Command | `ctx.trigger()` — View, Behavior, depuis un fait de l'hôte (D18) | `on{Nom}Command` de la Feature propriétaire | 1:1 (I10) | intention, **refusable** (I27) |
-| Event | `ctx.emit()` — Feature propriétaire seule | N abonnés présents à l'émission (D8) | 1:N (I11) | fait accompli |
-| Query | `ctx.query()` — tout composant déclarant | `on{Nom}Query` de la Feature propriétaire | 1:1 synchrone (ADR-02) | lecture, sans effet (A3.g) |
+| Command | `context.trigger()` — View, Behavior, depuis un fait de l'hôte (D18) | `on{Nom}Command` de la Feature propriétaire | 1:1 (I10) | intention, **refusable** (I27) |
+| Event | `context.emit()` — Feature propriétaire seule | N abonnés présents à l'émission (D8) | 1:N (I11) | fait accompli |
+| Query | `context.query()` — tout composant déclarant | `on{Nom}Query` de la Feature propriétaire | 1:1 synchrone (ADR-02) | lecture, sans effet (A3.g) |
 
 **Les capacités d'une Feature**, et seulement elles : émettre sur son propre
 Channel (I1), traiter ses Commands, écouter les Events des Channels **déclarés**
@@ -43,9 +43,9 @@ déclaration (I14) ; un message hors contrat fait échouer l'unité (I16,
 `UNDECLARED_MESSAGE`).
 
 ```ts
-onAddItemCommand(payload: TCartItem, ctx: TFeatureContext<TCartDef, CartEntity>): void {
-  ctx.mutate("addItem", (draft) => { draft.items.push(payload); });
-  ctx.emit("itemAdded", { item: payload });   // délivré après validation de l'unité (G5)
+onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartDef, CartEntity>): void {
+  context.mutate("addItem", (draft) => { draft.items.push(payload); });
+  context.emit("itemAdded", { item: payload });   // délivré après validation de l'unité (G5)
 }
 ```
 

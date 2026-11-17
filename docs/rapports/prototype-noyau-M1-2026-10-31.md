@@ -44,7 +44,7 @@ Vérifier, par du code exécutable, que les garanties de l'infrastructure de com
 
 ## 3 bis. Lot M2 — Entity, invariants et démarrage (1er novembre 2026)
 
-**Réalisé.** Une Feature déclare son Entity (`entity: { name, initial, invariants }`, D4) ; son traitement la lit par `ctx.state()` et la modifie par `ctx.mutate(recette)`, via Immer. Chaque modification est journalisée dans l'unité. À la fin réussie de l'unité, le noyau vérifie les invariants de chaque Entity créée ou modifiée ; une violation fait échouer l'unité, qui est annulée (A4.a, G7). `Root.startFromManifest()` crée les enfants de la racine dans un ordre qui respecte leurs dépendances de consultation initiales (`dependsOn`), puis l'ordre de déclaration, et refuse un cycle ou une dépendance inconnue avant le démarrage (C.1).
+**Réalisé.** Une Feature déclare son Entity (`entity: { name, initial, invariants }`, D4) ; son traitement la lit par `context.state()` et la modifie par `context.mutate(recette)`, via Immer. Chaque modification est journalisée dans l'unité. À la fin réussie de l'unité, le noyau vérifie les invariants de chaque Entity créée ou modifiée ; une violation fait échouer l'unité, qui est annulée (A4.a, G7). `Root.startFromManifest()` crée les enfants de la racine dans un ordre qui respecte leurs dépendances de consultation initiales (`dependsOn`), puis l'ordre de déclaration, et refuse un cycle ou une dépendance inconnue avant le démarrage (C.1).
 
 | Porte de sortie du lot M2 (rapport de migration) | Test |
 | --- | --- |
@@ -92,7 +92,7 @@ Vérifier, par du code exécutable, que les garanties de l'infrastructure de com
 
 ## 3 quater. Lot M4 — Matérialisation dans l'hôte et effets (1er novembre 2026)
 
-**Réalisé.** Avec un document hôte (jsdom dans les tests), `admitDistributable("#app")` admet l'élément désigné, une fois, à l'admission (D3). Chaque attribution prépare un effet du **propriétaire du contenant** : la création de l'élément de la part, engagée après validation (D12, C.3). Une View projette par `ctx.project(part, label, write)` : l'élément n'est remis à `write` qu'à l'engagement, et jamais pendant le traitement ; le code applicatif n'a donc aucune voie d'écriture immédiate. Une destruction validée prépare le retrait physique des parts dont le contenant survit (C.7) ; une destruction annulée ne touche pas l'hôte. La position d'une part est explicite (`before`).
+**Réalisé.** Avec un document hôte (jsdom dans les tests), `admitDistributable("#app")` admet l'élément désigné, une fois, à l'admission (D3). Chaque attribution prépare un effet du **propriétaire du contenant** : la création de l'élément de la part, engagée après validation (D12, C.3). Une View projette par `context.project(part, label, write)` : l'élément n'est remis à `write` qu'à l'engagement, et jamais pendant le traitement ; le code applicatif n'a donc aucune voie d'écriture immédiate. Une destruction validée prépare le retrait physique des parts dont le contenant survit (C.7) ; une destruction annulée ne touche pas l'hôte. La position d'une part est explicite (`before`).
 
 | Porte de sortie du lot M4 (rapport de migration) | Test |
 | --- | --- |
@@ -115,7 +115,7 @@ Vérifier, par du code exécutable, que les garanties de l'infrastructure de com
 
 ## 3 quinquies. Lot M5 — Admission dans les parts, monde fermé et D18 (1er novembre 2026)
 
-**Réalisé.** Un composant déclare les événements de l'hôte qu'il admet dans sa part (`dom: { click: "click" }`, D10, D16). Bonsai enregistre l'écouteur à la matérialisation de la part (B.4) ; une occurrence n'est admise que par le propriétaire de la **part la plus intérieure** qui la contient, une seule fois (A5.d). Qualification par le monde fermé (C.4) : une occurrence produite par `ctx.simulate`, opération instrumentée engagée après validation, est corrélée au traitement qui l'a demandée ; toute autre est un fait indépendant. Droit de commander (D18) : il est attaché au contexte causal de chaque message. Un fait indépendant l'accorde ; un Event, une observation d'antécédent inconnu et le démarrage ne l'accordent pas ; une Command, un message local ou un résultat corrélé portent celui du traitement qui les a produits ou armés. Un composant marqué `ui` qui adresse une Command sans ce droit fait échouer son unité (`NOT_AUTHORIZED`).
+**Réalisé.** Un composant déclare les événements de l'hôte qu'il admet dans sa part (`dom: { click: "click" }`, D10, D16). Bonsai enregistre l'écouteur à la matérialisation de la part (B.4) ; une occurrence n'est admise que par le propriétaire de la **part la plus intérieure** qui la contient, une seule fois (A5.d). Qualification par le monde fermé (C.4) : une occurrence produite par `context.simulate`, opération instrumentée engagée après validation, est corrélée au traitement qui l'a demandée ; toute autre est un fait indépendant. Droit de commander (D18) : il est attaché au contexte causal de chaque message. Un fait indépendant l'accorde ; un Event, une observation d'antécédent inconnu et le démarrage ne l'accordent pas ; une Command, un message local ou un résultat corrélé portent celui du traitement qui les a produits ou armés. Un composant marqué `ui` qui adresse une Command sans ce droit fait échouer son unité (`NOT_AUTHORIZED`).
 
 | Porte de sortie du lot M5 (rapport de migration) | Test |
 | --- | --- |
@@ -142,7 +142,7 @@ Première étape de l'intégration : le domaine (Features, Entities, Application
 
 **Réalisé.**
 
-- **Feature** : handlers `(payload, ctx)` ; contexte `TFeatureContext` (`emit`, `mutate`, `query`, sans `trigger`, D17) et `TFeatureQueryContext` (`query` seul, A3.g) ; plus de `bootstrap()`, `this.emit`, `this.request` ni `this.entity.mutate` ; `describeFeature` produit la description donnée au noyau ; découverte des handlers à travers l'héritage.
+- **Feature** : handlers `(payload, context)` ; contexte `TFeatureContext` (`emit`, `mutate`, `query`, sans `trigger`, D17) et `TFeatureQueryContext` (`query` seul, A3.g) ; plus de `bootstrap()`, `this.emit`, `this.request` ni `this.entity.mutate` ; `describeFeature` produit la description donnée au noyau ; découverte des handlers à travers l'héritage.
 - **Entity** : décrit l'état (initial, invariants, lectures) mais ne le détient plus ; `state` lisible seulement pendant un handler de la Feature propriétaire ; `mutate` et la file de ré-entrance (I98) supprimés.
 - **Notifications** : chaque mutation effective envoie à la Feature un message local différé (G5, D8) ; `on<Clé>EntityUpdated` puis `onAnyEntityUpdated` s'exécutent chacun dans leur unité.
 - **Application** : une `Root` par Application, démarrage par Manifest, `components` pour les autres enfants de la racine, `causalBound` (50 par défaut). Les dépendances initiales viennent de `queries`.
@@ -165,8 +165,8 @@ Deuxième étape : la couche concrète tourne sur le noyau et le parcours comple
 
 - **Description par symbole** : `DESCRIBE` et `describeComponent` dans `@bonsai/event` ; chaque classe (Foundation, Composer, View) sait se décrire au noyau, sans que les paquets s'importent à l'exécution (une View déclare des Composers, un Composer crée des Views).
 - **Foundation** : `composers` → emplacements `{ slot, composer }` adoptés dans l'ancre (`body` par défaut, option `anchor`) ; `Application` reçoit `foundation`, `document`, `anchor`.
-- **Composer** : `features`, `views`, `resolve(ctx)` avec `query` seul ; composition ordonnée `{ view, key, params? }` ; réconciliation par clé (garder / détruire puis recréer / détruire) ; ordre explicite ; registre interne annulable avec l'unité.
-- **View** : `template`, `composers`, handlers de faits `(fact, ctx)` avec `trigger` et `query`, handlers d'Events `(payload, ctx)` avec `query` seul (D18), `getUI` qui prépare des effets liés à l'unité, `params`.
+- **Composer** : `features`, `views`, `resolve(context)` avec `query` seul ; composition ordonnée `{ view, key, params? }` ; réconciliation par clé (garder / détruire puis recréer / détruire) ; ordre explicite ; registre interne annulable avec l'unité.
+- **View** : `template`, `composers`, handlers de faits `(fact, context)` avec `trigger` et `query`, handlers d'Events `(payload, context)` avec `query` seul (D18), `getUI` qui prépare des effets liés à l'unité, `params`.
 - **Noyau** : un `spec.dom` accepte des sélecteurs de clés (`{ local, keys }`) et la part peut être un emplacement existant (`part.host`, exactement un élément).
 - **Renommage** : `requests` → `queries` (voies de contrat, `TFlatQueries`, `TQueryParamsFor`, `TQueryResultFor`, handlers `on…Query`). `TQueryableContract` permet au Composer, sans voie `triggers`, de poser des Queries typées.
 - **Tests** : `tests/unit/domain/{view,composer,foundation}.test.ts` remplacent `view.basic`, `composer.basic`, `foundation.basic` ; tests de types de la View repris avec les contextes.

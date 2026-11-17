@@ -72,9 +72,9 @@ class MainComposer extends Composer<TMainContract> {
   get features() { return mainFeatures; }
   get views()    { return mainViews; }   // catalogue fini des Views possibles
 
-  resolve(ctx: TComposeContext<TMainContract>): TComposition<TMainContract> {
-    if (!ctx.query("auth:session", null).loggedIn) return [{ view: "login", key: "login" }];
-    const route = ctx.query("router:currentRoute", null);       // { path, query, hash }
+  resolve(context: TComposeContext<TMainContract>): TComposition<TMainContract> {
+    if (!context.query("auth:session", null).loggedIn) return [{ view: "login", key: "login" }];
+    const route = context.query("router:currentRoute", null);       // { path, query, hash }
     const product = /^\/products\/(\w+)$/.exec(route.path);
     if (product) return [{ view: "product", key: `product:${product[1]}`, params: { productId: product[1] } }];
     return route.path === "/cart" ? [{ view: "cart", key: "cart" }] : [];
@@ -101,7 +101,7 @@ class MainComposer extends Composer<TMainContract> {
 
 ## 3. Réconciliation et exécution
 
-`resolve` est appelée par le framework, **jamais par le code applicatif** ni au retour d'une Query, d'un fait de l'hôte ou d'un résultat de composition. Elle reçoit `ctx = { cause, query }` seulement : `cause` est le contexte causal en lecture seule (ADR-04).
+`resolve` est appelée par le framework, **jamais par le code applicatif** ni au retour d'une Query, d'un fait de l'hôte ou d'un résultat de composition. Elle reçoit `context = { cause, query }` seulement : `cause` est le contexte causal en lecture seule (ADR-04).
 
 | Étape | Comportement livré |
 | --- | --- |
@@ -181,7 +181,7 @@ De même, les réservations d'Events portent sur les **occurrences d'abonnement 
 
 | Sujet | État |
 | --- | --- |
-| `Composer<TComposerContract>` : `features`, `views`, `resolve(ctx)`, composition `{ view, key, params? }` | Livré |
+| `Composer<TComposerContract>` : `features`, `views`, `resolve(context)`, composition `{ view, key, params? }` | Livré |
 | Réconciliation par clé, ordre explicite, annulation avec l'unité | Livré (tests `tests/unit/domain/composer.test.ts`) |
 | Exécution à l'initialisation et sur chaque Event déclaré | Livré |
 | Composition imbriquée (View → Composer → View) | Livré |

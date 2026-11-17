@@ -497,21 +497,21 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   // ────────────────────────────────────────────────────────────────────
 
   // removeButton + click → onRemoveButtonClick
-  onRemoveButtonClick(fact: TFact<"itemId">, ctx: TFactContext<TCartViewContract>): void {
+  onRemoveButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
     const { itemId } = fact.data; // capturé à l'admission sur l'ancêtre data-item-id (C.5)
-    if (itemId !== null) ctx.trigger('cart:removeItem', { itemId });
+    if (itemId !== null) context.trigger('cart:removeItem', { itemId });
   }
 
   // decreaseQtyButton + click → onDecreaseQtyButtonClick
-  onDecreaseQtyButtonClick(fact: TFact<"itemId">, ctx: TFactContext<TCartViewContract>): void {
+  onDecreaseQtyButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
     const { itemId } = fact.data; // capturé à l'admission sur l'ancêtre data-item-id (C.5)
-    if (itemId !== null) ctx.trigger('cart:decreaseQty', { itemId });
+    if (itemId !== null) context.trigger('cart:decreaseQty', { itemId });
   }
 
   // increaseQtyButton + click → onIncreaseQtyButtonClick
-  onIncreaseQtyButtonClick(fact: TFact<"itemId">, ctx: TFactContext<TCartViewContract>): void {
+  onIncreaseQtyButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
     const { itemId } = fact.data; // capturé à l'admission sur l'ancêtre data-item-id (C.5)
-    if (itemId !== null) ctx.trigger('cart:increaseQty', { itemId });
+    if (itemId !== null) context.trigger('cart:increaseQty', { itemId });
   }
 }
 ```
@@ -579,8 +579,8 @@ const cartViewUiEvents = {
 
 ```typescript
 // ❌ MAUVAIS — Muter les items dans l'Entity
-onFilterByPopularityCommand(payload: null, ctx: TFeatureContext<TProductsDef, ProductsEntity>) {
-  ctx.mutate('products:filterByPopularity', (draft) => {
+onFilterByPopularityCommand(payload: null, context: TFeatureContext<TProductsDef, ProductsEntity>) {
+  context.mutate('products:filterByPopularity', (draft) => {
     draft.items.sort((a, b) => b.popularity - a.popularity);
   });
 }
@@ -609,8 +609,8 @@ type TProductsState = {
   filters: TFilterCriteria;      // Filtres actifs
 };
 
-onFilterByPopularityCommand(payload: null, ctx: TFeatureContext<TProductsDef, ProductsEntity>) {
-  ctx.mutate('products:setSortCriteria', (draft) => {
+onFilterByPopularityCommand(payload: null, context: TFeatureContext<TProductsDef, ProductsEntity>) {
+  context.mutate('products:setSortCriteria', (draft) => {
     draft.sortCriteria = { field: 'popularity', order: 'desc' };
   });
 }
@@ -706,9 +706,9 @@ class WidgetComposer extends Composer<TWidgetComposerContract> {
   get features() { return widgetComposerFeatures; } // dashboard : listens ["widgetsChanged"], queries ["widgets"]
   get views() { return widgetComposerViews; }
 
-  resolve(ctx: TComposeContext<TWidgetComposerContract>): TComposition<TWidgetComposerContract> {
+  resolve(context: TComposeContext<TWidgetComposerContract>): TComposition<TWidgetComposerContract> {
     // Le type de chaque widget vient du domaine, pas d'un attribut du DOM.
-    return ctx.query('dashboard:widgets', null).map((w) => ({
+    return context.query('dashboard:widgets', null).map((w) => ({
       view: w.type,              // "chart" | "table" | "kpi"
       key: w.id,
       params: { widgetId: w.id }
@@ -747,9 +747,9 @@ const uiEvents = {
   cell:   ui<HTMLTableCellElement>()(["click"], { data: ["rowId", "colId"] })
 } satisfies TUIContract;
 
-onCellClick(fact: TFact<"rowId" | "colId">, ctx: TFactContext<TTableViewContract>): void {
+onCellClick(fact: TFact<"rowId" | "colId">, context: TFactContext<TTableViewContract>): void {
   const { rowId, colId } = fact.data;
-  if (rowId !== null && colId !== null) ctx.trigger("table:selectCell", { rowId, colId });
+  if (rowId !== null && colId !== null) context.trigger("table:selectCell", { rowId, colId });
 }
 ```
 
@@ -812,7 +812,7 @@ class OrderSummaryView extends View<TOrderSummaryViewContract> implements TViewC
   }
 
   // Facultatif : un handler reste possible pour un effet N1 ponctuel (sur une clé sans template)
-  onCartItemAddedEvent(payload: { item: TItem }, ctx: TEventContext<TOrderSummaryViewContract>): void {
+  onCartItemAddedEvent(payload: { item: TItem }, context: TEventContext<TOrderSummaryViewContract>): void {
     this.getUI("flash").text(`${payload.item.name} ajouté`);
   }
 }
@@ -911,10 +911,10 @@ complet, du changement de données à la mutation DOM finale.
 ```text
 ┌────────────────── Pipeline de rendu PDR ───────────────────┐
 │                                                          │
-│  1. MUTATION     ctx.mutate() modifie le state (unité)    │
+│  1. MUTATION     context.mutate() modifie le state (unité)    │
 │       │                                                   │
 │       ▼                                                   │
-│  2. EMISSION     ctx.emit(event, payload), différé (G5)   │
+│  2. EMISSION     context.emit(event, payload), différé (G5)   │
 │       │                                                   │
 │       ▼                                                   │
 │  3. QUERY        Event délivré à la View : pour chaque     │
@@ -978,12 +978,12 @@ T1 ─── Bootstrap (setup) ────────────────�
        Résultat : Map<key, { el, nodes }> — zéro création DOM
 
 T2 ─── Première projection ─────────────────────────────────────────────
-       Feature.onInit(ctx) → ctx.query / Entity peuplée → Event délivré après le démarrage
+       Feature.onInit(context) → context.query / Entity peuplée → Event délivré après le démarrage
        Selector → données identiques au DOM → shallowEqual → SKIP (H4)
        ✅ Zéro mutation DOM après bootstrap
 
 T3 ─── Interaction utilisateur (ex: tri) ────────────────────────────────
-       ctx.trigger(command) → Feature → ctx.mutate(critères) → ctx.emit(event)
+       context.trigger(command) → Feature → context.mutate(critères) → context.emit(event)
        Query catalog:products → select (tri) → liste réordonnée
        shallowEqual → différent → project()
        ProjectionList.reconcile(items) → déplacements + guards
@@ -994,16 +994,16 @@ T3 ─── Interaction utilisateur (ex: tri) ───────────
 
 ```typescript
 // INTERNE FRAMEWORK — pendant le traitement d'un Event délivré à la View (ADR-26)
-function refreshTemplates(view: View, event: string, ctx: TUnitContext): void {
+function refreshTemplates(view: View, event: string, context: TUnitContext): void {
   const results = new Map<string, unknown>();               // une Query par couple query/params dans la passe
   for (const [uiKey, binding] of view.bindingsListening(event)) {
     const params = view.paramsOf(binding);
     const id = `${binding.query} ${stableKey(params)}`;
-    if (!results.has(id)) results.set(id, ctx.query(binding.query, params));
+    if (!results.has(id)) results.set(id, context.query(binding.query, params));
     const data = (binding.select ?? identity)(results.get(id));
     if (shallowEqual(view.lastProjected(uiKey), data)) continue;   // L2
-    view.rememberProjected(uiKey, data, ctx);                       // journalisé : défait avec l'unité (G7)
-    ctx.prepareEffect(view.part, () => binding.template.project(view.nodes[uiKey], data)); // engagé après validation (C.3)
+    view.rememberProjected(uiKey, data, context);                       // journalisé : défait avec l'unité (G7)
+    context.prepareEffect(view.part, () => binding.template.project(view.nodes[uiKey], data)); // engagé après validation (C.3)
   }
 }
 ```

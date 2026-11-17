@@ -71,8 +71,8 @@ Les handlers sont **découverts par leur nom** (I48) et reçoivent un **contexte
 
 | Déclencheur | Handler | Contexte | Offre |
 | --- | --- | --- | --- |
-| Fait de l'hôte dans la part | `on{Clé}{Événement}(fact, ctx)` | `TFactContext<TVC>` | `query`, `trigger` |
-| Event d'une Feature | `on{Ns}{Event}Event(payload, ctx)` | `TEventContext<TVC>` | `query` |
+| Fait de l'hôte dans la part | `on{Clé}{Événement}(fact, context)` | `TFactContext<TVC>` | `query`, `trigger` |
+| Event d'une Feature | `on{Ns}{Event}Event(payload, context)` | `TEventContext<TVC>` | `query` |
 
 ```typescript
 // Donnée, jamais l'événement natif ; `data` : attributs capturés à l'admission (ADR-23)
@@ -82,19 +82,19 @@ type TFact<TData extends string = never> = {
   readonly data: Readonly<Record<TData, string | null>>;
 };
 
-onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
-  ctx.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });   // livré après validation (G5)
+onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+  context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });   // livré après validation (G5)
 }
 
-onCartItemAddedEvent(payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
-  this.getUI("itemCount").text(String(ctx.query("cart:getItemCount", null)));
-  // ctx.trigger : n'existe pas sur TEventContext — erreur de compilation (D18)
+onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+  this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
+  // context.trigger : n'existe pas sur TEventContext — erreur de compilation (D18)
 }
 ```
 
 - **Droit de commander (D18).** Un Event, son relais local ou un effet corrélé à lui n'ouvre aucun droit ; un fait de l'hôte **indépendant** (monde fermé, C.4) ou une continuation d'une réaction qui avait le droit l'ouvre. Le type le garantit pour l'Event ; le noyau le vérifie à l'exécution pour le reste (`NOT_AUTHORIZED`).
 - **Initialisation.** Elle continue l'unité du créateur. Une View créée par un Composer en réaction à un Event n'a donc aucun droit de Command à l'initialisation : charger les données d'une page vient d'une Feature qui réagit à `router:routeChanged` (D17), non de la View.
-- **`ctx.query`** : synchrone, lecture seule ; l'échec d'une Query fait échouer l'unité (G7).
+- **`context.query`** : synchrone, lecture seule ; l'échec d'une Query fait échouer l'unité (G7).
 - Handlers manquants : erreur de compilation par `implements TViewCallbacks<TVC>` (I82, I84, I88) et, à la description, `Missing handler "…"`.
 - Supprimés : `this.trigger`, `this.request`, `mount()`, `onAttach()`, `rootElement`, `TProjectionNode.element()`.
 
@@ -178,7 +178,7 @@ type TProductViewContract = TViewContract<typeof productFeatures, typeof product
 - **Paramètres de création** : le troisième paramètre `P` de `TViewContract` déclare ce que la View attend de son Composer. `this.params` et la fonction `params` d'un binding de template le reçoivent typé ; le Composer doit le donner exactement : obligatoire si un champ est requis, interdit si la View n'en déclare pas, propriété inconnue ou de mauvais type refusée (`TViewParamsOf<V>`, `TComposition`). Rien n'est vérifié à l'exécution : les params viennent d'un Composer, code typé ; un schéma valibot facultatif est une piste (ROADMAP).
 
 - `TViewCallbacks<TVC>` = `TEventCallbacks<TVC>` & `TUICallbacks<TVC["ui"], TVC>` : les handlers requis, signatures comprises (I88). Un événement non listé dans `TEventsFor<TEl>` est rejeté (I89–I91).
-- `ctx.trigger` et `ctx.query` sont typés par `TFlatTriggers`, `TFlatQueries`, `TCommandPayloadFor`, `TQueryParamsFor`, `TQueryResultFor` : une clé non déclarée, un mauvais payload ou un Event pris pour une Command sont des erreurs de compilation (I77).
+- `context.trigger` et `context.query` sont typés par `TFlatTriggers`, `TFlatQueries`, `TCommandPayloadFor`, `TQueryParamsFor`, `TQueryResultFor` : une clé non déclarée, un mauvais payload ou un Event pris pour une Command sont des erreurs de compilation (I77).
 - Le Channel n'est jamais manipulé par le consommateur : il nomme des **Features**, pas des jetons (I80).
 - `TViewClass` est le type structurel d'une classe de View, utilisé par les Composers.
 - `TUIContract` sans argument vaut `TUIEntry<HTMLElement, …>` : seuls les événements communs y sont assignables ; un sous-type d'élément porte ses propres événements via `ui<TEl>()`.
@@ -402,13 +402,13 @@ class AccountView
 
   // ── DOM handlers (I48 UI — imposés par TViewCallbacks) ──────────────────
   // loginInput n'a PAS de template → getUI retourne TProjectionNode<HTMLInputElement>
-  onLoginButtonClick(_fact: TFact, ctx: TFactContext<TAccountViewContract>): void {
+  onLoginButtonClick(_fact: TFact, context: TFactContext<TAccountViewContract>): void {
     const username = this.getUI('loginInput').value(); // ⏳ TProjectionRead (strate 1c)
-    ctx.trigger('auth:login', { username, password: '' });
+    context.trigger('auth:login', { username, password: '' });
   }
 
-  onLogoutButtonClick(_fact: TFact, ctx: TFactContext<TAccountViewContract>): void {
-    ctx.trigger('auth:logout', null);
+  onLogoutButtonClick(_fact: TFact, context: TFactContext<TAccountViewContract>): void {
+    context.trigger('auth:logout', null);
   }
 
   onNavClick(_fact: TFact): void { /* ... */ }
@@ -664,9 +664,9 @@ class WizardView
     this.updateLocal(draft => { draft.currentStep -= 1; });
   }
 
-  onSubmitButtonClick(_fact: TFact, ctx: TFactContext<TWizardViewContract>): void {
+  onSubmitButtonClick(_fact: TFact, context: TFactContext<TWizardViewContract>): void {
     this.updateLocal(draft => { draft.isSubmitting = true; });
-    ctx.trigger('wizard:submit', { step: this.local.currentStep });
+    context.trigger('wizard:submit', { step: this.local.currentStep });
   }
 }
 ```

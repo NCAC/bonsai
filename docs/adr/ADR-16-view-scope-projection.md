@@ -28,7 +28,7 @@ Il faut un seul propriétaire par nœud, un périmètre clos et des droits gradu
    l'unité (C.3) ; si l'unité échoue, rien n'est écrit (G7).
 
    ```ts
-   onCartItemAddedEvent(p: TItem, ctx: TEventContext<TVC>) {
+   onCartItemAddedEvent(p: TItem, context: TEventContext<TVC>) {
      this.getUI("total").text(`${p.qty} articles`);   // N1, engagé après validation
      this.getUI("badge").toggleClass("empty", p.qty === 0);
    }
@@ -55,5 +55,5 @@ Il faut un seul propriétaire par nœud, un périmètre clos et des droits gradu
 ## Conséquences
 
 - `getUI()` lève une erreur sur clé inconnue, sur sélecteur sans élément dans la part, ou hors d'un handler.
-- Une View ne lit jamais le document : elle relit l'état par `ctx.query`.
+- Une View ne lit jamais le document : elle relit l'état par `context.query`.
 - Une erreur synchrone d'engagement ferme la part de la View : ses écritures suivantes de la même unité sont non tentées, celles des autres Views restent engagées.

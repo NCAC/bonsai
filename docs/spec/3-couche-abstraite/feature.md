@@ -2,7 +2,7 @@
 
 > **Unité métier : enfant de la racine, handlers à contexte auto-découverts, état détenu par le noyau**
 
-> 🟢 **Aligné sur la théorie V0.9.5 et sur le code livré (lots M6.1 et M6.3, 1er novembre 2026).** Strate 1b : contexte causal lu par `ctx.cause` (ADR-04). Reste à livrer : `onDestroy` (voir §9) ; pas de hook `onError`, écarté par l'ADR-05. En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
+> 🟢 **Aligné sur la théorie V0.9.5 et sur le code livré (lots M6.1 et M6.3, 1er novembre 2026).** Strate 1b : contexte causal lu par `context.cause` (ADR-04). Reste à livrer : `onDestroy` (voir §9) ; pas de hook `onError`, écarté par l'ADR-05. En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
 
 [← Retour à la couche abstraite](README.md) · [← Communication](../2-architecture/communication.md)
 
@@ -60,12 +60,12 @@ class CartFeature
 
   protected get Entity() { return CartEntity; }                 // liaison Feature → Entity (ADR-09)
 
-  onAddItemCommand(payload: TCartItem, ctx: TFeatureContext<TCartChannelDef, CartEntity>): void {
-    ctx.mutate("addItem", (draft) => { draft.items.push(payload); });
-    ctx.emit("itemAdded", { item: payload });
+  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannelDef, CartEntity>): void {
+    context.mutate("addItem", (draft) => { draft.items.push(payload); });
+    context.emit("itemAdded", { item: payload });
   }
 
-  onGetItemCountQuery(_params: null, ctx: TFeatureQueryContext): number {
+  onGetItemCountQuery(_params: null, context: TFeatureQueryContext): number {
     return this.entity.query.getItemCount();
   }
 }
@@ -82,9 +82,9 @@ Les handlers sont **découverts par leur nom** (I48), y compris ceux hérités d
 
 | Message reçu | Handler | Second argument |
 | --- | --- | --- |
-| Command `ns:addItem` sur son Channel | `onAddItemCommand(payload, ctx)` | `TFeatureContext` |
-| Event `ns:itemAdded` d'un Channel écouté | `on{Ns}{ItemAdded}Event(payload, ctx)` | `TFeatureContext` |
-| Query `ns:getCount` | `onGetCountQuery(params, ctx)` | `TFeatureQueryContext` |
+| Command `ns:addItem` sur son Channel | `onAddItemCommand(payload, context)` | `TFeatureContext` |
+| Event `ns:itemAdded` d'un Channel écouté | `on{Ns}{ItemAdded}Event(payload, context)` | `TFeatureContext` |
+| Query `ns:getCount` | `onGetCountQuery(params, context)` | `TFeatureQueryContext` |
 | Changement de l'Entity | `on{Clé}EntityUpdated`, `onAnyEntityUpdated` (§4) | `TFeatureContext` |
 
 ```typescript
@@ -95,13 +95,13 @@ type TFeatureQueryContext = {
 type TFeatureContext<TDef, TEntity> = TFeatureQueryContext & {
   emit(event, payload): void;                // sur son propre Channel, délivré après validation (G5)
   mutate(intent, recipe): TEntityEvent | null;          // null si la recette ne change rien
-  mutate(intent, { payload? }, recipe): TEntityEvent | null;  // TEntityEvent.context = ctx.cause
+  mutate(intent, { payload? }, recipe): TEntityEvent | null;  // TEntityEvent.context = context.cause
 };
 ```
 
-- **`ctx.query`** : synchrone. Une cible absente, non prête ou occupée est une erreur de transport qui **fait échouer l'unité** (G7), même si l'auteur l'intercepte. Elle ne rend jamais `null` pour « inconnu ».
-- **`ctx.mutate`** : applique une recette Immer sur l'état que le noyau possède ; l'effet est journalisé et annulé si l'unité échoue. Les invariants de l'Entity sont vérifiés à la fin de l'unité (A4.a).
-- **`ctx.emit`** : l'Event est capturé par valeur et délivré aux abonnés présents à l'émission (D8).
+- **`context.query`** : synchrone. Une cible absente, non prête ou occupée est une erreur de transport qui **fait échouer l'unité** (G7), même si l'auteur l'intercepte. Elle ne rend jamais `null` pour « inconnu ».
+- **`context.mutate`** : applique une recette Immer sur l'état que le noyau possède ; l'effet est journalisé et annulé si l'unité échoue. Les invariants de l'Entity sont vérifiés à la fin de l'unité (A4.a).
+- **`context.emit`** : l'Event est capturé par valeur et délivré aux abonnés présents à l'émission (D8).
 - Pas de `trigger` (D17). Une Query reçue ne peut ni émettre ni muter (A3.g).
 - La conformité des handlers aux contrats est vérifiée à la compilation par `implements TFeatureCallbacks<…>` (I92, I88). Il n'y a pas de filet à l'exécution : `listens` ne porte que des jetons de Channel, non les noms d'Events attendus.
 
@@ -109,16 +109,16 @@ type TFeatureContext<TDef, TEntity> = TFeatureQueryContext & {
 
 L'Entity **décrit** l'état (état initial, invariants, méthodes de lecture) ; le **noyau le détient**. `this.entity.state` n'est lisible que pendant un handler de la Feature propriétaire ; hors handler, l'état s'observe par une Query (I6, [entity.md](entity.md)).
 
-Chaque `ctx.mutate` qui change l'état envoie à la Feature un **message local différé** (G5, D8) :
+Chaque `context.mutate` qui change l'état envoie à la Feature un **message local différé** (G5, D8) :
 
-1. `on<Clé>EntityUpdated(previous, next, patches, ctx)` pour chaque clé modifiée, par ordre alphabétique ;
-2. puis `onAnyEntityUpdated(event, ctx)` si présent.
+1. `on<Clé>EntityUpdated(previous, next, patches, context)` pour chaque clé modifiée, par ordre alphabétique ;
+2. puis `onAnyEntityUpdated(event, context)` si présent.
 
 Chacun s'exécute dans sa **propre unité**, après celle qui a muté. Un handler de notification qui lève échoue seul : la mutation, déjà validée, reste. Une clé inconnue dans `on<Clé>EntityUpdated` est refusée **avant** le démarrage du noyau (I96, `BonsaiError`).
 
 ## 5. Démarrage et dépendances
 
-`Application.start()` décrit chaque Feature au noyau (`describeFeature`) et crée la racine. La Feature est créée dans l'**unité de démarrage** (§2.5) : l'Entity existe, les handlers sont enregistrés, puis `onInit(ctx)` s'exécute avec le même contexte qu'un handler (I56). Si le démarrage échoue, le modèle en construction est abandonné (`StartupError`).
+`Application.start()` décrit chaque Feature au noyau (`describeFeature`) et crée la racine. La Feature est créée dans l'**unité de démarrage** (§2.5) : l'Entity existe, les handlers sont enregistrés, puis `onInit(context)` s'exécute avec le même contexte qu'un handler (I56). Si le démarrage échoue, le modèle en construction est abandonné (`StartupError`).
 
 `queries` est une **permission** d'interroger ; elle ne fixe aucun ordre. Deux Features peuvent se déclarer mutuellement en `queries` sans cycle.
 
@@ -161,7 +161,7 @@ type TCartChannelDef = {
 | Situation | Effet |
 | --- | --- |
 | Un handler lève | L'unité échoue : mutations, émissions et Commands préparées sont annulées (G7) ; l'échec figure dans la trace du noyau |
-| Un handler intercepte l'échec d'une `ctx.query` | L'unité échoue quand même (`UNRECOVERABLE`) |
+| Un handler intercepte l'échec d'une `context.query` | L'unité échoue quand même (`UNRECOVERABLE`) |
 | Invariant de l'Entity violé | L'unité échoue (`InvariantError`) |
 | Emission non déclarée, Query depuis une Query, hors unité | Erreur de transport (`TransportError`, une `BonsaiError` ; codes dans [erreurs.md](../2-architecture/erreurs.md)) |
 | Handler de notification d'Entity qui lève | Échoue seul ; la mutation reste |

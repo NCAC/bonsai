@@ -41,7 +41,7 @@ Tous les droits sont **déclaratifs**. Un composant ne communique qu'avec ce qu'
 | --- | --- | --- | --- | --- |
 | **Feature** | Aucune (D17) | Sur son propre namespace seulement (I1) | `listens` | `queries` (lecture seule) |
 | **View / Behavior** | `features[ns].triggers` | Jamais (I4) | `features[ns].listens` | `features[ns].queries` |
-| **Composer** | Aucune (D12) | Jamais | Non | `queries` : sert à `resolve(ctx)` |
+| **Composer** | Aucune (D12) | Jamais | Non | `queries` : sert à `resolve(context)` |
 | **Adaptateur** | Reçoit ses propres Commands | Sur son propre namespace | Non | Query d'observation intégrée |
 | **Foundation** | Aucune | Jamais | Non | Non |
 
@@ -56,18 +56,18 @@ Règles complémentaires :
 ## 3. Flux unidirectionnel
 
 ```text
-┌─────────┐   Command    ┌──────────┐   ctx.mutate   ┌────────┐
+┌─────────┐   Command    ┌──────────┐   context.mutate   ┌────────┐
 │  View   │ ───────────► │ Feature  │ ─────────────► │ Entity │
 └─────────┘              └──────────┘                └────────┘
     ▲                         │
     └──── Event (après validation) ──┘
 ```
 
-1. La **View** reçoit un fait DOM et, dans son handler, déclenche un Command (`ctx.trigger`).
+1. La **View** reçoit un fait DOM et, dans son handler, déclenche un Command (`context.trigger`).
 2. La **racine** délivre le Command à la Feature propriétaire, dans une **unité de validation** (G7).
-3. Le handler **mute** l'état (`ctx.mutate`) et **émet** des Events (`ctx.emit`).
+3. Le handler **mute** l'état (`context.mutate`) et **émet** des Events (`context.emit`).
 4. À la validation de l'unité : les mutations deviennent définitives, les Events émis sont mis en file et délivrés chacun dans **sa propre unité**, aux abonnés présents (D8).
-5. Les **Views** abonnées reçoivent l'Event, interrogent par `ctx.query` et préparent leurs effets DOM, engagés après validation (C.3).
+5. Les **Views** abonnées reçoivent l'Event, interrogent par `context.query` et préparent leurs effets DOM, engagés après validation (C.3).
 
 Le flux ne remonte jamais : aucun Event ne devient automatiquement un Command.
 
@@ -77,7 +77,7 @@ Le modèle est la **chorégraphie pure** (ADR-01) : une Feature n'envoie jamais 
 
 ```text
 CartFeature ── emit cart:itemAdded ──► PromoFeature (listens: [cart])
-                                          └─ onCartItemAddedEvent → ctx.mutate / ctx.emit promo:applied
+                                          └─ onCartItemAddedEvent → context.mutate / context.emit promo:applied
 ```
 
 - Une réaction qui doit modifier un autre domaine passe par **son** Event, écouté par ce domaine.
@@ -103,7 +103,7 @@ Le mot **Channel** désigne désormais uniquement le **contrat typé** d'une Fea
 
 ## 7. Réactivité des Views
 
-**Livré** : une View reçoit les Events déclarés dans `listens` par des handlers `on{Ns}{Event}Event(payload, ctx)`, et les faits DOM par `on{Key}{Event}(fact, ctx)` ([view.md](../4-couche-concrete/view.md)). Elle relit l'état par `ctx.query`.
+**Livré** : une View reçoit les Events déclarés dans `listens` par des handlers `on{Ns}{Event}Event(payload, context)`, et les faits DOM par `on{Key}{Event}(fact, context)` ([view.md](../4-couche-concrete/view.md)). Elle relit l'état par `context.query`.
 
 **Cible, non livré** : l'événement réservé `any` et les `select` de templates ([5-rendu.md](../5-rendu.md)). Les notifications de l'Entity (`on<Clé>EntityUpdated`, `onAnyEntityUpdated`) concernent la **Feature** propriétaire, non les Views.
 

@@ -40,7 +40,7 @@ const uiElements = { total: ".cart-total", addBtn: "#add-btn", qty: "#qty" }
 5. **Action par défaut** (D20) : `ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] })`
    annule à la capture l'action par défaut de l'hôte pour les événements cités, qui
    doivent être déclarés par la clé (compilation, puis description de la View).
-6. **Auto-discovery** (I48, I84) : `addBtn` + `"click"` → méthode `onAddBtnClick(fact, ctx)`,
+6. **Auto-discovery** (I48, I84) : `addBtn` + `"click"` → méthode `onAddBtnClick(fact, context)`,
    imposée par `TViewCallbacks`, héritée comprise. Le handler reçoit une donnée
    `{ type, ui }`, jamais l'événement natif (A3.c), et un contexte qui peut commander
    (D18). À la description de la View, le noyau pose l'observateur sur sa part et

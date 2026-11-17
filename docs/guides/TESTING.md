@@ -137,7 +137,7 @@ pnpm tsc:check:tests                               # type-check des tests (@ts-e
 ## 3. Test d'une Entity
 
 Une Entity ne se mute pas seule : son état est tenu par la racine du noyau et
-ne change que par `ctx.mutate(intent, recipe)` dans un handler de sa Feature
+ne change que par `context.mutate(intent, recipe)` dans un handler de sa Feature
 (ADR-10). On la teste donc **à travers sa Feature**, démarrée par `drive()`
 (voir §4), en observant l'état par une Query. C'est la pratique de
 `tests/unit/domain/entity.test.ts` :
@@ -176,11 +176,11 @@ class CounterFeature extends Feature<CounterEntity, TDef, "counter"> {
   get queries() { return [] as const; }
   protected get Entity() { return CounterEntity; }
 
-  onIncCommand(p: { by: number }, ctx: TCtx): void {
-    ctx.mutate("inc", (d) => { d.count += p.by; });
+  onIncCommand(p: { by: number }, context: TCtx): void {
+    context.mutate("inc", (d) => { d.count += p.by; });
   }
-  onNoopCommand(_p: null, ctx: TCtx): void {
-    log.push(String(ctx.mutate("noop", (d) => { d.count = d.count; })));
+  onNoopCommand(_p: null, context: TCtx): void {
+    log.push(String(context.mutate("noop", (d) => { d.count = d.count; })));
   }
   onCountQuery(): number {
     return this.entity.state.count;
@@ -188,7 +188,7 @@ class CounterFeature extends Feature<CounterEntity, TDef, "counter"> {
 }
 
 describe("CounterEntity", () => {
-  it("ctx.mutate applique la recette de façon immuable", () => {
+  it("context.mutate applique la recette de façon immuable", () => {
     const d = drive({ counter: CounterFeature });
     d.send("counter", "inc", { by: 2 });
     expect(d.ask<number>("counter", "count", null)).toBe(2);
@@ -215,7 +215,7 @@ describe("CounterEntity", () => {
 > le fait le noyau.
 >
 > **Anti-pattern** : appeler des méthodes de mutation nommées sur l'Entity
-> (`entity.addItem()`). Seule `ctx.mutate(intent, params?, recipe)` est
+> (`entity.addItem()`). Seule `context.mutate(intent, params?, recipe)` est
 > autorisée (ADR-10). Elle retourne `TEntityEvent<TStructure> | null` —
 > `null` si la recette ne produit aucun patch (no-op).
 
@@ -262,12 +262,12 @@ class CartFeature
   get queries() { return [] as const; }
   protected get Entity() { return CartEntity; }
 
-  onAddItemCommand(payload: TCartDef["commands"]["addItem"], ctx: TFeatureContext<TCartDef, CartEntity>): void {
-    ctx.mutate("addItem", (draft) => {
+  onAddItemCommand(payload: TCartDef["commands"]["addItem"], context: TFeatureContext<TCartDef, CartEntity>): void {
+    context.mutate("addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price;
     });
-    ctx.emit("itemAdded", { productId: payload.productId });
+    context.emit("itemAdded", { productId: payload.productId });
   }
 
   onTotalQuery(): number {
@@ -417,7 +417,7 @@ pnpm tsc:check:tests   # = tsc --noEmit -p tsconfig.test.json
 
 | ADR | Décision testée | Fichier(s) de test |
 | --- | --- | --- |
-| [ADR-10](../adr/ADR-10-entity-mutation.md) | `mutate()` unique via Immer, détection no-op, notification diff | `tests/unit/domain/entity.test.ts` (`describe("ctx.mutate — immutable update (ADR-10)")`) |
+| [ADR-10](../adr/ADR-10-entity-mutation.md) | `mutate()` unique via Immer, détection no-op, notification diff | `tests/unit/domain/entity.test.ts` (`describe("context.mutate — immutable update (ADR-10)")`) |
 | [ADR-03](../adr/ADR-03-channel-runtime.md) | Tri-lane (Commands/Events/Queries) porté par la racine du noyau, livraison différée | `tests/unit/kernel/root.test.ts` (`describe("G5 and D8 — deferred delivery in production order")`) |
 | [ADR-07](../adr/ADR-07-application-bootstrap.md) | Ordre de bootstrap et dépendances entre phases | `tests/unit/domain/application.test.ts` (`describe("C.1 — start order by initial dependencies (\`dependsOn\`)")`, `describe("§2.5 — startup")`) |
 | [ADR-02](../adr/ADR-02-request-synchrone.md) | Queries **synchrones** — pas de `Promise` | `tests/unit/kernel/root.test.ts` (`describe("G5 — synchronous Queries towards a ready, inactive target")`) |

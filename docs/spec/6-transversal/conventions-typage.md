@@ -200,7 +200,7 @@ et testés** (`packages/feature/src/types.ts`) :
 type TCommandCallbacks<TDef extends TChannelDefinition, TEntity extends Entity<TJsonSerializable>> = {
   [K in keyof TDef["commands"] & string as `on${Capitalize<K>}Command`]: (
     payload: TDef["commands"][K],
-    ctx: TFeatureContext<TDef, TEntity>
+    context: TFeatureContext<TDef, TEntity>
   ) => void;
 };
 
@@ -208,7 +208,7 @@ type TCommandCallbacks<TDef extends TChannelDefinition, TEntity extends Entity<T
 type TQueryCallbacks<TDef extends TChannelDefinition> = {
   [K in keyof TDef["queries"] & string as `on${Capitalize<K>}Query`]: (
     params: TDef["queries"][K]["params"],
-    ctx: TFeatureQueryContext
+    context: TFeatureQueryContext
   ) => TDef["queries"][K]["result"];
 };
 
@@ -227,7 +227,7 @@ type TListenCallbacks<
           [E in keyof DEF["events"] &
             string as `on${Capitalize<NS & string>}${Capitalize<E>}Event`]: (
             payload: DEF["events"][E],
-            ctx: TFeatureContext<TDef, TEntity>
+            context: TFeatureContext<TDef, TEntity>
           ) => void;
         }
       : never
@@ -245,7 +245,7 @@ type UnionToIntersection<U> =
   (U extends any ? (k: U) => void : never) extends (k: infer I) => void ? I : never;
 ```
 
-> Le second paramètre est le contexte de l'unité ; il expose le contexte causal en lecture seule, `ctx.cause` (ADR-04). `TListenCallbacks`
+> Le second paramètre est le contexte de l'unité ; il expose le contexte causal en lecture seule, `context.cause` (ADR-04). `TListenCallbacks`
 > dérive du tuple renvoyé par `get listens()` (I93). Les handlers de notification
 > Entity `on{Key}EntityUpdated` n'ont pas de type d'imposition : une clé inconnue
 > est détectée au bootstrap seulement (I53, I96). Voir
@@ -257,7 +257,7 @@ type UnionToIntersection<U> =
 > (même fichier) — dérive les handlers `on{NS}{Event}Event` requis depuis
 > `features[ns].listens`, en s'appuyant sur `TEventPayloadFor<F, K>` pour
 > typer chaque payload ; `TViewCallbacks<TVC>` (`@bonsai/view`) y ajoute le
-> contexte `TEventContext` et les handlers de faits `(fact, ctx: TFactContext)`.
+> contexte `TEventContext` et les handlers de faits `(fact, context: TFactContext)`.
 
 ### 5.3 Infer et conditional types — extraction des payloads
 
@@ -283,7 +283,7 @@ type TCommandPayloadFor<F extends TFeatureContract, K extends string> =
     : never;
 ```
 
-Une clé hors contrat donne `never` : l'appel `ctx.trigger(K, payload)` est alors
+Une clé hors contrat donne `never` : l'appel `context.trigger(K, payload)` est alors
 rejeté à la compilation (I77, I87).
 
 ```typescript
@@ -314,7 +314,7 @@ type TCartState = TEntityState<CartEntity>;
 | **I51** | Les mutations de l'Entity déclenchent des notifications auto-découvertes `on<Key>EntityUpdated` (per-key) et/ou `onAnyEntityUpdated` (catch-all) sur la Feature propriétaire — le framework les câble automatiquement (ADR-09). Mécanisme livré et détaillé par **I96** (`reference/invariants.md`) — dispatch, ordre, isolation des erreurs. | → [Entity §4](../3-couche-abstraite/entity.md), [reference/invariants.md I96](../reference/invariants.md) |
 | **I52** | L'Entity peut exposer des **méthodes query** (lecture seule, pures) pour servir les handlers de Query de la Feature — ces méthodes ne modifient jamais `this.state` (ADR-10) | → [Entity §5](../3-couche-abstraite/entity.md) |
 | **I53** | Un handler `on<Key>EntityUpdated` où `<Key>` ne correspond pas à une clé de `TStructure` est une erreur. **La détection compile-time via `TEntityKeyHandlers<TStructure>` n'existe pas** (type jamais exporté) — seule la détection **runtime au bootstrap** est livrée (`hardInvariant`, voir **I96** dans `reference/invariants.md`). | → [Entity §6](../3-couche-abstraite/entity.md), [reference/invariants.md I96](../reference/invariants.md) |
-| **I54** | **⚠️ Partiel.** L’infrastructure établit et dérive les contextes causaux (livré, G8 : le noyau les crée, les gèle et les conserve pour un résultat corrélé ; une Query rend à l’auteur son contexte) ; le code applicatif les recevrait et les propagerait sans les fabriquer (`ctx.metas`, ⏳ strate 1b, ADR-04). | → [Registre P4](../../invariants/P4.yaml), [Metas](../2-architecture/metas.md) |
+| **I54** | **⚠️ Partiel.** L’infrastructure établit et dérive les contextes causaux (livré, G8 : le noyau les crée, les gèle et les conserve pour un résultat corrélé ; une Query rend à l’auteur son contexte) ; le code applicatif les recevrait et les propagerait sans les fabriquer (`context.metas`, ⏳ strate 1b, ADR-04). | → [Registre P4](../../invariants/P4.yaml), [Metas](../2-architecture/metas.md) |
 | **I55** | **✅ Livré (G7).** L’erreur technique d’une Query se propage à son auteur ; l’unité englobante échoue, sans réponse de substitution ni récupération locale (`UNRECOVERABLE`). `null` reste possible uniquement comme résultat métier déclaré (I29). | → [Registre P3](../../invariants/P3.yaml), [Théorie G7](../../theorie.md#13-garanties-de-linfrastructure-de-communication) |
 | **I56** | `onInit()` de chaque Feature est appelé avant la création des Foundations — la couche abstraite est intégralement active avant la couche concrète (ADR-07, principe d'ordre de bootstrap) | → [Lifecycle](../2-architecture/lifecycle.md) |
 

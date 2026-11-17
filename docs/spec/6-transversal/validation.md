@@ -31,20 +31,20 @@ Le système de types garantit que les déclarations sont cohérentes avec l'usag
 `TFeatureContract`), avec `triggers: ["addItem"]` :
 
 ```typescript
-onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
+onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
   // ✅ "cart:addItem" ∈ TFlatTriggers<F> (I77)
-  ctx.trigger("cart:addItem", payload);
+  context.trigger("cart:addItem", payload);
 
   // ❌ Erreur TS : Command inconnue (typo)
-  ctx.trigger("cart:adddItem", payload);
+  context.trigger("cart:adddItem", payload);
 
   // ❌ Erreur TS : namespace non déclaré dans get features()
-  ctx.trigger("inventory:reserve", payload);
+  context.trigger("inventory:reserve", payload);
 }
 
-onCartItemAddedEvent(_payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
+onCartItemAddedEvent(_payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
   // ❌ Erreur TS : le contexte d'un Event n'a pas de trigger (D18)
-  ctx.trigger("cart:addItem", payload);
+  context.trigger("cart:addItem", payload);
 }
 // ❌ Erreur TS : une View n'a ni emit() ni trigger() propre (I4)
 this.emit("itemAdded", payload);
@@ -67,7 +67,7 @@ this.emit("itemAdded", payload);
 | --- | --- | --- |
 | **Template literal types** | `` `on${Capitalize<K>}Command` `` (dans `TCommandCallbacks<TDef>`) : `"addItem"` → `"onAddItemCommand"` | Autocomplétion des noms de handlers |
 | **Mapped types** | `TCommandCallbacks<TDef>` / `TQueryCallbacks<TDef>` génèrent les signatures obligatoires (ADR-09) | `implements TFeatureCallbacks<…>` : l'IDE liste les méthodes manquantes |
-| **Conditional types + infer** | `TQueryResultFor<F, K>` extrait le type de retour d'une Query depuis un `TFeatureContract` | `ctx.query` retourne une valeur typée, synchrone (G5) |
+| **Conditional types + infer** | `TQueryResultFor<F, K>` extrait le type de retour d'une Query depuis un `TFeatureContract` | `context.query` retourne une valeur typée, synchrone (G5) |
 | **Literal string types** | paramètre `NS` de `TChannelToken<TDef, NS>` | Erreur compile-time si namespace inconnu |
 | **Constrained generics** | `TStructure extends TJsonSerializable` | Impossible de créer une Entity non sérialisable |
 | **`satisfies`** | `satisfies StrictManifest<AppManifest>` (ADR-08), `satisfies TFeatureContract` / `TUIContract` (ADR-14) | Erreur si un namespace ou un message non déclaré est utilisé |
@@ -113,7 +113,7 @@ unique), et une Command ou une Query sans handler n'appartient pas au contrat.
 **Mutation externe** : `Feature.entity` est `protected` (I6), donc une mutation
 externe ne compile pas ; à l'exécution, `entity.state` n'est lisible que
 pendant un handler de la Feature, et l'état n'est modifiable que par
-`ctx.mutate`.
+`context.mutate`.
 
 ### 2.2 Messages d'erreur et diagnostics
 
@@ -266,7 +266,7 @@ hardInvariant(
 ```
 
 > Un cas comme « une Feature émet sur le Channel d'une autre » (I1)
-> n'a **pas besoin** d'un `invariant()` : `ctx.emit()` n'accepte que les
+> n'a **pas besoin** d'un `invariant()` : `context.emit()` n'accepte que les
 > clés de `TChannelDef['events']` propre à la Feature, et le noyau émet
 > toujours sur le Channel de l'auteur (`NOT_OWNER` sinon).
 >
