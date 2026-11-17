@@ -16653,6 +16653,24 @@ function ui() {
 }
 
 /**
+ * Typed binding helper (ADR-26): `select` receives the result of the Query,
+ * the template receives the output of `select`, and `on` keeps its literal
+ * keys for `TViewCallbacks`.
+ *
+ * ```ts
+ * const items = bind<TCartViewContract>()({
+ *   template: CartItemsTemplate,
+ *   query: "cart:items",
+ *   on: ["cart:itemAdded", "cart:itemRemoved"],
+ *   select: (items) => items.filter((i) => i.qty > 0)
+ * });
+ * ```
+ */
+function bind() {
+    return (binding) => binding;
+}
+
+/**
  * @bonsai/view — View base class (ADR-14, migration lot M6.2)
  *
  * A View projects the domain onto the part of the document its Composer
@@ -16704,23 +16722,6 @@ function ui() {
  * @packageDocumentation
  */
 var _View_instances, _a, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_remember, _View_container, _View_unit, _View_run, _View_methodNames, _View_eventContext, _View_factContext;
-/**
- * Typed binding helper (ADR-26): `select` receives the result of the Query,
- * the template receives the output of `select`, and `on` keeps its literal
- * keys for `TViewCallbacks`.
- *
- * ```ts
- * const items = bind<TCartViewContract>()({
- *   template: CartItemsTemplate,
- *   query: "cart:items",
- *   on: ["cart:itemAdded", "cart:itemRemoved"],
- *   select: (items) => items.filter((i) => i.qty > 0)
- * });
- * ```
- */
-function bind() {
-    return (binding) => binding;
-}
 // ─── Internal helpers ────────────────────────────────────────────────────────
 const capitalize = (s) => (s.length === 0 ? s : s[0].toUpperCase() + s.slice(1));
 /** Shallow equality of two projected outputs (5-rendu §7bis R4). */
