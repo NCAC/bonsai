@@ -73,8 +73,7 @@ import type {
 } from "@bonsai/feature";
 import type { TComposerClass } from "@bonsai/composer";
 import { BonsaiError } from "@bonsai/error";
-
-import type { TEventsFor } from "./ui/view.dom-events.types";
+import type { TUIContract, TUIEntry, TUIElements, ExtractEl, ExtractData } from "./ui/view.ui-elements.types";
 
 export { ProjectionList, type TProjectionListOptions } from "./projection-list";
 export { ProjectionSwitch, type TSwitchCreate, type TSwitchSetup } from "./projection-switch";
@@ -97,119 +96,16 @@ export type {
   TEventsFor
 } from "./ui/view.dom-events.types";
 
-/**
- * Forbids duplicates in a readonly tuple. (ADR-15)
- *
- * A duplicate in `events` would add the same listener twice at mount.
- * If `T` contains a duplicate → returns `false` → `ui()()` expects `never`.
- */
-export type HasNoDuplicates<
-  T extends readonly unknown[],
-  Seen extends readonly unknown[] = readonly []
-> = T extends readonly [infer H, ...infer R extends readonly unknown[]]
-  ? H extends Seen[number]
-    ? false
-    : HasNoDuplicates<R, readonly [H, ...Seen]>
-  : true;
-
-/**
- * Typed UI entry.
- *
- * - `events`: declared DOM events (REQUIRED — I86)
- *             `[]` = explicitly non-interactive element (projection only).
- *             Constrained to `TEventsFor<TEl>` — valid names + semantic consistency (I89 / I91).
- * - `cancelDefault?`: declared events whose host default action (following a
- *             link, submitting a form) is cancelled at capture, before the
- *             handler and whatever the unit's outcome (D20). Absent = none.
- * - `data?`  : names of values captured with a fact of the key (ADR-23, C.5):
- *             `itemId` reads `data-item-id` on the closest carrying ancestor.
- * - `_el?`  : phantom TEl (compile time only, never allocated at runtime).
- *             Types the events of the key (`TEventsFor<TEl>`).
- *
- * NO CSS selector here — it lives in `get uiElements()` (overridable, ADR-21).
- */
-export type TUIEntry<
-  TEl extends HTMLElement = HTMLElement,
-  TEvts extends ReadonlyArray<TEventsFor<TEl>> = ReadonlyArray<TEventsFor<TEl>>,
-  TData extends string = string
-> = {
-  readonly events: TEvts;
-  readonly cancelDefault?: ReadonlyArray<TEvts[number]>;
-  readonly data?: ReadonlyArray<TData>;
-  readonly _el?: TEl;
-};
-
-/**
- * Options of a UI entry.
- * - `cancelDefault` names declared events of the key whose host default action
- *   is cancelled (D20): the handler never decides it, since it receives a fact
- *   as data, not the host event (A3.c).
- * - `data` names the values captured with each fact of the key (ADR-23, C.5).
- */
-export type TUIEntryOptions<TEvt extends string, TData extends string = never> = {
-  readonly cancelDefault?: ReadonlyArray<TEvt>;
-  readonly data?: ReadonlyArray<TData>;
-};
-
-/**
- * Builder of a UI entry (I85 — the only mechanism).
- *
- * Encodes the TEl subtype through the `_el?` phantom and captures the runtime
- * events. The curried form keeps literal inference of `events` while `TEl` is
- * given explicitly (TypeScript limitation: `const T` on a parameter loses the
- * literal when another type parameter is passed explicitly with a default).
- *
- * Constraints (ADR-15):
- *  - `TEvts` ⊆ `TEventsFor<TEl>` — valid names + consistent semantics
- *  - `HasNoDuplicates<TEvts>` — forbids double addEventListener binding
- *
- * @example ui<HTMLButtonElement>()(["click"])           // interactive
- * @example ui<HTMLSpanElement>()([])                    // explicitly non-interactive
- * @example ui<HTMLInputElement>()(["input", "change"])  // 2 required handlers
- * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
- * @example ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })  // fact.data.itemId (ADR-23)
- */
-export function ui<TEl extends HTMLElement = HTMLElement>(): <
-  const TEvts extends ReadonlyArray<TEventsFor<TEl>>,
-  const TData extends string = never
->(
-  events: HasNoDuplicates<TEvts> extends true ? TEvts : never,
-  options?: TUIEntryOptions<NoInfer<TEvts[number]>, TData>
-) => TUIEntry<TEl, TEvts, TData> {
-  return <const TEvts extends ReadonlyArray<TEventsFor<TEl>>, const TData extends string = never>(
-    events: TEvts,
-    options?: TUIEntryOptions<TEvts[number], TData>
-  ) => {
-    const entry: { events: TEvts; cancelDefault?: ReadonlyArray<TEvts[number]>; data?: ReadonlyArray<TData> } = { events };
-    if (options?.cancelDefault !== undefined && options.cancelDefault.length > 0) entry.cancelDefault = options.cancelDefault;
-    if (options?.data !== undefined && options.data.length > 0) entry.data = options.data;
-    return entry as TUIEntry<TEl, TEvts, TData>;
-  };
-}
-
-/**
- * UI contract module — keys → typed entries (ADR-14).
- * A View or Behavior composes it with a `TFeatureContract`.
- */
-export type TUIContract = Readonly<Record<string, TUIEntry>>;
-
-/**
- * CSS selector module — overridable by the Composer (ADR-21).
- *
- * Keys must match `TUI`: no orphan key is possible. A selector must be
- * provided for every entry declared in `uiEvents` — missing → compile error.
- */
-export type TUIElements<TUI extends TUIContract> = {
-  readonly [K in keyof TUI]: string;
-};
-
-/** Extracts the HTMLElement subtype of a TUIEntry through the phantom. */
-export type ExtractEl<TEntry extends TUIEntry> =
-  TEntry extends TUIEntry<infer TEl, infer _TEvts, infer _TData> ? TEl : HTMLElement;
-
-/** Names of the values a UI entry captures with its facts (ADR-23). */
-export type ExtractData<TEntry extends TUIEntry> =
-  TEntry extends { readonly data?: ReadonlyArray<infer TData> } ? (string extends TData ? never : TData & string) : never;
+export type {
+  HasNoDuplicates,
+  TUIEntry,
+  TUIEntryOptions,
+  TUIContract,
+  TUIElements,
+  ExtractEl,
+  ExtractData
+} from "./ui/view.ui-elements.types";
+export { ui } from "./ui/view.ui-elements";
 
 // ─── Projection (ADR-14, C.3) ───────────────────────────────────────────────
 

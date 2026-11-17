@@ -16565,6 +16565,42 @@ _a$1 = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwi
 };
 
 /**
+ * @bonsai/view — `ui()`, the builder of a UI entry (ADR-14, ADR-15)
+ *
+ * Invariants:
+ *   I85 — `ui<TEl>()(events)` is the only TUIEntry helper (curried form)
+ *   I86 — `events` is always present in TUIEntry (never optional)
+ */
+/**
+ * Builder of a UI entry (I85 — the only mechanism).
+ *
+ * Encodes the TEl subtype through the `_el?` phantom and captures the runtime
+ * events. The curried form keeps literal inference of `events` while `TEl` is
+ * given explicitly (TypeScript limitation: `const T` on a parameter loses the
+ * literal when another type parameter is passed explicitly with a default).
+ *
+ * Constraints (ADR-15):
+ *  - `TEvts` ⊆ `TEventsFor<TEl>` — valid names + consistent semantics
+ *  - `HasNoDuplicates<TEvts>` — forbids double addEventListener binding
+ *
+ * @example ui<HTMLButtonElement>()(["click"])           // interactive
+ * @example ui<HTMLSpanElement>()([])                    // explicitly non-interactive
+ * @example ui<HTMLInputElement>()(["input", "change"])  // 2 required handlers
+ * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
+ * @example ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })  // fact.data.itemId (ADR-23)
+ */
+function ui() {
+    return (events, options) => {
+        const entry = { events };
+        if (options?.cancelDefault !== undefined && options.cancelDefault.length > 0)
+            entry.cancelDefault = options.cancelDefault;
+        if (options?.data !== undefined && options.data.length > 0)
+            entry.data = options.data;
+        return entry;
+    };
+}
+
+/**
  * @bonsai/view — View base class (ADR-14, migration lot M6.2)
  *
  * A View projects the domain onto the part of the document its Composer
@@ -16616,34 +16652,6 @@ _a$1 = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwi
  * @packageDocumentation
  */
 var _View_instances, _a, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_remember, _View_container, _View_unit, _View_run, _View_methodNames, _View_eventContext, _View_factContext;
-/**
- * Builder of a UI entry (I85 — the only mechanism).
- *
- * Encodes the TEl subtype through the `_el?` phantom and captures the runtime
- * events. The curried form keeps literal inference of `events` while `TEl` is
- * given explicitly (TypeScript limitation: `const T` on a parameter loses the
- * literal when another type parameter is passed explicitly with a default).
- *
- * Constraints (ADR-15):
- *  - `TEvts` ⊆ `TEventsFor<TEl>` — valid names + consistent semantics
- *  - `HasNoDuplicates<TEvts>` — forbids double addEventListener binding
- *
- * @example ui<HTMLButtonElement>()(["click"])           // interactive
- * @example ui<HTMLSpanElement>()([])                    // explicitly non-interactive
- * @example ui<HTMLInputElement>()(["input", "change"])  // 2 required handlers
- * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
- * @example ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })  // fact.data.itemId (ADR-23)
- */
-function ui() {
-    return (events, options) => {
-        const entry = { events };
-        if (options?.cancelDefault !== undefined && options.cancelDefault.length > 0)
-            entry.cancelDefault = options.cancelDefault;
-        if (options?.data !== undefined && options.data.length > 0)
-            entry.data = options.data;
-        return entry;
-    };
-}
 /**
  * Typed binding helper (ADR-26): `select` receives the result of the Query,
  * the template receives the output of `select`, and `on` keeps its literal
