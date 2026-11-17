@@ -1,7 +1,7 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-17T15:14:27.023Z
+ * Date: 2026-11-17T15:33:32.770Z
  */
 import { isDev, BonsaiError } from '@bonsai/error';
 import { reportToConsole, Root, describeComponent } from '@bonsai/kernel';

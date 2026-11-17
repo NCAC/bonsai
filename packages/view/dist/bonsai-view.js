@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-17T15:14:19.357Z
+ * Date: 2026-11-17T15:33:18.564Z
  */
 import { DESCRIBE, describeComponent } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';

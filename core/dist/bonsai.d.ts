@@ -26002,108 +26002,6 @@ declare class HistoryAdapter {
 }
 
 /**
- * @bonsai/composer — Composer abstract base class (migration lot M6.2)
- *
- * A Composer decides which Views exist in one slot, and in which order. It is
- * a child of a Foundation or of a View; it is the only creator of Views (D11).
- *
- *   - `get features()` — the Channels it listens to and queries (no `triggers`: D12)
- *   - `get views()`    — the finite catalogue of Views it can create
- *   - `resolve(context)`   — one pure decision: the ordered composition, from Queries only
- *
- * `resolve` runs twice at most per cause, only by the framework: during the
- * Composer's initialisation (in its creator's validation unit), then in the
- * unit of each Event declared in `features[NS].listens`. It never receives the
- * triggering Event: the composition is recomputed from the domain's state.
- *
- * Reconciliation (T3): same `key` and same View with equal `params` → the
- * instance is kept; otherwise it is destroyed, then created again; a `key`
- * that disappeared is destroyed with its descendants. The array order is the
- * order in the slot, placed explicitly (no dependence on history).
- *
- * Invariants:
- *   D11  — Views are created and destroyed only by Composers
- *   D12  — no Command, no Channel of its own, no state independent of its Views
- *   I35  — the Composer's structural writes are the attribution of parts
- *   T7   — parts are disjoint
- *
- * The materialization of a View's part is an effect of its Composer (D12):
- * the Composer receives its engagement report (`$effects`, C.3) and destroys
- * logically every View whose element was not created, its materialization
- * failed or not attempted. No retry: the next declared Event runs `resolve`
- * again from the domain's state.
- *
- * @packageDocumentation
- */
-
-/**
- * Features a Composer depends on: Events that make it decide again, Queries it
- * reads. No `triggers` lane: a Composer addresses no Command (D12).
- */
-type TComposerFeatures = {
-    readonly [NS in string]: {
-        readonly feature: TFeatureRefForNS<NS>;
-        readonly listens: readonly string[];
-        readonly queries: readonly string[];
-    };
-};
-/** Finite catalogue of the Views a Composer can create. */
-type TViewCatalog = Readonly<Record<string, TViewClass>>;
-/** The whole contract of a Composer: its Features and its Views. */
-type TComposerContract<F extends TComposerFeatures = TComposerFeatures, V extends TViewCatalog = TViewCatalog> = {
-    readonly features: F;
-    readonly views: V;
-};
-/**
- * What `resolve` can do: read its causal context, ask Queries. Nothing else —
- * no Command, no Event, no state (D12).
- */
-type TComposeContext<TCC extends TComposerContract> = {
-    /** Causal context of the treatment that recomposes, established by the kernel (G8, ADR-04). Read-only. */
-    readonly cause: TCausalContext;
-    query<K extends TFlatQueries<TCC["features"]> & string>(key: K, params: TQueryParamsFor<TCC["features"], K>): TQueryResultFor<TCC["features"], K>;
-};
-/**
- * `params` of a composition entry, as the contract of the View declares them
- * (ADR-18, A3.d): absent when it declares none, optional when none is required.
- */
-type TComposedParams<P> = [keyof P] extends [never] ? {
-    readonly params?: undefined;
-} : {} extends P ? {
-    readonly params?: Readonly<P>;
-} : {
-    readonly params: Readonly<P>;
-};
-/**
- * One View of the composition: which View of the catalogue, under which
- * `key` (unique in the composition), with the creation `params` its contract
- * declares (values only, A3.d).
- */
-type TComposed<TCC extends TComposerContract> = {
-    [K in keyof TCC["views"] & string]: {
-        readonly view: K;
-        readonly key: string;
-    } & TComposedParams<TViewParamsOf<TCC["views"][K]>>;
-}[keyof TCC["views"] & string];
-/** Ordered composition: the Views of the slot, in display order. */
-type TComposition<TCC extends TComposerContract> = ReadonlyArray<TComposed<TCC>>;
-/** Structural type of a concrete Composer class, independent of its contract. */
-type TComposerClass = abstract new (...args: any[]) => Composer<any>;
-declare abstract class Composer<TCC extends TComposerContract = TComposerContract> {
-    /** Features it listens to and queries (no `triggers`, D12). */
-    abstract get features(): TCC["features"];
-    /** Finite catalogue of the Views it can create. */
-    abstract get views(): TCC["views"];
-    /**
-     * The single decision: the ordered composition, computed from Queries only.
-     * Called by the framework, never by application code.
-     */
-    abstract resolve(context: TComposeContext<TCC>): TComposition<TCC>;
-    /** @internal Description given to the kernel by the creator (Foundation or View). */
-    [DESCRIBE$1](): TComponentSpec;
-}
-
-/**
  * @bonsai/view — DOM event categories, Bonsai semantic layer (ADR-15)
  *
  * Names the host events a UI key may declare, grouped by category, and maps
@@ -26238,6 +26136,231 @@ type ExtractEl<TEntry extends TUIEntry> = TEntry extends TUIEntry<infer TEl, inf
 type ExtractData<TEntry extends TUIEntry> = TEntry extends {
     readonly data?: ReadonlyArray<infer TData>;
 } ? (string extends TData ? never : TData & string) : never;
+
+/**
+ * @bonsai/composer — Composer abstract base class (migration lot M6.2)
+ *
+ * A Composer decides which Views exist in one slot, and in which order. It is
+ * a child of a Foundation or of a View; it is the only creator of Views (D11).
+ *
+ *   - `get features()` — the Channels it listens to and queries (no `triggers`: D12)
+ *   - `get views()`    — the finite catalogue of Views it can create
+ *   - `resolve(context)`   — one pure decision: the ordered composition, from Queries only
+ *
+ * `resolve` runs twice at most per cause, only by the framework: during the
+ * Composer's initialisation (in its creator's validation unit), then in the
+ * unit of each Event declared in `features[NS].listens`. It never receives the
+ * triggering Event: the composition is recomputed from the domain's state.
+ *
+ * Reconciliation (T3): same `key` and same View with equal `params` → the
+ * instance is kept; otherwise it is destroyed, then created again; a `key`
+ * that disappeared is destroyed with its descendants. The array order is the
+ * order in the slot, placed explicitly (no dependence on history).
+ *
+ * Invariants:
+ *   D11  — Views are created and destroyed only by Composers
+ *   D12  — no Command, no Channel of its own, no state independent of its Views
+ *   I35  — the Composer's structural writes are the attribution of parts
+ *   T7   — parts are disjoint
+ *
+ * The materialization of a View's part is an effect of its Composer (D12):
+ * the Composer receives its engagement report (`$effects`, C.3) and destroys
+ * logically every View whose element was not created, its materialization
+ * failed or not attempted. No retry: the next declared Event runs `resolve`
+ * again from the domain's state.
+ *
+ * @packageDocumentation
+ */
+
+/**
+ * Features a Composer depends on: Events that make it decide again, Queries it
+ * reads. No `triggers` lane: a Composer addresses no Command (D12).
+ */
+type TComposerFeatures = {
+    readonly [NS in string]: {
+        readonly feature: TFeatureRefForNS<NS>;
+        readonly listens: readonly string[];
+        readonly queries: readonly string[];
+    };
+};
+/** Finite catalogue of the Views a Composer can create. */
+type TViewCatalog = Readonly<Record<string, TViewClass>>;
+/** The whole contract of a Composer: its Features and its Views. */
+type TComposerContract<F extends TComposerFeatures = TComposerFeatures, V extends TViewCatalog = TViewCatalog> = {
+    readonly features: F;
+    readonly views: V;
+};
+/**
+ * What `resolve` can do: read its causal context, ask Queries. Nothing else —
+ * no Command, no Event, no state (D12).
+ */
+type TComposeContext<TCC extends TComposerContract> = {
+    /** Causal context of the treatment that recomposes, established by the kernel (G8, ADR-04). Read-only. */
+    readonly cause: TCausalContext;
+    query<K extends TFlatQueries<TCC["features"]> & string>(key: K, params: TQueryParamsFor<TCC["features"], K>): TQueryResultFor<TCC["features"], K>;
+};
+/**
+ * `params` of a composition entry, as the contract of the View declares them
+ * (ADR-18, A3.d): absent when it declares none, optional when none is required.
+ */
+type TComposedParams<P> = [keyof P] extends [never] ? {
+    readonly params?: undefined;
+} : {} extends P ? {
+    readonly params?: Readonly<P>;
+} : {
+    readonly params: Readonly<P>;
+};
+/**
+ * One View of the composition: which View of the catalogue, under which
+ * `key` (unique in the composition), with the creation `params` its contract
+ * declares (values only, A3.d).
+ */
+type TComposed<TCC extends TComposerContract> = {
+    [K in keyof TCC["views"] & string]: {
+        readonly view: K;
+        readonly key: string;
+    } & TComposedParams<TViewParamsOf<TCC["views"][K]>>;
+}[keyof TCC["views"] & string];
+/** Ordered composition: the Views of the slot, in display order. */
+type TComposition<TCC extends TComposerContract> = ReadonlyArray<TComposed<TCC>>;
+/** Structural type of a concrete Composer class, independent of its contract. */
+type TComposerClass = abstract new (...args: any[]) => Composer<any>;
+declare abstract class Composer<TCC extends TComposerContract = TComposerContract> {
+    /** Features it listens to and queries (no `triggers`, D12). */
+    abstract get features(): TCC["features"];
+    /** Finite catalogue of the Views it can create. */
+    abstract get views(): TCC["views"];
+    /**
+     * The single decision: the ordered composition, computed from Queries only.
+     * Called by the framework, never by application code.
+     */
+    abstract resolve(context: TComposeContext<TCC>): TComposition<TCC>;
+    /** @internal Description given to the kernel by the creator (Foundation or View). */
+    [DESCRIBE$1](): TComponentSpec;
+}
+
+/**
+ * @bonsai/view — View contract types (ADR-14, ADR-18)
+ *
+ * The contract a View class is written against: Features it uses, UI keys it
+ * declares, creation parameters its Composer must give, and the structural
+ * type orchestrating components rely on. Types only.
+ *
+ * Invariants:
+ *   I36 — A View never composes other Views directly (only declares Composers)
+ *   I87 — object key ≡ namespace of the referenced Feature
+ */
+
+/** Creation parameters of a View: values only (A3.d), given by its Composer. */
+type TViewParams = Readonly<Record<string, unknown>>;
+/**
+ * Composite View contract — `features` (channel) + `ui` (DOM) + creation
+ * `params` (ADR-18). A single generic on the class: `View<TViewContract<F, U, P>>`.
+ * `P` defaults to no parameters: the Composer then gives none.
+ */
+type TViewContract<F extends TFeatureContract = TFeatureContract, U extends TUIContract = TUIContract, P extends TViewParams = {}> = {
+    readonly features: F;
+    readonly ui: U;
+    readonly params: P;
+};
+/** Creation parameters declared by the contract of a View class (ADR-18). */
+type TViewParamsOf<V extends TViewClass> = 0 extends 1 & V ? TViewParams : InstanceType<V> extends View<infer C> ? C["params"] : never;
+/**
+ * Structural type of a concrete View class, independent of its contract.
+ * Used by orchestrating components (Composer) that only depend on the
+ * creation surface, not on the specific contract.
+ */
+type TViewClass = abstract new (...args: any[]) => View<any>;
+/** A slot of the View's part and the Composer that receives its content. */
+type TViewSlotDeclaration = {
+    /** CSS selector matching exactly one element inside the View's part. */
+    readonly slot: string;
+    readonly composer: TComposerClass;
+};
+
+/**
+ * @bonsai/view — handler contexts and callbacks required by the contract (D18, I48)
+ *
+ * What every View handler receives (a fact or an Event, and a context), and the
+ * handlers the contract obliges the class to write. Types only.
+ *
+ * Every handler receives a context as its second argument (D18):
+ *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — `context.query` and `context.trigger`
+ *   - `on{Ns}{Event}Event(payload, context: TEventContext)` — `context.query` only
+ *
+ * Invariants:
+ *   I48 — Handlers are auto-discovered by naming convention
+ *   I82 — Missing handler → compile error through `implements TViewCallbacks`;
+ *         optional for an Event cited in the `on` of a template binding (ADR-26)
+ *   I88 — Contract/Callbacks symmetry
+ */
+
+/** A fact of the host admitted in the View's part, as data (A3.d). */
+type TFact<TData extends string = never> = {
+    /** Host event type, e.g. `"click"`. */
+    readonly type: string;
+    /** UI key the target belongs to, `null` when none. */
+    readonly ui: string | null;
+    /**
+     * Values declared by the key (`data`), captured at admission (C.5, ADR-23):
+     * the `data-*` attribute of the closest carrying ancestor in the part, `null`
+     * without one. Empty for a key that captures nothing.
+     */
+    readonly data: Readonly<Record<TData, string | null>>;
+};
+/** What every View handler can do: read its causal context, ask Queries. */
+type TQueryContext<TVC extends TViewContract> = {
+    /** Causal context of the message being handled, established by the kernel (G8, ADR-04). Read-only. */
+    readonly cause: TCausalContext;
+    /** Synchronous, read-only Query on a declared Channel (G5). */
+    query<K extends TFlatQueries<TVC["features"]> & string>(key: K, params: TQueryParamsFor<TVC["features"], K>): TQueryResultFor<TVC["features"], K>;
+};
+/**
+ * Context of the reaction to a fact of the host. It offers `trigger`: the
+ * right to command is checked at run time (D18, C.4).
+ */
+type TFactContext<TVC extends TViewContract = TViewContract> = TQueryContext<TVC> & {
+    /** Addresses a Command of a declared Feature; delivered after the unit validates (G5). */
+    trigger<K extends TFlatTriggers<TVC["features"]> & string>(key: K, payload: TCommandPayloadFor<TVC["features"], K>): void;
+};
+/**
+ * Context of the reaction to an Event. No `trigger`: an Event, its local relay
+ * or an effect correlated to it grants no right to command (D18).
+ */
+type TEventContext<TVC extends TViewContract = TViewContract> = TQueryContext<TVC>;
+/**
+ * Maps a DOM event name to its native type in HTMLElementEventMap.
+ * Kept for the contract types; a handler receives a `TFact`, not this event.
+ */
+type TDOMEventFor<S extends string> = S extends keyof HTMLElementEventMap ? HTMLElementEventMap[S] : Event;
+/**
+ * DOM handlers REQUIRED for a UI entry: one per declared event.
+ * I48 UI convention: `on{UIKey}{DomEvent}` (no suffix — ADR-15).
+ */
+type TUIEntryHandlers<TKey extends string, TEntry extends TUIEntry, TVC extends TViewContract = TViewContract> = TEntry extends TUIEntry<infer _TEl, infer TEvts, infer _TData> ? {
+    [E in TEvts[number] as `on${Capitalize<TKey>}${Capitalize<E & string>}`]: (fact: TFact<ExtractData<TEntry>>, context: TFactContext<TVC>) => void;
+} : never;
+/**
+ * Intersection of every DOM handler required by a `TUIContract`.
+ * An `events: []` entry requires no handler (I88).
+ */
+type TUICallbacks<U extends TUIContract, TVC extends TViewContract = TViewContract> = UnionToIntersection<{
+    [K in keyof U]: TUIEntryHandlers<K & string, U[K], TVC>;
+}[keyof U]>;
+/** Handler of the Event `NS:E` of a View. */
+type TEventHandler<TVC extends TViewContract, NS extends string, E extends string> = (payload: TEventPayloadFor<TVC["features"], `${NS}:${E}`>, context: TEventContext<TVC>) => void;
+/**
+ * Event handlers of the `listens` of a `TFeatureContract` (I48 channel):
+ * REQUIRED, except for an Event of `TOn`, which re-runs a template binding and
+ * whose handler is optional (I82 amended, ADR-26).
+ */
+type TEventCallbacks<TVC extends TViewContract, TOn extends string = never> = UnionToIntersection<{
+    [NS in keyof TVC["features"] & string]: {
+        [E in TVC["features"][NS]["listens"][number] as `${NS}:${E & string}` extends TOn ? never : TChannelHandlerName<NS, E & string>]: TEventHandler<TVC, NS, E & string>;
+    } & {
+        [E in TVC["features"][NS]["listens"][number] as `${NS}:${E & string}` extends TOn ? TChannelHandlerName<NS, E & string> : never]?: TEventHandler<TVC, NS, E & string>;
+    };
+}[keyof TVC["features"] & string]>;
 
 /**
  * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
@@ -26423,86 +26546,6 @@ type TProjectionNode<_TEl extends HTMLElement = HTMLElement> = {
     /** Sets an inline style property */
     style(property: string, value: string): void;
 };
-/** A fact of the host admitted in the View's part, as data (A3.d). */
-type TFact<TData extends string = never> = {
-    /** Host event type, e.g. `"click"`. */
-    readonly type: string;
-    /** UI key the target belongs to, `null` when none. */
-    readonly ui: string | null;
-    /**
-     * Values declared by the key (`data`), captured at admission (C.5, ADR-23):
-     * the `data-*` attribute of the closest carrying ancestor in the part, `null`
-     * without one. Empty for a key that captures nothing.
-     */
-    readonly data: Readonly<Record<TData, string | null>>;
-};
-/** What every View handler can do: read its causal context, ask Queries. */
-type TQueryContext<TVC extends TViewContract> = {
-    /** Causal context of the message being handled, established by the kernel (G8, ADR-04). Read-only. */
-    readonly cause: TCausalContext;
-    /** Synchronous, read-only Query on a declared Channel (G5). */
-    query<K extends TFlatQueries<TVC["features"]> & string>(key: K, params: TQueryParamsFor<TVC["features"], K>): TQueryResultFor<TVC["features"], K>;
-};
-/**
- * Context of the reaction to a fact of the host. It offers `trigger`: the
- * right to command is checked at run time (D18, C.4).
- */
-type TFactContext<TVC extends TViewContract = TViewContract> = TQueryContext<TVC> & {
-    /** Addresses a Command of a declared Feature; delivered after the unit validates (G5). */
-    trigger<K extends TFlatTriggers<TVC["features"]> & string>(key: K, payload: TCommandPayloadFor<TVC["features"], K>): void;
-};
-/**
- * Context of the reaction to an Event. No `trigger`: an Event, its local relay
- * or an effect correlated to it grants no right to command (D18).
- */
-type TEventContext<TVC extends TViewContract = TViewContract> = TQueryContext<TVC>;
-/**
- * Maps a DOM event name to its native type in HTMLElementEventMap.
- * Kept for the contract types; a handler receives a `TFact`, not this event.
- */
-type TDOMEventFor<S extends string> = S extends keyof HTMLElementEventMap ? HTMLElementEventMap[S] : Event;
-/**
- * DOM handlers REQUIRED for a UI entry: one per declared event.
- * I48 UI convention: `on{UIKey}{DomEvent}` (no suffix — ADR-15).
- */
-type TUIEntryHandlers<TKey extends string, TEntry extends TUIEntry, TVC extends TViewContract = TViewContract> = TEntry extends TUIEntry<infer _TEl, infer TEvts, infer _TData> ? {
-    [E in TEvts[number] as `on${Capitalize<TKey>}${Capitalize<E & string>}`]: (fact: TFact<ExtractData<TEntry>>, context: TFactContext<TVC>) => void;
-} : never;
-/**
- * Intersection of every DOM handler required by a `TUIContract`.
- * An `events: []` entry requires no handler (I88).
- */
-type TUICallbacks<U extends TUIContract, TVC extends TViewContract = TViewContract> = UnionToIntersection<{
-    [K in keyof U]: TUIEntryHandlers<K & string, U[K], TVC>;
-}[keyof U]>;
-/** Handler of the Event `NS:E` of a View. */
-type TEventHandler<TVC extends TViewContract, NS extends string, E extends string> = (payload: TEventPayloadFor<TVC["features"], `${NS}:${E}`>, context: TEventContext<TVC>) => void;
-/**
- * Event handlers of the `listens` of a `TFeatureContract` (I48 channel):
- * REQUIRED, except for an Event of `TOn`, which re-runs a template binding and
- * whose handler is optional (I82 amended, ADR-26).
- */
-type TEventCallbacks<TVC extends TViewContract, TOn extends string = never> = UnionToIntersection<{
-    [NS in keyof TVC["features"] & string]: {
-        [E in TVC["features"][NS]["listens"][number] as `${NS}:${E & string}` extends TOn ? never : TChannelHandlerName<NS, E & string>]: TEventHandler<TVC, NS, E & string>;
-    } & {
-        [E in TVC["features"][NS]["listens"][number] as `${NS}:${E & string}` extends TOn ? TChannelHandlerName<NS, E & string> : never]?: TEventHandler<TVC, NS, E & string>;
-    };
-}[keyof TVC["features"] & string]>;
-/** Creation parameters of a View: values only (A3.d), given by its Composer. */
-type TViewParams = Readonly<Record<string, unknown>>;
-/**
- * Composite View contract — `features` (channel) + `ui` (DOM) + creation
- * `params` (ADR-18). A single generic on the class: `View<TViewContract<F, U, P>>`.
- * `P` defaults to no parameters: the Composer then gives none.
- */
-type TViewContract<F extends TFeatureContract = TFeatureContract, U extends TUIContract = TUIContract, P extends TViewParams = {}> = {
-    readonly features: F;
-    readonly ui: U;
-    readonly params: P;
-};
-/** Creation parameters declared by the contract of a View class (ADR-18). */
-type TViewParamsOf<V extends TViewClass> = 0 extends 1 & V ? TViewParams : InstanceType<V> extends View<infer C> ? C["params"] : never;
 /**
  * Compiled template of a projection zone (ADR-22, 5-rendu §4.6). The compiler
  * generates it from Pug (strate 1c, lot 4); it can be written by hand.
@@ -26601,18 +26644,6 @@ type TBind<TVC extends TViewContract> = {
  * (I82 amended, ADR-26).
  */
 type TViewCallbacks<TVC extends TViewContract, TTemplates = null> = TEventCallbacks<TVC, TTemplateEvents<TTemplates>> & TUICallbacks<TVC["ui"], TVC>;
-/**
- * Structural type of a concrete View class, independent of its contract.
- * Used by orchestrating components (Composer) that only depend on the
- * creation surface, not on the specific contract.
- */
-type TViewClass = abstract new (...args: any[]) => View<any>;
-/** A slot of the View's part and the Composer that receives its content. */
-type TViewSlotDeclaration = {
-    /** CSS selector matching exactly one element inside the View's part. */
-    readonly slot: string;
-    readonly composer: TComposerClass;
-};
 /**
  * View — presentation layer parameterised by a single generic: `TViewContract`.
  *

@@ -53,27 +53,22 @@
 import {
   DESCRIBE,
   describeComponent,
-  type TCausalContext,
   type TComponentSpec,
   type TDomAdmission,
   type TResourceHandle,
   type TUnitContext
 } from "@bonsai/kernel";
-import { type UnionToIntersection } from "@bonsai/types";
 import type {
   TFeatureContract,
-  TFlatTriggers,
   TFlatListens,
   TFlatQueries,
-  TCommandPayloadFor,
   TQueryParamsFor,
-  TQueryResultFor,
-  TEventPayloadFor,
-  TChannelHandlerName
+  TQueryResultFor
 } from "@bonsai/feature";
-import type { TComposerClass } from "@bonsai/composer";
 import { BonsaiError } from "@bonsai/error";
-import type { TUIContract, TUIEntry, TUIElements, ExtractEl, ExtractData } from "./ui/view.ui-elements.types";
+import type { TUIContract, TUIEntry, TUIElements, ExtractEl } from "./ui/view.ui-elements.types";
+import type { TEventCallbacks, TEventContext, TFact, TFactContext, TUICallbacks } from "./view.handlers.types";
+import type { TViewContract, TViewSlotDeclaration } from "./view.contract.types";
 
 export { ProjectionList, type TProjectionListOptions } from "./projection-list";
 export { ProjectionSwitch, type TSwitchCreate, type TSwitchSetup } from "./projection-switch";
@@ -106,6 +101,23 @@ export type {
   ExtractData
 } from "./ui/view.ui-elements.types";
 export { ui } from "./ui/view.ui-elements";
+export type {
+  TFact,
+  TQueryContext,
+  TFactContext,
+  TEventContext,
+  TDOMEventFor,
+  TUIEntryHandlers,
+  TUICallbacks,
+  TEventCallbacks
+} from "./view.handlers.types";
+export type {
+  TViewParams,
+  TViewContract,
+  TViewParamsOf,
+  TViewClass,
+  TViewSlotDeclaration
+} from "./view.contract.types";
 
 // ─── Projection (ADR-14, C.3) ───────────────────────────────────────────────
 
@@ -125,145 +137,6 @@ export type TProjectionNode<_TEl extends HTMLElement = HTMLElement> = {
   /** Sets an inline style property */
   style(property: string, value: string): void;
 };
-
-// ─── Handler contexts (D18) ─────────────────────────────────────────────────
-
-/** A fact of the host admitted in the View's part, as data (A3.d). */
-export type TFact<TData extends string = never> = {
-  /** Host event type, e.g. `"click"`. */
-  readonly type: string;
-  /** UI key the target belongs to, `null` when none. */
-  readonly ui: string | null;
-  /**
-   * Values declared by the key (`data`), captured at admission (C.5, ADR-23):
-   * the `data-*` attribute of the closest carrying ancestor in the part, `null`
-   * without one. Empty for a key that captures nothing.
-   */
-  readonly data: Readonly<Record<TData, string | null>>;
-};
-
-/** What every View handler can do: read its causal context, ask Queries. */
-export type TQueryContext<TVC extends TViewContract> = {
-  /** Causal context of the message being handled, established by the kernel (G8, ADR-04). Read-only. */
-  readonly cause: TCausalContext;
-  /** Synchronous, read-only Query on a declared Channel (G5). */
-  query<K extends TFlatQueries<TVC["features"]> & string>(
-    key: K,
-    params: TQueryParamsFor<TVC["features"], K>
-  ): TQueryResultFor<TVC["features"], K>;
-};
-
-/**
- * Context of the reaction to a fact of the host. It offers `trigger`: the
- * right to command is checked at run time (D18, C.4).
- */
-export type TFactContext<TVC extends TViewContract = TViewContract> = TQueryContext<TVC> & {
-  /** Addresses a Command of a declared Feature; delivered after the unit validates (G5). */
-  trigger<K extends TFlatTriggers<TVC["features"]> & string>(
-    key: K,
-    payload: TCommandPayloadFor<TVC["features"], K>
-  ): void;
-};
-
-/**
- * Context of the reaction to an Event. No `trigger`: an Event, its local relay
- * or an effect correlated to it grants no right to command (D18).
- */
-export type TEventContext<TVC extends TViewContract = TViewContract> = TQueryContext<TVC>;
-
-// ─── Handlers required by the contract ─────────────────────────────────────
-
-/**
- * Maps a DOM event name to its native type in HTMLElementEventMap.
- * Kept for the contract types; a handler receives a `TFact`, not this event.
- */
-export type TDOMEventFor<S extends string> = S extends keyof HTMLElementEventMap
-  ? HTMLElementEventMap[S]
-  : Event;
-
-/**
- * DOM handlers REQUIRED for a UI entry: one per declared event.
- * I48 UI convention: `on{UIKey}{DomEvent}` (no suffix — ADR-15).
- */
-export type TUIEntryHandlers<
-  TKey extends string,
-  TEntry extends TUIEntry,
-  TVC extends TViewContract = TViewContract
-> =
-  TEntry extends TUIEntry<infer _TEl, infer TEvts, infer _TData>
-    ? {
-        [E in TEvts[number] as `on${Capitalize<TKey>}${Capitalize<E & string>}`]: (
-          fact: TFact<ExtractData<TEntry>>,
-          context: TFactContext<TVC>
-        ) => void;
-      }
-    : never;
-
-/**
- * Intersection of every DOM handler required by a `TUIContract`.
- * An `events: []` entry requires no handler (I88).
- */
-export type TUICallbacks<
-  U extends TUIContract,
-  TVC extends TViewContract = TViewContract
-> = UnionToIntersection<
-  {
-    [K in keyof U]: TUIEntryHandlers<K & string, U[K], TVC>;
-  }[keyof U]
->;
-
-/** Handler of the Event `NS:E` of a View. */
-type TEventHandler<TVC extends TViewContract, NS extends string, E extends string> = (
-  payload: TEventPayloadFor<TVC["features"], `${NS}:${E}`>,
-  context: TEventContext<TVC>
-) => void;
-
-/**
- * Event handlers of the `listens` of a `TFeatureContract` (I48 channel):
- * REQUIRED, except for an Event of `TOn`, which re-runs a template binding and
- * whose handler is optional (I82 amended, ADR-26).
- */
-export type TEventCallbacks<TVC extends TViewContract, TOn extends string = never> = UnionToIntersection<
-  {
-    [NS in keyof TVC["features"] & string]: {
-      [E in TVC["features"][NS]["listens"][number] as `${NS}:${E & string}` extends TOn
-        ? never
-        : TChannelHandlerName<NS, E & string>]: TEventHandler<TVC, NS, E & string>;
-    } & {
-      [E in TVC["features"][NS]["listens"][number] as `${NS}:${E & string}` extends TOn
-        ? TChannelHandlerName<NS, E & string>
-        : never]?: TEventHandler<TVC, NS, E & string>;
-    };
-  }[keyof TVC["features"] & string]
->;
-
-// ─── View composition (ADR-14) ─────────────────────────────────────────────
-
-/** Creation parameters of a View: values only (A3.d), given by its Composer. */
-export type TViewParams = Readonly<Record<string, unknown>>;
-
-/**
- * Composite View contract — `features` (channel) + `ui` (DOM) + creation
- * `params` (ADR-18). A single generic on the class: `View<TViewContract<F, U, P>>`.
- * `P` defaults to no parameters: the Composer then gives none.
- */
-export type TViewContract<
-  F extends TFeatureContract = TFeatureContract,
-  U extends TUIContract = TUIContract,
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  P extends TViewParams = {}
-> = {
-  readonly features: F;
-  readonly ui: U;
-  readonly params: P;
-};
-
-/** Creation parameters declared by the contract of a View class (ADR-18). */
-export type TViewParamsOf<V extends TViewClass> = 0 extends 1 & V
-  ? TViewParams
-  : InstanceType<V> extends View<infer C>
-    ? C["params"]
-    : never;
 
 // ─── Template bindings (ADR-26, 5-rendu §7) ─────────────────────────────────
 
@@ -388,21 +261,6 @@ export type TViewCallbacks<TVC extends TViewContract, TTemplates = null> = TEven
   TTemplateEvents<TTemplates>
 > &
   TUICallbacks<TVC["ui"], TVC>;
-
-/**
- * Structural type of a concrete View class, independent of its contract.
- * Used by orchestrating components (Composer) that only depend on the
- * creation surface, not on the specific contract.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type TViewClass = abstract new (...args: any[]) => View<any>;
-
-/** A slot of the View's part and the Composer that receives its content. */
-export type TViewSlotDeclaration = {
-  /** CSS selector matching exactly one element inside the View's part. */
-  readonly slot: string;
-  readonly composer: TComposerClass;
-};
 
 // ─── Internal helpers ────────────────────────────────────────────────────────
 
