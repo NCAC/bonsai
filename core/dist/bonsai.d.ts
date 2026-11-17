@@ -26104,6 +26104,69 @@ declare abstract class Composer<TCC extends TComposerContract = TComposerContrac
 }
 
 /**
+ * @bonsai/view — DOM event categories, Bonsai semantic layer (ADR-15)
+ *
+ * Names the host events a UI key may declare, grouped by category, and maps
+ * each HTMLElement subtype to the events that make sense for it.
+ * Types only: nothing here exists at runtime.
+ *
+ * Invariants:
+ *   I89–I91 — events belong to TEventsFor<TEl> ⊆ keyof HTMLElementEventMap (ADR-15)
+ */
+/**
+ * Pointer events: mouse, touch, pointer API, wheel.
+ * Universal — available on every interactive HTMLElement.
+ */
+type TUIPointerEvents = "auxclick" | "click" | "contextmenu" | "dblclick" | "mousedown" | "mouseenter" | "mouseleave" | "mousemove" | "mouseout" | "mouseover" | "mouseup" | "gotpointercapture" | "lostpointercapture" | "pointercancel" | "pointerdown" | "pointerenter" | "pointerleave" | "pointermove" | "pointerout" | "pointerover" | "pointerup" | "touchcancel" | "touchend" | "touchmove" | "touchstart" | "wheel";
+/** Focus events: focusable elements (buttons, inputs, links, tabindex). */
+type TUIFocusEvents = "blur" | "focus" | "focusin" | "focusout";
+/** Keyboard events: elements receiving text or shortcuts. */
+type TUIKeyboardEvents = "beforeinput" | "compositionend" | "compositionstart" | "compositionupdate" | "keydown" | "keypress" | "keyup";
+/** Clipboard events. */
+type TUIClipboardEvents = "copy" | "cut" | "paste";
+/** Events drag & drop. */
+type TUIDragEvents = "drag" | "dragend" | "dragenter" | "dragleave" | "dragover" | "dragstart" | "drop";
+/** CSS animation and CSS transition events. */
+type TUIAnimationEvents = "animationcancel" | "animationend" | "animationiteration" | "animationstart" | "transitioncancel" | "transitionend" | "transitionrun" | "transitionstart";
+/**
+ * Universal base: events available on EVERY HTMLElement.
+ * Union of all non-specialised categories.
+ */
+type TUIBaseEvents = TUIPointerEvents | TUIFocusEvents | TUIKeyboardEvents | TUIClipboardEvents | TUIDragEvents | TUIAnimationEvents;
+/**
+ * Value events: elements carrying an editable value.
+ * Specific to HTMLInputElement, HTMLTextAreaElement, HTMLSelectElement.
+ */
+type TUIFormValueEvents = "change" | "input" | "invalid" | "select" | "selectionchange" | "selectstart";
+/** Form-container events: HTMLFormElement only. */
+type TUIFormContainerEvents = "formdata" | "reset" | "submit";
+/**
+ * Scroll events: elements with overflow scrolling.
+ * NOT part of TUIBaseEvents — a button does not scroll.
+ */
+type TUIScrollEvents = "scroll" | "scrollend";
+/** Media events: audio and video. */
+type TUIMediaEvents = "abort" | "canplay" | "canplaythrough" | "cuechange" | "durationchange" | "emptied" | "ended" | "error" | "loadeddata" | "loadedmetadata" | "loadstart" | "pause" | "play" | "playing" | "progress" | "ratechange" | "seeked" | "seeking" | "stalled" | "suspend" | "timeupdate" | "volumechange" | "waiting";
+/** Toggle events: details, dialog. */
+type TUIToggleEvents = "beforetoggle" | "cancel" | "close" | "toggle";
+/**
+ * Semantic mapping: HTMLElement subtype → allowed DOM events. (ADR-15)
+ *
+ * - Known elements: positive list of semantically consistent events.
+ * - Generic HTMLElement fallback: broad union (all categories).
+ *
+ * Known gap (ADR-15): the "scrollable containers" branch includes
+ * `HTMLElement`, so every unlisted element (HTMLElement itself included)
+ * gets base + scroll events and the broad fallback is never reached.
+ *
+ * Deliberately stricter than lib.dom.d.ts for known elements.
+ * `TEventsFor<TEl>` is a subtype of `keyof HTMLElementEventMap` (I89).
+ *
+ * @see ADR-15
+ */
+type TEventsFor<TEl extends HTMLElement> = TEl extends HTMLInputElement | HTMLTextAreaElement ? TUIBaseEvents | TUIFormValueEvents : TEl extends HTMLSelectElement ? TUIBaseEvents | "change" | "input" | "invalid" : TEl extends HTMLFormElement ? TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents : TEl extends HTMLButtonElement | HTMLAnchorElement ? TUIBaseEvents : TEl extends HTMLVideoElement ? TUIBaseEvents | TUIMediaEvents | TUIScrollEvents | "enterpictureinpicture" | "leavepictureinpicture" : TEl extends HTMLAudioElement ? TUIBaseEvents | TUIMediaEvents : TEl extends HTMLDetailsElement ? TUIBaseEvents | "toggle" | "beforetoggle" : TEl extends HTMLDialogElement ? TUIBaseEvents | TUIToggleEvents : TEl extends HTMLDivElement | HTMLElement | HTMLUListElement | HTMLOListElement | HTMLTableElement ? TUIBaseEvents | TUIScrollEvents : TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents | TUIScrollEvents | TUIMediaEvents | TUIToggleEvents;
+
+/**
  * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
  *
  * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
@@ -26243,58 +26306,6 @@ declare class ProjectionSwitch<TNodes = unknown> {
  * @packageDocumentation
  */
 
-/**
- * Pointer events: mouse, touch, pointer API, wheel.
- * Universal — available on every interactive HTMLElement.
- */
-type TUIPointerEvents = "auxclick" | "click" | "contextmenu" | "dblclick" | "mousedown" | "mouseenter" | "mouseleave" | "mousemove" | "mouseout" | "mouseover" | "mouseup" | "gotpointercapture" | "lostpointercapture" | "pointercancel" | "pointerdown" | "pointerenter" | "pointerleave" | "pointermove" | "pointerout" | "pointerover" | "pointerup" | "touchcancel" | "touchend" | "touchmove" | "touchstart" | "wheel";
-/** Focus events: focusable elements (buttons, inputs, links, tabindex). */
-type TUIFocusEvents = "blur" | "focus" | "focusin" | "focusout";
-/** Keyboard events: elements receiving text or shortcuts. */
-type TUIKeyboardEvents = "beforeinput" | "compositionend" | "compositionstart" | "compositionupdate" | "keydown" | "keypress" | "keyup";
-/** Clipboard events. */
-type TUIClipboardEvents = "copy" | "cut" | "paste";
-/** Events drag & drop. */
-type TUIDragEvents = "drag" | "dragend" | "dragenter" | "dragleave" | "dragover" | "dragstart" | "drop";
-/** CSS animation and CSS transition events. */
-type TUIAnimationEvents = "animationcancel" | "animationend" | "animationiteration" | "animationstart" | "transitioncancel" | "transitionend" | "transitionrun" | "transitionstart";
-/**
- * Universal base: events available on EVERY HTMLElement.
- * Union of all non-specialised categories.
- */
-type TUIBaseEvents = TUIPointerEvents | TUIFocusEvents | TUIKeyboardEvents | TUIClipboardEvents | TUIDragEvents | TUIAnimationEvents;
-/**
- * Value events: elements carrying an editable value.
- * Specific to HTMLInputElement, HTMLTextAreaElement, HTMLSelectElement.
- */
-type TUIFormValueEvents = "change" | "input" | "invalid" | "select" | "selectionchange" | "selectstart";
-/** Form-container events: HTMLFormElement only. */
-type TUIFormContainerEvents = "formdata" | "reset" | "submit";
-/**
- * Scroll events: elements with overflow scrolling.
- * NOT part of TUIBaseEvents — a button does not scroll.
- */
-type TUIScrollEvents = "scroll" | "scrollend";
-/** Media events: audio and video. */
-type TUIMediaEvents = "abort" | "canplay" | "canplaythrough" | "cuechange" | "durationchange" | "emptied" | "ended" | "error" | "loadeddata" | "loadedmetadata" | "loadstart" | "pause" | "play" | "playing" | "progress" | "ratechange" | "seeked" | "seeking" | "stalled" | "suspend" | "timeupdate" | "volumechange" | "waiting";
-/** Toggle events: details, dialog. */
-type TUIToggleEvents = "beforetoggle" | "cancel" | "close" | "toggle";
-/**
- * Semantic mapping: HTMLElement subtype → allowed DOM events. (ADR-15)
- *
- * - Known elements: positive list of semantically consistent events.
- * - Generic HTMLElement fallback: broad union (all categories).
- *
- * Known gap (ADR-15): the "scrollable containers" branch includes
- * `HTMLElement`, so every unlisted element (HTMLElement itself included)
- * gets base + scroll events and the broad fallback is never reached.
- *
- * Deliberately stricter than lib.dom.d.ts for known elements.
- * `TEventsFor<TEl>` is a subtype of `keyof HTMLElementEventMap` (I89).
- *
- * @see ADR-15
- */
-type TEventsFor<TEl extends HTMLElement> = TEl extends HTMLInputElement | HTMLTextAreaElement ? TUIBaseEvents | TUIFormValueEvents : TEl extends HTMLSelectElement ? TUIBaseEvents | "change" | "input" | "invalid" : TEl extends HTMLFormElement ? TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents : TEl extends HTMLButtonElement | HTMLAnchorElement ? TUIBaseEvents : TEl extends HTMLVideoElement ? TUIBaseEvents | TUIMediaEvents | TUIScrollEvents | "enterpictureinpicture" | "leavepictureinpicture" : TEl extends HTMLAudioElement ? TUIBaseEvents | TUIMediaEvents : TEl extends HTMLDetailsElement ? TUIBaseEvents | "toggle" | "beforetoggle" : TEl extends HTMLDialogElement ? TUIBaseEvents | TUIToggleEvents : TEl extends HTMLDivElement | HTMLElement | HTMLUListElement | HTMLOListElement | HTMLTableElement ? TUIBaseEvents | TUIScrollEvents : TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents | TUIScrollEvents | TUIMediaEvents | TUIToggleEvents;
 /**
  * Forbids duplicates in a readonly tuple. (ADR-15)
  *
