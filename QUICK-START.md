@@ -94,12 +94,12 @@ class CartFeature
   protected get Entity() { return CartEntity; }
 
   // I48 : handler découvert par son nom → Command "addItem"
-  onAddItemCommand(payload: TCartItem, ctx: TFeatureContext<TCartChannelDef, CartEntity>): void {
-    ctx.mutate("addItem", (draft) => {
+  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannelDef, CartEntity>): void {
+    context.mutate("addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price * payload.qty;
     });
-    ctx.emit("itemAdded", { item: payload });
+    context.emit("itemAdded", { item: payload });
   }
 
   // I48 : handler découvert par son nom → Query "getItemCount"
@@ -115,15 +115,15 @@ suivent le même principe : voir la fixture et le [README](README.md).
 ## Points d'attention
 
 - **La racine du noyau (`Root`, `@bonsai/kernel`) est interne** (I15) : le code applicatif ne la manipule jamais ;
-  il passe par le contexte reçu par chaque handler : `ctx.mutate()`, `ctx.emit()` et `ctx.query()` côté Feature,
-  `ctx.trigger()` et `ctx.query()` côté View.
+  il passe par le contexte reçu par chaque handler : `context.mutate()`, `context.emit()` et `context.query()` côté Feature,
+  `context.trigger()` et `context.query()` côté View.
 - **Chaque traitement est une unité de validation** : un échec la défait entièrement (G7), et ses effets
   sur le DOM ne sont engagés qu'après validation (C.3).
 - **Une Query est synchrone** (G5) : pas de `Promise`.
 - **Seul le handler d'un fait du DOM commande** : un handler d'Event peut interroger, jamais adresser une Command (D18).
 - **Le namespace vient du manifest applicatif** (`features = { cart: CartFeature } satisfies StrictManifest<…>`,
   ADR-08), jamais d'un `static namespace`.
-- **Mutation** : uniquement `ctx.mutate(intent, recipe)` dans un handler de la Feature propriétaire.
+- **Mutation** : uniquement `context.mutate(intent, recipe)` dans un handler de la Feature propriétaire.
 
 ## Workflow de développement
 

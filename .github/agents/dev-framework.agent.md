@@ -23,9 +23,9 @@ Je lis le bandeau d'alignement d'un chapitre de spec avant de m'y fier, et la li
 ## Le modèle en bref
 
 - **Deux couches** : abstraite (`Application`, `Feature`, `Entity`, Router) et concrète (`Foundation`, `Composer`, `View`, Behavior à venir), sur le noyau d'exécution `Root` (`@bonsai/kernel`), une racine par Application (G6).
-- **Flux unidirectionnel** : un fait du DOM → `View.on{Clé}{Événement}(fact, ctx)` → `ctx.trigger("ns:commande")` → `Feature.on{Nom}Command(payload, ctx)` → `ctx.mutate` / `ctx.emit` → `on{Ns}{Event}Event(payload, ctx)` des abonnés → `getUI(...)`, effet engagé après validation (C.3).
+- **Flux unidirectionnel** : un fait du DOM → `View.on{Clé}{Événement}(fact, context)` → `context.trigger("ns:commande")` → `Feature.on{Nom}Command(payload, context)` → `context.mutate` / `context.emit` → `on{Ns}{Event}Event(payload, context)` des abonnés → `getUI(...)`, effet engagé après validation (C.3).
 - **Unités de validation** (G7) : chaque délivrance s'exécute dans sa propre unité ; un échec la défait entièrement. Les messages différés sont délivrés après sa validation (G5).
-- **Queries synchrones** (`on{Nom}Query`, `ctx.query`) : une valeur, jamais une `Promise` ni un `null` de substitution (ADR-02).
+- **Queries synchrones** (`on{Nom}Query`, `context.query`) : une valeur, jamais une `Promise` ni un `null` de substitution (ADR-02).
 - **Droits** : une Feature n'adresse aucune Command (D17) ; un handler d'Event n'en adresse pas non plus (D18) ; une View n'émet jamais (I4).
 - **Namespace** porté par la clé du manifest (`StrictManifest<M>`, ADR-08), jamais par un `static namespace`.
 
@@ -41,7 +41,7 @@ Je lis le bandeau d'alignement d'un chapitre de spec avant de m'y fier, et la li
 ## Conventions
 
 - Code, JSDoc et commentaires en **anglais** ; documentation et descriptions de commit en **français** (ADR-34).
-- `#champ` privé ES2022 ; types structurels préfixés `T` ; signature « discriminant d'abord » (`ctx.mutate("addItem", recipe)`).
+- `#champ` privé ES2022 ; types structurels préfixés `T` ; signature « discriminant d'abord » (`context.mutate("addItem", recipe)`).
 - Commits Conventional Commits, `type(portée): description en français` ; branches et jalons selon ADR-33.
 - Détail : [FRAMEWORK-STYLE-GUIDE](../../docs/guides/FRAMEWORK-STYLE-GUIDE.md), [TESTING](../../docs/guides/TESTING.md), [INVARIANTS](../../docs/guides/INVARIANTS.md), [CONTRIBUTING](../../CONTRIBUTING.md).
 

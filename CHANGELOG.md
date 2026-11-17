@@ -17,6 +17,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Changed
 
+- Paramètre de handler : `ctx` devient `context` (S1, [guide de style](docs/guides/CODE-STYLE-GUIDE.md)) — `context.mutate`, `context.emit`, `context.query`, `context.trigger`, `context.cause`, `resolve(context)`. Renommage du paramètre seulement : aucun appelant n'est cassé
 - `bind<TVC>()` : sans `select`, le résultat de la Query doit être le type des données du template
 - `ProjectionList` : `create(item, index)` reçoit l'index de l'item
 - Composer : une View dont l'élément n'a pas pu être créé (matérialisation en échec ou non tentée) est détruite par son Composer, qui reçoit le bilan de ses effets de composition (`$effects`, C.3) ; elle restait vivante

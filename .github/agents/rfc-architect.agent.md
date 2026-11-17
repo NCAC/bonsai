@@ -40,7 +40,7 @@ Voir la [règle de confiance](../../docs/README.md#règle-de-confiance-et-dalign
 ## Vérifications à chaque rédaction
 
 - Le vocabulaire est celui de la théorie : Query (pas Request), unité de validation, part, racine, monde fermé.
-- Les exemples suivent l'API livrée : handlers `(payload, ctx)` et `(fact, ctx)`, `ctx.mutate` / `ctx.emit` / `ctx.query` / `ctx.trigger`, `on{Nom}Query`, contrats `listens` / `triggers` / `queries`. Un exemple de cible non livrée est signalé comme tel.
+- Les exemples suivent l'API livrée : handlers `(payload, context)` et `(fact, context)`, `context.mutate` / `context.emit` / `context.query` / `context.trigger`, `on{Nom}Query`, contrats `listens` / `triggers` / `queries`. Un exemple de cible non livrée est signalé comme tel.
 - Tout exemple TypeScript présenté comme livré compile.
 - Les liens relatifs sont valides ; les identifiants (I, G, D, C) existent.
 - Rédaction en français (ADR-34) ; code et JSDoc en anglais.

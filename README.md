@@ -61,12 +61,12 @@ class CartFeature
   get queries() { return [] as const; }
   protected get Entity() { return CartEntity; }
 
-  onAddItemCommand(payload: TCartItem, ctx: TFeatureContext<TCartDef, CartEntity>): void {
-    ctx.mutate("addItem", (draft) => {
+  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartDef, CartEntity>): void {
+    context.mutate("addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price * payload.qty;
     });
-    ctx.emit("itemAdded", { item: payload });
+    context.emit("itemAdded", { item: payload });
   }
 
   onTotalQuery(_params: null, _ctx: TFeatureQueryContext): number {
@@ -99,13 +99,13 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   get template()   { return `<button data-ui="addButton">Ajouter</button> <span data-ui="total">0.00</span>`; }
 
   // Imposé par `events: ["click"]` sur addButton (vérifié au compile-time).
-  onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
-    ctx.trigger("cart:addItem", { productId: "p1", qty: 1, price: 9.99 });
+  onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+    context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 9.99 });
   }
 
   // Imposé par `listens: ["itemAdded"]` ; un handler d'Event peut interroger, jamais commander.
-  onCartItemAddedEvent(_payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
-    this.getUI("total").text(ctx.query("cart:total", null).toFixed(2));
+  onCartItemAddedEvent(_payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+    this.getUI("total").text(context.query("cart:total", null).toFixed(2));
   }
 }
 
