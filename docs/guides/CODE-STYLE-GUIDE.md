@@ -1,0 +1,144 @@
+# Guide de style du code Bonsai
+
+> **Nommage et organisation des fichiers : règles normatives, avec leur raison**
+
+---
+
+| Champ | Valeur |
+| --- | --- |
+| **Périmètre** | Code TypeScript de `packages/*/src`, `core/`, `tools/`, `lib/` et `tests/` |
+| **Complète** | [FRAMEWORK-STYLE-GUIDE](FRAMEWORK-STYLE-GUIDE.md) (patterns d'API, DOM) et [BUILD-CODING-STYLE](BUILD-CODING-STYLE.md) (pipeline de build) |
+| **Statut** | 🟡 En cours d'adoption (règles décidées, code pas encore migré) |
+| **Créé le** | 2026-11-07 |
+| **Mis à jour** | 2026-11-17 (questions ouvertes tranchées) |
+
+## 1. Objet et portée
+
+Ce guide fixe le style du code TypeScript de Bonsai. Il s'adresse aux personnes qui écrivent ou relisent ce code, humaines ou non.
+
+Les règles emploient le vocabulaire normatif de la RFC 2119 :
+
+- **MUST** / **MUST NOT** : obligation ; un écart bloque la relecture.
+- **SHOULD** / **SHOULD NOT** : règle par défaut ; un écart se justifie en commentaire.
+- **MAY** : liberté laissée à l'auteur.
+
+Chaque règle porte un identifiant stable (`S1`, `S2`…) pour pouvoir la citer en relecture.
+
+Chaque règle est suivie d'un **Pourquoi** qui en donne la raison. Une règle se discute sur sa raison, pas sur l'habitude. La forme reprend celle de l'ancien guide de style d'Angular, issu du travail de John Papa (Do / Consider / Avoid / Why).
+
+## 2. Lisibilité humaine
+
+**S1 — Un nom MUST s'écrire en mots entiers.** Les abréviations, acronymes, troncatures et lettres isolées sont proscrits dans les identifiants : variables, paramètres, fonctions, propriétés, types.
+
+Pourquoi : le code est écrit pour des humains. Un nom abrégé oblige le lecteur à le décoder à chaque lecture. Le gain se fait à l'écriture, une seule fois.
+
+Occurrences relevées dans `packages/*/src` (branche `develop`, 6 novembre 2026) :
+
+| Avant | Après | Occurrences |
+| --- | --- | --- |
+| `c` | `context` | 76 |
+| `ctx` | `context` | 28 |
+| `el` | `element` | 21 |
+| `ns` | `namespace` | 20 |
+| `k` | `key` | 17 |
+| `req` | `request` | 7 |
+| `e` | `event` | 7 |
+| `idx` | `index` | 5 |
+| `v` | `value` | 5 |
+| `obj` | `object` | 5 |
+| `prev` | `previous` | 2 |
+| `fn` | `function` (ou mieux : son rôle, `apply`, `handler`) | 2 |
+
+Quand le mot entier est ambigu, le nom SHOULD dire le rôle plutôt que la nature : `handler` plutôt que `fn`, `part` plutôt que `el`.
+
+### Cas limites de S1
+
+- **Paramètres de type.** Ils suivent la convention `T` + PascalCase et s'écrivent en mots entiers : `TViewContract`, `TElement`, `TEvents`, `TKey`. Une lettre seule est interdite, y compris `T` dans un utilitaire. Les préfixes `T` (type structurel) et `I` (interface) sont des conventions de nommage, pas des abréviations.
+- **`params` et `args`.** On écrit `parameters` et `argumentList` (`arguments` est un mot réservé en JavaScript).
+- **Acronymes de la plateforme.** Liste fermée d'exceptions : `DOM`, `CSS`, `HTML`, `URL`, `ID`. Ils nomment des standards ; les développer (`DocumentObjectModel`) nuirait à la lecture.
+- **`id` et `ui`.** Deux exceptions de plus, hors liste d'acronymes : `id` est universel, et `ui` est le nom d'une API publique (`getUI`).
+- **Références de la théorie.** `I39`, `ADR-14`, `D18`, `G7` sont admis en commentaire, jamais dans un identifiant : ce sont des références, pas des noms.
+- **Indices de boucle.** `i` est interdit : on écrit `index`, ou un `for…of`.
+
+### Migration de `ctx`
+
+`ctx` est le nom le plus répété de l'API documentée (`ctx.trigger`, `ctx.mutate`, `ctx.cause`). Il n'est pas une exception : il devient `context` partout, documentation et théorie comprises. L'ordre suit « théorie → docs → code » : `docs/theorie.md`, le reste de `docs/` hors `docs/archive/`, puis `packages/` (suivi de `pnpm run build:no-watch`, ADR-30), puis `tests/`. Un commit par étape.
+
+## 3. Organisation des fichiers
+
+Cette section applique les quatre principes **LIFT** du guide d'Angular, dans cet ordre de priorité :
+
+1. **Locate** : trouver le code doit être rapide et intuitif.
+2. **Identify** : on sait ce que contient un fichier dès qu'on lit son nom.
+3. **Flat** : l'arborescence reste aussi plate que possible ; un sous-dossier ne se crée que s'il apporte une valeur claire.
+4. **Try to stay DRY** : on évite la répétition, sauf si cela dégrade les trois premiers principes.
+
+**S2 — La liste des fichiers d'un dossier MUST suffire à comprendre de quoi se compose l'unité logique qu'il contient**, sans ouvrir un seul fichier. Le dossier sert de table des matières : chaque fichier en est une entrée.
+
+Pourquoi : *Locate* et *Identify*. Ouvrir un fichier pour savoir ce qu'il contient coûte une lecture ; un nom juste la rend inutile.
+
+**S3 — Un fichier MUST porter une seule responsabilité, et son nom MUST la nommer.** Les fichiers monolithiques sont proscrits : un fichier qui couvre plusieurs responsabilités se découpe en autant de fichiers.
+
+Pourquoi : un fichier à responsabilité unique se lit, se teste et se relit en entier. Ses dépendances disent ce dont cette responsabilité a besoin, et rien d'autre. C'est la *Rule of One* d'Angular (Style 01-01).
+
+**S4 — Un nom de fichier MUST suivre la forme `unité.responsabilité[.catégorie].ts`**, d'après la nomenclature de John Papa. Le point sépare les segments ; le tiret sépare les mots à l'intérieur d'un segment (`ui-elements`). Chaque segment s'écrit en mots entiers (S1).
+
+- **unité** : l'unité logique à laquelle le fichier appartient (`view`, `router`, `kernel`).
+- **responsabilité** : la partie de l'unité que le fichier porte (`dom-events`, `render`). Absente pour le fichier qui porte l'unité elle-même (`view.class.ts`).
+- **catégorie** : la nature du contenu, uniquement pour une liste fermée. Un module de fonctions n'a pas de catégorie : sa responsabilité suffit à le nommer.
+
+| Catégorie | Contenu |
+| --- | --- |
+| `class` | une seule classe |
+| `types` | uniquement des types |
+| `constants` | uniquement des constantes |
+| `errors` | des classes d'erreur |
+
+Il n'existe pas de catégorie `base` : l'abstraction d'une classe se lit dans le code, pas dans le nom. Les fichiers de test portent le suffixe `.test` et vivent dans `tests/`.
+
+Exception unique : le **point d'entrée** d'un package reste `src/bonsai-<nom>.ts` (`bonsai-view.ts`), nom attendu par le build et par chaque `package.json`. Il ne ré-exporte que la surface publique.
+
+Pourquoi : le regroupement suit l'unité logique, pas la nature du code (Style 04-07 d'Angular, *folders-by-feature*). L'unité en tête regroupe ses fichiers dans tout listing, même hors de leur dossier (onglet d'éditeur, trace d'erreur, recherche). La catégorie, quand elle existe, dit avant toute ouverture si le fichier contient des types, une classe ou des erreurs (Style 02-01, `hero-list.component.ts`). Elle reste limitée à une liste fermée : les frameworks à modules nomment le fichier par l'unité et la responsabilité, sans catégorie.
+
+**S5 — La frontière entre public et interne MUST se lire dans le point d'entrée seul.** Le point d'entrée ne ré-exporte que la surface consommatrice (I80) ; ce qui n'en fait pas partie mais reste exporté porte `@internal`. Le nom d'un fichier n'exprime jamais la visibilité.
+
+Pourquoi : un nom de fichier qui porte la visibilité change à chaque promotion ou déclassement d'un symbole. Le point d'entrée est déjà l'unique surface du package.
+
+**S6 — Un sous-dossier SHOULD se créer au-delà de 7 fichiers dans un dossier, et le fichier garde son nom complet.** (John Papa : envisager un sous-dossier entre 3 et 7 fichiers.)
+
+Pourquoi : le nom complet (`view.render-check.ts`) reste lisible et retrouvable hors de son dossier, dans un onglet d'éditeur ou une trace d'erreur.
+
+**S7 — Un fichier SHOULD NOT dépasser 400 lignes.** Au-delà, la relecture vérifie S3. Exception : les modules `*.template.ts`, générés par `pnpm pug` et jamais édités à la main.
+
+Pourquoi : Angular recommande d'envisager 400 lignes au plus par fichier (*Consider*, Style 01-01). Un SHOULD, pas un MUST : un fichier de types cohérent peut légitimement être long.
+
+### Exemple
+
+Le paquet `view` aujourd'hui, puis une cible illustrative. Le découpage réel se décidera au moment de l'extraction.
+
+```text
+view/src/                        view/src/
+  bonsai-view.ts   (1148 l.)       bonsai-view.ts                       point d'entrée, ré-exports
+  projection-list.ts               view.class.ts                        classe View
+  projection-switch.ts             view.contract.types.ts               TViewContract, paramètres
+                                   view.handlers.types.ts               faits, contextes, callbacks (D18)
+                                   view.description.ts                  description au noyau
+                                   ui/
+                                     view.dom-events.types.ts           événements DOM admis (ADR-15)
+                                     view.ui-elements.types.ts          clés UI, sélecteurs (ADR-14)
+                                     view.ui-elements.ts                ui()
+                                   render/
+                                     view.render.types.ts               bindings de templates (ADR-26)
+                                     view.render-check.ts               vérifications des bindings
+                                   projection/
+                                     view.projection-list.class.ts
+                                     view.projection-switch.class.ts
+```
+
+Le nom de fichier prime sur le nom de dossier : `render`, `handlers` ou `contract` seuls ne disent pas à quelle unité ils appartiennent.
+
+## Sources
+
+- [Angular App Structuring Guidelines](https://johnpapa.net/angular-app-structuring-guidelines/), John Papa : LIFT, seuil de 3 à 7 fichiers par dossier.
+- [Ancien guide de style officiel d'Angular](https://v18.angular.dev/style-guide) : Rule of One et 400 lignes (Style 01-01), nommage (Style 02), folders-by-feature (Style 04-07), vocabulaire Do / Consider / Avoid / Why.
+- [Guide actuel, angular.dev](https://angular.dev/style-guide).

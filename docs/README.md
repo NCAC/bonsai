@@ -88,6 +88,7 @@ distribution et build, processus. Chaque ADR porte une ligne **Livré**
 | --- | --- |
 | [FRAMEWORK-STYLE-GUIDE.md](guides/FRAMEWORK-STYLE-GUIDE.md) | Code applicatif et framework : DOM, HTML, CSS, API TypeScript |
 | [BUILD-CODING-STYLE.md](guides/BUILD-CODING-STYLE.md) | Pipeline de build (`lib/`, `tools/`) |
+| [CODE-STYLE-GUIDE.md](guides/CODE-STYLE-GUIDE.md) | Nommage (mots entiers) et organisation des fichiers (`unité.responsabilité.catégorie.ts`) |
 | [NAMESPACE-MENTAL-MODEL.md](guides/NAMESPACE-MENTAL-MODEL.md) | Les quatre lieux où vit le namespace d'une Feature (ADR-08) |
 | [TESTING.md](guides/TESTING.md) | Organisation et écriture des tests (ADR-32) |
 | [FORMS-GUIDE.md](guides/FORMS-GUIDE.md) | Formulaires : patterns B, C, D (ADR-25) |
