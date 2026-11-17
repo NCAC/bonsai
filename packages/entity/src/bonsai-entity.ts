@@ -8,7 +8,7 @@
  *   - its read methods (`query`-style getters), which read the current state
  *
  * The state itself is **owned by the kernel** (migration lot M6.1): it lives in
- * the root, is mutated only through the handler context (`ctx.mutate`), and is
+ * the root, is mutated only through the handler context (`context.mutate`), and is
  * journaled so that a failed unit leaves it intact (G7). The Entity holds no
  * mutable state and no `mutate` method: a mutation outside a unit is not
  * expressible (A5.a).
@@ -50,7 +50,7 @@ export type TEntityState<E extends Entity<TJsonSerializable>> =
   E extends Entity<infer S> ? S : never;
 
 /**
- * Optional parameters passed to `ctx.mutate()`. The causal context is not a
+ * Optional parameters passed to `context.mutate()`. The causal context is not a
  * parameter: the kernel attaches it to the `TEntityEvent` (ADR-04).
  */
 export type TMutationParams = {

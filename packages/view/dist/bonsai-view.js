@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-05T15:24:56.463Z
+ * Date: 2026-11-17T14:51:00.954Z
  */
 import { DESCRIBE, describeComponent } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';
@@ -234,10 +234,10 @@ _a$1 = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwi
  * attributed to it. It is a child of a Composer only (D11).
  *
  * Every handler receives a context as its second argument (D18):
- *   - `on{UiKey}{DomEvent}(fact, ctx: TFactContext)` — a fact of the host
- *     admitted in the View's part: `ctx.query` and `ctx.trigger`
- *   - `on{Ns}{Event}Event(payload, ctx: TEventContext)` — an Event of a Feature:
- *     `ctx.query` only. No `trigger`: an Event grants no right to command.
+ *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — a fact of the host
+ *     admitted in the View's part: `context.query` and `context.trigger`
+ *   - `on{Ns}{Event}Event(payload, context: TEventContext)` — an Event of a Feature:
+ *     `context.query` only. No `trigger`: an Event grants no right to command.
  *
  * A handler runs inside a validation unit (G7). Its projections (`getUI(key)`)
  * are *prepared* during the unit and engaged after it validates (C.3); a
@@ -372,11 +372,11 @@ function parseNSKey(key) {
  *   get uiElements() { return cartViewUiElements; }
  *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
- *   onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
- *     ctx.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
+ *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+ *     context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
  *   }
- *   onCartItemAddedEvent(payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
- *     this.getUI("itemCount").text(String(ctx.query("cart:getItemCount", null)));
+ *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+ *     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
  *   }
  * }
  * ```

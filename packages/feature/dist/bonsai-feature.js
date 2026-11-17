@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-04T22:22:06.746Z
+ * Date: 2026-11-17T14:50:54.936Z
  */
 import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';
@@ -134,11 +134,11 @@ function assertValidNamespace(ns, options) {
  * @bonsai/feature — Feature base class
  *
  * The 5 capabilities (ADR-01), realised on the kernel (migration lot M6.1):
- *   C1 — ctx.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
- *   C2 — handle(command) through auto-discovered on{Name}Command(payload, ctx) methods
- *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, ctx)
- *   C4 — reply(query) through auto-discovered on{Name}Query(params, ctx) methods
- *   C5 — ctx.query(token, name, params) to declared Channels (typed by the token, ADR-14)
+ *   C1 — context.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
+ *   C2 — handle(command) through auto-discovered on{Name}Command(payload, context) methods
+ *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, context)
+ *   C4 — reply(query) through auto-discovered on{Name}Query(params, context) methods
+ *   C5 — context.query(token, name, params) to declared Channels (typed by the token, ADR-14)
  *
  * Every handler receives a context as second argument: there is no `this.emit`,
  * `this.request` or `this.entity.mutate` any more. A handler runs inside a
@@ -168,7 +168,7 @@ function assertValidNamespace(ns, options) {
  *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
  *         typed by `TDef` — key = `keyof TDef[lane]`, never a free `string`
  *         (ADR-14)
- *   I79 — The Feature's `ctx.query` only accepts a typed `TChannelToken`;
+ *   I79 — The Feature's `context.query` only accepts a typed `TChannelToken`;
  *         `abstract get listens()`/`abstract get queries()` carry these tokens
  *         as instance declarations (ADR-14, ADR-09 — I93)
  *   I93 — `listens` and `queries` are instance `abstract get` on Feature
@@ -263,7 +263,7 @@ class Feature {
     /**
      * Access to the Entity description and read methods (I6 — exclusive owner).
      * `protected`: only the Feature and its subclasses reach it. Its `state` is
-     * readable only inside a handler; mutation goes through `ctx.mutate`.
+     * readable only inside a handler; mutation goes through `context.mutate`.
      */
     get entity() {
         if (__classPrivateFieldGet(this, _Feature_entity, "f") === null) {
@@ -396,7 +396,7 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
         const key = lowerFirst(match[1]);
         hardInvariant(stateKeys.has(key), `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`, "I96", __classPrivateFieldGet(this, _Feature_namespace, "f"));
     }
-}, _Feature_dispatchEntityEvent = function _Feature_dispatchEntityEvent(event, ctx) {
+}, _Feature_dispatchEntityEvent = function _Feature_dispatchEntityEvent(event, context) {
     const self = this;
     for (const key of [...event.changedKeys].sort()) {
         const handlerName = `on${key[0].toUpperCase()}${key.slice(1)}EntityUpdated`;
@@ -405,10 +405,10 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
         const keyPatches = event.patches.filter((p) => String(p.path[0]) === key);
         const prev = event.previousState[key];
         const next = event.nextState[key];
-        self[handlerName](prev, next, keyPatches, ctx);
+        self[handlerName](prev, next, keyPatches, context);
     }
     if (typeof self["onAnyEntityUpdated"] === "function") {
-        self["onAnyEntityUpdated"](event, ctx);
+        self["onAnyEntityUpdated"](event, context);
     }
 };
 

@@ -65,15 +65,15 @@ export class RouterFeature
    */
   onNavigateCommand(
     payload: { location: string; mode: TNavigationMode },
-    ctx: TFeatureContext<TRouterDef, RouteEntity>
+    context: TFeatureContext<TRouterDef, RouteEntity>
   ): void {
     const route = parseLocation(payload.location);
-    ctx.mutate("navigate", (draft) => {
+    context.mutate("navigate", (draft) => {
       draft.path = route.path;
       draft.query = route.query;
       draft.hash = route.hash;
     });
-    ctx.emit("routeChanged", { route, mode: payload.mode });
+    context.emit("routeChanged", { route, mode: payload.mode });
   }
 
   onCurrentRouteQuery(_params: null, _ctx: TFeatureQueryContext): TRoute {

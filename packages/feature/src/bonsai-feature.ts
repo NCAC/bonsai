@@ -2,11 +2,11 @@
  * @bonsai/feature — Feature base class
  *
  * The 5 capabilities (ADR-01), realised on the kernel (migration lot M6.1):
- *   C1 — ctx.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
- *   C2 — handle(command) through auto-discovered on{Name}Command(payload, ctx) methods
- *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, ctx)
- *   C4 — reply(query) through auto-discovered on{Name}Query(params, ctx) methods
- *   C5 — ctx.query(token, name, params) to declared Channels (typed by the token, ADR-14)
+ *   C1 — context.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
+ *   C2 — handle(command) through auto-discovered on{Name}Command(payload, context) methods
+ *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, context)
+ *   C4 — reply(query) through auto-discovered on{Name}Query(params, context) methods
+ *   C5 — context.query(token, name, params) to declared Channels (typed by the token, ADR-14)
  *
  * Every handler receives a context as second argument: there is no `this.emit`,
  * `this.request` or `this.entity.mutate` any more. A handler runs inside a
@@ -36,7 +36,7 @@
  *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
  *         typed by `TDef` — key = `keyof TDef[lane]`, never a free `string`
  *         (ADR-14)
- *   I79 — The Feature's `ctx.query` only accepts a typed `TChannelToken`;
+ *   I79 — The Feature's `context.query` only accepts a typed `TChannelToken`;
  *         `abstract get listens()`/`abstract get queries()` carry these tokens
  *         as instance declarations (ADR-14, ADR-09 — I93)
  *   I93 — `listens` and `queries` are instance `abstract get` on Feature
@@ -261,7 +261,7 @@ export abstract class Feature<
   /**
    * Access to the Entity description and read methods (I6 — exclusive owner).
    * `protected`: only the Feature and its subclasses reach it. Its `state` is
-   * readable only inside a handler; mutation goes through `ctx.mutate`.
+   * readable only inside a handler; mutation goes through `context.mutate`.
    */
   protected get entity(): TEntity {
     if (this.#entity === null) {
@@ -450,7 +450,7 @@ export abstract class Feature<
    */
   #dispatchEntityEvent(
     event: TEntityEvent,
-    ctx: TFeatureContext<TChannelDef, TEntity>
+    context: TFeatureContext<TChannelDef, TEntity>
   ): void {
     const self = this as unknown as Record<string, (...args: unknown[]) => void>;
 
@@ -460,11 +460,11 @@ export abstract class Feature<
       const keyPatches = event.patches.filter((p) => String(p.path[0]) === key);
       const prev = (event.previousState as Record<string, unknown>)[key];
       const next = (event.nextState as Record<string, unknown>)[key];
-      self[handlerName](prev, next, keyPatches, ctx);
+      self[handlerName](prev, next, keyPatches, context);
     }
 
     if (typeof self["onAnyEntityUpdated"] === "function") {
-      self["onAnyEntityUpdated"](event, ctx);
+      self["onAnyEntityUpdated"](event, context);
     }
   }
 }

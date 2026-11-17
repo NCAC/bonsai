@@ -196,13 +196,13 @@ export class Root {
    * Deferred messages and admissions wait for its success; its failure
    * abandons the model under construction (C.1).
    */
-  start(init: (ctx: TUnitContext) => void): void {
+  start(init: (context: TUnitContext) => void): void {
     if (this.#state !== "created") {
       throw new TransportError("ROOT_ABANDONED", `root cannot start from state "${this.#state}"`);
     }
     this.#state = "starting";
     const cause = this.#origin("startup");
-    const error = this.#runUnit(this.#record, cause, (ctx) => init(ctx));
+    const error = this.#runUnit(this.#record, cause, (context) => init(context));
     if (error !== null) {
       this.#state = "abandoned";
       this.#registry.clear();
@@ -241,8 +241,8 @@ export class Root {
       ordered.push(next);
       placed.add(next);
     }
-    this.start((ctx) => {
-      for (const entry of ordered) ctx.create(entry);
+    this.start((context) => {
+      for (const entry of ordered) context.create(entry);
     });
   }
 
@@ -290,7 +290,7 @@ export class Root {
 
   // ── Units ──────────────────────────────────────────────────────────────────
 
-  #runUnit(owner: ComponentRecord, cause: TCausalContext, body: (ctx: TUnitContext) => void, right = false): { error: unknown } | null {
+  #runUnit(owner: ComponentRecord, cause: TCausalContext, body: (context: TUnitContext) => void, right = false): { error: unknown } | null {
     const startedAt = this.#now();
     const unit: Unit = { open: true, staged: [], undo: [], effects: [], touched: new Set(), restitutions: [], right, poisoned: null };
     this.#unit = unit;
@@ -492,7 +492,7 @@ export class Root {
     // D18: an Event never grants the right; a Command or a local message carries its producer's.
     if (delivery.kind === "event") this.#rights.set(delivery.context.id, false);
     const right = this.#rights.get(delivery.context.id) ?? false;
-    this.#runUnit(owner, delivery.context, (ctx) => run(delivery.payload, ctx), right);
+    this.#runUnit(owner, delivery.context, (context) => run(delivery.payload, context), right);
   }
 
   #abandon(reason: string, delivery: Delivery): void {

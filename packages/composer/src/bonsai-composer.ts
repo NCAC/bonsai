@@ -6,7 +6,7 @@
  *
  *   - `get features()` — the Channels it listens to and queries (no `triggers`: D12)
  *   - `get views()`    — the finite catalogue of Views it can create
- *   - `resolve(ctx)`   — one pure decision: the ordered composition, from Queries only
+ *   - `resolve(context)`   — one pure decision: the ordered composition, from Queries only
  *
  * `resolve` runs twice at most per cause, only by the framework: during the
  * Composer's initialisation (in its creator's validation unit), then in the
@@ -150,7 +150,7 @@ export abstract class Composer<TCC extends TComposerContract = TComposerContract
    * The single decision: the ordered composition, computed from Queries only.
    * Called by the framework, never by application code.
    */
-  abstract resolve(ctx: TComposeContext<TCC>): TComposition<TCC>;
+  abstract resolve(context: TComposeContext<TCC>): TComposition<TCC>;
 
   /** @internal Description given to the kernel by the creator (Foundation or View). */
   [DESCRIBE](): TComponentSpec {

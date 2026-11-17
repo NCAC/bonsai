@@ -487,7 +487,7 @@ export type TCommandCallbacks<
 > = {
   [K in keyof TDef["commands"] & string as `on${Capitalize<K>}Command`]: (
     payload: TDef["commands"][K],
-    ctx: TFeatureContext<TDef, TEntity>
+    context: TFeatureContext<TDef, TEntity>
   ) => void;
 };
 
@@ -501,7 +501,7 @@ export type TCommandCallbacks<
 export type TQueryCallbacks<TDef extends TChannelDefinition> = {
   [K in keyof TDef["queries"] & string as `on${Capitalize<K>}Query`]: (
     params: TDef["queries"][K]["params"],
-    ctx: TFeatureQueryContext
+    context: TFeatureQueryContext
   ) => TDef["queries"][K]["result"];
 };
 
@@ -528,7 +528,7 @@ export type TListenCallbacks<
           [E in keyof DEF["events"] &
             string as `on${Capitalize<NS & string>}${Capitalize<E>}Event`]: (
             payload: DEF["events"][E],
-            ctx: TFeatureContext<TDef, TEntity>
+            context: TFeatureContext<TDef, TEntity>
           ) => void;
         }
       : never

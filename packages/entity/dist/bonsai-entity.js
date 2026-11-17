@@ -1,7 +1,7 @@
 /**
  * @bonsai/entity - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-04T22:22:05.512Z
+ * Date: 2026-11-17T14:50:49.891Z
  */
 import { BonsaiError } from '@bonsai/error';
 
@@ -50,7 +50,7 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
  *   - its read methods (`query`-style getters), which read the current state
  *
  * The state itself is **owned by the kernel** (migration lot M6.1): it lives in
- * the root, is mutated only through the handler context (`ctx.mutate`), and is
+ * the root, is mutated only through the handler context (`context.mutate`), and is
  * journaled so that a failed unit leaves it intact (G7). The Entity holds no
  * mutable state and no `mutate` method: a mutation outside a unit is not
  * expressible (A5.a).

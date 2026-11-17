@@ -42,10 +42,10 @@ export interface TEntityDefinition<S> {
 }
 
 /** Handler of a deferred message (Command, Event, local message). */
-export type TDeferredHandler = (payload: unknown, ctx: TUnitContext) => void;
+export type TDeferredHandler = (payload: unknown, context: TUnitContext) => void;
 
 /** Handler of a Query: read-only context (A3.g). */
-export type TQueryHandler = (params: unknown, ctx: TReadContext) => unknown;
+export type TQueryHandler = (params: unknown, context: TReadContext) => unknown;
 
 /**
  * Declared contract of a component (D16). Everything a component handles is
@@ -70,7 +70,7 @@ export interface TComponentSpec {
   /** Local messages, including admissions of facts (9.5, A5.c). */
   readonly locals?: Readonly<Record<string, TDeferredHandler>>;
   /** Initialisation, executed inside the creator's validation unit (§2.5). */
-  readonly init?: (ctx: TUnitContext) => void;
+  readonly init?: (context: TUnitContext) => void;
   /**
    * The component belongs to the user interface (11.1): its Commands are
    * restricted by D18 to reactions whose trigger grants the right.

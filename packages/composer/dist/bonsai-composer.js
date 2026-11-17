@@ -1,7 +1,7 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-05T15:24:59.155Z
+ * Date: 2026-11-17T14:51:03.110Z
  */
 import { BonsaiError } from '@bonsai/error';
 
@@ -1263,7 +1263,7 @@ function describeComponent(instance, options) {
  *
  *   - `get features()` — the Channels it listens to and queries (no `triggers`: D12)
  *   - `get views()`    — the finite catalogue of Views it can create
- *   - `resolve(ctx)`   — one pure decision: the ordered composition, from Queries only
+ *   - `resolve(context)`   — one pure decision: the ordered composition, from Queries only
  *
  * `resolve` runs twice at most per cause, only by the framework: during the
  * Composer's initialisation (in its creator's validation unit), then in the

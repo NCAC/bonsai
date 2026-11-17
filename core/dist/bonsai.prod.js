@@ -14489,7 +14489,7 @@ function warning(condition, message) {
  *   - its read methods (`query`-style getters), which read the current state
  *
  * The state itself is **owned by the kernel** (migration lot M6.1): it lives in
- * the root, is mutated only through the handler context (`ctx.mutate`), and is
+ * the root, is mutated only through the handler context (`context.mutate`), and is
  * journaled so that a failed unit leaves it intact (G7). The Entity holds no
  * mutable state and no `mutate` method: a mutation outside a unit is not
  * expressible (A5.a).
@@ -14677,11 +14677,11 @@ function assertValidNamespace(ns, options) {
  * @bonsai/feature — Feature base class
  *
  * The 5 capabilities (ADR-01), realised on the kernel (migration lot M6.1):
- *   C1 — ctx.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
- *   C2 — handle(command) through auto-discovered on{Name}Command(payload, ctx) methods
- *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, ctx)
- *   C4 — reply(query) through auto-discovered on{Name}Query(params, ctx) methods
- *   C5 — ctx.query(token, name, params) to declared Channels (typed by the token, ADR-14)
+ *   C1 — context.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
+ *   C2 — handle(command) through auto-discovered on{Name}Command(payload, context) methods
+ *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, context)
+ *   C4 — reply(query) through auto-discovered on{Name}Query(params, context) methods
+ *   C5 — context.query(token, name, params) to declared Channels (typed by the token, ADR-14)
  *
  * Every handler receives a context as second argument: there is no `this.emit`,
  * `this.request` or `this.entity.mutate` any more. A handler runs inside a
@@ -14711,7 +14711,7 @@ function assertValidNamespace(ns, options) {
  *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
  *         typed by `TDef` — key = `keyof TDef[lane]`, never a free `string`
  *         (ADR-14)
- *   I79 — The Feature's `ctx.query` only accepts a typed `TChannelToken`;
+ *   I79 — The Feature's `context.query` only accepts a typed `TChannelToken`;
  *         `abstract get listens()`/`abstract get queries()` carry these tokens
  *         as instance declarations (ADR-14, ADR-09 — I93)
  *   I93 — `listens` and `queries` are instance `abstract get` on Feature
@@ -14806,7 +14806,7 @@ class Feature {
     /**
      * Access to the Entity description and read methods (I6 — exclusive owner).
      * `protected`: only the Feature and its subclasses reach it. Its `state` is
-     * readable only inside a handler; mutation goes through `ctx.mutate`.
+     * readable only inside a handler; mutation goes through `context.mutate`.
      */
     get entity() {
         if (__classPrivateFieldGet(this, _Feature_entity, "f") === null) {
@@ -14939,7 +14939,7 @@ _a$3 = Feature, _Feature_methodNames = function _Feature_methodNames() {
         const key = lowerFirst(match[1]);
         hardInvariant(stateKeys.has(key), `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`, "I96", __classPrivateFieldGet(this, _Feature_namespace, "f"));
     }
-}, _Feature_dispatchEntityEvent = function _Feature_dispatchEntityEvent(event, ctx) {
+}, _Feature_dispatchEntityEvent = function _Feature_dispatchEntityEvent(event, context) {
     const self = this;
     for (const key of [...event.changedKeys].sort()) {
         const handlerName = `on${key[0].toUpperCase()}${key.slice(1)}EntityUpdated`;
@@ -14948,10 +14948,10 @@ _a$3 = Feature, _Feature_methodNames = function _Feature_methodNames() {
         const keyPatches = event.patches.filter((p) => String(p.path[0]) === key);
         const prev = event.previousState[key];
         const next = event.nextState[key];
-        self[handlerName](prev, next, keyPatches, ctx);
+        self[handlerName](prev, next, keyPatches, context);
     }
     if (typeof self["onAnyEntityUpdated"] === "function") {
-        self["onAnyEntityUpdated"](event, ctx);
+        self["onAnyEntityUpdated"](event, context);
     }
 };
 
@@ -15021,14 +15021,14 @@ class RouterFeature extends Feature {
      * navigation. The Event goes out even when the route is unchanged: a push
      * to the current address is a request for a new entry (B.5).
      */
-    onNavigateCommand(payload, ctx) {
+    onNavigateCommand(payload, context) {
         const route = parseLocation(payload.location);
-        ctx.mutate("navigate", (draft) => {
+        context.mutate("navigate", (draft) => {
             draft.path = route.path;
             draft.query = route.query;
             draft.hash = route.hash;
         });
-        ctx.emit("routeChanged", { route, mode: payload.mode });
+        context.emit("routeChanged", { route, mode: payload.mode });
     }
     onCurrentRouteQuery(_params, _ctx) {
         return this.entity.state;
@@ -15256,7 +15256,7 @@ class Root {
         }
         __classPrivateFieldSet(this, _Root_state, "starting", "f");
         const cause = __classPrivateFieldGet(this, _Root_instances, "m", _Root_origin).call(this, "startup");
-        const error = __classPrivateFieldGet(this, _Root_instances, "m", _Root_runUnit).call(this, __classPrivateFieldGet(this, _Root_record, "f"), cause, (ctx) => init(ctx));
+        const error = __classPrivateFieldGet(this, _Root_instances, "m", _Root_runUnit).call(this, __classPrivateFieldGet(this, _Root_record, "f"), cause, (context) => init(context));
         if (error !== null) {
             __classPrivateFieldSet(this, _Root_state, "abandoned", "f");
             __classPrivateFieldGet(this, _Root_registry, "f").clear();
@@ -15296,9 +15296,9 @@ class Root {
             ordered.push(next);
             placed.add(next);
         }
-        this.start((ctx) => {
+        this.start((context) => {
             for (const entry of ordered)
-                ctx.create(entry);
+                context.create(entry);
         });
     }
     /**
@@ -15544,7 +15544,7 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
     if (delivery.kind === "event")
         __classPrivateFieldGet(this, _Root_rights, "f").set(delivery.context.id, false);
     const right = __classPrivateFieldGet(this, _Root_rights, "f").get(delivery.context.id) ?? false;
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_runUnit).call(this, owner, delivery.context, (ctx) => run(delivery.payload, ctx), right);
+    __classPrivateFieldGet(this, _Root_instances, "m", _Root_runUnit).call(this, owner, delivery.context, (context) => run(delivery.payload, context), right);
 }, _Root_abandon = function _Root_abandon(reason, delivery) {
     __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "delivery-abandoned", reason, name: delivery.name, context: delivery.context });
 }, _Root_unitContext = function _Root_unitContext(self, cause, unit) {
@@ -16571,10 +16571,10 @@ _a$1 = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwi
  * attributed to it. It is a child of a Composer only (D11).
  *
  * Every handler receives a context as its second argument (D18):
- *   - `on{UiKey}{DomEvent}(fact, ctx: TFactContext)` — a fact of the host
- *     admitted in the View's part: `ctx.query` and `ctx.trigger`
- *   - `on{Ns}{Event}Event(payload, ctx: TEventContext)` — an Event of a Feature:
- *     `ctx.query` only. No `trigger`: an Event grants no right to command.
+ *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — a fact of the host
+ *     admitted in the View's part: `context.query` and `context.trigger`
+ *   - `on{Ns}{Event}Event(payload, context: TEventContext)` — an Event of a Feature:
+ *     `context.query` only. No `trigger`: an Event grants no right to command.
  *
  * A handler runs inside a validation unit (G7). Its projections (`getUI(key)`)
  * are *prepared* during the unit and engaged after it validates (C.3); a
@@ -16709,11 +16709,11 @@ function parseNSKey(key) {
  *   get uiElements() { return cartViewUiElements; }
  *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
- *   onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
- *     ctx.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
+ *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+ *     context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
  *   }
- *   onCartItemAddedEvent(payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
- *     this.getUI("itemCount").text(String(ctx.query("cart:getItemCount", null)));
+ *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+ *     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
  *   }
  * }
  * ```
@@ -17071,7 +17071,7 @@ _a = View, _View_checkTemplates = function _View_checkTemplates(features, select
  *
  *   - `get features()` — the Channels it listens to and queries (no `triggers`: D12)
  *   - `get views()`    — the finite catalogue of Views it can create
- *   - `resolve(ctx)`   — one pure decision: the ordered composition, from Queries only
+ *   - `resolve(context)`   — one pure decision: the ordered composition, from Queries only
  *
  * `resolve` runs twice at most per cause, only by the framework: during the
  * Composer's initialisation (in its creator's validation unit), then in the

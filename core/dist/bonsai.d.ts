@@ -24735,9 +24735,9 @@ interface TEntityDefinition<S> {
     readonly invariants?: ReadonlyArray<TInvariant<S>>;
 }
 /** Handler of a deferred message (Command, Event, local message). */
-type TDeferredHandler = (payload: unknown, ctx: TUnitContext) => void;
+type TDeferredHandler = (payload: unknown, context: TUnitContext) => void;
 /** Handler of a Query: read-only context (A3.g). */
-type TQueryHandler = (params: unknown, ctx: TReadContext) => unknown;
+type TQueryHandler = (params: unknown, context: TReadContext) => unknown;
 /**
  * Declared contract of a component (D16). Everything a component handles is
  * declared at its creation; nothing is registered later.
@@ -24761,7 +24761,7 @@ interface TComponentSpec {
     /** Local messages, including admissions of facts (9.5, A5.c). */
     readonly locals?: Readonly<Record<string, TDeferredHandler>>;
     /** Initialisation, executed inside the creator's validation unit (§2.5). */
-    readonly init?: (ctx: TUnitContext) => void;
+    readonly init?: (context: TUnitContext) => void;
     /**
      * The component belongs to the user interface (11.1): its Commands are
      * restricted by D18 to reactions whose trigger grants the right.
@@ -25045,7 +25045,7 @@ declare class Root {
      * Deferred messages and admissions wait for its success; its failure
      * abandons the model under construction (C.1).
      */
-    start(init: (ctx: TUnitContext) => void): void;
+    start(init: (context: TUnitContext) => void): void;
     /**
      * Starts from a Manifest (16.9, D14): the root creates its declared children
      * in an order that respects their initial Query dependencies; among children
@@ -25182,7 +25182,7 @@ declare const DESCRIBE$1: unique symbol;
  *   - its read methods (`query`-style getters), which read the current state
  *
  * The state itself is **owned by the kernel** (migration lot M6.1): it lives in
- * the root, is mutated only through the handler context (`ctx.mutate`), and is
+ * the root, is mutated only through the handler context (`context.mutate`), and is
  * journaled so that a failed unit leaves it intact (G7). The Entity holds no
  * mutable state and no `mutate` method: a mutation outside a unit is not
  * expressible (A5.a).
@@ -25211,7 +25211,7 @@ type TJsonSerializable = string | number | boolean | null | TJsonSerializable[] 
  */
 type TEntityState<E extends Entity<TJsonSerializable>> = E extends Entity<infer S> ? S : never;
 /**
- * Optional parameters passed to `ctx.mutate()`. The causal context is not a
+ * Optional parameters passed to `context.mutate()`. The causal context is not a
  * parameter: the kernel attaches it to the `TEntityEvent` (ADR-04).
  */
 type TMutationParams = {
@@ -25621,7 +25621,7 @@ type TFeatureContext<TDef extends TChannelDefinition = TChannelDefinition, TEnti
  *   → { onAddItemCommand(payload: { productId: string }): void }
  */
 type TCommandCallbacks<TDef extends TChannelDefinition, TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = {
-    [K in keyof TDef["commands"] & string as `on${Capitalize<K>}Command`]: (payload: TDef["commands"][K], ctx: TFeatureContext<TDef, TEntity>) => void;
+    [K in keyof TDef["commands"] & string as `on${Capitalize<K>}Command`]: (payload: TDef["commands"][K], context: TFeatureContext<TDef, TEntity>) => void;
 };
 /**
  * Query handlers REQUIRED by a concrete Feature.
@@ -25631,7 +25631,7 @@ type TCommandCallbacks<TDef extends TChannelDefinition, TEntity extends Entity<T
  * `onKQuery(params: TDef["queries"][K]["params"]): TDef["queries"][K]["result"]`.
  */
 type TQueryCallbacks<TDef extends TChannelDefinition> = {
-    [K in keyof TDef["queries"] & string as `on${Capitalize<K>}Query`]: (params: TDef["queries"][K]["params"], ctx: TFeatureQueryContext) => TDef["queries"][K]["result"];
+    [K in keyof TDef["queries"] & string as `on${Capitalize<K>}Query`]: (params: TDef["queries"][K]["params"], context: TFeatureQueryContext) => TDef["queries"][K]["result"];
 };
 /**
  * Listen handlers REQUIRED for each token of `TListens[number]`.
@@ -25646,7 +25646,7 @@ type TQueryCallbacks<TDef extends TChannelDefinition> = {
  * as an `implements` target.
  */
 type TListenCallbacks<TListens extends readonly TChannelToken<TChannelDefinition, string>[], TDef extends TChannelDefinition = TChannelDefinition, TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = UnionToIntersection<TListens[number] extends infer Tok ? Tok extends TChannelToken<infer DEF, infer NS> ? {
-    [E in keyof DEF["events"] & string as `on${Capitalize<NS & string>}${Capitalize<E>}Event`]: (payload: DEF["events"][E], ctx: TFeatureContext<TDef, TEntity>) => void;
+    [E in keyof DEF["events"] & string as `on${Capitalize<NS & string>}${Capitalize<E>}Event`]: (payload: DEF["events"][E], context: TFeatureContext<TDef, TEntity>) => void;
 } : never : never>;
 /**
  * Compile-time enforcement type for the handlers of a concrete Feature.
@@ -25688,11 +25688,11 @@ declare function assertValidNamespace(ns: string, options?: {
  * @bonsai/feature — Feature base class
  *
  * The 5 capabilities (ADR-01), realised on the kernel (migration lot M6.1):
- *   C1 — ctx.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
- *   C2 — handle(command) through auto-discovered on{Name}Command(payload, ctx) methods
- *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, ctx)
- *   C4 — reply(query) through auto-discovered on{Name}Query(params, ctx) methods
- *   C5 — ctx.query(token, name, params) to declared Channels (typed by the token, ADR-14)
+ *   C1 — context.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
+ *   C2 — handle(command) through auto-discovered on{Name}Command(payload, context) methods
+ *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, context)
+ *   C4 — reply(query) through auto-discovered on{Name}Query(params, context) methods
+ *   C5 — context.query(token, name, params) to declared Channels (typed by the token, ADR-14)
  *
  * Every handler receives a context as second argument: there is no `this.emit`,
  * `this.request` or `this.entity.mutate` any more. A handler runs inside a
@@ -25722,7 +25722,7 @@ declare function assertValidNamespace(ns: string, options?: {
  *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
  *         typed by `TDef` — key = `keyof TDef[lane]`, never a free `string`
  *         (ADR-14)
- *   I79 — The Feature's `ctx.query` only accepts a typed `TChannelToken`;
+ *   I79 — The Feature's `context.query` only accepts a typed `TChannelToken`;
  *         `abstract get listens()`/`abstract get queries()` carry these tokens
  *         as instance declarations (ADR-14, ADR-09 — I93)
  *   I93 — `listens` and `queries` are instance `abstract get` on Feature
@@ -25830,7 +25830,7 @@ declare abstract class Feature<TEntity extends Entity<TJsonSerializable> = Entit
     /**
      * Access to the Entity description and read methods (I6 — exclusive owner).
      * `protected`: only the Feature and its subclasses reach it. Its `state` is
-     * readable only inside a handler; mutation goes through `ctx.mutate`.
+     * readable only inside a handler; mutation goes through `context.mutate`.
      */
     protected get entity(): TEntity;
     /**
@@ -25928,7 +25928,7 @@ declare class RouterFeature extends Feature<RouteEntity, TRouterDef, "router"> i
     onNavigateCommand(payload: {
         location: string;
         mode: TNavigationMode;
-    }, ctx: TFeatureContext<TRouterDef, RouteEntity>): void;
+    }, context: TFeatureContext<TRouterDef, RouteEntity>): void;
     onCurrentRouteQuery(_params: null, _ctx: TFeatureQueryContext): TRoute;
 }
 
@@ -26009,7 +26009,7 @@ declare class HistoryAdapter {
  *
  *   - `get features()` — the Channels it listens to and queries (no `triggers`: D12)
  *   - `get views()`    — the finite catalogue of Views it can create
- *   - `resolve(ctx)`   — one pure decision: the ordered composition, from Queries only
+ *   - `resolve(context)`   — one pure decision: the ordered composition, from Queries only
  *
  * `resolve` runs twice at most per cause, only by the framework: during the
  * Composer's initialisation (in its creator's validation unit), then in the
@@ -26098,7 +26098,7 @@ declare abstract class Composer<TCC extends TComposerContract = TComposerContrac
      * The single decision: the ordered composition, computed from Queries only.
      * Called by the framework, never by application code.
      */
-    abstract resolve(ctx: TComposeContext<TCC>): TComposition<TCC>;
+    abstract resolve(context: TComposeContext<TCC>): TComposition<TCC>;
     /** @internal Description given to the kernel by the creator (Foundation or View). */
     [DESCRIBE$1](): TComponentSpec;
 }
@@ -26198,10 +26198,10 @@ declare class ProjectionSwitch<TNodes = unknown> {
  * attributed to it. It is a child of a Composer only (D11).
  *
  * Every handler receives a context as its second argument (D18):
- *   - `on{UiKey}{DomEvent}(fact, ctx: TFactContext)` — a fact of the host
- *     admitted in the View's part: `ctx.query` and `ctx.trigger`
- *   - `on{Ns}{Event}Event(payload, ctx: TEventContext)` — an Event of a Feature:
- *     `ctx.query` only. No `trigger`: an Event grants no right to command.
+ *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — a fact of the host
+ *     admitted in the View's part: `context.query` and `context.trigger`
+ *   - `on{Ns}{Event}Event(payload, context: TEventContext)` — an Event of a Feature:
+ *     `context.query` only. No `trigger`: an Event grants no right to command.
  *
  * A handler runs inside a validation unit (G7). Its projections (`getUI(key)`)
  * are *prepared* during the unit and engaged after it validates (C.3); a
@@ -26433,7 +26433,7 @@ type TDOMEventFor<S extends string> = S extends keyof HTMLElementEventMap ? HTML
  * I48 UI convention: `on{UIKey}{DomEvent}` (no suffix — ADR-15).
  */
 type TUIEntryHandlers<TKey extends string, TEntry extends TUIEntry, TVC extends TViewContract = TViewContract> = TEntry extends TUIEntry<infer _TEl, infer TEvts, infer _TData> ? {
-    [E in TEvts[number] as `on${Capitalize<TKey>}${Capitalize<E & string>}`]: (fact: TFact<ExtractData<TEntry>>, ctx: TFactContext<TVC>) => void;
+    [E in TEvts[number] as `on${Capitalize<TKey>}${Capitalize<E & string>}`]: (fact: TFact<ExtractData<TEntry>>, context: TFactContext<TVC>) => void;
 } : never;
 /**
  * Intersection of every DOM handler required by a `TUIContract`.
@@ -26443,7 +26443,7 @@ type TUICallbacks<U extends TUIContract, TVC extends TViewContract = TViewContra
     [K in keyof U]: TUIEntryHandlers<K & string, U[K], TVC>;
 }[keyof U]>;
 /** Handler of the Event `NS:E` of a View. */
-type TEventHandler<TVC extends TViewContract, NS extends string, E extends string> = (payload: TEventPayloadFor<TVC["features"], `${NS}:${E}`>, ctx: TEventContext<TVC>) => void;
+type TEventHandler<TVC extends TViewContract, NS extends string, E extends string> = (payload: TEventPayloadFor<TVC["features"], `${NS}:${E}`>, context: TEventContext<TVC>) => void;
 /**
  * Event handlers of the `listens` of a `TFeatureContract` (I48 channel):
  * REQUIRED, except for an Event of `TOn`, which re-runs a template binding and
@@ -26593,11 +26593,11 @@ type TViewSlotDeclaration = {
  *   get uiElements() { return cartViewUiElements; }
  *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
- *   onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
- *     ctx.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
+ *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+ *     context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
  *   }
- *   onCartItemAddedEvent(payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
- *     this.getUI("itemCount").text(String(ctx.query("cart:getItemCount", null)));
+ *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+ *     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
  *   }
  * }
  * ```

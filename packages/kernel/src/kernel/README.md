@@ -17,12 +17,12 @@ layers since M6.2, and the legacy `Channel` class was removed in M6.3b.
 ```ts
 let view!: TComponentHandle;
 const root = new Root({ causalBound: 50 });
-root.start((ctx) => {
-  ctx.create({
+root.start((context) => {
+  context.create({
     name: "cart",
     channel: { namespace: "cart", events: ["itemAdded"], commands: { addItem: (p, c) => c.emit("itemAdded", p) } }
   });
-  view = ctx.create({ name: "view", locals: { click: (_p, c) => c.trigger("cart", "addItem", { id: 1 }) } });
+  view = context.create({ name: "view", locals: { click: (_p, c) => c.trigger("cart", "addItem", { id: 1 }) } });
 });
 root.admit(view, "click", {}, { kind: "independent" });
 ```

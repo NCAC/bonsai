@@ -5,10 +5,10 @@
  * attributed to it. It is a child of a Composer only (D11).
  *
  * Every handler receives a context as its second argument (D18):
- *   - `on{UiKey}{DomEvent}(fact, ctx: TFactContext)` — a fact of the host
- *     admitted in the View's part: `ctx.query` and `ctx.trigger`
- *   - `on{Ns}{Event}Event(payload, ctx: TEventContext)` — an Event of a Feature:
- *     `ctx.query` only. No `trigger`: an Event grants no right to command.
+ *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — a fact of the host
+ *     admitted in the View's part: `context.query` and `context.trigger`
+ *   - `on{Ns}{Event}Event(payload, context: TEventContext)` — an Event of a Feature:
+ *     `context.query` only. No `trigger`: an Event grants no right to command.
  *
  * A handler runs inside a validation unit (G7). Its projections (`getUI(key)`)
  * are *prepared* during the unit and engaged after it validates (C.3); a
@@ -471,7 +471,7 @@ export type TUIEntryHandlers<
     ? {
         [E in TEvts[number] as `on${Capitalize<TKey>}${Capitalize<E & string>}`]: (
           fact: TFact<ExtractData<TEntry>>,
-          ctx: TFactContext<TVC>
+          context: TFactContext<TVC>
         ) => void;
       }
     : never;
@@ -492,7 +492,7 @@ export type TUICallbacks<
 /** Handler of the Event `NS:E` of a View. */
 type TEventHandler<TVC extends TViewContract, NS extends string, E extends string> = (
   payload: TEventPayloadFor<TVC["features"], `${NS}:${E}`>,
-  ctx: TEventContext<TVC>
+  context: TEventContext<TVC>
 ) => void;
 
 /**
@@ -740,11 +740,11 @@ function parseNSKey(key: string): { namespace: string; name: string } {
  *   get uiElements() { return cartViewUiElements; }
  *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
- *   onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
- *     ctx.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
+ *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+ *     context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
  *   }
- *   onCartItemAddedEvent(payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
- *     this.getUI("itemCount").text(String(ctx.query("cart:getItemCount", null)));
+ *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+ *     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
  *   }
  * }
  * ```

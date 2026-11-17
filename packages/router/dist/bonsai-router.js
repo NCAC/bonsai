@@ -1,7 +1,7 @@
 /**
  * @bonsai/router - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-04T22:22:08.205Z
+ * Date: 2026-11-17T14:50:58.619Z
  */
 import { Entity } from '@bonsai/entity';
 import { Feature } from '@bonsai/feature';
@@ -74,14 +74,14 @@ class RouterFeature extends Feature {
      * navigation. The Event goes out even when the route is unchanged: a push
      * to the current address is a request for a new entry (B.5).
      */
-    onNavigateCommand(payload, ctx) {
+    onNavigateCommand(payload, context) {
         const route = parseLocation(payload.location);
-        ctx.mutate("navigate", (draft) => {
+        context.mutate("navigate", (draft) => {
             draft.path = route.path;
             draft.query = route.query;
             draft.hash = route.hash;
         });
-        ctx.emit("routeChanged", { route, mode: payload.mode });
+        context.emit("routeChanged", { route, mode: payload.mode });
     }
     onCurrentRouteQuery(_params, _ctx) {
         return this.entity.state;

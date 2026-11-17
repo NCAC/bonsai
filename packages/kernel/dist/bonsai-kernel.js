@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-04T22:22:03.526Z
+ * Date: 2026-11-17T14:50:42.763Z
  */
 import { Immer } from '@bonsai/immer';
 import { BonsaiError } from '@bonsai/error';
@@ -256,7 +256,7 @@ class Root {
         }
         __classPrivateFieldSet(this, _Root_state, "starting", "f");
         const cause = __classPrivateFieldGet(this, _Root_instances, "m", _Root_origin).call(this, "startup");
-        const error = __classPrivateFieldGet(this, _Root_instances, "m", _Root_runUnit).call(this, __classPrivateFieldGet(this, _Root_record, "f"), cause, (ctx) => init(ctx));
+        const error = __classPrivateFieldGet(this, _Root_instances, "m", _Root_runUnit).call(this, __classPrivateFieldGet(this, _Root_record, "f"), cause, (context) => init(context));
         if (error !== null) {
             __classPrivateFieldSet(this, _Root_state, "abandoned", "f");
             __classPrivateFieldGet(this, _Root_registry, "f").clear();
@@ -296,9 +296,9 @@ class Root {
             ordered.push(next);
             placed.add(next);
         }
-        this.start((ctx) => {
+        this.start((context) => {
             for (const entry of ordered)
-                ctx.create(entry);
+                context.create(entry);
         });
     }
     /**
@@ -544,7 +544,7 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
     if (delivery.kind === "event")
         __classPrivateFieldGet(this, _Root_rights, "f").set(delivery.context.id, false);
     const right = __classPrivateFieldGet(this, _Root_rights, "f").get(delivery.context.id) ?? false;
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_runUnit).call(this, owner, delivery.context, (ctx) => run(delivery.payload, ctx), right);
+    __classPrivateFieldGet(this, _Root_instances, "m", _Root_runUnit).call(this, owner, delivery.context, (context) => run(delivery.payload, context), right);
 }, _Root_abandon = function _Root_abandon(reason, delivery) {
     __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "delivery-abandoned", reason, name: delivery.name, context: delivery.context });
 }, _Root_unitContext = function _Root_unitContext(self, cause, unit) {
