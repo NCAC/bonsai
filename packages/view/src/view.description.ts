@@ -24,7 +24,7 @@ export function describeView(parameters: {
   composers: () => Readonly<Record<string, TViewSlotDeclaration>>;
   methods: readonly string[];
   /** The View itself, receiver of its handlers. */
-  receiver: Record<string, (...argumentList: unknown[]) => void>;
+  receiver: Record<string, (...args: unknown[]) => void>;
   /** Makes the unit context available to `getUI` and `params` while the action runs. */
   run: <Result>(context: TUnitContext, action: () => Result) => Result;
   /** Contexts given to the handlers, typed by the View's contract. */

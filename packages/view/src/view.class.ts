@@ -150,7 +150,7 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
       bindings,
       composers: () => this.composers,
       methods: declaredMethodNames(this, View.prototype),
-      receiver: this as unknown as Record<string, (...argumentList: unknown[]) => void>,
+      receiver: this as unknown as Record<string, (...args: unknown[]) => void>,
       run: (context, action) => this.#run(context, action),
       eventContext: (context) => this.#eventContext(context),
       factContext: (context) => this.#factContext(context),
