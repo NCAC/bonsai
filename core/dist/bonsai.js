@@ -14752,7 +14752,7 @@ const ENTITY_UPDATED = "entityUpdated";
 function describeFeature(feature) {
     return feature[DESCRIBE$1]();
 }
-const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
+const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
 // ─── Feature abstract class ──────────────────────────────────────────────────
 /**
  * Feature — business unit parameterised by its Entity class, its Channel
@@ -14887,7 +14887,7 @@ class Feature {
             },
             entity: definition,
             init: (context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context))),
-            dependsOn: this.dependsOn.map((t) => t.namespace)
+            dependsOn: this.dependsOn.map((token) => token.namespace)
         };
     }
 }
@@ -14898,11 +14898,11 @@ _a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
             names.add(name);
     }
     return [...names];
-}, _Feature_run = function _Feature_run(context, fn) {
+}, _Feature_run = function _Feature_run(context, action) {
     const entity = __classPrivateFieldGet(this, _Feature_entity, "f");
     const restore = bindEntityState(entity, () => context.state());
     try {
-        return fn();
+        return action();
     }
     finally {
         restore();
@@ -14924,7 +14924,7 @@ _a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
             payload: params?.payload,
             context: context.cause,
             // Keys derived from the first path segment of each patch (I97)
-            changedKeys: [...new Set(change.patches.map((p) => String(p.path[0])))],
+            changedKeys: [...new Set(change.patches.map((patch) => String(patch.path[0])))],
             patches: [...change.patches],
             inversePatches: [...change.inversePatches],
             previousState: change.previous,
@@ -14955,10 +14955,10 @@ _a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
         const handlerName = `on${key[0].toUpperCase()}${key.slice(1)}EntityUpdated`;
         if (typeof self[handlerName] !== "function")
             continue;
-        const keyPatches = event.patches.filter((p) => String(p.path[0]) === key);
-        const prev = event.previousState[key];
+        const keyPatches = event.patches.filter((patch) => String(patch.path[0]) === key);
+        const previous = event.previousState[key];
         const next = event.nextState[key];
-        self[handlerName](prev, next, keyPatches, context);
+        self[handlerName](previous, next, keyPatches, context);
     }
     if (typeof self["onAnyEntityUpdated"] === "function") {
         self["onAnyEntityUpdated"](event, context);
@@ -15149,15 +15149,15 @@ function copy(value, seen) {
     if (source instanceof Map) {
         const target = new Map();
         seen.set(source, target);
-        for (const [k, v] of source)
-            target.set(copy(k, seen), copy(v, seen));
+        for (const [key, value] of source)
+            target.set(copy(key, seen), copy(value, seen));
         return Object.freeze(target);
     }
     if (source instanceof Set) {
         const target = new Set();
         seen.set(source, target);
-        for (const v of source)
-            target.add(copy(v, seen));
+        for (const member of source)
+            target.add(copy(member, seen));
         return Object.freeze(target);
     }
     const prototype = Object.getPrototypeOf(source);
@@ -15298,7 +15298,7 @@ class Root {
         const ordered = [];
         const placed = new Set();
         while (ordered.length < entries.length) {
-            const next = entries.find((entry) => !placed.has(entry) && (entry.dependsOn ?? []).every((d) => placed.has(byNamespace.get(d))));
+            const next = entries.find((entry) => !placed.has(entry) && (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
             if (next === undefined) {
                 const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
                 throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
@@ -15385,9 +15385,9 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
         // An intercepted refusal reported by UNRECOVERABLE is also dated (ADR-04).
         if (unit.poisoned !== null)
             attachContext(unit.poisoned.error, cause);
-        for (let i = unit.undo.length - 1; i >= 0; i--) {
+        for (let index = unit.undo.length - 1; index >= 0; index--) {
             try {
-                unit.undo[i]();
+                unit.undo[index]();
             }
             catch {
                 // Undo must not throw; a failing undo is a kernel defect.
@@ -15853,7 +15853,7 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
         // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
         // including a subscription made before this Channel exists.
         if (spec.ui === true) {
-            const foreign = __classPrivateFieldGet(this, _Root_subscriptions, "f").find((s) => s.alive && s.namespace === spec.channel.namespace && s.owner.spec.ui !== true);
+            const foreign = __classPrivateFieldGet(this, _Root_subscriptions, "f").find((subscription) => subscription.alive && subscription.namespace === spec.channel.namespace && subscription.owner.spec.ui !== true);
             if (foreign !== undefined) {
                 const error = new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${spec.channel.namespace}:${foreign.event}" (A4.b)`);
                 unit.poisoned = unit.poisoned ?? { error };
@@ -16031,7 +16031,7 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
         node,
         status: node.status,
         channelAlive: node.channel?.alive ?? false,
-        subscriptions: node.subscriptions.map((s) => ({ s, alive: s.alive, index: __classPrivateFieldGet(this, _Root_subscriptions, "f").indexOf(s) }))
+        subscriptions: node.subscriptions.map((subscription) => ({ subscription, alive: subscription.alive, index: __classPrivateFieldGet(this, _Root_subscriptions, "f").indexOf(subscription) }))
     }));
     const snapshots = new Map();
     const ended = [];
@@ -16080,7 +16080,7 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
     unit.undo.push(() => {
         // Cancellation keeps the same occurrences, Channels and reservations (C.2).
         parent.children.splice(position, 0, record);
-        const restored = saved.flatMap((entry) => entry.subscriptions).filter((x) => x.index >= 0).sort((a, b) => a.index - b.index);
+        const restored = saved.flatMap((entry) => entry.subscriptions).filter((item) => item.index >= 0).sort((first, second) => first.index - second.index);
         for (const entry of saved) {
             entry.node.status = entry.status;
             if (entry.node.channel !== null) {
@@ -16089,9 +16089,9 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
                     __classPrivateFieldGet(this, _Root_registry, "f").set(entry.node.channel.namespace, entry.node.channel);
             }
         }
-        for (const { s, alive, index } of restored) {
-            s.alive = alive;
-            __classPrivateFieldGet(this, _Root_subscriptions, "f").splice(index, 0, s);
+        for (const { subscription, alive, index } of restored) {
+            subscription.alive = alive;
+            __classPrivateFieldGet(this, _Root_subscriptions, "f").splice(index, 0, subscription);
         }
         // Same parts and designations as before: neither a new creation nor a transfer (C.7).
         for (const resource of ended)
@@ -17206,9 +17206,9 @@ function bind() {
  *
  * @packageDocumentation
  */
-const stable = (value) => JSON.stringify(value ?? null, (_k, v) => v !== null && typeof v === "object" && !Array.isArray(v)
-    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
-    : v);
+const stable = (value) => JSON.stringify(value ?? null, (_key, nested) => nested !== null && typeof nested === "object" && !Array.isArray(nested)
+    ? Object.fromEntries(Object.entries(nested).sort(([left], [right]) => (left < right ? -1 : 1)))
+    : nested);
 class Composer {
     /** @internal Description given to the kernel by the creator (Foundation or View). */
     [DESCRIBE]() {
@@ -17221,8 +17221,8 @@ class Composer {
             const composition = this.resolve({
                 cause: context.cause,
                 query: ((key, params) => {
-                    const idx = key.indexOf(":");
-                    return context.query(key.slice(0, idx), key.slice(idx + 1), params);
+                    const separatorIndex = key.indexOf(":");
+                    return context.query(key.slice(0, separatorIndex), key.slice(separatorIndex + 1), params);
                 })
             });
             const keys = new Set();
@@ -17236,7 +17236,7 @@ class Composer {
             // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
             const kept = new Set();
             for (const [key, current] of [...present]) {
-                const wanted = composition.find((e) => e.key === key);
+                const wanted = composition.find((composed) => composed.key === key);
                 if (wanted !== undefined && wanted.view === current.view && stable(wanted.params) === current.params) {
                     kept.add(key);
                     continue;
@@ -17249,7 +17249,7 @@ class Composer {
             composition.forEach((entry, index) => {
                 if (kept.has(entry.key))
                     return;
-                const next = composition.slice(index + 1).find((e) => kept.has(e.key));
+                const next = composition.slice(index + 1).find((composed) => kept.has(composed.key));
                 const ViewClass = views[entry.view];
                 const handle = context.create(describeComponent(new ViewClass()), {
                     params: entry.params,
@@ -17458,20 +17458,19 @@ class Application {
         const known = new Set(entries.map(([namespace]) => namespace));
         if (__classPrivateFieldGet(this, _Application_router, "f"))
             known.add("router");
-        for (let i = 0; i < entries.length; i++) {
-            const [ownNamespace] = entries[i];
-            const instance = __classPrivateFieldGet(this, _Application_featureInstances, "f")[i];
-            const queried = new Set(instance.queries.map((t) => t.namespace));
+        for (const [index, [ownNamespace]] of entries.entries()) {
+            const instance = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index];
+            const queried = new Set(instance.queries.map((token) => token.namespace));
             for (const dependency of instance.dependsOn) {
                 // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
                 if (!queried.has(dependency.namespace)) {
                     throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
                 }
             }
-            const refs = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((t) => t.namespace);
-            for (const ref of refs) {
-                if (!known.has(ref)) {
-                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${ref}". ` +
+            const references = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((token) => token.namespace);
+            for (const reference of references) {
+                if (!known.has(reference)) {
+                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +
                         `Known namespaces: ${[...known].join(", ")}`);
                 }
             }

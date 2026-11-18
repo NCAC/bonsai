@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T09:01:52.952Z
+ * Date: 2026-11-18T09:43:24.856Z
  */
 import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';
@@ -199,7 +199,7 @@ const ENTITY_UPDATED = "entityUpdated";
 function describeFeature(feature) {
     return feature[DESCRIBE]();
 }
-const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
+const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
 // ─── Feature abstract class ──────────────────────────────────────────────────
 /**
  * Feature — business unit parameterised by its Entity class, its Channel
@@ -334,7 +334,7 @@ class Feature {
             },
             entity: definition,
             init: (context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context))),
-            dependsOn: this.dependsOn.map((t) => t.namespace)
+            dependsOn: this.dependsOn.map((token) => token.namespace)
         };
     }
 }
@@ -345,11 +345,11 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
             names.add(name);
     }
     return [...names];
-}, _Feature_run = function _Feature_run(context, fn) {
+}, _Feature_run = function _Feature_run(context, action) {
     const entity = __classPrivateFieldGet(this, _Feature_entity, "f");
     const restore = bindEntityState(entity, () => context.state());
     try {
-        return fn();
+        return action();
     }
     finally {
         restore();
@@ -371,7 +371,7 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
             payload: params?.payload,
             context: context.cause,
             // Keys derived from the first path segment of each patch (I97)
-            changedKeys: [...new Set(change.patches.map((p) => String(p.path[0])))],
+            changedKeys: [...new Set(change.patches.map((patch) => String(patch.path[0])))],
             patches: [...change.patches],
             inversePatches: [...change.inversePatches],
             previousState: change.previous,
@@ -402,10 +402,10 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
         const handlerName = `on${key[0].toUpperCase()}${key.slice(1)}EntityUpdated`;
         if (typeof self[handlerName] !== "function")
             continue;
-        const keyPatches = event.patches.filter((p) => String(p.path[0]) === key);
-        const prev = event.previousState[key];
+        const keyPatches = event.patches.filter((patch) => String(patch.path[0]) === key);
+        const previous = event.previousState[key];
         const next = event.nextState[key];
-        self[handlerName](prev, next, keyPatches, context);
+        self[handlerName](previous, next, keyPatches, context);
     }
     if (typeof self["onAnyEntityUpdated"] === "function") {
         self["onAnyEntityUpdated"](event, context);

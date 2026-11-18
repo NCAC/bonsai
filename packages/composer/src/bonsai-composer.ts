@@ -133,10 +133,10 @@ type TPresent = {
 /** One line of an engagement report admitted to its owner (C.3). */
 type TEffectLine = { readonly label: string; readonly outcome: "engaged" | "failed" | "not-attempted" };
 
-const stable = (value: unknown): string => JSON.stringify(value ?? null, (_k, v: unknown) =>
-  v !== null && typeof v === "object" && !Array.isArray(v)
-    ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : 1)))
-    : v
+const stable = (value: unknown): string => JSON.stringify(value ?? null, (_key, nested: unknown) =>
+  nested !== null && typeof nested === "object" && !Array.isArray(nested)
+    ? Object.fromEntries(Object.entries(nested as Record<string, unknown>).sort(([left], [right]) => (left < right ? -1 : 1)))
+    : nested
 );
 
 export abstract class Composer<TCC extends TComposerContract = TComposerContract> {
@@ -164,8 +164,8 @@ export abstract class Composer<TCC extends TComposerContract = TComposerContract
       const composition = this.resolve({
         cause: context.cause,
         query: ((key: string, params: unknown) => {
-          const idx = key.indexOf(":");
-          return context.query(key.slice(0, idx), key.slice(idx + 1), params);
+          const separatorIndex = key.indexOf(":");
+          return context.query(key.slice(0, separatorIndex), key.slice(separatorIndex + 1), params);
         }) as TComposeContext<TCC>["query"]
       });
 
@@ -179,7 +179,7 @@ export abstract class Composer<TCC extends TComposerContract = TComposerContract
       // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
       const kept = new Set<string>();
       for (const [key, current] of [...present]) {
-        const wanted = composition.find((e) => e.key === key);
+        const wanted = composition.find((composed) => composed.key === key);
         if (wanted !== undefined && wanted.view === current.view && stable(wanted.params) === current.params) {
           kept.add(key);
           continue;
@@ -192,7 +192,7 @@ export abstract class Composer<TCC extends TComposerContract = TComposerContract
       // Create what is new, placing each View before the next one that already stays (explicit order).
       composition.forEach((entry, index) => {
         if (kept.has(entry.key)) return;
-        const next = composition.slice(index + 1).find((e) => kept.has(e.key));
+        const next = composition.slice(index + 1).find((composed) => kept.has(composed.key));
         const ViewClass = views[entry.view] as unknown as new () => object;
         const handle = context.create(describeComponent(new ViewClass()), {
           params: entry.params,

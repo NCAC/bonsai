@@ -43,13 +43,13 @@ function copy(value: unknown, seen: Map<object, unknown>): unknown {
   if (source instanceof Map) {
     const target = new Map();
     seen.set(source, target);
-    for (const [k, v] of source) target.set(copy(k, seen), copy(v, seen));
+    for (const [key, value] of source) target.set(copy(key, seen), copy(value, seen));
     return Object.freeze(target);
   }
   if (source instanceof Set) {
     const target = new Set();
     seen.set(source, target);
-    for (const v of source) target.add(copy(v, seen));
+    for (const member of source) target.add(copy(member, seen));
     return Object.freeze(target);
   }
   const prototype = Object.getPrototypeOf(source);

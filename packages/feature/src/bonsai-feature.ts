@@ -156,7 +156,7 @@ export function describeFeature(
   )[DESCRIBE]();
 }
 
-const lowerFirst = (s: string): string => s[0]!.toLowerCase() + s.slice(1);
+const lowerFirst = (text: string): string => text[0]!.toLowerCase() + text.slice(1);
 
 // ─── Feature abstract class ──────────────────────────────────────────────────
 
@@ -347,7 +347,7 @@ export abstract class Feature<
       },
       entity: definition,
       init: (context) => this.#run(context, () => this.onInit(this.#featureContext(context))),
-      dependsOn: this.dependsOn.map((t) => t.namespace)
+      dependsOn: this.dependsOn.map((token) => token.namespace)
     };
   }
 
@@ -374,11 +374,11 @@ export abstract class Feature<
    * Binds the Entity to the kernel's current state for the duration of a
    * handler, so that its read methods see the state of the running unit.
    */
-  #run<R>(context: TReadContext, fn: () => R): R {
+  #run<R>(context: TReadContext, action: () => R): R {
     const entity = this.#entity!;
     const restore = bindEntityState(entity, () => context.state());
     try {
-      return fn();
+      return action();
     } finally {
       restore();
     }
@@ -407,7 +407,7 @@ export abstract class Feature<
         payload: params?.payload,
         context: context.cause,
         // Keys derived from the first path segment of each patch (I97)
-        changedKeys: [...new Set(change.patches.map((p) => String(p.path[0])))],
+        changedKeys: [...new Set(change.patches.map((patch) => String(patch.path[0])))],
         patches: [...change.patches],
         inversePatches: [...change.inversePatches],
         previousState: change.previous,
@@ -457,10 +457,10 @@ export abstract class Feature<
     for (const key of [...event.changedKeys].sort()) {
       const handlerName = `on${key[0]!.toUpperCase()}${key.slice(1)}EntityUpdated`;
       if (typeof self[handlerName] !== "function") continue;
-      const keyPatches = event.patches.filter((p) => String(p.path[0]) === key);
-      const prev = (event.previousState as Record<string, unknown>)[key];
+      const keyPatches = event.patches.filter((patch) => String(patch.path[0]) === key);
+      const previous = (event.previousState as Record<string, unknown>)[key];
       const next = (event.nextState as Record<string, unknown>)[key];
-      self[handlerName](prev, next, keyPatches, context);
+      self[handlerName](previous, next, keyPatches, context);
     }
 
     if (typeof self["onAnyEntityUpdated"] === "function") {

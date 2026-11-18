@@ -233,7 +233,7 @@ export class Root {
     const ordered: TManifestEntry[] = [];
     const placed = new Set<TManifestEntry>();
     while (ordered.length < entries.length) {
-      const next = entries.find((entry) => !placed.has(entry) && (entry.dependsOn ?? []).every((d) => placed.has(byNamespace.get(d)!)));
+      const next = entries.find((entry) => !placed.has(entry) && (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency)!)));
       if (next === undefined) {
         const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
         throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
@@ -321,9 +321,9 @@ export class Root {
       attachContext(failure.error, cause);
       // An intercepted refusal reported by UNRECOVERABLE is also dated (ADR-04).
       if (unit.poisoned !== null) attachContext(unit.poisoned.error, cause);
-      for (let i = unit.undo.length - 1; i >= 0; i--) {
+      for (let index = unit.undo.length - 1; index >= 0; index--) {
         try {
-          unit.undo[i]!();
+          unit.undo[index]!();
         } catch {
           // Undo must not throw; a failing undo is a kernel defect.
         }
@@ -780,7 +780,7 @@ export class Root {
       // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
       // including a subscription made before this Channel exists.
       if (spec.ui === true) {
-        const foreign = this.#subscriptions.find((s) => s.alive && s.namespace === spec.channel!.namespace && s.owner.spec.ui !== true);
+        const foreign = this.#subscriptions.find((subscription) => subscription.alive && subscription.namespace === spec.channel!.namespace && subscription.owner.spec.ui !== true);
         if (foreign !== undefined) {
           const error = new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${spec.channel.namespace}:${foreign.event}" (A4.b)`);
           unit.poisoned = unit.poisoned ?? { error };
@@ -944,7 +944,7 @@ export class Root {
       node,
       status: node.status,
       channelAlive: node.channel?.alive ?? false,
-      subscriptions: node.subscriptions.map((s) => ({ s, alive: s.alive, index: this.#subscriptions.indexOf(s) }))
+      subscriptions: node.subscriptions.map((subscription) => ({ subscription, alive: subscription.alive, index: this.#subscriptions.indexOf(subscription) }))
     }));
     const snapshots = new Map<ResourceRecord, Array<[string, ResourceRecord]>>();
     const ended: ResourceRecord[] = [];
@@ -989,7 +989,7 @@ export class Root {
     unit.undo.push(() => {
       // Cancellation keeps the same occurrences, Channels and reservations (C.2).
       parent.children.splice(position, 0, record);
-      const restored = saved.flatMap((entry) => entry.subscriptions).filter((x) => x.index >= 0).sort((a, b) => a.index - b.index);
+      const restored = saved.flatMap((entry) => entry.subscriptions).filter((item) => item.index >= 0).sort((first, second) => first.index - second.index);
       for (const entry of saved) {
         entry.node.status = entry.status;
         if (entry.node.channel !== null) {
@@ -997,9 +997,9 @@ export class Root {
           if (entry.channelAlive) this.#registry.set(entry.node.channel.namespace, entry.node.channel);
         }
       }
-      for (const { s, alive, index } of restored) {
-        s.alive = alive;
-        this.#subscriptions.splice(index, 0, s);
+      for (const { subscription, alive, index } of restored) {
+        subscription.alive = alive;
+        this.#subscriptions.splice(index, 0, subscription);
       }
       // Same parts and designations as before: neither a new creation nor a transfer (C.7).
       for (const resource of ended) resource.alive = true;

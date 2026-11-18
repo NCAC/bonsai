@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T08:59:53.372Z
+ * Date: 2026-11-18T09:43:21.426Z
  */
 import { Immer } from '@bonsai/immer';
 import { BonsaiError } from '@bonsai/error';
@@ -139,15 +139,15 @@ function copy(value, seen) {
     if (source instanceof Map) {
         const target = new Map();
         seen.set(source, target);
-        for (const [k, v] of source)
-            target.set(copy(k, seen), copy(v, seen));
+        for (const [key, value] of source)
+            target.set(copy(key, seen), copy(value, seen));
         return Object.freeze(target);
     }
     if (source instanceof Set) {
         const target = new Set();
         seen.set(source, target);
-        for (const v of source)
-            target.add(copy(v, seen));
+        for (const member of source)
+            target.add(copy(member, seen));
         return Object.freeze(target);
     }
     const prototype = Object.getPrototypeOf(source);
@@ -288,7 +288,7 @@ class Root {
         const ordered = [];
         const placed = new Set();
         while (ordered.length < entries.length) {
-            const next = entries.find((entry) => !placed.has(entry) && (entry.dependsOn ?? []).every((d) => placed.has(byNamespace.get(d))));
+            const next = entries.find((entry) => !placed.has(entry) && (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
             if (next === undefined) {
                 const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
                 throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
@@ -375,9 +375,9 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
         // An intercepted refusal reported by UNRECOVERABLE is also dated (ADR-04).
         if (unit.poisoned !== null)
             attachContext(unit.poisoned.error, cause);
-        for (let i = unit.undo.length - 1; i >= 0; i--) {
+        for (let index = unit.undo.length - 1; index >= 0; index--) {
             try {
-                unit.undo[i]();
+                unit.undo[index]();
             }
             catch {
                 // Undo must not throw; a failing undo is a kernel defect.
@@ -843,7 +843,7 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
         // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
         // including a subscription made before this Channel exists.
         if (spec.ui === true) {
-            const foreign = __classPrivateFieldGet(this, _Root_subscriptions, "f").find((s) => s.alive && s.namespace === spec.channel.namespace && s.owner.spec.ui !== true);
+            const foreign = __classPrivateFieldGet(this, _Root_subscriptions, "f").find((subscription) => subscription.alive && subscription.namespace === spec.channel.namespace && subscription.owner.spec.ui !== true);
             if (foreign !== undefined) {
                 const error = new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${spec.channel.namespace}:${foreign.event}" (A4.b)`);
                 unit.poisoned = unit.poisoned ?? { error };
@@ -1021,7 +1021,7 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
         node,
         status: node.status,
         channelAlive: node.channel?.alive ?? false,
-        subscriptions: node.subscriptions.map((s) => ({ s, alive: s.alive, index: __classPrivateFieldGet(this, _Root_subscriptions, "f").indexOf(s) }))
+        subscriptions: node.subscriptions.map((subscription) => ({ subscription, alive: subscription.alive, index: __classPrivateFieldGet(this, _Root_subscriptions, "f").indexOf(subscription) }))
     }));
     const snapshots = new Map();
     const ended = [];
@@ -1070,7 +1070,7 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
     unit.undo.push(() => {
         // Cancellation keeps the same occurrences, Channels and reservations (C.2).
         parent.children.splice(position, 0, record);
-        const restored = saved.flatMap((entry) => entry.subscriptions).filter((x) => x.index >= 0).sort((a, b) => a.index - b.index);
+        const restored = saved.flatMap((entry) => entry.subscriptions).filter((item) => item.index >= 0).sort((first, second) => first.index - second.index);
         for (const entry of saved) {
             entry.node.status = entry.status;
             if (entry.node.channel !== null) {
@@ -1079,9 +1079,9 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
                     __classPrivateFieldGet(this, _Root_registry, "f").set(entry.node.channel.namespace, entry.node.channel);
             }
         }
-        for (const { s, alive, index } of restored) {
-            s.alive = alive;
-            __classPrivateFieldGet(this, _Root_subscriptions, "f").splice(index, 0, s);
+        for (const { subscription, alive, index } of restored) {
+            subscription.alive = alive;
+            __classPrivateFieldGet(this, _Root_subscriptions, "f").splice(index, 0, subscription);
         }
         // Same parts and designations as before: neither a new creation nor a transfer (C.7).
         for (const resource of ended)

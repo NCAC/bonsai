@@ -1,7 +1,7 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T09:37:09.036Z
+ * Date: 2026-11-18T09:43:32.935Z
  */
 import { BonsaiError } from '@bonsai/error';
 
@@ -1289,9 +1289,9 @@ function describeComponent(instance, options) {
  *
  * @packageDocumentation
  */
-const stable = (value) => JSON.stringify(value ?? null, (_k, v) => v !== null && typeof v === "object" && !Array.isArray(v)
-    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
-    : v);
+const stable = (value) => JSON.stringify(value ?? null, (_key, nested) => nested !== null && typeof nested === "object" && !Array.isArray(nested)
+    ? Object.fromEntries(Object.entries(nested).sort(([left], [right]) => (left < right ? -1 : 1)))
+    : nested);
 class Composer {
     /** @internal Description given to the kernel by the creator (Foundation or View). */
     [DESCRIBE]() {
@@ -1304,8 +1304,8 @@ class Composer {
             const composition = this.resolve({
                 cause: context.cause,
                 query: ((key, params) => {
-                    const idx = key.indexOf(":");
-                    return context.query(key.slice(0, idx), key.slice(idx + 1), params);
+                    const separatorIndex = key.indexOf(":");
+                    return context.query(key.slice(0, separatorIndex), key.slice(separatorIndex + 1), params);
                 })
             });
             const keys = new Set();
@@ -1319,7 +1319,7 @@ class Composer {
             // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
             const kept = new Set();
             for (const [key, current] of [...present]) {
-                const wanted = composition.find((e) => e.key === key);
+                const wanted = composition.find((composed) => composed.key === key);
                 if (wanted !== undefined && wanted.view === current.view && stable(wanted.params) === current.params) {
                     kept.add(key);
                     continue;
@@ -1332,7 +1332,7 @@ class Composer {
             composition.forEach((entry, index) => {
                 if (kept.has(entry.key))
                     return;
-                const next = composition.slice(index + 1).find((e) => kept.has(e.key));
+                const next = composition.slice(index + 1).find((composed) => kept.has(composed.key));
                 const ViewClass = views[entry.view];
                 const handle = context.create(describeComponent(new ViewClass()), {
                     params: entry.params,

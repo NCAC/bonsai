@@ -1,7 +1,7 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T09:37:15.108Z
+ * Date: 2026-11-18T09:43:37.097Z
  */
 import { isDev, BonsaiError } from '@bonsai/error';
 import { reportToConsole, Root, describeComponent } from '@bonsai/kernel';
@@ -161,20 +161,19 @@ class Application {
         const known = new Set(entries.map(([namespace]) => namespace));
         if (__classPrivateFieldGet(this, _Application_router, "f"))
             known.add("router");
-        for (let i = 0; i < entries.length; i++) {
-            const [ownNamespace] = entries[i];
-            const instance = __classPrivateFieldGet(this, _Application_featureInstances, "f")[i];
-            const queried = new Set(instance.queries.map((t) => t.namespace));
+        for (const [index, [ownNamespace]] of entries.entries()) {
+            const instance = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index];
+            const queried = new Set(instance.queries.map((token) => token.namespace));
             for (const dependency of instance.dependsOn) {
                 // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
                 if (!queried.has(dependency.namespace)) {
                     throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
                 }
             }
-            const refs = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((t) => t.namespace);
-            for (const ref of refs) {
-                if (!known.has(ref)) {
-                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${ref}". ` +
+            const references = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((token) => token.namespace);
+            for (const reference of references) {
+                if (!known.has(reference)) {
+                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +
                         `Known namespaces: ${[...known].join(", ")}`);
                 }
             }

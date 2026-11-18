@@ -205,10 +205,9 @@ export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
     // ── Phase 0c — cross-reference validation from the instances (I70) ───
     const known = new Set(entries.map(([namespace]) => namespace));
     if (this.#router) known.add("router");
-    for (let i = 0; i < entries.length; i++) {
-      const [ownNamespace] = entries[i]!;
-      const instance = this.#featureInstances[i]!;
-      const queried = new Set(instance.queries.map((t) => t.namespace));
+    for (const [index, [ownNamespace]] of entries.entries()) {
+      const instance = this.#featureInstances[index]!;
+      const queried = new Set(instance.queries.map((token) => token.namespace));
       for (const dependency of instance.dependsOn) {
         // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
         if (!queried.has(dependency.namespace)) {
@@ -218,14 +217,14 @@ export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
           );
         }
       }
-      const refs = [...instance.listens, ...instance.queries, ...instance.dependsOn].map(
-        (t) => t.namespace
+      const references = [...instance.listens, ...instance.queries, ...instance.dependsOn].map(
+        (token) => token.namespace
       );
-      for (const ref of refs) {
-        if (!known.has(ref)) {
+      for (const reference of references) {
+        if (!known.has(reference)) {
           throw new BonsaiNamespaceError(
             "NAMESPACE_UNKNOWN_REFERENCE",
-            `Feature "${ownNamespace}" declares unknown channel "${ref}". ` +
+            `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +
               `Known namespaces: ${[...known].join(", ")}`
           );
         }
