@@ -108,7 +108,7 @@ Pourquoi : un nom de fichier qui porte la visibilité change à chaque promotion
 
 **S6 — Un sous-dossier SHOULD se créer au-delà de 7 fichiers dans un dossier, et le fichier garde son nom complet.** (John Papa : envisager un sous-dossier entre 3 et 7 fichiers.)
 
-Pourquoi : le nom complet (`view.render-check.ts`) reste lisible et retrouvable hors de son dossier, dans un onglet d'éditeur ou une trace d'erreur.
+Pourquoi : le nom complet (`view.template-check.ts`) reste lisible et retrouvable hors de son dossier, dans un onglet d'éditeur ou une trace d'erreur.
 
 **S7 — Un fichier SHOULD NOT dépasser 400 lignes.** Au-delà, la relecture vérifie S3. Exception : les modules `*.template.ts`, générés par `pnpm pug` et jamais édités à la main.
 
@@ -130,8 +130,9 @@ view/src/                        view/src/
                                      view.ui-contract.types.ts          clés UI, sélecteurs (ADR-14)
                                      view.ui-builder.ts                 ui()
                                    render/
-                                     view.render.types.ts               bindings de templates (ADR-26)
-                                     view.render-check.ts               vérifications des bindings
+                                     view.template-bindings.types.ts    bindings de templates (ADR-26)
+                                     view.template-bind.ts              bind()
+                                     view.template-check.ts             vérifications des bindings
                                    projection/
                                      view.projection-list.class.ts
                                      view.projection-switch.class.ts

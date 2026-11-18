@@ -1,5 +1,5 @@
 import type { TViewContract } from "../view.contract.types";
-import type { TBind } from "./view.render.types";
+import type { TBind } from "./view.template-bindings.types";
 
 /**
  * Typed binding helper (ADR-26): `select` receives the result of the Query,

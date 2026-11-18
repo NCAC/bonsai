@@ -64,7 +64,7 @@ import type { TUIContract, TUIEntry, TUIElements, ExtractEl } from "./ui/view.ui
 import type { TEventContext, TFact, TFactContext } from "./view.handlers.types";
 import type { TViewContract, TViewSlotDeclaration } from "./view.contract.types";
 import type { TProjectionNode } from "./projection/view.projection.types";
-import type { TProjectionTemplate, TQueryBinding, TViewTemplates } from "./render/view.render.types";
+import type { TProjectionTemplate, TQueryBinding, TViewTemplates } from "./render/view.template-bindings.types";
 
 export { ProjectionList, type TProjectionListOptions } from "./projection-list";
 export { ProjectionSwitch, type TSwitchCreate, type TSwitchSetup } from "./projection-switch";
@@ -127,8 +127,8 @@ export type {
   TTemplateEvents,
   TBind,
   TViewCallbacks
-} from "./render/view.render.types";
-export { bind } from "./render/view.render";
+} from "./render/view.template-bindings.types";
+export { bind } from "./render/view.template-bind";
 
 // ─── Internal helpers ────────────────────────────────────────────────────────
 
