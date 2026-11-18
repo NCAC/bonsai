@@ -25,32 +25,32 @@ export type TProjectionTemplate<TData = unknown, TNodes = unknown> = {
 
 /**
  * Binding fed by a declared Query and re-run by the Events of `on` (ADR-26).
- * Built with `bind<TVC>()(...)` for `select` and the template to be typed by
+ * Built with `bind<TContract>()(...)` for `select` and the template to be typed by
  * the result of the Query.
  */
 export type TQueryBinding<
-  TVC extends TViewContract,
-  K extends TFlatQueries<TVC["features"]> & string,
-  TData = TQueryResultFor<TVC["features"], K>,
-  TOn extends TBindingEvents<TVC> = TBindingEvents<TVC>
+  TContract extends TViewContract,
+  K extends TFlatQueries<TContract["features"]> & string,
+  TData = TQueryResultFor<TContract["features"], K>,
+  TOn extends TBindingEvents<TContract> = TBindingEvents<TContract>
 > = {
   readonly template: TProjectionTemplate<TData>;
   /** `"ns:query"` key of a Query declared in `features[ns].queries`. */
   readonly query: K;
   /** Parameters of the Query: a value, or a function of the View's creation parameters (A3.d). */
   readonly params?:
-    | TQueryParamsFor<TVC["features"], K>
-    | ((viewParams: Readonly<TVC["params"]>) => TQueryParamsFor<TVC["features"], K>);
+    | TQueryParamsFor<TContract["features"], K>
+    | ((viewParams: Readonly<TContract["params"]>) => TQueryParamsFor<TContract["features"], K>);
   /** Events that re-run the Query: declared in `features[ns].listens`, never empty. */
   readonly on: TOn;
   /** Pure presentation derivation of the result, without business authority (A4.d). */
-  readonly select?: (result: TQueryResultFor<TVC["features"], K>) => TData;
+  readonly select?: (result: TQueryResultFor<TContract["features"], K>) => TData;
 };
 
 /** Non-empty list of `"ns:event"` keys a binding is re-run by. */
-export type TBindingEvents<TVC extends TViewContract> = readonly [
-  TFlatListens<TVC["features"]>,
-  ...TFlatListens<TVC["features"]>[]
+export type TBindingEvents<TContract extends TViewContract> = readonly [
+  TFlatListens<TContract["features"]>,
+  ...TFlatListens<TContract["features"]>[]
 ];
 
 /** Static binding: no data, projected once when the View is created. */
@@ -61,11 +61,11 @@ export type TStaticBinding = {
 };
 
 /** Any binding of a View: static, or fed by one of its declared Queries. */
-export type TTemplateBinding<TVC extends TViewContract> =
+export type TTemplateBinding<TContract extends TViewContract> =
   | TStaticBinding
   | {
-      [K in TFlatQueries<TVC["features"]> & string]: TQueryBinding<TVC, K, unknown>;
-    }[TFlatQueries<TVC["features"]> & string];
+      [K in TFlatQueries<TContract["features"]> & string]: TQueryBinding<TContract, K, unknown>;
+    }[TFlatQueries<TContract["features"]> & string];
 
 /**
  * Template bindings of a View (ADR-22 modes):
@@ -73,10 +73,10 @@ export type TTemplateBinding<TVC extends TViewContract> =
  *   - `{ root }` — mode B, one template covers the whole part;
  *   - `{ [uiKey]: binding }` — mode C, one template per UI key, as islands.
  */
-export type TViewTemplates<TVC extends TViewContract> =
+export type TViewTemplates<TContract extends TViewContract> =
   | null
-  | { readonly root: TTemplateBinding<TVC> }
-  | { readonly [K in keyof TVC["ui"] & string]?: TTemplateBinding<TVC> };
+  | { readonly root: TTemplateBinding<TContract> }
+  | { readonly [K in keyof TContract["ui"] & string]?: TTemplateBinding<TContract> };
 
 /** Union of the `"ns:event"` keys cited in the `on` of some bindings. */
 export type TTemplateEvents<TTemplates> = TTemplates extends null
@@ -87,17 +87,17 @@ export type TTemplateEvents<TTemplates> = TTemplates extends null
 
 
 /**
- * Signatures of the helper returned by `bind<TVC>()`: with `select`, the
+ * Signatures of the helper returned by `bind<TContract>()`: with `select`, the
  * template receives its output; without, it receives the result of the Query
  * as is, which must therefore be the data of the template.
  */
-export type TBind<TVC extends TViewContract> = {
-  <K extends TFlatQueries<TVC["features"]> & string, const TOn extends TBindingEvents<TVC>, TData>(
-    binding: TQueryBinding<TVC, K, TData, TOn> & { readonly select: (result: TQueryResultFor<TVC["features"], K>) => TData }
-  ): TQueryBinding<TVC, K, TData, TOn>;
-  <K extends TFlatQueries<TVC["features"]> & string, const TOn extends TBindingEvents<TVC>>(
-    binding: TQueryBinding<TVC, K, TQueryResultFor<TVC["features"], K>, TOn> & { readonly select?: undefined }
-  ): TQueryBinding<TVC, K, TQueryResultFor<TVC["features"], K>, TOn>;
+export type TBind<TContract extends TViewContract> = {
+  <K extends TFlatQueries<TContract["features"]> & string, const TOn extends TBindingEvents<TContract>, TData>(
+    binding: TQueryBinding<TContract, K, TData, TOn> & { readonly select: (result: TQueryResultFor<TContract["features"], K>) => TData }
+  ): TQueryBinding<TContract, K, TData, TOn>;
+  <K extends TFlatQueries<TContract["features"]> & string, const TOn extends TBindingEvents<TContract>>(
+    binding: TQueryBinding<TContract, K, TQueryResultFor<TContract["features"], K>, TOn> & { readonly select?: undefined }
+  ): TQueryBinding<TContract, K, TQueryResultFor<TContract["features"], K>, TOn>;
 };
 
 /**
@@ -106,8 +106,8 @@ export type TBind<TVC extends TViewContract> = {
  * its `templates`, the handler of an Event cited in an `on` becomes optional
  * (I82 amended, ADR-26).
  */
-export type TViewCallbacks<TVC extends TViewContract, TTemplates = null> = TEventCallbacks<
-  TVC,
+export type TViewCallbacks<TContract extends TViewContract, TTemplates = null> = TEventCallbacks<
+  TContract,
   TTemplateEvents<TTemplates>
 > &
-  TUICallbacks<TVC["ui"], TVC>;
+  TUICallbacks<TContract["ui"], TContract>;

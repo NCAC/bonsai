@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-17T15:04:46.752Z
+ * Date: 2026-11-18T08:58:00.464Z
  */
 import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';
@@ -71,7 +71,7 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
  *   I71          — `RESERVED_NAMESPACES` is a framework constant
  *   I72          — `TSelfNS` must match the manifest key
  *   I81 (ADR-14) — `get features()` is the runtime source of truth
- *   I82 (ADR-14) — `implements TViewCallbacks<TVC>` enforces the handlers
+ *   I82 (ADR-14) — `implements TViewCallbacks<TContract>` enforces the handlers
  *   I83 (ADR-14) — reusable modular `T{Component}Contract` pattern
  *   I87 (ADR-14) — object key ≡ namespace of the referenced Feature
  *   I88 (ADR-14) — Contract/Callbacks symmetry

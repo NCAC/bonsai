@@ -40,7 +40,7 @@ import type { TViewTemplates } from "./render/view.template-bindings.types";
  * }
  * ```
  */
-export abstract class View<TVC extends TViewContract = TViewContract> {
+export abstract class View<TContract extends TViewContract = TViewContract> {
   /** The unit context of the handler being run, for `getUI` and `params`. */
   #current: TUnitContext | null = null;
   #selectors: Readonly<Record<string, string>> = {};
@@ -57,13 +57,13 @@ export abstract class View<TVC extends TViewContract = TViewContract> {
   // ─── Abstract: sources of truth (ADR-14 / I81) ──────────────────────
 
   /** Features: Events it listens to, Queries it asks, Commands it addresses. */
-  abstract get features(): TVC["features"];
+  abstract get features(): TContract["features"];
 
   /** UI keys with their element subtype and the host events they declare. */
-  abstract get uiEvents(): TVC["ui"];
+  abstract get uiEvents(): TContract["ui"];
 
   /** CSS selector of each UI key, resolved inside the View's part. */
-  abstract get uiElements(): TUIElements<TVC["ui"]>;
+  abstract get uiElements(): TUIElements<TContract["ui"]>;
 
   // ─── Optional declarations ──────────────────────────────────────────
 
@@ -87,22 +87,22 @@ export abstract class View<TVC extends TViewContract = TViewContract> {
    * template. Projected when the View is created, then after each Event of
    * an `on`, unless the output is shallow-equal to the last one projected.
    */
-  get templates(): TViewTemplates<TVC> {
+  get templates(): TViewTemplates<TContract> {
     return null;
   }
 
   // ─── Handler-only API ───────────────────────────────────────────────
 
   /** Creation parameters given by the Composer, frozen (6.2). Only inside a handler. */
-  protected get params(): Readonly<TVC["params"]> {
-    return (this.#unit("params").params<TVC["params"]>() ?? {}) as Readonly<TVC["params"]>;
+  protected get params(): Readonly<TContract["params"]> {
+    return (this.#unit("params").params<TContract["params"]>() ?? {}) as Readonly<TContract["params"]>;
   }
 
   /**
    * I39 — typed projection on a UI key. Every operation is *prepared*: it is
    * engaged after the unit validates (C.3). Only inside a handler.
    */
-  getUI<K extends keyof TVC["ui"] & string>(key: K): TProjectionNode<ExtractEl<TVC["ui"][K]>> {
+  getUI<K extends keyof TContract["ui"] & string>(key: K): TProjectionNode<ExtractEl<TContract["ui"][K]>> {
     const c = this.#unit(`getUI("${key}")`);
     if (this.#templated.has(key) || this.#templated.has("root")) {
       throw new BonsaiError("TEMPLATE_OWNED_KEY", `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`, {
@@ -203,12 +203,12 @@ export abstract class View<TVC extends TViewContract = TViewContract> {
   }
 
   // These two stay on the class although they only delegate: their return types are the
-  // places where `TVC` is inferred from a View (`TViewParamsOf`, `View<infer C>`).
-  #eventContext(context: TUnitContext): TEventContext<TVC> {
-    return eventContextOf<TVC>(context);
+  // places where `TContract` is inferred from a View (`TViewParamsOf`, `View<infer C>`).
+  #eventContext(context: TUnitContext): TEventContext<TContract> {
+    return eventContextOf<TContract>(context);
   }
 
-  #factContext(context: TUnitContext): TFactContext<TVC> {
-    return factContextOf<TVC>(context);
+  #factContext(context: TUnitContext): TFactContext<TContract> {
+    return factContextOf<TContract>(context);
   }
 }

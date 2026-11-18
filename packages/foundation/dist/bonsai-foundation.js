@@ -1,7 +1,7 @@
 /**
  * @bonsai/foundation - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T08:55:38.311Z
+ * Date: 2026-11-18T08:58:09.402Z
  */
 /******************************************************************************
 Copyright (c) Microsoft Corporation.

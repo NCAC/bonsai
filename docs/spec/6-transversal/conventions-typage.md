@@ -50,13 +50,13 @@ rembourse integralement en DX — et ce pour **chaque composant** :
 |            -> static channel: TChannelToken<TChannelDef, TSelfNS> |
 |            -> handlers onXxxCommand/Query auto-decouverts (I48)   |
 |     View   -> extends View<TViewContract<F, U>>                   |
-|            -> implements TViewCallbacks<TVC>  (I88, ADR-14)     |
+|            -> implements TViewCallbacks<TContract>  (I88, ADR-14)     |
 |                                                                   |
 |  3. RECOMPENSE AUTOMATIQUE                                        |
 |     Feature -> handlers onXXXCommand/Event/Query auto-types       |
 |            -> payloads types, retours verifies compile-time        |
-|     View   -> handlers on{NS}{Event}Event imposes par TVC.features|
-|            -> handlers on{UIKey}{DomEvent} imposes par TVC.ui     |
+|     View   -> handlers on{NS}{Event}Event imposes par TContract.features|
+|            -> handlers on{UIKey}{DomEvent} imposes par TContract.ui     |
 |            -> getUI(k): TProjectionNode<TEl> (TEl extrait du TUIEntry)|
 |     Tous   -> Refactoring : renommer un symbole = erreur partout  |
 |            -> Zero runtime surprise : tout verifie au build       |
@@ -256,7 +256,7 @@ type UnionToIntersection<U> =
 > Côté View, le type frère est `TChannelCallbacks<F extends TFeatureContract>`
 > (même fichier) — dérive les handlers `on{NS}{Event}Event` requis depuis
 > `features[ns].listens`, en s'appuyant sur `TEventPayloadFor<F, K>` pour
-> typer chaque payload ; `TViewCallbacks<TVC>` (`@bonsai/view`) y ajoute le
+> typer chaque payload ; `TViewCallbacks<TContract>` (`@bonsai/view`) y ajoute le
 > contexte `TEventContext` et les handlers de faits `(fact, context: TFactContext)`.
 
 ### 5.3 Infer et conditional types — extraction des payloads

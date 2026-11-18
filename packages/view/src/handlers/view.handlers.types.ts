@@ -44,25 +44,25 @@ export type TFact<TData extends string = never> = {
 };
 
 /** What every View handler can do: read its causal context, ask Queries. */
-export type TQueryContext<TVC extends TViewContract> = {
+export type TQueryContext<TContract extends TViewContract> = {
   /** Causal context of the message being handled, established by the kernel (G8, ADR-04). Read-only. */
   readonly cause: TCausalContext;
   /** Synchronous, read-only Query on a declared Channel (G5). */
-  query<K extends TFlatQueries<TVC["features"]> & string>(
+  query<K extends TFlatQueries<TContract["features"]> & string>(
     key: K,
-    params: TQueryParamsFor<TVC["features"], K>
-  ): TQueryResultFor<TVC["features"], K>;
+    params: TQueryParamsFor<TContract["features"], K>
+  ): TQueryResultFor<TContract["features"], K>;
 };
 
 /**
  * Context of the reaction to a fact of the host. It offers `trigger`: the
  * right to command is checked at run time (D18, C.4).
  */
-export type TFactContext<TVC extends TViewContract = TViewContract> = TQueryContext<TVC> & {
+export type TFactContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract> & {
   /** Addresses a Command of a declared Feature; delivered after the unit validates (G5). */
-  trigger<K extends TFlatTriggers<TVC["features"]> & string>(
+  trigger<K extends TFlatTriggers<TContract["features"]> & string>(
     key: K,
-    payload: TCommandPayloadFor<TVC["features"], K>
+    payload: TCommandPayloadFor<TContract["features"], K>
   ): void;
 };
 
@@ -70,7 +70,7 @@ export type TFactContext<TVC extends TViewContract = TViewContract> = TQueryCont
  * Context of the reaction to an Event. No `trigger`: an Event, its local relay
  * or an effect correlated to it grants no right to command (D18).
  */
-export type TEventContext<TVC extends TViewContract = TViewContract> = TQueryContext<TVC>;
+export type TEventContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract>;
 
 // ─── Handlers required by the contract ─────────────────────────────────────
 
@@ -89,13 +89,13 @@ export type TDOMEventFor<S extends string> = S extends keyof HTMLElementEventMap
 export type TUIEntryHandlers<
   TKey extends string,
   TEntry extends TUIEntry,
-  TVC extends TViewContract = TViewContract
+  TContract extends TViewContract = TViewContract
 > =
   TEntry extends TUIEntry<infer _TEl, infer TEvts, infer _TData>
     ? {
         [E in TEvts[number] as `on${Capitalize<TKey>}${Capitalize<E & string>}`]: (
           fact: TFact<ExtractData<TEntry>>,
-          context: TFactContext<TVC>
+          context: TFactContext<TContract>
         ) => void;
       }
     : never;
@@ -106,17 +106,17 @@ export type TUIEntryHandlers<
  */
 export type TUICallbacks<
   U extends TUIContract,
-  TVC extends TViewContract = TViewContract
+  TContract extends TViewContract = TViewContract
 > = UnionToIntersection<
   {
-    [K in keyof U]: TUIEntryHandlers<K & string, U[K], TVC>;
+    [K in keyof U]: TUIEntryHandlers<K & string, U[K], TContract>;
   }[keyof U]
 >;
 
 /** Handler of the Event `NS:E` of a View. */
-type TEventHandler<TVC extends TViewContract, NS extends string, E extends string> = (
-  payload: TEventPayloadFor<TVC["features"], `${NS}:${E}`>,
-  context: TEventContext<TVC>
+type TEventHandler<TContract extends TViewContract, NS extends string, E extends string> = (
+  payload: TEventPayloadFor<TContract["features"], `${NS}:${E}`>,
+  context: TEventContext<TContract>
 ) => void;
 
 /**
@@ -124,16 +124,16 @@ type TEventHandler<TVC extends TViewContract, NS extends string, E extends strin
  * REQUIRED, except for an Event of `TOn`, which re-runs a template binding and
  * whose handler is optional (I82 amended, ADR-26).
  */
-export type TEventCallbacks<TVC extends TViewContract, TOn extends string = never> = UnionToIntersection<
+export type TEventCallbacks<TContract extends TViewContract, TOn extends string = never> = UnionToIntersection<
   {
-    [NS in keyof TVC["features"] & string]: {
-      [E in TVC["features"][NS]["listens"][number] as `${NS}:${E & string}` extends TOn
+    [NS in keyof TContract["features"] & string]: {
+      [E in TContract["features"][NS]["listens"][number] as `${NS}:${E & string}` extends TOn
         ? never
-        : TChannelHandlerName<NS, E & string>]: TEventHandler<TVC, NS, E & string>;
+        : TChannelHandlerName<NS, E & string>]: TEventHandler<TContract, NS, E & string>;
     } & {
-      [E in TVC["features"][NS]["listens"][number] as `${NS}:${E & string}` extends TOn
+      [E in TContract["features"][NS]["listens"][number] as `${NS}:${E & string}` extends TOn
         ? TChannelHandlerName<NS, E & string>
-        : never]?: TEventHandler<TVC, NS, E & string>;
+        : never]?: TEventHandler<TContract, NS, E & string>;
     };
-  }[keyof TVC["features"] & string]
+  }[keyof TContract["features"] & string]
 >;

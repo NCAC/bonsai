@@ -15,6 +15,6 @@ import type { TBind } from "./view.template-bindings.types";
  * });
  * ```
  */
-export function bind<TVC extends TViewContract>(): TBind<TVC> {
+export function bind<TContract extends TViewContract>(): TBind<TContract> {
   return (binding: unknown) => binding as never;
 }

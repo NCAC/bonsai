@@ -93,9 +93,9 @@ référencée dans toute la documentation.
 | **`TUIContract`** | Module contractuel des nœuds DOM typés (ADR-14) : chaque `TUIEntry<TEl, TEvts>` porte ses événements et, optionnellement, `cancelDefault` (D20). Le sélecteur vit dans `TUIElements`. |
 | **`TUIElements<TUI>`** | Map clé → sélecteur CSS, résolu dans la part de la View (ADR-14). ⏳ Surcharge par le Composer (ADR-21) non livrée. |
 | **`TUIEntry<TEl, TEvts>`** | Entrée d'un `TUIContract` : `{ events; cancelDefault?; _el? }`, construite par `ui<TEl>()(events, options?)`. Le phantom `_el?` encode `TEl` (I85) ; `events: []` = entrée non interactive (I86). |
-| **`TViewCallbacks<TVC>`** | Clause `implements` d'une View (ADR-14, I88) : `TEventCallbacks<TVC> & TUICallbacks<TVC["ui"], TVC>`. |
+| **`TViewCallbacks<TContract>`** | Clause `implements` d'une View (ADR-14, I88) : `TEventCallbacks<TContract> & TUICallbacks<TContract["ui"], TContract>`. |
 | **`TViewClass`** | Surface structurelle d'une classe View, indépendante de son contrat : `abstract new (...args: any[]) => View<any>` ; utilisée par le catalogue d'un Composer. |
-| **`TViewContract<F, U, P>`** | Contrat View composé : `{ features: F; ui: U; params: P }` (ADR-14) ; `P`, paramètres de création donnés par le Composer, est facultatif (aucun par défaut, ADR-18). Un seul générique sur `View<TVC>`. |
+| **`TViewContract<F, U, P>`** | Contrat View composé : `{ features: F; ui: U; params: P }` (ADR-14) ; `P`, paramètres de création donnés par le Composer, est facultatif (aucun par défaut, ADR-18). Un seul générique sur `View<TContract>`. |
 | **Feature-groupé** | (ADR-14) Forme de déclaration où chaque Feature consommée est une clé d'objet portant ses voies (`{ cart: { listens, triggers, queries } }`). |
 | **Helper `ui<TEl>()(events, options?)`** | (I85) Fabrique curryfiée d'une `TUIEntry<TEl, TEvts>` ; `options.cancelDefault` déclare l'annulation de l'action par défaut (D20). |
 | **Module contractuel** | (ADR-14) Brique réutilisable de contrat : `TFeatureContract`, `TUIContract`, `TUIElements<TUI>`. View = features + ui ; Composer = features + views ; Behavior ⏳ = features + ui. |

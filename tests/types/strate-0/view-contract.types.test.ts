@@ -12,7 +12,7 @@
  *     TFlatTriggers<features> ; payload typé via TCommandPayloadFor.
  *   - request("ns:req", params) : clé namespacée doit être dans
  *     TFlatRequests<features> ; params + result typés.
- *   - implements TViewCallbacks<TVC> : handler manquant ou payload mal typé
+ *   - implements TViewCallbacks<TContract> : handler manquant ou payload mal typé
  *     → erreur compile (channel handlers ET DOM handlers — symétrie I88).
  *   - I73 : CartFeature/UserFeature déclarent `static readonly channel:
  *     TChannelToken<TDef, NS>` (cf. lignes 53-63) — porteur de TYPE consommé
@@ -25,7 +25,7 @@
  *     sur `trigger`/`request` qui dépendent structurellement de `Channel<TDef>`.
  *   - I77 : `View.trigger("ns:cmd")` rejette toute clé hors `TFlatTriggers<F>`
  *     (cf. callKO_triggerUnknownNamespace/UnknownCommand/ListenAsTrigger).
- *   - I78 : `View.getUI(key)` rejette toute clé hors `keyof TVC["ui"]` — la
+ *   - I78 : `View.getUI(key)` rejette toute clé hors `keyof TContract["ui"]` — la
  *     contrainte est sur la signature elle-même de `View.getUI` ; toute clé
  *     littérale absente du contrat est rejetée par le compilateur.
  *   - I80 : Channel privé — aucun TChannelToken dans la surface consommateur.

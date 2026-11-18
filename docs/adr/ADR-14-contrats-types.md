@@ -48,13 +48,13 @@ const features = {
     queries:  ["total"]     as const,
   },
 } satisfies TFeatureContract;
-type TVC = TViewContract<typeof features, typeof uiEvents>;   // uiEvents : ADR-15
+type TContract = TViewContract<typeof features, typeof uiEvents>;   // uiEvents : ADR-15
 
-class CartView extends View<TVC> implements TViewCallbacks<TVC> {
+class CartView extends View<TContract> implements TViewCallbacks<TContract> {
   get features()   { return features; }        // lus une seule fois, à la description
   get uiEvents()   { return uiEvents; }
   get uiElements() { return uiElements; }
-  onCartItemAddedEvent(p: { productId: string }, context: TEventContext<TVC>) { … }
+  onCartItemAddedEvent(p: { productId: string }, context: TEventContext<TContract>) { … }
 }
 ```
 

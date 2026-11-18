@@ -9,7 +9,7 @@
 > (ADR-08, ADR-09, ADR-14). Ils **ne s'exécutent pas encore**, pour trois raisons :
 >
 > 1. **`localState`** (`get localState()`, `updateLocal()`, `this.local`,
->    `onLocal{Key}Updated`, `View<TVC, TLocal>`) n'existe pas : strate 2,
+>    `onLocal{Key}Updated`, `View<TContract, TLocal>`) n'existe pas : strate 2,
 >    [ADR-17](../adr/ADR-17-local-state.md). Les patterns B, C et D en dépendent.
 > 2. **Behavior** n'existe pas (`@bonsai/behavior`) : strate 2,
 >    [ADR-21](../adr/ADR-21-behavior-reutilisation.md). Le pattern C en dépend.

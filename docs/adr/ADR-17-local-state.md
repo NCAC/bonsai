@@ -22,7 +22,7 @@ mécanisme dédié (I42), sous cinq contraintes : **typé et déclaré**, **réa
 **encapsulé**, **non diffusable**, **détruit au détachement**.
 
 ```ts
-class WizardView extends View<TVC> {
+class WizardView extends View<TContract> {
   get localState() { return { step: 1, errors: [] as string[] }; }
 
   onNextBtnClick() {

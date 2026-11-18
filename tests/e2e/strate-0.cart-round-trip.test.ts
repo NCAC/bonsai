@@ -29,7 +29,7 @@
  *         domaine (CartEntity + CartFeature + CartView dans le même fichier).
  *   I83 — Pattern modulaire ADR-14 en 5 étapes appliqué à CartView : features
  *         (TFeatureContract) + uiEvents (TUIContract) + uiElements (TUIElements)
- *         + TViewContract dérivé + View<TVC> + implements TViewCallbacks<TVC>.
+ *         + TViewContract dérivé + View<TContract> + implements TViewCallbacks<TContract>.
  *   I85 — Le helper `ui<TEl>()(events)` curryfié est l'unique forme de
  *         construction des `TUIEntry` dans la fixture.
  *   I86 — Champ `events` toujours présent et toujours un tableau (`[]` ou

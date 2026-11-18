@@ -53,7 +53,7 @@ Quand le mot entier est ambigu, le nom SHOULD dire le rôle plutôt que la natur
 
 ### Cas limites de S1
 
-- **Paramètres de type.** Ils suivent la convention `T` + PascalCase et s'écrivent en mots entiers : `TViewContract`, `TElement`, `TEvents`, `TKey`. Une lettre seule est interdite, y compris `T` dans un utilitaire. Les préfixes `T` (type structurel) et `I` (interface) sont des conventions de nommage, pas des abréviations.
+- **Paramètres de type.** Ils suivent la convention `T` + PascalCase et s'écrivent en mots entiers : `TContract`, `TElement`, `TEvents`, `TKey`. Un paramètre ne porte jamais le nom du type qu'il contraint : `TContract extends TViewContract`, pas `TViewContract extends TViewContract`. Une lettre seule est interdite, y compris `T` dans un utilitaire. Les préfixes `T` (type structurel) et `I` (interface) sont des conventions de nommage, pas des abréviations.
 - **`params` et `args`.** On écrit `parameters` et `argumentList` (`arguments` est un mot réservé en JavaScript).
 - **Acronymes de la plateforme.** Liste fermée d'exceptions : `DOM`, `CSS`, `HTML`, `URL`, `ID`. Ils nomment des standards ; les développer (`DocumentObjectModel`) nuirait à la lecture.
 - **`id` et `ui`.** Deux exceptions de plus, hors liste d'acronymes : `id` est universel, et `ui` est le nom d'une API publique (`getUI`).

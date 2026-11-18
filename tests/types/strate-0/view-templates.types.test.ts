@@ -5,10 +5,10 @@
  * fails `pnpm tsc:check:tests` ("Unused '@ts-expect-error' directive").
  *
  * Covers:
- *   - `bind<TVC>()`: `query` is a declared Query, `on` a non-empty list of
+ *   - `bind<TContract>()`: `query` is a declared Query, `on` a non-empty list of
  *     listened Events, `params` typed by the Query, `select` receives the
  *     result of the Query and the template receives the output of `select`.
- *   - I82 amended: with `TViewCallbacks<TVC, typeof templates>`, the handler
+ *   - I82 amended: with `TViewCallbacks<TContract, typeof templates>`, the handler
  *     of an Event cited in an `on` is optional; the others stay required.
  *   - `TViewTemplates`: keys are UI keys, or `root` alone.
  *
@@ -61,7 +61,7 @@ const IdsTemplate = template<readonly string[]>();
 const ItemsTemplate = template<readonly TItem[]>();
 const PriceTemplate = template<number>();
 
-// ─── bind<TVC>() ─────────────────────────────────────────────────────────────
+// ─── bind<TContract>() ─────────────────────────────────────────────────────────────
 
 const _ok_select = bind<TC>()({
   template: IdsTemplate,

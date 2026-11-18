@@ -3,7 +3,7 @@
  * (strate 1c, lot 4, ADR-22, ADR-26)
  *
  * The compiler copies the declared type into the generated module and
- * TypeScript checks every expression of the template against it; `bind<TVC>()`
+ * TypeScript checks every expression of the template against it; `bind<TContract>()`
  * then checks that the output of `select` is that type.
  *
  * @jest-environment node

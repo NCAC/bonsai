@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🔵 Tested |
 | **Invariants impactés** | I41, I82 |
-| **Livré** | ✅ strate 1c, lot 2 — `get templates()`, `bind<TVC>()`, `TProjectionTemplate` écrit à la main (`@bonsai/view`) ; I41 vérifié à l'appel de `getUI()`, pas au compile-time (écart ci-dessous) |
+| **Livré** | ✅ strate 1c, lot 2 — `get templates()`, `bind<TContract>()`, `TProjectionTemplate` écrit à la main (`@bonsai/view`) ; I41 vérifié à l'appel de `getUI()`, pas au compile-time (écart ci-dessous) |
 | **Spec** | [5-rendu.md §7](../spec/5-rendu.md) · théorie A4.d, G5, C.3, D18 |
 
 ## Contexte
@@ -56,7 +56,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 
 - La Feature expose une Query par vue de ses données dont un template a besoin ; la dérivation de présentation (tri, filtre, format) reste dans `select`, sans autorité métier (A4.d).
 - La description de la View vérifie (O2) que chaque `query` et chaque Event de `on` sont déclarés dans le contrat, et qu'un binding avec `query` a un `on` non vide.
-- `bind<TVC>()` type `select` par le résultat de la Query et le template par la sortie de `select` ; le type de `templates` passé à `TViewCallbacks` rend facultatifs les handlers des Events cités.
+- `bind<TContract>()` type `select` par le résultat de la Query et le template par la sortie de `select` ; le type de `templates` passé à `TViewCallbacks` rend facultatifs les handlers des Events cités.
 
 **Écarts du livré** :
 

@@ -26,7 +26,7 @@ réutilisation ni les parcours en plusieurs étapes.
 | Parcours multi-étapes | **D** | `localState` par étape ; chaque étape validée est une Command qui persiste dans l'Entity (retour arrière, DevTools) |
 
 ```ts
-onSubmitBtnClick(_fact: TFact, context: TFactContext<TVC>) {
+onSubmitBtnClick(_fact: TFact, context: TFactContext<TContract>) {
   const { values, errors } = this.local;          // localState : cible (ADR-17)
   if (Object.keys(errors).length === 0)
     context.trigger("user:updateProfile", values);    // le domaine ne voit que le résultat validé

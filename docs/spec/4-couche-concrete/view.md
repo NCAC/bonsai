@@ -71,8 +71,8 @@ Les handlers sont **découverts par leur nom** (I48) et reçoivent un **contexte
 
 | Déclencheur | Handler | Contexte | Offre |
 | --- | --- | --- | --- |
-| Fait de l'hôte dans la part | `on{Clé}{Événement}(fact, context)` | `TFactContext<TVC>` | `query`, `trigger` |
-| Event d'une Feature | `on{Ns}{Event}Event(payload, context)` | `TEventContext<TVC>` | `query` |
+| Fait de l'hôte dans la part | `on{Clé}{Événement}(fact, context)` | `TFactContext<TContract>` | `query`, `trigger` |
+| Event d'une Feature | `on{Ns}{Event}Event(payload, context)` | `TEventContext<TContract>` | `query` |
 
 ```typescript
 // Donnée, jamais l'événement natif ; `data` : attributs capturés à l'admission (ADR-23)
@@ -95,7 +95,7 @@ onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartV
 - **Droit de commander (D18).** Un Event, son relais local ou un effet corrélé à lui n'ouvre aucun droit ; un fait de l'hôte **indépendant** (monde fermé, C.4) ou une continuation d'une réaction qui avait le droit l'ouvre. Le type le garantit pour l'Event ; le noyau le vérifie à l'exécution pour le reste (`NOT_AUTHORIZED`).
 - **Initialisation.** Elle continue l'unité du créateur. Une View créée par un Composer en réaction à un Event n'a donc aucun droit de Command à l'initialisation : charger les données d'une page vient d'une Feature qui réagit à `router:routeChanged` (D17), non de la View.
 - **`context.query`** : synchrone, lecture seule ; l'échec d'une Query fait échouer l'unité (G7).
-- Handlers manquants : erreur de compilation par `implements TViewCallbacks<TVC>` (I82, I84, I88) et, à la description, `Missing handler "…"`.
+- Handlers manquants : erreur de compilation par `implements TViewCallbacks<TContract>` (I82, I84, I88) et, à la description, `Missing handler "…"`.
 - Supprimés : `this.trigger`, `this.request`, `mount()`, `onAttach()`, `rootElement`, `TProjectionNode.element()`.
 
 ## 4. Projection : `getUI`
@@ -177,7 +177,7 @@ type TProductViewContract = TViewContract<typeof productFeatures, typeof product
 
 - **Paramètres de création** : le troisième paramètre `P` de `TViewContract` déclare ce que la View attend de son Composer. `this.params` et la fonction `params` d'un binding de template le reçoivent typé ; le Composer doit le donner exactement : obligatoire si un champ est requis, interdit si la View n'en déclare pas, propriété inconnue ou de mauvais type refusée (`TViewParamsOf<V>`, `TComposition`). Rien n'est vérifié à l'exécution : les params viennent d'un Composer, code typé ; un schéma valibot facultatif est une piste (ROADMAP).
 
-- `TViewCallbacks<TVC>` = `TEventCallbacks<TVC>` & `TUICallbacks<TVC["ui"], TVC>` : les handlers requis, signatures comprises (I88). Un événement non listé dans `TEventsFor<TEl>` est rejeté (I89–I91).
+- `TViewCallbacks<TContract>` = `TEventCallbacks<TContract>` & `TUICallbacks<TContract["ui"], TContract>` : les handlers requis, signatures comprises (I88). Un événement non listé dans `TEventsFor<TEl>` est rejeté (I89–I91).
 - `context.trigger` et `context.query` sont typés par `TFlatTriggers`, `TFlatQueries`, `TCommandPayloadFor`, `TQueryParamsFor`, `TQueryResultFor` : une clé non déclarée, un mauvais payload ou un Event pris pour une Command sont des erreurs de compilation (I77).
 - Le Channel n'est jamais manipulé par le consommateur : il nomme des **Features**, pas des jetons (I80).
 - `TViewClass` est le type structurel d'une classe de View, utilisé par les Composers.
@@ -443,8 +443,8 @@ class AccountView
 > ⏳ **Strate 2a** — décision : [ADR-17](../../adr/ADR-17-local-state.md).
 > Le localState est une « Entity sans Channel » : Immer produit un état
 > immuable, et deux mécanismes complémentaires assurent la réactivité (N1 et
-> N2/N3). `View<TVC>` garde **un seul générique** : le state local est porté
-> par un troisième champ du contrat, `TVC["local"]`, à côté de `features` et `ui`.
+> N2/N3). `View<TContract>` garde **un seul générique** : le state local est porté
+> par un troisième champ du contrat, `TContract["local"]`, à côté de `features` et `ui`.
 
 **Lecture V0.9.4 limitée au cycle de vie et à l'imputation :** cette forme de contrat et les pipelines ci-dessous sont des propositions historiques non livrées, non un arbitrage nouveau de leur typage ou de leur ordonnancement détaillé. L'état local est initialisé dans l'unité autorisée de la View, éventuellement incluse dans celle du créateur, et prend fin avec son existence. L'état utilisé par un Behavior en fait partie, sans propriétaire ni cycle de vie distincts. Il peut changer pendant un traitement autorisé, y compris d'Event, sans créer de permission de Command. Toute projection physique reste post-validation ; callbacks et microtasks ne dispensent ni de ce préalable ni du contrôle d'occurrence (§4.8–§5).
 
@@ -513,7 +513,7 @@ type TLocalKeyHandlers<TLocal extends TJsonSerializable> = {
 
 ### 7.2 Classe View — API localState complète
 
-Titre historique conservé ; **aucune API localState complète n'est livrée**. `TViewContract` possède aujourd'hui trois champs, `features`, `ui` et `params`, et `View<TVC>` un seul générique. L'ajout d'un champ `local` au contrat est la proposition historique d'ADR-17 ; son typage final et sa compatibilité ne sont pas validés par ce lot.
+Titre historique conservé ; **aucune API localState complète n'est livrée**. `TViewContract` possède aujourd'hui trois champs, `features`, `ui` et `params`, et `View<TContract>` un seul générique. L'ajout d'un champ `local` au contrat est la proposition historique d'ADR-17 ; son typage final et sa compatibilité ne sont pas validés par ce lot.
 
 | Nom historique proposé | Portée cible, sans signature garantie |
 | --- | --- |

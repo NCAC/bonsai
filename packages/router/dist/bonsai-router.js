@@ -1,7 +1,7 @@
 /**
  * @bonsai/router - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-17T15:04:48.033Z
+ * Date: 2026-11-18T08:58:02.796Z
  */
 import { Entity } from '@bonsai/entity';
 import { Feature } from '@bonsai/feature';

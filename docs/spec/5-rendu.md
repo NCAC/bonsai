@@ -844,26 +844,26 @@ type TProjectionTemplate<TData = unknown, TNodes = unknown> = {
   project(nodes: TNodes, data: TData): void; // mutations gardées par nœud (R5)
 };
 
-type TQueryBinding<TVC, K extends TFlatQueries<TVC["features"]> & string, TData, TOn> = {
+type TQueryBinding<TContract, K extends TFlatQueries<TContract["features"]> & string, TData, TOn> = {
   readonly template: TProjectionTemplate<TData>;
   readonly query: K;
-  readonly params?: TQueryParamsFor<TVC["features"], K>
-    | ((viewParams: Readonly<Record<string, unknown>>) => TQueryParamsFor<TVC["features"], K>);
+  readonly params?: TQueryParamsFor<TContract["features"], K>
+    | ((viewParams: Readonly<Record<string, unknown>>) => TQueryParamsFor<TContract["features"], K>);
   readonly on: TOn;                          // readonly [TFlatListens, ...TFlatListens[]]
-  readonly select?: (result: TQueryResultFor<TVC["features"], K>) => TData;
+  readonly select?: (result: TQueryResultFor<TContract["features"], K>) => TData;
 };
 
 type TStaticBinding = { readonly template: TProjectionTemplate<undefined> };
 
-type TViewTemplates<TVC extends TViewContract> =
+type TViewTemplates<TContract extends TViewContract> =
   | null                                                   // mode A
-  | { readonly root: TTemplateBinding<TVC> }               // mode B
-  | { readonly [K in keyof TVC["ui"] & string]?: TTemplateBinding<TVC> }; // mode C
+  | { readonly root: TTemplateBinding<TContract> }               // mode B
+  | { readonly [K in keyof TContract["ui"] & string]?: TTemplateBinding<TContract> }; // mode C
 ```
 
-`bind<TVC>()({ ... })` construit un `TQueryBinding` en inférant `K`, `TOn`
+`bind<TContract>()({ ... })` construit un `TQueryBinding` en inférant `K`, `TOn`
 (littéral) et `TData` : `select` est typé par le résultat de la Query, le
-template par la sortie de `select`. `TViewCallbacks<TVC, typeof templates>`
+template par la sortie de `select`. `TViewCallbacks<TContract, typeof templates>`
 rend facultatif le handler de chaque Event cité dans un `on` (I82 amendé).
 Sans `params`, la Query reçoit `null`.
 
@@ -1037,7 +1037,7 @@ ul.Cart-items
     li(data-item-id=item.id) #{item.name.toUpperCase()}
 ```
 
-Le compilateur recopie ce type dans le module généré (`export type TCartItemsTemplateData`) ; `tsc` vérifie chaque expression contre lui, et `bind<TVC>()` vérifie la sortie de `select` contre lui. Sans `select`, le résultat de la Query doit être ce type (`select` devient obligatoire sinon). Un template sans `@data` ne lit aucune donnée (`PUG:NO_DATA_TYPE` sinon).
+Le compilateur recopie ce type dans le module généré (`export type TCartItemsTemplateData`) ; `tsc` vérifie chaque expression contre lui, et `bind<TContract>()` vérifie la sortie de `select` contre lui. Sans `select`, le résultat de la Query doit être ce type (`select` devient obligatoire sinon). Un template sans `@data` ne lit aucune donnée (`PUG:NO_DATA_TYPE` sinon).
 
 **Périmètre.**
 

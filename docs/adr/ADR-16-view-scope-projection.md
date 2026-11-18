@@ -28,7 +28,7 @@ Il faut un seul propriétaire par nœud, un périmètre clos et des droits gradu
    l'unité (C.3) ; si l'unité échoue, rien n'est écrit (G7).
 
    ```ts
-   onCartItemAddedEvent(p: TItem, context: TEventContext<TVC>) {
+   onCartItemAddedEvent(p: TItem, context: TEventContext<TContract>) {
      this.getUI("total").text(`${p.qty} articles`);   // N1, engagé après validation
      this.getUI("badge").toggleClass("empty", p.qty === 0);
    }

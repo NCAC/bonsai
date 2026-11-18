@@ -19,7 +19,7 @@
 >
 > - **Feature** : `class extends Feature<E, TDef, "ns">` avec `static readonly channel: TChannelToken<TDef, "ns">` et `get listens()` / `get queries()` d'instance (ADR-09, I93). Pas de `static namespace` (I68).
 > - **Manifest applicatif** : `new Application({ foundation, features, document }).start()` où `features satisfies StrictManifest<AppManifest>` (ADR-08).
-> - **View** : `extends View<TViewContract<F, U>>` + `implements TViewCallbacks<TVC>` (I88). Trois getters : `features` / `uiEvents` / `uiElements` ; optionnels : `template`, `composers`.
+> - **View** : `extends View<TViewContract<F, U>>` + `implements TViewCallbacks<TContract>` (I88). Trois getters : `features` / `uiEvents` / `uiElements` ; optionnels : `template`, `composers`.
 > - **Helper UI** : `ui<TEl>()(events, options?)` curryfié (I85).
 > - **Query côté Feature** : `context.query(OtherFeature.channel, "name", params)` — token typé explicite (ADR-14).
 > - **Query côté View et Composer** : `context.query("ns:name", params)` — clé plate namespacée (I80).
@@ -106,7 +106,7 @@ Bonsai repose sur un pattern universel, applicable à **chaque composant** du fr
 | Composant | Contract | Callbacks | État |
 | --- | --- | --- | --- |
 | **Feature** | `TChannelDefinition` + `listens`/`queries` | `TFeatureCallbacks<TDef, Listens, E>` | ✅ |
-| **View** | `TViewContract<F, U, P?>` (P : paramètres de création, ADR-18) | `TViewCallbacks<TVC>` | ✅ |
+| **View** | `TViewContract<F, U, P?>` (P : paramètres de création, ADR-18) | `TViewCallbacks<TContract>` | ✅ |
 | **Composer** | `TComposerContract<F, Views>` | — (un seul point de décision : `resolve(context)`, imposé par la classe abstraite) | ✅ |
 | **Foundation** | — (`get composers()` seulement) | — | ✅ |
 | **Behavior** | `TBehaviorContract<F, U>` | `TBehaviorCallbacks<TBC>` | ⏳ strate 2 |
