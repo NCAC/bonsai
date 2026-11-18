@@ -152,10 +152,10 @@ export class BuildOrchestrator {
           "[CACHE] library-cache.json sauvegardé après build des bibliothèques."
         );
       }
-    } catch (e) {
+    } catch (error) {
       this.logger.warn(
         "[CACHE] Erreur lors de la sauvegarde du cache library-cache.json : " +
-          e
+          error
       );
     }
 
@@ -191,29 +191,29 @@ export class BuildOrchestrator {
 
     let allSucceeded = true;
 
-    for (let i = 0; i < sortedPackages.length; i++) {
-      const pkg = sortedPackages[i];
+    for (let index = 0; index < sortedPackages.length; index++) {
+      const packageInfo = sortedPackages[index];
       this.logger.info(
-        `Building package ${i + 1}/${sortedPackages.length}: ${pkg.name}`
+        `Building package ${index + 1}/${sortedPackages.length}: ${packageInfo.name}`
       );
       const cache = CacheStrategyFactory.create("package");
-      const target = { packageRoot: pkg.rootPath };
-      const staleDependency = pkg.dependencies.find((dep) => this.rebuilt.has(dep));
+      const target = { packageRoot: packageInfo.rootPath };
+      const staleDependency = packageInfo.dependencies.find((dep) => this.rebuilt.has(dep));
       if (staleDependency) {
-        this.logger.info(`${pkg.name} : dépendance ${staleDependency} reconstruite, cache ignoré.`);
-      } else if (existsSync(builtArtifact(pkg, false)) && (await cache.isValid(target))) {
+        this.logger.info(`${packageInfo.name} : dépendance ${staleDependency} reconstruite, cache ignoré.`);
+      } else if (existsSync(builtArtifact(packageInfo, false)) && (await cache.isValid(target))) {
         this.logger.info(
-          `Cache valide pour le package ${pkg.name}, build ignoré.`
+          `Cache valide pour le package ${packageInfo.name}, build ignoré.`
         );
         await cache.read(target);
         continue;
       }
-      const success = await this.builder.buildPackage(pkg);
-      this.rebuilt.add(pkg.name);
+      const success = await this.builder.buildPackage(packageInfo);
+      this.rebuilt.add(packageInfo.name);
       if (success) {
         await cache.write(target);
       } else {
-        this.logger.error(`Échec du build du package ${pkg.name}`);
+        this.logger.error(`Échec du build du package ${packageInfo.name}`);
         allSucceeded = false;
       }
     }
@@ -232,9 +232,9 @@ export class BuildOrchestrator {
           "[CACHE] cache-index.json sauvegardé après build des packages."
         );
       }
-    } catch (e) {
+    } catch (error) {
       this.logger.warn(
-        "[CACHE] Erreur lors de la sauvegarde du cache package : " + e
+        "[CACHE] Erreur lors de la sauvegarde du cache package : " + error
       );
     }
 
@@ -260,8 +260,8 @@ export class BuildOrchestrator {
     const sorted: TPackage[] = [];
 
     // Créer une map des packages par nom
-    packages.forEach((pkg) => {
-      packageMap.set(pkg.packageJson.name!, pkg);
+    packages.forEach((packageInfo) => {
+      packageMap.set(packageInfo.packageJson.name!, packageInfo);
     });
 
     const visit = (packageName: string): void => {
@@ -276,8 +276,8 @@ export class BuildOrchestrator {
         return;
       }
 
-      const pkg = packageMap.get(packageName);
-      if (!pkg) {
+      const packageInfo = packageMap.get(packageName);
+      if (!packageInfo) {
         // Dépendance externe ou non trouvée, on ignore
         return;
       }
@@ -285,8 +285,8 @@ export class BuildOrchestrator {
       visiting.add(packageName);
 
       // Visiter d'abord toutes les dépendances de ce package
-      if (pkg.packageJson.dependencies) {
-        Object.keys(pkg.packageJson.dependencies).forEach((dep) => {
+      if (packageInfo.packageJson.dependencies) {
+        Object.keys(packageInfo.packageJson.dependencies).forEach((dep) => {
           // Ne traiter que les dépendances qui sont des packages internes
           if (packageMap.has(dep)) {
             visit(dep);
@@ -296,19 +296,19 @@ export class BuildOrchestrator {
 
       visiting.delete(packageName);
       visited.add(packageName);
-      sorted.push(pkg);
+      sorted.push(packageInfo);
     };
 
     // Visiter tous les packages
-    packages.forEach((pkg) => {
-      if (pkg.packageJson.name) {
-        visit(pkg.packageJson.name);
+    packages.forEach((packageInfo) => {
+      if (packageInfo.packageJson.name) {
+        visit(packageInfo.packageJson.name);
       }
     });
 
     this.logger.info(
       `Ordre de construction des packages: ${sorted
-        .map((p) => p.name)
+        .map((packageInfo) => packageInfo.name)
         .join(" → ")}`
     );
     return sorted;

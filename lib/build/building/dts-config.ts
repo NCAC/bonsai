@@ -128,9 +128,9 @@ export function postProcessDts(
   const lines = content.split("\n");
 
   // ── Passe 1 : suppression des triple-slash references ───────────────
-  const refLines = lines.filter((l) => REF_PATTERN.test(l));
+  const refLines = lines.filter((line) => REF_PATTERN.test(line));
   if (refLines.length > 0) {
-    content = lines.filter((l) => !REF_PATTERN.test(l)).join("\n");
+    content = lines.filter((line) => !REF_PATTERN.test(line)).join("\n");
     logger.debug(
       `Post-processing : ${refLines.length} triple-slash reference(s) supprimée(s) dans ${dtsPath}`
     );
@@ -167,7 +167,7 @@ export function postProcessDts(
       // Trier par longueur décroissante pour éviter les collisions de préfixes
       // ex : "index_d$1" (9 chars) avant "index_d" (7 chars)
       const sortedEntries = [...aliasMap.entries()].sort(
-        ([a], [b]) => b.length - a.length
+        ([first], [second]) => second.length - first.length
       );
 
       for (const [internalName, publicName] of sortedEntries) {

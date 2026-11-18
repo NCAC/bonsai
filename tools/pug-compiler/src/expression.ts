@@ -28,8 +28,8 @@ export type TExpression = {
 };
 
 /** Whether `src` parses as one expression; `null` when it does not. */
-function parseExpression(src: string): ts.Expression | null {
-  const file = ts.createSourceFile("expr.ts", `(${src}\n);`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+function parseExpression(expressionSource: string): ts.Expression | null {
+  const file = ts.createSourceFile("expr.ts", `(${expressionSource}\n);`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const diagnostics = (file as unknown as { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics;
   if (diagnostics.length > 0 || file.statements.length !== 1) return null;
   const statement = file.statements[0];
@@ -106,7 +106,7 @@ export function analyzeExpression(source: string): TExpression | null {
   };
   visit(expression, new Set());
 
-  const free = new Set(occurrences.map((o) => o.name));
+  const free = new Set(occurrences.map((occurrence) => occurrence.name));
   const trimmedStart = expression.getStart() - offset;
   const trimmedEnd = expression.getEnd() - offset;
   return {
@@ -115,11 +115,11 @@ export function analyzeExpression(source: string): TExpression | null {
     rewrite(names) {
       let out = "";
       let cursor = trimmedStart;
-      for (const o of occurrences) {
-        const renamed = names.get(o.name);
-        if (renamed === undefined || renamed === o.name) continue;
-        out += source.slice(cursor, o.start) + (o.shorthand ? `${o.name}: ${renamed}` : renamed);
-        cursor = o.end;
+      for (const occurrence of occurrences) {
+        const renamed = names.get(occurrence.name);
+        if (renamed === undefined || renamed === occurrence.name) continue;
+        out += source.slice(cursor, occurrence.start) + (occurrence.shorthand ? `${occurrence.name}: ${renamed}` : renamed);
+        cursor = occurrence.end;
       }
       return out + source.slice(cursor, trimmedEnd);
     }

@@ -28,25 +28,25 @@ export class BuildTool {
   }
   public static async init(rootPath: string) {
     if (!BuildTool.instance) {
-      const pkg = (await fileSystem.readJson(
+      const packageInfo = (await fileSystem.readJson(
         join(rootPath, "package.json")
       )) as IPackageJson;
       try {
-        BuildTool.instance = new BuildTool(rootPath, pkg);
+        BuildTool.instance = new BuildTool(rootPath, packageInfo);
         return BuildTool.instance;
       } catch (error) {
         throw error;
       }
     }
   }
-  private constructor(rootPath: string, pkg: IPackageJson) {
-    this._pkg = pkg;
-    this._packageName = pkg.name;
+  private constructor(rootPath: string, packageInfo: IPackageJson) {
+    this._pkg = packageInfo;
+    this._packageName = packageInfo.name;
     this._rootPath = rootPath;
     this._distPath = join(rootPath, "dist");
-    this._outJsFile = join(rootPath, pkg.main);
-    this._outDtsFile = join(rootPath, pkg.types);
-    this._srcFile = join(rootPath, pkg.src);
+    this._outJsFile = join(rootPath, packageInfo.main);
+    this._outDtsFile = join(rootPath, packageInfo.types);
+    this._srcFile = join(rootPath, packageInfo.src);
   }
   get rootPath() {
     return this._rootPath;

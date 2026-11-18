@@ -15,8 +15,8 @@ export async function build(buildTool: BuildTool) {
     );
     await prettyOutJsFile(buildTool.outJsFile, buildTool.distPath);
     return await prettyDtsFile(buildTool.outDtsFile, buildTool.distPath);
-  } catch (err) {
-    buildTool.logError(err);
+  } catch (error) {
+    buildTool.logError(error);
   }
 }
 
@@ -31,7 +31,7 @@ export async function buildTest(buildTool: BuildToolTest) {
       buildTool.duration(buildTool.start)
     );
     return await prettyOutJsFile(buildTool.test.out, buildTool.test.path);
-  } catch (err) {
-    buildTool.logError(err);
+  } catch (error) {
+    buildTool.logError(error);
   }
 }

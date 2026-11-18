@@ -114,8 +114,8 @@ async function main() {
         });
 
         logger.debug("Package details (build order):");
-        components.packages.forEach((pkg, index) => {
-          logger.debug(`${index + 1}. ${pkg.name}`);
+        components.packages.forEach((packageInfo, index) => {
+          logger.debug(`${index + 1}. ${packageInfo.name}`);
         });
       }
     } catch (error) {

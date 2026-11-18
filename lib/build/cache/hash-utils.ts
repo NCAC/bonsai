@@ -27,11 +27,11 @@ export function hashString(content: string): string {
 /**
  * Computes the hash of an object
  *
- * @param obj Object to hash
+ * @param value Object to hash
  * @returns Hash de l'objet
  */
-export function hashObject(obj: any): string {
-  const content = JSON.stringify(obj, Object.keys(obj).sort());
+export function hashObject(value: any): string {
+  const content = JSON.stringify(value, Object.keys(value).sort());
   return hashString(content);
 }
 

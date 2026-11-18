@@ -78,13 +78,13 @@ export async function getPaths(): Promise<TPaths> {
     const dist = join(root, "dist");
     const outJs = join(root, <string>packageJsonFile.main);
     const outDts = join(root, <string>packageJsonFile.types);
-    const src = join(root, <string>packageJsonFile.src);
+    const source = join(root, <string>packageJsonFile.src);
     return {
       root,
       dist,
       outJs,
       outDts,
-      src
+      src: source
     }
   } catch (error) {
     throw error;
@@ -137,8 +137,8 @@ export async function getFilesToBuild(paths: TPaths): Promise<{
     });
 
     return { css: cssToBuild, js: jsToBuild };
-  } catch (err) {
-    throw err;
+  } catch (error) {
+    throw error;
   }
 }
 

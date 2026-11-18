@@ -17,7 +17,7 @@ import type { TPugAnyNode, TPugAttribute, TPugBlockNode, TPugMixinNode, TPugTagN
 export type TVar = { readonly id: string; readonly type: string };
 
 /** Mixin parameter, computed by the evaluator of the fragment where the mixin is called. */
-export type TLocal = { readonly id: string; readonly code: string; readonly refs: ReadonlySet<string>; readonly fields: ReadonlySet<string> };
+export type TLocal = { readonly id: string; readonly code: string; readonly references: ReadonlySet<string>; readonly fields: ReadonlySet<string> };
 
 /** Dynamic value of a fragment, `s<n>` in the result of its evaluator. */
 export type TSlot = { readonly id: string; readonly code: string };
@@ -86,13 +86,13 @@ const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">",
 /** Where a source name resolves: a scope variable (renamed) of the current lexical environment. */
 type TEnv = ReadonlyMap<string, string>;
 
-type TCallerBlock = { readonly block: TPugBlockNode | null; readonly env: TEnv; readonly outer: TCallerBlock | null };
+type TCallerBlock = { readonly block: TPugBlockNode | null; readonly environment: TEnv; readonly outer: TCallerBlock | null };
 
 type TPending = { parts: ({ text: string } | { expr: string })[] };
 
 type TContext = {
   readonly fragment: TFragment;
-  readonly env: TEnv;
+  readonly environment: TEnv;
   /** Variables available at this point, in order: what a child fragment receives. */
   readonly available: TVar[];
   readonly mixins: readonly string[];
@@ -101,9 +101,9 @@ type TContext = {
 
 type TPugLoc = { line: number; column?: number | null };
 
-export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): TTemplateIR {
+export function buildIR(ast: TPugBlockNode, { filename, src: templateSource }: TBuildOptions): TTemplateIR {
   const fail = (code: string, message: string, at: TPugLoc): never => {
-    throw error(code, message, { line: at.line, column: at.column ?? undefined, filename, src });
+    throw error(code, message, { line: at.line, column: at.column ?? undefined, filename, src: templateSource });
   };
 
   let counter = 0;
@@ -127,7 +127,7 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
     if ((node.type === "Comment" || node.type === "BlockComment") && !node.buffer) {
       const body =
         node.type === "BlockComment"
-          ? [node.val, ...node.block.nodes.map((n) => (n.type === "Text" ? n.val : ""))].join("")
+          ? [node.val, ...node.block.nodes.map((child) => (child.type === "Text" ? child.val : ""))].join("")
           : node.val;
       const match = /^\s*@data\b([\s\S]*)$/.exec(body);
       if (match === null) continue;
@@ -142,29 +142,29 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
   }
 
   // ── Expressions ──────────────────────────────────────────────────────
-  type TCompiled = { code: string; refs: Set<string>; fields: Set<string> };
-  const compile = (source: string, ctx: TContext, at: TPugLoc): TCompiled => {
+  type TCompiled = { code: string; references: Set<string>; fields: Set<string> };
+  const compile = (source: string, context: TContext, at: TPugLoc): TCompiled => {
     const expression: TExpression | null = analyzeExpression(source);
     if (expression === null) return fail("EXPRESSION", `Invalid JavaScript expression: ${source}`, at);
-    const refs = new Set<string>();
+    const references = new Set<string>();
     const fields = new Set<string>();
     for (const name of expression.free) {
-      const renamed = ctx.env.get(name);
-      if (renamed !== undefined) refs.add(renamed);
+      const renamed = context.environment.get(name);
+      if (renamed !== undefined) references.add(renamed);
       else {
         fields.add(name);
         if (firstField === null) firstField = { name, at };
       }
     }
-    return { code: expression.rewrite(ctx.env), refs, fields };
+    return { code: expression.rewrite(context.environment), references, fields };
   };
   /** Scope variables and data fields read by each slot. */
-  const slotInfo = new Map<string, { refs: ReadonlySet<string>; fields: ReadonlySet<string> }>();
-  const addSlot = (ctx: TContext, compiled: { code: string; refs?: ReadonlySet<string>; fields: ReadonlySet<string> }): string => {
+  const slotInfo = new Map<string, { references: ReadonlySet<string>; fields: ReadonlySet<string> }>();
+  const addSlot = (context: TContext, compiled: { code: string; references?: ReadonlySet<string>; fields: ReadonlySet<string> }): string => {
     const id = `s${slotCounter++}`;
-    slotInfo.set(id, { refs: compiled.refs ?? new Set(), fields: compiled.fields });
-    ctx.fragment.slots.push({ id, code: compiled.code });
-    for (const field of compiled.fields) ctx.fragment.fields.add(field);
+    slotInfo.set(id, { references: compiled.references ?? new Set(), fields: compiled.fields });
+    context.fragment.slots.push({ id, code: compiled.code });
+    for (const field of compiled.fields) context.fragment.fields.add(field);
     return id;
   };
 
@@ -178,21 +178,21 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
       return value ?? fail("ENTITY", `Unknown HTML entity ${whole}: write the character itself.`, at);
     });
   };
-  const flush = (out: TNode[], pending: TPending, ctx: TContext): void => {
+  const flush = (out: TNode[], pending: TPending, context: TContext): void => {
     const parts = pending.parts;
     pending.parts = [];
     if (parts.length === 0) return;
-    if (parts.every((p) => "text" in p)) {
-      const value = parts.map((p) => (p as { text: string }).text).join("");
+    if (parts.every((part) => "text" in part)) {
+      const value = parts.map((part) => (part as { text: string }).text).join("");
       if (value !== "") out.push({ kind: "text", value });
       return;
     }
-    const code = parts.map((p) => ("text" in p ? JSON.stringify(p.text) : `$text(${p.expr})`)).join(" + ");
-    out.push({ kind: "dyntext", slot: addSlot(ctx, { code, fields: new Set() }) });
+    const code = parts.map((part) => ("text" in part ? JSON.stringify(part.text) : `$text(${part.expr})`)).join(" + ");
+    out.push({ kind: "dyntext", slot: addSlot(context, { code, fields: new Set() }) });
   };
 
   // ── Walk ─────────────────────────────────────────────────────────────
-  const walk = (nodes: readonly TPugAnyNode[], ctx: TContext, out: TNode[], pending: TPending): void => {
+  const walk = (nodes: readonly TPugAnyNode[], context: TContext, out: TNode[], pending: TPending): void => {
     for (const node of nodes) {
       switch (node.type) {
         case "Text":
@@ -201,42 +201,42 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
         case "Code": {
           if (!node.buffer) fail("CODE", "Unbuffered code (- …) is not supported: compute values in select (ADR-26).", node);
           if (!node.mustEscape) fail("UNESCAPED", "Unescaped output (!= or !{}) is not supported: a template projects text, never HTML.", node);
-          const compiled = compile(node.val, ctx, node);
-          for (const field of compiled.fields) ctx.fragment.fields.add(field);
+          const compiled = compile(node.val, context, node);
+          for (const field of compiled.fields) context.fragment.fields.add(field);
           pending.parts.push({ expr: compiled.code });
           break;
         }
         case "Tag":
-          flush(out, pending, ctx);
-          out.push(element(node, ctx));
+          flush(out, pending, context);
+          out.push(element(node, context));
           break;
         case "Conditional": {
-          flush(out, pending, ctx);
-          out.push(conditional(node, ctx));
+          flush(out, pending, context);
+          out.push(conditional(node, context));
           break;
         }
         case "Each": {
-          flush(out, pending, ctx);
-          out.push(list(node, ctx));
+          flush(out, pending, context);
+          out.push(list(node, context));
           break;
         }
         case "Mixin":
           if (!node.call) {
-            if (ctx.mixins.length > 0 || ctx.fragment.kind !== "root" || !definitions.has(node.name) || definitions.get(node.name) !== node) {
+            if (context.mixins.length > 0 || context.fragment.kind !== "root" || !definitions.has(node.name) || definitions.get(node.name) !== node) {
               fail("NESTED_MIXIN", `Mixin "${node.name}" must be defined at the top level of the template.`, node);
             }
             break;
           }
-          mixinCall(node, ctx, out, pending);
+          mixinCall(node, context, out, pending);
           break;
         case "MixinBlock": {
           // The parser refuses `block` outside a mixin definition: a caller exists.
-          const caller = ctx.caller!;
-          if (caller.block !== null) walk(caller.block.nodes, { ...ctx, env: caller.env, caller: caller.outer }, out, pending);
+          const caller = context.caller!;
+          if (caller.block !== null) walk(caller.block.nodes, { ...context, environment: caller.environment, caller: caller.outer }, out, pending);
           break;
         }
         case "Block":
-          walk(node.nodes, ctx, out, pending);
+          walk(node.nodes, context, out, pending);
           break;
         case "Comment":
         case "BlockComment":
@@ -264,7 +264,7 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
     }
   };
 
-  const element = (node: TPugTagNode, ctx: TContext): TElement => {
+  const element = (node: TPugTagNode, context: TContext): TElement => {
     if (INHERITANCE.has(node.name)) {
       fail("UNSUPPORTED", `Template inheritance (${node.name}) is not supported in a Bonsai template: use mixins.`, node);
     }
@@ -272,54 +272,54 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
       fail("UNSUPPORTED", `<${node.name}> needs its XML namespace, which the compiler does not create yet: keep it out of the template.`, node);
     }
     if (!TAG_NAME.test(node.name)) fail("TAG_NAME", `Invalid tag name "${node.name}".`, node);
-    const el: TElement = { kind: "element", tag: node.name, attrs: [], dyn: [], key: null, text: null, children: [], line: node.line };
+    const elementNode: TElement = { kind: "element", tag: node.name, attrs: [], dyn: [], key: null, text: null, children: [], line: node.line };
     const classes: string[] = [];
     const seen = new Set<string>();
-    for (const attr of node.attrs as TPugAttribute[]) {
-      const value = staticValue(attr.val as string | boolean);
-      if (attr.name === "class") {
+    for (const attribute of node.attrs as TPugAttribute[]) {
+      const value = staticValue(attribute.val as string | boolean);
+      if (attribute.name === "class") {
         if (typeof value !== "string") {
-          fail("DYNAMIC_CLASS", "A class is a stable role, never a state: use a data-* attribute for what changes (data-state=…).", attr);
+          fail("DYNAMIC_CLASS", "A class is a stable role, never a state: use a data-* attribute for what changes (data-state=…).", attribute);
         }
         if (value !== "") classes.push(value as string);
         continue;
       }
-      if (!ATTRIBUTE_NAME.test(attr.name)) fail("ATTRIBUTE_NAME", `Invalid attribute name "${attr.name}".`, attr);
-      if (seen.has(attr.name)) fail("DUPLICATE_ATTRIBUTE", `Attribute "${attr.name}" is declared twice.`, attr);
-      seen.add(attr.name);
+      if (!ATTRIBUTE_NAME.test(attribute.name)) fail("ATTRIBUTE_NAME", `Invalid attribute name "${attribute.name}".`, attribute);
+      if (seen.has(attribute.name)) fail("DUPLICATE_ATTRIBUTE", `Attribute "${attribute.name}" is declared twice.`, attribute);
+      seen.add(attribute.name);
       if (value === undefined) {
-        const compiled = compile(attr.val, ctx, attr);
-        el.dyn.push({ name: attr.name, slot: addSlot(ctx, compiled) });
+        const compiled = compile(attribute.val, context, attribute);
+        elementNode.dyn.push({ name: attribute.name, slot: addSlot(context, compiled) });
       } else if (value !== false) {
-        el.attrs.push({ name: attr.name, value: value === true ? true : value });
+        elementNode.attrs.push({ name: attribute.name, value: value === true ? true : value });
       }
     }
-    if (classes.length > 0) el.attrs.unshift({ name: "class", value: classes.join(" ") });
+    if (classes.length > 0) elementNode.attrs.unshift({ name: "class", value: classes.join(" ") });
 
     const children: TNode[] = [];
     const pending: TPending = { parts: [] };
-    walk(node.block.nodes, ctx, children, pending);
-    flush(children, pending, ctx);
+    walk(node.block.nodes, context, children, pending);
+    flush(children, pending, context);
     const only = children.length === 1 ? children[0]! : null;
-    if (only !== null && only.kind === "text") el.text = { value: only.value };
-    else if (only !== null && only.kind === "dyntext") el.text = { slot: only.slot };
+    if (only !== null && only.kind === "text") elementNode.text = { value: only.value };
+    else if (only !== null && only.kind === "dyntext") elementNode.text = { slot: only.slot };
     else {
       checkLists(children);
-      el.children.push(...children);
+      elementNode.children.push(...children);
     }
-    return el;
+    return elementNode;
   };
 
   /** A list owns the children of its container: it must be its only content. */
   const checkLists = (children: readonly TNode[]): void => {
     if (children.length <= 1) return;
-    const lone = children.find((c): c is TList => c.kind === "list");
+    const lone = children.find((candidate): candidate is TList => candidate.kind === "list");
     if (lone !== undefined) {
       fail("EACH_NOT_ALONE", "An each must be the only content of its parent element: wrap it, or move its siblings out.", lone);
     }
   };
 
-  const conditional = (node: Extract<TPugAnyNode, { type: "Conditional" }>, ctx: TContext): TSwitch => {
+  const conditional = (node: Extract<TPugAnyNode, { type: "Conditional" }>, context: TContext): TSwitch => {
     usesSwitch = true;
     const tests: string[] = [];
     const fields = new Set<string>();
@@ -328,29 +328,29 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
     while (current !== null) {
       const block: TPugBlockNode = current.type === "Conditional" ? current.consequent : current;
       if (current.type === "Conditional") {
-        const compiled = compile(current.test, ctx, current);
+        const compiled = compile(current.test, context, current);
         for (const field of compiled.fields) fields.add(field);
         tests.push(compiled.code);
       }
-      branches.push(fragmentOf("branch", block.nodes, ctx, [], block));
+      branches.push(fragmentOf("branch", block.nodes, context, [], block));
       current = current.type === "Conditional" ? current.alternate : null;
     }
     const hasElse = branches.length > tests.length;
     let code = hasElse ? String(tests.length) : "-1";
-    for (let i = tests.length - 1; i >= 0; i--) code = `(${tests[i]}) ? ${i} : ${code}`;
-    return { kind: "switch", id: `i${slotCounter}`, slot: addSlot(ctx, { code, fields }), branches };
+    for (let index = tests.length - 1; index >= 0; index--) code = `(${tests[index]}) ? ${index} : ${code}`;
+    return { kind: "switch", id: `i${slotCounter}`, slot: addSlot(context, { code, fields }), branches };
   };
 
-  const list = (node: Extract<TPugAnyNode, { type: "Each" }>, ctx: TContext): TList => {
+  const list = (node: Extract<TPugAnyNode, { type: "Each" }>, context: TContext): TList => {
     usesList = true;
     if (node.alternate !== null && node.alternate !== undefined) fail("EACH_ELSE", "each … else is not supported: use if items.length / else around the list.", node);
-    const source = compile(node.obj, ctx, node);
-    const slot = addSlot(ctx, source);
-    const item: TVar = { id: unique(node.val), type: `$Item<ReturnType<typeof $e${ctx.fragment.index}>["${slot}"]>` };
+    const source = compile(node.obj, context, node);
+    const slot = addSlot(context, source);
+    const item: TVar = { id: unique(node.val), type: `$Item<ReturnType<typeof $e${context.fragment.index}>["${slot}"]>` };
     const index: TVar = { id: unique(node.key ?? "index"), type: "number" };
     const names: [string, string][] = [[node.val, item.id]];
     if (node.key !== null) names.push([node.key, index.id]);
-    const body = fragmentOf("item", node.block.nodes, ctx, [item, index], node, names);
+    const body = fragmentOf("item", node.block.nodes, context, [item, index], node, names);
     return { kind: "list", id: `l${slot.slice(1)}`, slot, body, line: node.line, column: node.column ?? 0 };
   };
 
@@ -358,21 +358,21 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
   const fragmentOf = (
     kind: "item" | "branch",
     nodes: readonly TPugAnyNode[],
-    ctx: TContext,
+    context: TContext,
     extra: TVar[],
     at: TPugLoc,
     names: [string, string][] = []
   ): TFragment => {
-    const params = [...ctx.available, ...extra];
+    const params = [...context.available, ...extra];
     const fragment = newFragment(kind, params);
-    const env = new Map(ctx.env);
-    for (const [name, id] of names) env.set(name, id);
-    const child: TContext = { fragment, env, available: [...params], mixins: ctx.mixins, caller: ctx.caller };
+    const environment = new Map(context.environment);
+    for (const [name, id] of names) environment.set(name, id);
+    const child: TContext = { fragment, environment: environment, available: [...params], mixins: context.mixins, caller: context.caller };
     const pending: TPending = { parts: [] };
     walk(nodes, child, fragment.nodes, pending);
     flush(fragment.nodes, pending, child);
     if (kind === "branch") {
-      const nested = fragment.nodes.find((n): n is TList => n.kind === "list");
+      const nested = fragment.nodes.find((candidate): candidate is TList => candidate.kind === "list");
       if (nested !== undefined) fail("EACH_IN_BRANCH", "An each directly under if/else needs a parent element: wrap it.", nested);
     } else {
       const root = fragment.nodes[0];
@@ -385,9 +385,9 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
   };
 
   const keyOf = (root: TElement, fragment: TFragment, indexId: string, at: TPugLoc): TKey => {
-    const attr = KEY_ATTRS.find((name) => root.dyn.some((d) => d.name === name));
-    if (attr === undefined) {
-      const fixed = root.attrs.some((a) => (KEY_ATTRS as readonly string[]).includes(a.name));
+    const keyAttribute = KEY_ATTRS.find((name) => root.dyn.some((dynamic) => dynamic.name === name));
+    if (keyAttribute === undefined) {
+      const fixed = root.attrs.some((attribute) => (KEY_ATTRS as readonly string[]).includes(attribute.name));
       fail(
         "EACH_KEY",
         fixed
@@ -396,10 +396,10 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
         { line: root.line, column: at.column }
       );
     }
-    const dyn = root.dyn.find((d) => d.name === attr)!;
+    const dyn = root.dyn.find((dynamic) => dynamic.name === keyAttribute)!;
     root.dyn.splice(root.dyn.indexOf(dyn), 1);
     root.key = dyn;
-    const code = fragment.slots.find((s) => s.id === dyn.slot)!.code;
+    const code = fragment.slots.find((slot) => slot.id === dyn.slot)!.code;
     // Locals the key depends on, transitively; the key never depends on the index.
     const info = slotInfo.get(dyn.slot)!;
     const needed = new Set<string>();
@@ -409,42 +409,42 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
       const local = fragment.locals.find((l) => l.id === id);
       if (local === undefined) return;
       needed.add(id);
-      for (const ref of local.refs) visit(ref);
+      for (const reference of local.references) visit(reference);
     };
-    for (const ref of info.refs) visit(ref);
+    for (const reference of info.references) visit(reference);
     const locals = fragment.locals.filter((l) => needed.has(l.id));
     const fields = new Set(info.fields);
     for (const local of locals) for (const field of local.fields) fields.add(field);
-    return { attr, code, locals, fields };
+    return { attr: keyAttribute, code, locals, fields };
   };
 
-  const mixinCall = (node: TPugMixinNode, ctx: TContext, out: TNode[], pending: TPending): void => {
+  const mixinCall = (node: TPugMixinNode, context: TContext, out: TNode[], pending: TPending): void => {
     const definition = definitions.get(node.name);
     if (definition === undefined) return fail("UNKNOWN_MIXIN", `Unknown mixin "${node.name}".`, node);
-    if (ctx.mixins.includes(node.name)) fail("RECURSIVE_MIXIN", `Mixin "${node.name}" calls itself: recursion is not supported.`, node);
+    if (context.mixins.includes(node.name)) fail("RECURSIVE_MIXIN", `Mixin "${node.name}" calls itself: recursion is not supported.`, node);
     if (node.attrs.length > 0) {
       fail("MIXIN_ATTRIBUTES", "Attributes on a mixin call (+m()(…)) are not supported: pass them as arguments.", node);
     }
     const params = mixinParams(definition);
     const args = mixinArgs(node);
     if (args.length > params.length) fail("MIXIN_ARGUMENTS", `Mixin "${node.name}" takes ${params.length} argument(s), ${args.length} given.`, node);
-    const env = new Map<string, string>();
-    const available = [...ctx.available];
-    params.forEach((param, i) => {
-      const arg = args[i];
-      const compiled = arg === undefined ? { code: "undefined", refs: new Set<string>(), fields: new Set<string>() } : compile(arg, ctx, node);
+    const environment = new Map<string, string>();
+    const available = [...context.available];
+    params.forEach((param, index) => {
+      const arg = args[index];
+      const compiled = arg === undefined ? { code: "undefined", references: new Set<string>(), fields: new Set<string>() } : compile(arg, context, node);
       const id = unique(param);
-      ctx.fragment.locals.push({ id, code: compiled.code, refs: compiled.refs, fields: compiled.fields });
-      for (const field of compiled.fields) ctx.fragment.fields.add(field);
-      env.set(param, id);
-      available.push({ id, type: `ReturnType<typeof $e${ctx.fragment.index}>["${id}"]` });
+      context.fragment.locals.push({ id, code: compiled.code, references: compiled.references, fields: compiled.fields });
+      for (const field of compiled.fields) context.fragment.fields.add(field);
+      environment.set(param, id);
+      available.push({ id, type: `ReturnType<typeof $e${context.fragment.index}>["${id}"]` });
     });
     const inner: TContext = {
-      fragment: ctx.fragment,
-      env,
+      fragment: context.fragment,
+      environment: environment,
       available,
-      mixins: [...ctx.mixins, node.name],
-      caller: { block: node.block ?? null, env: ctx.env, outer: ctx.caller }
+      mixins: [...context.mixins, node.name],
+      caller: { block: node.block ?? null, environment: context.environment, outer: context.caller }
     };
     walk(definition.block.nodes, inner, out, pending);
   };
@@ -452,7 +452,7 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
   const mixinParams = (definition: TPugMixinNode): string[] => {
     const raw = (definition.args ?? "").trim();
     if (raw === "") return [];
-    const names = raw.split(",").map((s) => s.trim());
+    const names = raw.split(",").map((entry) => entry.trim());
     for (const name of names) {
       if (!/^[A-Za-z_$][\w$]*$/.test(name)) {
         fail("MIXIN_PARAMS", `Mixin "${definition.name}": parameters must be plain names (no default, no rest): "${name}".`, definition);
@@ -471,7 +471,7 @@ export function buildIR(ast: TPugBlockNode, { filename, src }: TBuildOptions): T
 
   // ── Root ─────────────────────────────────────────────────────────────
   const root = newFragment("root", []);
-  const rootCtx: TContext = { fragment: root, env: new Map(), available: [], mixins: [], caller: null };
+  const rootCtx: TContext = { fragment: root, environment: new Map(), available: [], mixins: [], caller: null };
   const pending: TPending = { parts: [] };
   walk(ast.nodes, rootCtx, root.nodes, pending);
   flush(root.nodes, pending, rootCtx);
@@ -493,5 +493,5 @@ function splitArguments(raw: string): string[] | null {
   if (diagnostics.length > 0 || file.statements.length !== 1 || statement === undefined || !ts.isExpressionStatement(statement)) return null;
   const call = statement.expression;
   if (!ts.isCallExpression(call)) return null;
-  return call.arguments.map((a) => text.slice(a.getStart(), a.getEnd()));
+  return call.arguments.map((argument) => text.slice(argument.getStart(), argument.getEnd()));
 }

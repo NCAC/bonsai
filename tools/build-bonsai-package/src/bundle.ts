@@ -20,12 +20,12 @@ export async function bundle(
     await (bundle as RollupBuild).write(rollupOptions.output);
   } catch (error) {
     let errorMessage = "\n";
-    Object.entries(error).forEach(([k, v]) => {
-      if (typeof v !== "string") {
-        v = JSON.stringify(v);
+    Object.entries(error).forEach(([key, value]) => {
+      if (typeof value !== "string") {
+        value = JSON.stringify(value);
       }
       errorMessage += `
-          * ${k}: ${v}
+          * ${key}: ${value}
         `;
     });
     buildTool.logError(errorMessage);

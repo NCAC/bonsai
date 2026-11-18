@@ -137,11 +137,11 @@ export class PackageCache implements ICacheStrategy<{ packageRoot: string }> {
           `[CACHE][DEBUG] cache-index.json absent, initialisation vide.`
         );
       }
-    } catch (e) {
+    } catch (error) {
       // eslint-disable-next-line no-console
       console.warn(
         `[CACHE][DEBUG] Erreur lors du chargement du cache package:`,
-        e
+        error
       );
       this.cacheStore = new Map();
     }
@@ -163,11 +163,11 @@ export class PackageCache implements ICacheStrategy<{ packageRoot: string }> {
       console.info(
         `[CACHE][DEBUG] cache-index.json écrit (${this.cacheStore.size} entrées)`
       );
-    } catch (err) {
+    } catch (error) {
       // eslint-disable-next-line no-console
       console.error(
         `[CACHE] Erreur lors de l'écriture du cache cache-index.json :`,
-        err
+        error
       );
     }
   }

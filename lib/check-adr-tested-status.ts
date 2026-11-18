@@ -53,25 +53,25 @@ function expandInvariantList(raw: string): number[] {
   // Matche d'abord les ranges : `I<N>` séparé par "à", "-", "–" puis `I<M>`
   const rangeRe = /I(\d+)\s*(?:à|-|–|—)\s*I(\d+)/g;
   const rangeMatches: [number, number][] = [];
-  for (const m of raw.matchAll(rangeRe)) {
-    const a = parseInt(m[1], 10);
-    const b = parseInt(m[2], 10);
-    if (b >= a && b - a < 100) {
-      for (let i = a; i <= b; i++) ids.add(i);
-      rangeMatches.push([a, b]);
+  for (const match of raw.matchAll(rangeRe)) {
+    const start = parseInt(match[1], 10);
+    const end = parseInt(match[2], 10);
+    if (end >= start && end - start < 100) {
+      for (let identifier = start; identifier <= end; identifier++) ids.add(identifier);
+      rangeMatches.push([start, end]);
     }
   }
   // Puis les tokens isolés (sans interférer avec les ranges déjà capturés)
   const consumed = raw.replace(rangeRe, " ");
-  for (const m of consumed.matchAll(/I(\d+)/g)) {
-    ids.add(parseInt(m[1], 10));
+  for (const match of consumed.matchAll(/I(\d+)/g)) {
+    ids.add(parseInt(match[1], 10));
   }
-  return [...ids].sort((x, y) => x - y);
+  return [...ids].sort((left, right) => left - right);
 }
 
 function readAllAdrs(): AdrInfo[] {
   const files = readdirSync(ADR_DIR).filter(
-    (f) => /^ADR-(\d{4}|\d{2})-.+\.md$/.test(f)
+    (fileName) => /^ADR-(\d{4}|\d{2})-.+\.md$/.test(fileName)
   );
 
   return files.map((file) => {
@@ -103,13 +103,13 @@ function readAllAdrs(): AdrInfo[] {
 // ─── Scan des tests ──────────────────────────────────────────────────────────
 
 function readAllTestContent(): string {
-  const acc: string[] = [];
+  const collected: string[] = [];
   function walk(dir: string) {
     for (const entry of readdirSync(dir)) {
       const path = join(dir, entry);
-      const s = statSync(path);
-      if (s.isDirectory()) walk(path);
-      else if (/\.(ts|tsx|js|jsx)$/.test(entry)) acc.push(readFileSync(path, "utf-8"));
+      const stats = statSync(path);
+      if (stats.isDirectory()) walk(path);
+      else if (/\.(ts|tsx|js|jsx)$/.test(entry)) collected.push(readFileSync(path, "utf-8"));
     }
   }
   try {
@@ -117,7 +117,7 @@ function readAllTestContent(): string {
   } catch {
     return "";
   }
-  return acc.join("\n");
+  return collected.join("\n");
 }
 
 // ─── Vérification ────────────────────────────────────────────────────────────
@@ -125,8 +125,8 @@ function readAllTestContent(): string {
 function findCitedInvariants(testContent: string): Set<number> {
   const cited = new Set<number>();
   // Convention ADR-32 — bare `I<N>` avec frontière de mot, ou `[I<N>]`
-  for (const m of testContent.matchAll(/\bI(\d+)\b/g)) {
-    cited.add(parseInt(m[1], 10));
+  for (const match of testContent.matchAll(/\bI(\d+)\b/g)) {
+    cited.add(parseInt(match[1], 10));
   }
   return cited;
 }
@@ -141,14 +141,14 @@ function main(): void {
   const candidates: AdrInfo[] = [];
   const partial:    { adr: AdrInfo; missing: number[] }[] = [];
   const uncovered:  AdrInfo[] = [];
-  const tested: AdrInfo[] = adrs.filter((a) => a.status === "Tested");
+  const tested: AdrInfo[] = adrs.filter((adr) => adr.status === "Tested");
 
   for (const adr of adrs) {
     if (adr.status !== "Accepted") continue;
     if (adr.notDelivered) continue; // pas encore livré — promotion sans objet
     if (!adr.hasInvariantsLine || adr.invariants.length === 0) continue; // C-Sem / C-Proc — review manuelle
 
-    const missing = adr.invariants.filter((i) => !cited.has(i));
+    const missing = adr.invariants.filter((invariant) => !cited.has(invariant));
     if (missing.length === 0) candidates.push(adr);
     else if (missing.length < adr.invariants.length) partial.push({ adr, missing });
     else uncovered.push(adr);

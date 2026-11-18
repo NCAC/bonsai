@@ -24,10 +24,10 @@ function postprocess(replacements: PostProcessOptions): Plugin {
       options: NormalizedOutputOptions,
       meta: { chunks: Record<string, RenderedChunk> }
     ): { code: string } {
-      const str = new MagicString(code);
+      const magicString = new MagicString(code);
 
-      for (let i = 0; i < replacements.length; i++) {
-        const { find, replace } = replacements[i];
+      for (let index = 0; index < replacements.length; index++) {
+        const { find, replace } = replacements[index];
         const regex = typeof find === "string" ? new RegExp(find, "m") : find;
 
         // Plutôt que d'utiliser des variables globales, traiter chaque correspondance localement
@@ -41,12 +41,12 @@ function postprocess(replacements: PostProcessOptions): Plugin {
           };
 
           const value = createReplaceValue(match);
-          str.overwrite(match.index, match.index + match[0].length, value);
+          magicString.overwrite(match.index, match.index + match[0].length, value);
         }
       }
 
       // Libérer la mémoire en convertissant immédiatement en chaîne
-      const result = str.toString();
+      const result = magicString.toString();
       return { code: result };
     }
   };

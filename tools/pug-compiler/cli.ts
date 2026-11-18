@@ -21,7 +21,7 @@ const discover = (paths: readonly string[]): string[] => {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"]
     });
-    return [...new Set(listed.split("\0"))].filter((f) => f.endsWith(".template.pug") && existsSync(f)).sort();
+    return [...new Set(listed.split("\0"))].filter((file) => file.endsWith(".template.pug") && existsSync(file)).sort();
   } catch {
     const out: string[] = [];
     const SKIP = new Set(["node_modules", "dist", "coverage", ".git"]);
@@ -51,9 +51,9 @@ for (const file of files) {
       writeFileSync(target, code);
       console.log(`✓ ${relative(process.cwd(), target)}`);
     }
-  } catch (e) {
+  } catch (error) {
     failed++;
-    console.error(e instanceof PugError ? `✗ ${e.code} ${e.message}` : e);
+    console.error(error instanceof PugError ? `✗ ${error.code} ${error.message}` : error);
   }
 }
 if (failed > 0) process.exit(1);

@@ -46,10 +46,10 @@ export function outputPath(filename: string): string {
 }
 
 /** Compiles the source of a template into the source of a TypeScript module. Throws a `PugError`. */
-export function compilePug(src: string, options: TCompileOptions): string {
+export function compilePug(pugSource: string, options: TCompileOptions): string {
   const { filename } = options;
-  const ast = parse(lex(src, { filename }), { filename, src });
-  const ir = buildIR(ast, { filename, src });
+  const ast = parse(lex(pugSource, { filename }), { filename, src: pugSource });
+  const ir = buildIR(ast, { filename, src: pugSource });
   return generate(ir, {
     name: options.name ?? templateName(filename),
     source: basename(filename),

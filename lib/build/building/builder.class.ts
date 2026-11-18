@@ -424,15 +424,15 @@ export class Builder {
         relative(rootPath, framework.srcPath) + "/**/*.ts"
       ];
 
-      for (const pkg of allPackages) {
-        if (pkg.isTypesOnly) {
+      for (const packageInfo of allPackages) {
+        if (packageInfo.isTypesOnly) {
           // Types-only : résolution vers l'index.d.ts original (convention)
-          const indexRel = relative(rootPath, join(pkg.rootPath, "index"));
-          tscPaths[pkg.name] = [`./${indexRel}`];
+          const indexRel = relative(rootPath, join(packageInfo.rootPath, "index"));
+          tscPaths[packageInfo.name] = [`./${indexRel}`];
         } else {
-          const srcRel = relative(rootPath, pkg.srcFile).replace(/\.ts$/, "");
-          tscPaths[pkg.name] = [`./${srcRel}`];
-          includes.push(relative(rootPath, pkg.srcPath) + "/**/*.ts");
+          const srcRel = relative(rootPath, packageInfo.srcFile).replace(/\.ts$/, "");
+          tscPaths[packageInfo.name] = [`./${srcRel}`];
+          includes.push(relative(rootPath, packageInfo.srcPath) + "/**/*.ts");
         }
       }
 
@@ -488,13 +488,13 @@ export class Builder {
       // Types-only : résolution originale (déjà .d.ts)
       // Réguliers : pointer vers les .d.ts générés dans .dts-temp/
       const dtsPaths: Record<string, string[]> = {};
-      for (const pkg of allPackages) {
-        if (pkg.isTypesOnly) {
-          const indexRel = relative(rootPath, join(pkg.rootPath, "index"));
-          dtsPaths[pkg.name] = [`./${indexRel}`];
+      for (const packageInfo of allPackages) {
+        if (packageInfo.isTypesOnly) {
+          const indexRel = relative(rootPath, join(packageInfo.rootPath, "index"));
+          dtsPaths[packageInfo.name] = [`./${indexRel}`];
         } else {
-          const srcRel = relative(rootPath, pkg.srcFile).replace(/\.ts$/, "");
-          dtsPaths[pkg.name] = [`./.dts-temp/${srcRel}`];
+          const srcRel = relative(rootPath, packageInfo.srcFile).replace(/\.ts$/, "");
+          dtsPaths[packageInfo.name] = [`./.dts-temp/${srcRel}`];
         }
       }
 
@@ -523,8 +523,8 @@ export class Builder {
       // Collecter les namespaces publics des wrappers (champ `namespace` du package.json)
       // Ex : ["RXJS", "Valibot"] — utilisé pour renommer les alias rollup internes
       const knownNamespaces = allPackages
-        .map((p) => p.namespace)
-        .filter((ns): ns is string => typeof ns === "string" && ns.length > 0);
+        .map((packageInfo) => packageInfo.namespace)
+        .filter((namespace): namespace is string => typeof namespace === "string" && namespace.length > 0);
 
       const { removedRefs, renamedNamespaces } = postProcessDts(
         framework.outDtsFile,
@@ -540,7 +540,7 @@ export class Builder {
           `Post-processing : namespaces renommés — ${Object.entries(
             renamedNamespaces
           )
-            .map(([k, v]) => `${k} → ${v}`)
+            .map(([key, value]) => `${key} → ${value}`)
             .join(", ")}`
         );
       }
