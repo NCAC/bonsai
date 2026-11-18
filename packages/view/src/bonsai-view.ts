@@ -60,7 +60,7 @@ import {
 } from "@bonsai/kernel";
 import type { TFeatureContract } from "@bonsai/feature";
 import { BonsaiError } from "@bonsai/error";
-import type { TUIContract, TUIEntry, TUIElements, ExtractEl } from "./ui/view.ui-elements.types";
+import type { TUIContract, TUIEntry, TUIElements, ExtractEl } from "./ui/view.ui-contract.types";
 import type { TEventContext, TFact, TFactContext } from "./view.handlers.types";
 import type { TViewContract, TViewSlotDeclaration } from "./view.contract.types";
 import type { TProjectionNode } from "./projection/view.projection.types";
@@ -95,8 +95,8 @@ export type {
   TUIElements,
   ExtractEl,
   ExtractData
-} from "./ui/view.ui-elements.types";
-export { ui } from "./ui/view.ui-elements";
+} from "./ui/view.ui-contract.types";
+export { ui } from "./ui/view.ui-builder";
 export type {
   TFact,
   TQueryContext,

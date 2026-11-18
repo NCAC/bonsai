@@ -79,9 +79,11 @@ Pourquoi : *Locate* et *Identify*. Ouvrir un fichier pour savoir ce qu'il contie
 
 **S3 — Un fichier MUST porter une seule responsabilité, et son nom MUST la nommer.** Les fichiers monolithiques sont proscrits : un fichier qui couvre plusieurs responsabilités se découpe en autant de fichiers.
 
+Le segment responsabilité dit ce que le fichier exporte et ne peut pas se confondre avec celui d'un fichier voisin : dans `ui/`, `view.ui-builder.ts` (la fonction `ui()`) et `view.ui-contract.types.ts` (ses types) se distinguent sans ouverture.
+
 Pourquoi : un fichier à responsabilité unique se lit, se teste et se relit en entier. Ses dépendances disent ce dont cette responsabilité a besoin, et rien d'autre. C'est la *Rule of One* d'Angular (Style 01-01).
 
-**S4 — Un nom de fichier MUST suivre la forme `unité.responsabilité[.catégorie].ts`**, d'après la nomenclature de John Papa. Le point sépare les segments ; le tiret sépare les mots à l'intérieur d'un segment (`ui-elements`). Chaque segment s'écrit en mots entiers (S1).
+**S4 — Un nom de fichier MUST suivre la forme `unité.responsabilité[.catégorie].ts`**, d'après la nomenclature de John Papa. Le point sépare les segments ; le tiret sépare les mots à l'intérieur d'un segment (`ui-builder`). Chaque segment s'écrit en mots entiers (S1).
 
 - **unité** : l'unité logique à laquelle le fichier appartient (`view`, `router`, `kernel`).
 - **responsabilité** : la partie de l'unité que le fichier porte (`dom-events`, `render`). Absente pour le fichier qui porte l'unité elle-même (`view.class.ts`).
@@ -125,8 +127,8 @@ view/src/                        view/src/
                                    view.description.ts                  description au noyau
                                    ui/
                                      view.dom-events.types.ts           événements DOM admis (ADR-15)
-                                     view.ui-elements.types.ts          clés UI, sélecteurs (ADR-14)
-                                     view.ui-elements.ts                ui()
+                                     view.ui-contract.types.ts          clés UI, sélecteurs (ADR-14)
+                                     view.ui-builder.ts                 ui()
                                    render/
                                      view.render.types.ts               bindings de templates (ADR-26)
                                      view.render-check.ts               vérifications des bindings

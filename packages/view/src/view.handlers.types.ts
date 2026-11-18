@@ -27,7 +27,7 @@ import type {
   TChannelHandlerName
 } from "@bonsai/feature";
 import type { TViewContract } from "./view.contract.types";
-import type { ExtractData, TUIContract, TUIEntry } from "./ui/view.ui-elements.types";
+import type { ExtractData, TUIContract, TUIEntry } from "./ui/view.ui-contract.types";
 
 /** A fact of the host admitted in the View's part, as data (A3.d). */
 export type TFact<TData extends string = never> = {

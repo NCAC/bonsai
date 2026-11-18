@@ -7,7 +7,7 @@
  */
 
 import type { TEventsFor } from "./view.dom-events.types";
-import type { HasNoDuplicates, TUIEntry, TUIEntryOptions } from "./view.ui-elements.types";
+import type { HasNoDuplicates, TUIEntry, TUIEntryOptions } from "./view.ui-contract.types";
 
 /**
  * Builder of a UI entry (I85 — the only mechanism).
