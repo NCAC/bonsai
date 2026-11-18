@@ -5,7 +5,7 @@ import type {
   TQueryResultFor
 } from "@bonsai/feature";
 import type { TViewContract } from "../view.contract.types";
-import type { TEventCallbacks, TUICallbacks } from "../view.handlers.types";
+import type { TEventCallbacks, TUICallbacks } from "../handlers/view.handlers.types";
 
 /**
  * Compiled template of a projection zone (ADR-22, 5-rendu §4.6). The compiler

@@ -116,15 +116,20 @@ Pourquoi : Angular recommande d'envisager 400 lignes au plus par fichier (*Consi
 
 ### Exemple
 
-Le paquet `view` aujourd'hui, puis une cible illustrative. Le découpage réel se décidera au moment de l'extraction.
+Le paquet `view`, avant et après son découpage (branche `code-style`). Le fichier d'entrée de 1148 lignes devient 116 lignes de ré-exports.
 
 ```text
 view/src/                        view/src/
   bonsai-view.ts   (1148 l.)       bonsai-view.ts                       point d'entrée, ré-exports
   projection-list.ts               view.class.ts                        classe View
   projection-switch.ts             view.contract.types.ts               TViewContract, paramètres
-                                   view.handlers.types.ts               faits, contextes, callbacks (D18)
-                                   view.description.ts                  description au noyau
+                                   view.description.ts                  description au noyau (I48)
+                                   view.dom-admission.ts                admissions DOM (I84, D20, ADR-23)
+                                   view.namespaced-key.ts               clé « espace:nom »
+                                   handlers/
+                                     view.handlers.types.ts             faits, contextes, callbacks (D18)
+                                     view.handler-contexts.ts           contextes donnés aux handlers
+                                     view.handler-names.ts              noms de handlers (I48)
                                    ui/
                                      view.dom-events.types.ts           événements DOM admis (ADR-15)
                                      view.ui-contract.types.ts          clés UI, sélecteurs (ADR-14)
@@ -132,10 +137,15 @@ view/src/                        view/src/
                                    render/
                                      view.template-bindings.types.ts    bindings de templates (ADR-26)
                                      view.template-bind.ts              bind()
+                                     view.template-check.types.ts       binding vérifié
                                      view.template-check.ts             vérifications des bindings
+                                     view.template-project.ts           projection des bindings
                                    projection/
-                                     view.projection-list.class.ts
-                                     view.projection-switch.class.ts
+                                     view.projection.types.ts           projection sur une clé UI
+                                     view.projection-list.types.ts      options de la liste
+                                     view.projection-list.class.ts      ProjectionList
+                                     view.projection-switch.types.ts    branches conditionnelles
+                                     view.projection-switch.class.ts    ProjectionSwitch
 ```
 
 Le nom de fichier prime sur le nom de dossier : `render`, `handlers` ou `contract` seuls ne disent pas à quelle unité ils appartiennent.

@@ -93,7 +93,7 @@ export type {
   TUIEntryHandlers,
   TUICallbacks,
   TEventCallbacks
-} from "./view.handlers.types";
+} from "./handlers/view.handlers.types";
 export type {
   TViewParams,
   TViewContract,

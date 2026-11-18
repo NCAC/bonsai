@@ -1,7 +1,7 @@
 import type { TUnitContext } from "@bonsai/kernel";
 import type { TEventContext, TFactContext } from "./view.handlers.types";
-import type { TViewContract } from "./view.contract.types";
-import { parseNamespacedKey } from "./view.namespaced-key";
+import type { TViewContract } from "../view.contract.types";
+import { parseNamespacedKey } from "../view.namespaced-key";
 
 /** Context given to the handler of an Event (D18): the cause and Queries, no `trigger`. */
 export function eventContextOf<TVC extends TViewContract = TViewContract>(context: TUnitContext): TEventContext<TVC> {

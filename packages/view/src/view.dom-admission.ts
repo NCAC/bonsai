@@ -1,7 +1,7 @@
 import { BonsaiError } from "@bonsai/error";
 import type { TDomAdmission } from "@bonsai/kernel";
 import type { TUIContract } from "./ui/view.ui-contract.types";
-import { uiHandlerName } from "./view.handler-names";
+import { uiHandlerName } from "./handlers/view.handler-names";
 
 /**
  * Builds the DOM admissions given to the kernel from the declared `uiEvents`

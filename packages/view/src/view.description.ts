@@ -4,8 +4,8 @@ import { describeComponent, type TComponentSpec, type TResourceHandle, type TUni
 import type { TUIContract } from "./ui/view.ui-contract.types";
 import type { TViewSlotDeclaration } from "./view.contract.types";
 import { admitDomEvents } from "./view.dom-admission";
-import { channelHandlerName, uiHandlerName } from "./view.handler-names";
-import type { TFact } from "./view.handlers.types";
+import { channelHandlerName, uiHandlerName } from "./handlers/view.handler-names";
+import type { TFact } from "./handlers/view.handlers.types";
 import type { TCheckedBinding } from "./render/view.template-check.types";
 
 /**
