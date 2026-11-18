@@ -26519,17 +26519,6 @@ declare abstract class View<TVC extends TViewContract = TViewContract> {
     [DESCRIBE$1](): TComponentSpec;
 }
 
-/**
- * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
- *
- * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
- * `project()`. It therefore runs only when the projection is engaged, after
- * the unit validates (C.3), and adds no listener: the View's part already
- * delegates one listener per declared event type, and the item touched is
- * identified by a value captured with the fact (`data`, C.5).
- *
- * @packageDocumentation
- */
 /** Options of a `ProjectionList` (5-rendu §6.1). */
 type TProjectionListOptions<TItem, TItemNodes> = {
     /** Attribute carrying the key of each item element, e.g. `"data-item-id"`. */
@@ -26547,6 +26536,19 @@ type TProjectionListOptions<TItem, TItemNodes> = {
      */
     readonly update: (nodes: TItemNodes, item: TItem, index: number) => void;
 };
+
+/**
+ * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
+ *
+ * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
+ * `project()`. It therefore runs only when the projection is engaged, after
+ * the unit validates (C.3), and adds no listener: the View's part already
+ * delegates one listener per declared event type, and the item touched is
+ * identified by a value captured with the fact (`data`, C.5).
+ *
+ * @packageDocumentation
+ */
+
 /**
  * Keyed list over the element children of a container. At construction it
  * adopts the children carrying `keyAttr` — those `create()` of the template
@@ -26565,6 +26567,11 @@ declare class ProjectionList<TItem, TItemNodes> {
     nodes(key: string): TItemNodes | undefined;
 }
 
+/** Locates the dynamic nodes of a branch, from its first node (`null` if empty). */
+type TSwitchSetup<TNodes> = (branch: number, first: ChildNode | null) => TNodes;
+/** Builds the content of a branch, `null` for branch `-1`. */
+type TSwitchCreate = (branch: number) => Node | null;
+
 /**
  * @bonsai/view — ProjectionSwitch: conditional zone of a template (5-rendu §8.4).
  *
@@ -26580,10 +26587,7 @@ declare class ProjectionList<TItem, TItemNodes> {
  *
  * @packageDocumentation
  */
-/** Locates the dynamic nodes of a branch, from its first node (`null` if empty). */
-type TSwitchSetup<TNodes> = (branch: number, first: ChildNode | null) => TNodes;
-/** Builds the content of a branch, `null` for branch `-1`. */
-type TSwitchCreate = (branch: number) => Node | null;
+
 declare class ProjectionSwitch<TNodes = unknown> {
     #private;
     /** Markers and content of a branch, as `create()` of a template inserts them. */

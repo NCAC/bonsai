@@ -51,8 +51,10 @@
  */
 
 export { View } from "./view.class";
-export { ProjectionList, type TProjectionListOptions } from "./projection-list";
-export { ProjectionSwitch, type TSwitchCreate, type TSwitchSetup } from "./projection-switch";
+export { ProjectionList } from "./projection/view.projection-list.class";
+export type { TProjectionListOptions } from "./projection/view.projection-list.types";
+export { ProjectionSwitch } from "./projection/view.projection-switch.class";
+export type { TSwitchCreate, TSwitchSetup } from "./projection/view.projection-switch.types";
 
 // ─── UI contract module (ADR-14) ───────────────────────────────────────────
 
