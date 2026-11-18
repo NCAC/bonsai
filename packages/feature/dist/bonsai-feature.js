@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T08:58:00.464Z
+ * Date: 2026-11-18T08:59:59.830Z
  */
 import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';
@@ -300,12 +300,12 @@ class Feature {
         for (const method of methods) {
             let match = method.match(/^on([A-Z][a-zA-Z]*)Command$/);
             if (match) {
-                commands[lowerFirst(match[1])] = (payload, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)));
+                commands[lowerFirst(match[1])] = (payload, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)));
                 continue;
             }
             match = method.match(/^on([A-Z][a-zA-Z]*)Query$/);
             if (match) {
-                queries[lowerFirst(match[1])] = (params, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](params, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, c)));
+                queries[lowerFirst(match[1])] = (params, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](params, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context)));
             }
         }
         // Subscriptions to the declared external Channels (C3, I2, I48)
@@ -321,7 +321,7 @@ class Feature {
                 listens.push({
                     namespace: external.namespace,
                     event: lowerFirst(eventPascal),
-                    handler: (payload, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)))
+                    handler: (payload, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
                 });
             }
         }
@@ -330,10 +330,10 @@ class Feature {
             channel: { namespace, events, commands, queries },
             listens,
             locals: {
-                [ENTITY_UPDATED]: (event, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)))
+                [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
             },
             entity: definition,
-            init: (c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c))),
+            init: (context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context))),
             dependsOn: this.dependsOn.map((t) => t.namespace)
         };
     }
@@ -345,31 +345,31 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
             names.add(name);
     }
     return [...names];
-}, _Feature_run = function _Feature_run(c, fn) {
+}, _Feature_run = function _Feature_run(context, fn) {
     const entity = __classPrivateFieldGet(this, _Feature_entity, "f");
-    const restore = bindEntityState(entity, () => c.state());
+    const restore = bindEntityState(entity, () => context.state());
     try {
         return fn();
     }
     finally {
         restore();
     }
-}, _Feature_queryContext = function _Feature_queryContext(c) {
+}, _Feature_queryContext = function _Feature_queryContext(context) {
     return {
-        cause: c.cause,
-        query: (token, name, params) => c.query(token.namespace, name, params)
+        cause: context.cause,
+        query: (token, name, params) => context.query(token.namespace, name, params)
     };
-}, _Feature_featureContext = function _Feature_featureContext(c) {
+}, _Feature_featureContext = function _Feature_featureContext(context) {
     const mutate = (intent, paramsOrRecipe, maybeRecipe) => {
         const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
         const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe;
-        const change = c.mutate(recipe);
+        const change = context.mutate(recipe);
         if (change === null)
             return null; // no-op: no notification
         const event = {
             intent,
             payload: params?.payload,
-            context: c.cause,
+            context: context.cause,
             // Keys derived from the first path segment of each patch (I97)
             changedKeys: [...new Set(change.patches.map((p) => String(p.path[0])))],
             patches: [...change.patches],
@@ -379,12 +379,12 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
             timestamp: Date.now()
         };
         // The notification is a deferred local message (G5, D8).
-        c.local(ENTITY_UPDATED, event);
+        context.local(ENTITY_UPDATED, event);
         return event;
     };
     return {
-        ...__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, c),
-        emit: (event, payload) => c.emit(event, payload),
+        ...__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context),
+        emit: (event, payload) => context.emit(event, payload),
         mutate: mutate
     };
 }, _Feature_checkEntityHandlers = function _Feature_checkEntityHandlers(methods, initial) {

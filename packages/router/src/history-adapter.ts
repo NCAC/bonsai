@@ -108,19 +108,19 @@ export class HistoryAdapter {
     const admit = (local: string, payload: unknown, admission: TAdmission): void => {
       if (handle !== null) root.admit(handle, local, payload, admission);
     };
-    const observe = (c: TUnitContext, location: string, mode: THistoryObservation["mode"]): void => {
+    const observe = (context: TUnitContext, location: string, mode: THistoryObservation["mode"]): void => {
       const previous = observation;
       observation = Object.freeze({ location, mode, sequence: previous.sequence + 1 });
-      c.journal(() => {
+      context.journal(() => {
         observation = previous;
       });
     };
 
     // ── Writing an entry: an effect engaged after validation (C.3), its result a continuation (G8) ──
-    const write = (c: TUnitContext, operation: "push" | "replace", location: string): void => {
+    const write = (context: TUnitContext, operation: "push" | "replace", location: string): void => {
       const target = canonical(location);
-      const token = c.correlate();
-      c.prepareEffect(`history.${operation}`, () => {
+      const token = context.correlate();
+      context.prepareEffect(`history.${operation}`, () => {
         try {
           if (operation === "push") host.history.pushState(null, "", target);
           else host.history.replaceState(null, "", target);
@@ -133,9 +133,9 @@ export class HistoryAdapter {
     };
 
     // ── A traversal is engaged until the host notifies it or the window closes ──
-    const traverse = (c: TUnitContext, operation: "back" | "forward"): void => {
-      const token = c.correlate();
-      c.prepareEffect(`history.${operation}`, () => {
+    const traverse = (context: TUnitContext, operation: "back" | "forward"): void => {
+      const token = context.correlate();
+      context.prepareEffect(`history.${operation}`, () => {
         const entry: TTraversal = { token, operation, tainted: false, timer: null };
         traversals.forEach((other) => {
           other.tainted = true; // several engaged at once: nothing tells them apart (C.4)
@@ -182,13 +182,13 @@ export class HistoryAdapter {
         namespace: "history",
         events: ["navigated", "requestResult", "refreshed", "failed"],
         commands: {
-          push: (payload, c) => write(c, "push", (payload as { location: string }).location),
-          replace: (payload, c) => write(c, "replace", (payload as { location: string }).location),
-          back: (_payload, c) => traverse(c, "back"),
-          forward: (_payload, c) => traverse(c, "forward"),
-          refresh: (_payload, c) => {
-            const token = c.correlate();
-            c.prepareEffect("history.refresh", () => {
+          push: (payload, context) => write(context, "push", (payload as { location: string }).location),
+          replace: (payload, context) => write(context, "replace", (payload as { location: string }).location),
+          back: (_payload, context) => traverse(context, "back"),
+          forward: (_payload, context) => traverse(context, "forward"),
+          refresh: (_payload, context) => {
+            const token = context.correlate();
+            context.prepareEffect("history.refresh", () => {
               admit("result", { operation: "refresh", ok: true, location: readHost() }, { kind: "correlated", token });
             });
           }
@@ -202,50 +202,50 @@ export class HistoryAdapter {
         {
           namespace: "router",
           event: "routeChanged",
-          handler: (payload, c) => {
+          handler: (payload, context) => {
             const { route, mode } = payload as { route: TRoute; mode: TNavigationMode };
             const desired = canonical(serializeRoute(route));
             const satisfied = desired === observation.location;
-            if (mode === "push") write(c, "push", desired); // a new entry may be the requested effect, even at the same address
-            else if (!satisfied) write(c, "replace", desired); // replace, or a redirection after a traversal
+            if (mode === "push") write(context, "push", desired); // a new entry may be the requested effect, even at the same address
+            else if (!satisfied) write(context, "replace", desired); // replace, or a redirection after a traversal
           }
         }
       ],
       locals: {
         // The address found at startup enters the model as an independent fact (A5.c).
-        initial: (payload, c) => {
+        initial: (payload, context) => {
           const { location } = payload as { location: string };
-          c.emit("navigated", { location, mode: "initial", classification: "independent" });
-          c.trigger("router", "navigate", { location, mode: "replace" satisfies TNavigationMode });
+          context.emit("navigated", { location, mode: "initial", classification: "independent" });
+          context.trigger("router", "navigate", { location, mode: "replace" satisfies TNavigationMode });
         },
         // A traversal notified by the host.
-        popped: (payload, c) => {
+        popped: (payload, context) => {
           const { location, classification } = payload as { location: string; classification: TClassification };
-          observe(c, location, "pop");
-          c.emit("navigated", { location, mode: "pop", classification });
+          observe(context, location, "pop");
+          context.emit("navigated", { location, mode: "pop", classification });
           // Relayed to the domain only if the right to command exists (D18, C.4): an independent traversal
           // has it, the result of a traversal requested by a reaction that had it continues it, and a
           // notification with an unknown antecedent never has it.
-          if (c.mayCommand()) c.trigger("router", "navigate", { location, mode: "pop" satisfies TNavigationMode });
+          if (context.mayCommand()) context.trigger("router", "navigate", { location, mode: "pop" satisfies TNavigationMode });
         },
         // The result of an operation the adapter performed.
-        result: (payload, c) => {
+        result: (payload, context) => {
           const result = payload as { operation: TOperation; ok: boolean; location?: string; reason?: string };
           if (!result.ok) {
-            c.emit("failed", { operation: result.operation, reason: result.reason ?? "unknown" });
+            context.emit("failed", { operation: result.operation, reason: result.reason ?? "unknown" });
             return;
           }
-          if (result.operation === "push" || result.operation === "replace") observe(c, result.location!, result.operation);
-          else if (result.operation === "refresh") observe(c, result.location!, observation.mode);
-          c.emit("requestResult", { operation: result.operation, location: result.location ?? observation.location });
-          if (result.operation === "refresh") c.emit("refreshed", { location: result.location! });
+          if (result.operation === "push" || result.operation === "replace") observe(context, result.location!, result.operation);
+          else if (result.operation === "refresh") observe(context, result.location!, observation.mode);
+          context.emit("requestResult", { operation: result.operation, location: result.location ?? observation.location });
+          if (result.operation === "refresh") context.emit("refreshed", { location: result.location! });
         }
       },
-      init: (c) => {
-        handle = c.self;
+      init: (context) => {
+        handle = context.self;
         // The address is resolved at creation (9.10); the observation is published only if startup validates.
-        observe(c, readHost(), "initial");
-        c.prepareEffect("history.observe", () => {
+        observe(context, readHost(), "initial");
+        context.prepareEffect("history.observe", () => {
           host.addEventListener("popstate", onPopState, signal === undefined ? undefined : { signal });
           signal?.addEventListener("abort", () => {
             traversals.splice(0).forEach((entry) => entry.timer !== null && host.clearTimeout(entry.timer));

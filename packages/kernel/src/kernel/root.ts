@@ -878,7 +878,7 @@ export class Root {
                 if (captured !== undefined) {
                   const data: Record<string, string | null> = {};
                   for (const name of (ui === null ? undefined : captured[ui]) ?? []) {
-                    const attribute = `data-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+                    const attribute = `data-${name.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)}`;
                     const carrier = target.closest(`[${attribute}]`);
                     data[name] = carrier !== null && element.contains(carrier) ? carrier.getAttribute(attribute) : null;
                   }

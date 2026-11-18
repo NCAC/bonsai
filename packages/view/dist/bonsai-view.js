@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T08:58:04.871Z
+ * Date: 2026-11-18T09:00:04.901Z
  */
 import { describeComponent, DESCRIBE } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';
@@ -451,7 +451,7 @@ class View {
      * engaged after the unit validates (C.3). Only inside a handler.
      */
     getUI(key) {
-        const c = __classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, `getUI("${key}")`);
+        const context = __classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, `getUI("${key}")`);
         if (__classPrivateFieldGet(this, _View_templated, "f").has(key) || __classPrivateFieldGet(this, _View_templated, "f").has("root")) {
             throw new BonsaiError("TEMPLATE_OWNED_KEY", `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`, {
                 component: this.constructor.name,
@@ -462,9 +462,9 @@ class View {
         if (selector === undefined) {
             throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(__classPrivateFieldGet(this, _View_selectors, "f")).join(", ")}`);
         }
-        const part = c.resolve(c.designation());
+        const part = context.resolve(context.designation());
         const write = (label, apply) => {
-            c.project(part, `${key}.${label}`, (root) => {
+            context.project(part, `${key}.${label}`, (root) => {
                 const el = root.querySelector(selector);
                 if (el === null)
                     throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
@@ -528,9 +528,9 @@ _View_checkTemplates = function _View_checkTemplates(features, selectors, initia
         throw new BonsaiError("OUTSIDE_HANDLER", `${operation} is usable only inside a handler of the View (C.3)`);
     }
     return __classPrivateFieldGet(this, _View_current, "f");
-}, _View_run = function _View_run(c, fn) {
+}, _View_run = function _View_run(context, fn) {
     const previous = __classPrivateFieldGet(this, _View_current, "f");
-    __classPrivateFieldSet(this, _View_current, c, "f");
+    __classPrivateFieldSet(this, _View_current, context, "f");
     try {
         return fn();
     }

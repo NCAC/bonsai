@@ -103,7 +103,7 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
    * engaged after the unit validates (C.3). Only inside a handler.
    */
   getUI<K extends keyof TContract["ui"] & string>(key: K): TProjectionNode<ExtractEl<TContract["ui"][K]>> {
-    const c = this.#unit(`getUI("${key}")`);
+    const context = this.#unit(`getUI("${key}")`);
     if (this.#templated.has(key) || this.#templated.has("root")) {
       throw new BonsaiError("TEMPLATE_OWNED_KEY", `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`, {
         component: this.constructor.name,
@@ -114,9 +114,9 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
     if (selector === undefined) {
       throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(this.#selectors).join(", ")}`);
     }
-    const part = c.resolve(c.designation()!);
+    const part = context.resolve(context.designation()!);
     const write = (label: string, apply: (el: HTMLElement) => void): void => {
-      c.project(part, `${key}.${label}`, (root) => {
+      context.project(part, `${key}.${label}`, (root) => {
         const el = root.querySelector(selector) as HTMLElement | null;
         if (el === null) throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
         apply(el);
@@ -192,9 +192,9 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
   }
 
   /** Makes the unit context available to `getUI` and `params` while a handler runs. */
-  #run<R>(c: TUnitContext, fn: () => R): R {
+  #run<R>(context: TUnitContext, fn: () => R): R {
     const previous = this.#current;
-    this.#current = c;
+    this.#current = context;
     try {
       return fn();
     } finally {

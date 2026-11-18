@@ -300,23 +300,23 @@ export abstract class Feature<
     const token = (this.constructor as { channel?: TChannelToken<TChannelDefinition> }).channel;
     const events = token?.events ?? [];
 
-    const commands: Record<string, (payload: unknown, c: TUnitContext) => void> = {};
-    const queries: Record<string, (params: unknown, c: TReadContext) => unknown> = {};
-    const listens: Array<{ namespace: string; event: string; handler: (payload: unknown, c: TUnitContext) => void }> = [];
+    const commands: Record<string, (payload: unknown, context: TUnitContext) => void> = {};
+    const queries: Record<string, (params: unknown, context: TReadContext) => unknown> = {};
+    const listens: Array<{ namespace: string; event: string; handler: (payload: unknown, context: TUnitContext) => void }> = [];
     const self = this as unknown as Record<string, (...args: unknown[]) => unknown>;
 
     // Handler auto-discovery (I48)
     for (const method of methods) {
       let match = method.match(/^on([A-Z][a-zA-Z]*)Command$/);
       if (match) {
-        commands[lowerFirst(match[1]!)] = (payload, c) =>
-          this.#run(c, () => self[method]!(payload, this.#featureContext(c)));
+        commands[lowerFirst(match[1]!)] = (payload, context) =>
+          this.#run(context, () => self[method]!(payload, this.#featureContext(context)));
         continue;
       }
       match = method.match(/^on([A-Z][a-zA-Z]*)Query$/);
       if (match) {
-        queries[lowerFirst(match[1]!)] = (params, c) =>
-          this.#run(c, () => self[method]!(params, this.#queryContext(c)));
+        queries[lowerFirst(match[1]!)] = (params, context) =>
+          this.#run(context, () => self[method]!(params, this.#queryContext(context)));
       }
     }
 
@@ -331,8 +331,8 @@ export abstract class Feature<
         listens.push({
           namespace: external.namespace,
           event: lowerFirst(eventPascal),
-          handler: (payload, c) =>
-            this.#run(c, () => self[method]!(payload, this.#featureContext(c)))
+          handler: (payload, context) =>
+            this.#run(context, () => self[method]!(payload, this.#featureContext(context)))
         });
       }
     }
@@ -342,11 +342,11 @@ export abstract class Feature<
       channel: { namespace, events, commands, queries },
       listens,
       locals: {
-        [ENTITY_UPDATED]: (event, c) =>
-          this.#run(c, () => this.#dispatchEntityEvent(event as TEntityEvent, this.#featureContext(c)))
+        [ENTITY_UPDATED]: (event, context) =>
+          this.#run(context, () => this.#dispatchEntityEvent(event as TEntityEvent, this.#featureContext(context)))
       },
       entity: definition,
-      init: (c) => this.#run(c, () => this.onInit(this.#featureContext(c))),
+      init: (context) => this.#run(context, () => this.onInit(this.#featureContext(context))),
       dependsOn: this.dependsOn.map((t) => t.namespace)
     };
   }
@@ -374,9 +374,9 @@ export abstract class Feature<
    * Binds the Entity to the kernel's current state for the duration of a
    * handler, so that its read methods see the state of the running unit.
    */
-  #run<R>(c: TReadContext, fn: () => R): R {
+  #run<R>(context: TReadContext, fn: () => R): R {
     const entity = this.#entity!;
-    const restore = bindEntityState(entity, () => c.state());
+    const restore = bindEntityState(entity, () => context.state());
     try {
       return fn();
     } finally {
@@ -384,15 +384,15 @@ export abstract class Feature<
     }
   }
 
-  #queryContext(c: TReadContext): TFeatureQueryContext {
+  #queryContext(context: TReadContext): TFeatureQueryContext {
     return {
-      cause: c.cause,
+      cause: context.cause,
       query: (token, name, params) =>
-        c.query(token.namespace, name, params)
+        context.query(token.namespace, name, params)
     };
   }
 
-  #featureContext(c: TUnitContext): TFeatureContext<TChannelDef, TEntity> {
+  #featureContext(context: TUnitContext): TFeatureContext<TChannelDef, TEntity> {
     const mutate = (
       intent: string,
       paramsOrRecipe: TMutationParams | TEntityRecipe<any>,
@@ -400,12 +400,12 @@ export abstract class Feature<
     ): TEntityEvent<any> | null => {
       const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
       const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe!;
-      const change = c.mutate<any>(recipe);
+      const change = context.mutate<any>(recipe);
       if (change === null) return null; // no-op: no notification
       const event: TEntityEvent<any> = {
         intent,
         payload: params?.payload,
-        context: c.cause,
+        context: context.cause,
         // Keys derived from the first path segment of each patch (I97)
         changedKeys: [...new Set(change.patches.map((p) => String(p.path[0])))],
         patches: [...change.patches],
@@ -415,12 +415,12 @@ export abstract class Feature<
         timestamp: Date.now()
       };
       // The notification is a deferred local message (G5, D8).
-      c.local(ENTITY_UPDATED, event);
+      context.local(ENTITY_UPDATED, event);
       return event;
     };
     return {
-      ...this.#queryContext(c),
-      emit: (event, payload) => c.emit(event, payload),
+      ...this.#queryContext(context),
+      emit: (event, payload) => context.emit(event, payload),
       mutate: mutate as TFeatureContext<TChannelDef, TEntity>["mutate"]
     };
   }

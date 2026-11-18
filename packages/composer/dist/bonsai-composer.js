@@ -1,7 +1,7 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T08:58:07.148Z
+ * Date: 2026-11-18T09:00:08.375Z
  */
 import { BonsaiError } from '@bonsai/error';
 
@@ -1299,13 +1299,13 @@ class Composer {
         const views = this.views;
         // Views present in the slot, by key — structural bookkeeping, rolled back with the unit (G7).
         const present = new Map();
-        const reconcile = (c) => {
-            const slot = c.resolve(c.designation());
+        const reconcile = (context) => {
+            const slot = context.resolve(context.designation());
             const composition = this.resolve({
-                cause: c.cause,
+                cause: context.cause,
                 query: ((key, params) => {
                     const idx = key.indexOf(":");
-                    return c.query(key.slice(0, idx), key.slice(idx + 1), params);
+                    return context.query(key.slice(0, idx), key.slice(idx + 1), params);
                 })
             });
             const keys = new Set();
@@ -1324,9 +1324,9 @@ class Composer {
                     kept.add(key);
                     continue;
                 }
-                c.destroy(current.handle);
+                context.destroy(current.handle);
                 present.delete(key);
-                c.journal(() => { present.set(key, current); });
+                context.journal(() => { present.set(key, current); });
             }
             // Create what is new, placing each View before the next one that already stays (explicit order).
             composition.forEach((entry, index) => {
@@ -1334,7 +1334,7 @@ class Composer {
                     return;
                 const next = composition.slice(index + 1).find((e) => kept.has(e.key));
                 const ViewClass = views[entry.view];
-                const handle = c.create(describeComponent(new ViewClass()), {
+                const handle = context.create(describeComponent(new ViewClass()), {
                     params: entry.params,
                     part: { resource: slot, portion: entry.key, ...(next === undefined ? {} : { before: next.key }) }
                 });
@@ -1343,31 +1343,31 @@ class Composer {
                     view: entry.view,
                     params: stable(entry.params),
                     materialize: `materialize ${slot.label}/${entry.key}`,
-                    createdBy: c.cause.id
+                    createdBy: context.cause.id
                 };
                 present.set(entry.key, created);
-                c.journal(() => { present.delete(entry.key); });
+                context.journal(() => { present.delete(entry.key); });
             });
         };
         const listens = [];
         for (const [namespace, entry] of Object.entries(features)) {
             for (const event of entry.listens) {
-                listens.push({ namespace, event, handler: (_payload, c) => reconcile(c) });
+                listens.push({ namespace, event, handler: (_payload, context) => reconcile(context) });
             }
         }
         // C.3, D12: a View whose element was not created is destroyed logically, with its
         // descendants. Only the instance this report is about: a View recreated since
         // under the same key belongs to a later unit, hence to a later report.
-        const engaged = (lines, c) => {
+        const engaged = (lines, context) => {
             for (const line of lines) {
                 if (line.outcome === "engaged")
                     continue;
                 for (const [key, current] of [...present]) {
-                    if (current.materialize !== line.label || current.createdBy !== c.cause.parentId)
+                    if (current.materialize !== line.label || current.createdBy !== context.cause.parentId)
                         continue;
-                    c.destroy(current.handle);
+                    context.destroy(current.handle);
                     present.delete(key);
-                    c.journal(() => { present.set(key, current); });
+                    context.journal(() => { present.set(key, current); });
                 }
             }
         };
@@ -1375,7 +1375,7 @@ class Composer {
             name: this.constructor.name,
             listens,
             locals: { $effects: engaged },
-            init: (c) => reconcile(c)
+            init: (context) => reconcile(context)
         };
     }
 }

@@ -1,7 +1,7 @@
 /**
  * @bonsai/foundation - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T08:58:09.402Z
+ * Date: 2026-11-18T09:00:11.153Z
  */
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
@@ -1311,11 +1311,11 @@ class Foundation {
     [DESCRIBE](options) {
         return {
             name: this.constructor.name,
-            init: (c) => {
-                const anchor = c.admitDistributable(options?.anchor ?? "body");
+            init: (context) => {
+                const anchor = context.admitDistributable(options?.anchor ?? "body");
                 for (const [key, { slot, composer }] of Object.entries(this.composers)) {
                     const ComposerClass = composer;
-                    c.create(describeComponent(new ComposerClass()), {
+                    context.create(describeComponent(new ComposerClass()), {
                         part: { resource: anchor, portion: key, host: slot }
                     });
                 }

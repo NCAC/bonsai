@@ -65,11 +65,11 @@ export abstract class Foundation {
   [DESCRIBE](options?: TFoundationOptions): TComponentSpec {
     return {
       name: this.constructor.name,
-      init: (c) => {
-        const anchor = c.admitDistributable(options?.anchor ?? "body");
+      init: (context) => {
+        const anchor = context.admitDistributable(options?.anchor ?? "body");
         for (const [key, { slot, composer }] of Object.entries(this.composers)) {
           const ComposerClass = composer as unknown as new () => object;
-          c.create(describeComponent(new ComposerClass()), {
+          context.create(describeComponent(new ComposerClass()), {
             part: { resource: anchor, portion: key, host: slot }
           });
         }

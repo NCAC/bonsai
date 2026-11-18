@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-17T15:04:43.571Z
+ * Date: 2026-11-18T08:59:53.372Z
  */
 import { Immer } from '@bonsai/immer';
 import { BonsaiError } from '@bonsai/error';
@@ -952,7 +952,7 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
                             if (captured !== undefined) {
                                 const data = {};
                                 for (const name of (ui === null ? undefined : captured[ui]) ?? []) {
-                                    const attribute = `data-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+                                    const attribute = `data-${name.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)}`;
                                     const carrier = target.closest(`[${attribute}]`);
                                     data[name] = carrier !== null && element.contains(carrier) ? carrier.getAttribute(attribute) : null;
                                 }

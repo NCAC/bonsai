@@ -14853,12 +14853,12 @@ class Feature {
         for (const method of methods) {
             let match = method.match(/^on([A-Z][a-zA-Z]*)Command$/);
             if (match) {
-                commands[lowerFirst(match[1])] = (payload, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)));
+                commands[lowerFirst(match[1])] = (payload, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)));
                 continue;
             }
             match = method.match(/^on([A-Z][a-zA-Z]*)Query$/);
             if (match) {
-                queries[lowerFirst(match[1])] = (params, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](params, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, c)));
+                queries[lowerFirst(match[1])] = (params, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](params, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context)));
             }
         }
         // Subscriptions to the declared external Channels (C3, I2, I48)
@@ -14874,7 +14874,7 @@ class Feature {
                 listens.push({
                     namespace: external.namespace,
                     event: lowerFirst(eventPascal),
-                    handler: (payload, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)))
+                    handler: (payload, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
                 });
             }
         }
@@ -14883,10 +14883,10 @@ class Feature {
             channel: { namespace, events, commands, queries },
             listens,
             locals: {
-                [ENTITY_UPDATED]: (event, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)))
+                [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
             },
             entity: definition,
-            init: (c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c))),
+            init: (context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context))),
             dependsOn: this.dependsOn.map((t) => t.namespace)
         };
     }
@@ -14898,31 +14898,31 @@ _a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
             names.add(name);
     }
     return [...names];
-}, _Feature_run = function _Feature_run(c, fn) {
+}, _Feature_run = function _Feature_run(context, fn) {
     const entity = __classPrivateFieldGet(this, _Feature_entity, "f");
-    const restore = bindEntityState(entity, () => c.state());
+    const restore = bindEntityState(entity, () => context.state());
     try {
         return fn();
     }
     finally {
         restore();
     }
-}, _Feature_queryContext = function _Feature_queryContext(c) {
+}, _Feature_queryContext = function _Feature_queryContext(context) {
     return {
-        cause: c.cause,
-        query: (token, name, params) => c.query(token.namespace, name, params)
+        cause: context.cause,
+        query: (token, name, params) => context.query(token.namespace, name, params)
     };
-}, _Feature_featureContext = function _Feature_featureContext(c) {
+}, _Feature_featureContext = function _Feature_featureContext(context) {
     const mutate = (intent, paramsOrRecipe, maybeRecipe) => {
         const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
         const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe;
-        const change = c.mutate(recipe);
+        const change = context.mutate(recipe);
         if (change === null)
             return null; // no-op: no notification
         const event = {
             intent,
             payload: params?.payload,
-            context: c.cause,
+            context: context.cause,
             // Keys derived from the first path segment of each patch (I97)
             changedKeys: [...new Set(change.patches.map((p) => String(p.path[0])))],
             patches: [...change.patches],
@@ -14932,12 +14932,12 @@ _a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
             timestamp: Date.now()
         };
         // The notification is a deferred local message (G5, D8).
-        c.local(ENTITY_UPDATED, event);
+        context.local(ENTITY_UPDATED, event);
         return event;
     };
     return {
-        ...__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, c),
-        emit: (event, payload) => c.emit(event, payload),
+        ...__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context),
+        emit: (event, payload) => context.emit(event, payload),
         mutate: mutate
     };
 }, _Feature_checkEntityHandlers = function _Feature_checkEntityHandlers(methods, initial) {
@@ -15962,7 +15962,7 @@ _Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMa
                             if (captured !== undefined) {
                                 const data = {};
                                 for (const name of (ui === null ? undefined : captured[ui]) ?? []) {
-                                    const attribute = `data-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+                                    const attribute = `data-${name.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)}`;
                                     const carrier = target.closest(`[${attribute}]`);
                                     data[name] = carrier !== null && element.contains(carrier) ? carrier.getAttribute(attribute) : null;
                                 }
@@ -16267,18 +16267,18 @@ class HistoryAdapter {
             if (handle !== null)
                 root.admit(handle, local, payload, admission);
         };
-        const observe = (c, location, mode) => {
+        const observe = (context, location, mode) => {
             const previous = observation;
             observation = Object.freeze({ location, mode, sequence: previous.sequence + 1 });
-            c.journal(() => {
+            context.journal(() => {
                 observation = previous;
             });
         };
         // ── Writing an entry: an effect engaged after validation (C.3), its result a continuation (G8) ──
-        const write = (c, operation, location) => {
+        const write = (context, operation, location) => {
             const target = canonical(location);
-            const token = c.correlate();
-            c.prepareEffect(`history.${operation}`, () => {
+            const token = context.correlate();
+            context.prepareEffect(`history.${operation}`, () => {
                 try {
                     if (operation === "push")
                         host.history.pushState(null, "", target);
@@ -16293,9 +16293,9 @@ class HistoryAdapter {
             });
         };
         // ── A traversal is engaged until the host notifies it or the window closes ──
-        const traverse = (c, operation) => {
-            const token = c.correlate();
-            c.prepareEffect(`history.${operation}`, () => {
+        const traverse = (context, operation) => {
+            const token = context.correlate();
+            context.prepareEffect(`history.${operation}`, () => {
                 const entry = { token, operation, tainted: false, timer: null };
                 traversals.forEach((other) => {
                     other.tainted = true; // several engaged at once: nothing tells them apart (C.4)
@@ -16345,13 +16345,13 @@ class HistoryAdapter {
                 namespace: "history",
                 events: ["navigated", "requestResult", "refreshed", "failed"],
                 commands: {
-                    push: (payload, c) => write(c, "push", payload.location),
-                    replace: (payload, c) => write(c, "replace", payload.location),
-                    back: (_payload, c) => traverse(c, "back"),
-                    forward: (_payload, c) => traverse(c, "forward"),
-                    refresh: (_payload, c) => {
-                        const token = c.correlate();
-                        c.prepareEffect("history.refresh", () => {
+                    push: (payload, context) => write(context, "push", payload.location),
+                    replace: (payload, context) => write(context, "replace", payload.location),
+                    back: (_payload, context) => traverse(context, "back"),
+                    forward: (_payload, context) => traverse(context, "forward"),
+                    refresh: (_payload, context) => {
+                        const token = context.correlate();
+                        context.prepareEffect("history.refresh", () => {
                             admit("result", { operation: "refresh", ok: true, location: readHost() }, { kind: "correlated", token });
                         });
                     }
@@ -16365,56 +16365,56 @@ class HistoryAdapter {
                 {
                     namespace: "router",
                     event: "routeChanged",
-                    handler: (payload, c) => {
+                    handler: (payload, context) => {
                         const { route, mode } = payload;
                         const desired = canonical(serializeRoute(route));
                         const satisfied = desired === observation.location;
                         if (mode === "push")
-                            write(c, "push", desired); // a new entry may be the requested effect, even at the same address
+                            write(context, "push", desired); // a new entry may be the requested effect, even at the same address
                         else if (!satisfied)
-                            write(c, "replace", desired); // replace, or a redirection after a traversal
+                            write(context, "replace", desired); // replace, or a redirection after a traversal
                     }
                 }
             ],
             locals: {
                 // The address found at startup enters the model as an independent fact (A5.c).
-                initial: (payload, c) => {
+                initial: (payload, context) => {
                     const { location } = payload;
-                    c.emit("navigated", { location, mode: "initial", classification: "independent" });
-                    c.trigger("router", "navigate", { location, mode: "replace" });
+                    context.emit("navigated", { location, mode: "initial", classification: "independent" });
+                    context.trigger("router", "navigate", { location, mode: "replace" });
                 },
                 // A traversal notified by the host.
-                popped: (payload, c) => {
+                popped: (payload, context) => {
                     const { location, classification } = payload;
-                    observe(c, location, "pop");
-                    c.emit("navigated", { location, mode: "pop", classification });
+                    observe(context, location, "pop");
+                    context.emit("navigated", { location, mode: "pop", classification });
                     // Relayed to the domain only if the right to command exists (D18, C.4): an independent traversal
                     // has it, the result of a traversal requested by a reaction that had it continues it, and a
                     // notification with an unknown antecedent never has it.
-                    if (c.mayCommand())
-                        c.trigger("router", "navigate", { location, mode: "pop" });
+                    if (context.mayCommand())
+                        context.trigger("router", "navigate", { location, mode: "pop" });
                 },
                 // The result of an operation the adapter performed.
-                result: (payload, c) => {
+                result: (payload, context) => {
                     const result = payload;
                     if (!result.ok) {
-                        c.emit("failed", { operation: result.operation, reason: result.reason ?? "unknown" });
+                        context.emit("failed", { operation: result.operation, reason: result.reason ?? "unknown" });
                         return;
                     }
                     if (result.operation === "push" || result.operation === "replace")
-                        observe(c, result.location, result.operation);
+                        observe(context, result.location, result.operation);
                     else if (result.operation === "refresh")
-                        observe(c, result.location, observation.mode);
-                    c.emit("requestResult", { operation: result.operation, location: result.location ?? observation.location });
+                        observe(context, result.location, observation.mode);
+                    context.emit("requestResult", { operation: result.operation, location: result.location ?? observation.location });
                     if (result.operation === "refresh")
-                        c.emit("refreshed", { location: result.location });
+                        context.emit("refreshed", { location: result.location });
                 }
             },
-            init: (c) => {
-                handle = c.self;
+            init: (context) => {
+                handle = context.self;
                 // The address is resolved at creation (9.10); the observation is published only if startup validates.
-                observe(c, readHost(), "initial");
-                c.prepareEffect("history.observe", () => {
+                observe(context, readHost(), "initial");
+                context.prepareEffect("history.observe", () => {
                     host.addEventListener("popstate", onPopState, signal === undefined ? undefined : { signal });
                     signal?.addEventListener("abort", () => {
                         traversals.splice(0).forEach((entry) => entry.timer !== null && host.clearTimeout(entry.timer));
@@ -16840,7 +16840,7 @@ class View {
      * engaged after the unit validates (C.3). Only inside a handler.
      */
     getUI(key) {
-        const c = __classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, `getUI("${key}")`);
+        const context = __classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, `getUI("${key}")`);
         if (__classPrivateFieldGet(this, _View_templated, "f").has(key) || __classPrivateFieldGet(this, _View_templated, "f").has("root")) {
             throw new BonsaiError("TEMPLATE_OWNED_KEY", `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`, {
                 component: this.constructor.name,
@@ -16851,9 +16851,9 @@ class View {
         if (selector === undefined) {
             throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(__classPrivateFieldGet(this, _View_selectors, "f")).join(", ")}`);
         }
-        const part = c.resolve(c.designation());
+        const part = context.resolve(context.designation());
         const write = (label, apply) => {
-            c.project(part, `${key}.${label}`, (root) => {
+            context.project(part, `${key}.${label}`, (root) => {
                 const el = root.querySelector(selector);
                 if (el === null)
                     throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
@@ -16917,9 +16917,9 @@ _View_checkTemplates = function _View_checkTemplates(features, selectors, initia
         throw new BonsaiError("OUTSIDE_HANDLER", `${operation} is usable only inside a handler of the View (C.3)`);
     }
     return __classPrivateFieldGet(this, _View_current, "f");
-}, _View_run = function _View_run(c, fn) {
+}, _View_run = function _View_run(context, fn) {
     const previous = __classPrivateFieldGet(this, _View_current, "f");
-    __classPrivateFieldSet(this, _View_current, c, "f");
+    __classPrivateFieldSet(this, _View_current, context, "f");
     try {
         return fn();
     }
@@ -17216,13 +17216,13 @@ class Composer {
         const views = this.views;
         // Views present in the slot, by key — structural bookkeeping, rolled back with the unit (G7).
         const present = new Map();
-        const reconcile = (c) => {
-            const slot = c.resolve(c.designation());
+        const reconcile = (context) => {
+            const slot = context.resolve(context.designation());
             const composition = this.resolve({
-                cause: c.cause,
+                cause: context.cause,
                 query: ((key, params) => {
                     const idx = key.indexOf(":");
-                    return c.query(key.slice(0, idx), key.slice(idx + 1), params);
+                    return context.query(key.slice(0, idx), key.slice(idx + 1), params);
                 })
             });
             const keys = new Set();
@@ -17241,9 +17241,9 @@ class Composer {
                     kept.add(key);
                     continue;
                 }
-                c.destroy(current.handle);
+                context.destroy(current.handle);
                 present.delete(key);
-                c.journal(() => { present.set(key, current); });
+                context.journal(() => { present.set(key, current); });
             }
             // Create what is new, placing each View before the next one that already stays (explicit order).
             composition.forEach((entry, index) => {
@@ -17251,7 +17251,7 @@ class Composer {
                     return;
                 const next = composition.slice(index + 1).find((e) => kept.has(e.key));
                 const ViewClass = views[entry.view];
-                const handle = c.create(describeComponent(new ViewClass()), {
+                const handle = context.create(describeComponent(new ViewClass()), {
                     params: entry.params,
                     part: { resource: slot, portion: entry.key, ...(next === undefined ? {} : { before: next.key }) }
                 });
@@ -17260,31 +17260,31 @@ class Composer {
                     view: entry.view,
                     params: stable(entry.params),
                     materialize: `materialize ${slot.label}/${entry.key}`,
-                    createdBy: c.cause.id
+                    createdBy: context.cause.id
                 };
                 present.set(entry.key, created);
-                c.journal(() => { present.delete(entry.key); });
+                context.journal(() => { present.delete(entry.key); });
             });
         };
         const listens = [];
         for (const [namespace, entry] of Object.entries(features)) {
             for (const event of entry.listens) {
-                listens.push({ namespace, event, handler: (_payload, c) => reconcile(c) });
+                listens.push({ namespace, event, handler: (_payload, context) => reconcile(context) });
             }
         }
         // C.3, D12: a View whose element was not created is destroyed logically, with its
         // descendants. Only the instance this report is about: a View recreated since
         // under the same key belongs to a later unit, hence to a later report.
-        const engaged = (lines, c) => {
+        const engaged = (lines, context) => {
             for (const line of lines) {
                 if (line.outcome === "engaged")
                     continue;
                 for (const [key, current] of [...present]) {
-                    if (current.materialize !== line.label || current.createdBy !== c.cause.parentId)
+                    if (current.materialize !== line.label || current.createdBy !== context.cause.parentId)
                         continue;
-                    c.destroy(current.handle);
+                    context.destroy(current.handle);
                     present.delete(key);
-                    c.journal(() => { present.set(key, current); });
+                    context.journal(() => { present.set(key, current); });
                 }
             }
         };
@@ -17292,7 +17292,7 @@ class Composer {
             name: this.constructor.name,
             listens,
             locals: { $effects: engaged },
-            init: (c) => reconcile(c)
+            init: (context) => reconcile(context)
         };
     }
 }
@@ -17327,11 +17327,11 @@ class Foundation {
     [DESCRIBE](options) {
         return {
             name: this.constructor.name,
-            init: (c) => {
-                const anchor = c.admitDistributable(options?.anchor ?? "body");
+            init: (context) => {
+                const anchor = context.admitDistributable(options?.anchor ?? "body");
                 for (const [key, { slot, composer }] of Object.entries(this.composers)) {
                     const ComposerClass = composer;
-                    c.create(describeComponent(new ComposerClass()), {
+                    context.create(describeComponent(new ComposerClass()), {
                         part: { resource: anchor, portion: key, host: slot }
                     });
                 }

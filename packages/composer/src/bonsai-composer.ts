@@ -159,13 +159,13 @@ export abstract class Composer<TCC extends TComposerContract = TComposerContract
     // Views present in the slot, by key — structural bookkeeping, rolled back with the unit (G7).
     const present = new Map<string, TPresent>();
 
-    const reconcile = (c: TUnitContext): void => {
-      const slot = c.resolve(c.designation()!);
+    const reconcile = (context: TUnitContext): void => {
+      const slot = context.resolve(context.designation()!);
       const composition = this.resolve({
-        cause: c.cause,
+        cause: context.cause,
         query: ((key: string, params: unknown) => {
           const idx = key.indexOf(":");
-          return c.query(key.slice(0, idx), key.slice(idx + 1), params);
+          return context.query(key.slice(0, idx), key.slice(idx + 1), params);
         }) as TComposeContext<TCC>["query"]
       });
 
@@ -184,9 +184,9 @@ export abstract class Composer<TCC extends TComposerContract = TComposerContract
           kept.add(key);
           continue;
         }
-        c.destroy(current.handle);
+        context.destroy(current.handle);
         present.delete(key);
-        c.journal(() => { present.set(key, current); });
+        context.journal(() => { present.set(key, current); });
       }
 
       // Create what is new, placing each View before the next one that already stays (explicit order).
@@ -194,7 +194,7 @@ export abstract class Composer<TCC extends TComposerContract = TComposerContract
         if (kept.has(entry.key)) return;
         const next = composition.slice(index + 1).find((e) => kept.has(e.key));
         const ViewClass = views[entry.view] as unknown as new () => object;
-        const handle = c.create(describeComponent(new ViewClass()), {
+        const handle = context.create(describeComponent(new ViewClass()), {
           params: entry.params,
           part: { resource: slot, portion: entry.key, ...(next === undefined ? {} : { before: next.key }) }
         });
@@ -203,31 +203,31 @@ export abstract class Composer<TCC extends TComposerContract = TComposerContract
           view: entry.view,
           params: stable(entry.params),
           materialize: `materialize ${slot.label}/${entry.key}`,
-          createdBy: c.cause.id
+          createdBy: context.cause.id
         };
         present.set(entry.key, created);
-        c.journal(() => { present.delete(entry.key); });
+        context.journal(() => { present.delete(entry.key); });
       });
     };
 
     const listens: NonNullable<TComponentSpec["listens"]>[number][] = [];
     for (const [namespace, entry] of Object.entries(features)) {
       for (const event of entry.listens) {
-        listens.push({ namespace, event, handler: (_payload, c) => reconcile(c) });
+        listens.push({ namespace, event, handler: (_payload, context) => reconcile(context) });
       }
     }
 
     // C.3, D12: a View whose element was not created is destroyed logically, with its
     // descendants. Only the instance this report is about: a View recreated since
     // under the same key belongs to a later unit, hence to a later report.
-    const engaged = (lines: unknown, c: TUnitContext): void => {
+    const engaged = (lines: unknown, context: TUnitContext): void => {
       for (const line of lines as readonly TEffectLine[]) {
         if (line.outcome === "engaged") continue;
         for (const [key, current] of [...present]) {
-          if (current.materialize !== line.label || current.createdBy !== c.cause.parentId) continue;
-          c.destroy(current.handle);
+          if (current.materialize !== line.label || current.createdBy !== context.cause.parentId) continue;
+          context.destroy(current.handle);
           present.delete(key);
-          c.journal(() => { present.set(key, current); });
+          context.journal(() => { present.set(key, current); });
         }
       }
     };
@@ -236,7 +236,7 @@ export abstract class Composer<TCC extends TComposerContract = TComposerContract
       name: this.constructor.name,
       listens,
       locals: { $effects: engaged },
-      init: (c) => reconcile(c)
+      init: (context) => reconcile(context)
     };
   }
 }
