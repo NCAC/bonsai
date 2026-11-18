@@ -55,7 +55,7 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | ADR | Décision | Statut |
 | --- | --- | --- |
 | [ADR-14](ADR-14-contrats-types.md) | Contrats typés : `TChannelDefinition`, Feature unité publique, contrat consommateur modulaire | 🟢 ⚠️ |
-| [ADR-15](ADR-15-evenements-ui.md) | Événements UI : `ui<TEl>()`, `TEventsFor<TEl>`, auto-discovery | 🟢 ⚠️ |
+| [ADR-15](ADR-15-evenements-ui.md) | Événements UI : `ui<TElement>()`, `TEventsFor<TElement>`, auto-discovery | 🟢 ⚠️ |
 
 ### Couche concrète
 

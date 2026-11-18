@@ -143,7 +143,7 @@ const cartViewFeatures = {
   }
 } satisfies TFeatureContract;
 
-// Étape 2 — UI contract (events DOM + phantom TEl)
+// Étape 2 — UI contract (events DOM + phantom TElement)
 const cartViewUiEvents = {
   itemCount: ui<HTMLElement>()([]),
   total: ui<HTMLElement>()([]),

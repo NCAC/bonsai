@@ -192,11 +192,11 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
   }
 
   /** Makes the unit context available to `getUI` and `params` while a handler runs. */
-  #run<R>(context: TUnitContext, fn: () => R): R {
+  #run<R>(context: TUnitContext, action: () => R): R {
     const previous = this.#current;
     this.#current = context;
     try {
-      return fn();
+      return action();
     } finally {
       this.#current = previous;
     }

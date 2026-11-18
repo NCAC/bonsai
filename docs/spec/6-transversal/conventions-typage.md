@@ -41,7 +41,7 @@ rembourse integralement en DX — et ce pour **chaque composant** :
 |                                                                   |
 |     View / Behavior (pattern modulaire ADR-14)                  |
 |       -> TFeatureContract : map { ns -> { feature, listens, ... }}|
-|       -> TUIContract      : map { uiKey -> ui<TEl>()(events) }    |
+|       -> TUIContract      : map { uiKey -> ui<TElement>()(events) }    |
 |       -> TUIElements<TUI> : map { uiKey -> selecteur CSS }        |
 |       -> TViewContract<F,U> : composition { features: F; ui: U }  |
 |                                                                   |
@@ -57,7 +57,7 @@ rembourse integralement en DX — et ce pour **chaque composant** :
 |            -> payloads types, retours verifies compile-time        |
 |     View   -> handlers on{NS}{Event}Event imposes par TContract.features|
 |            -> handlers on{UIKey}{DomEvent} imposes par TContract.ui     |
-|            -> getUI(k): TProjectionNode<TEl> (TEl extrait du TUIEntry)|
+|            -> getUI(k): TProjectionNode<TElement> (TElement extrait du TUIEntry)|
 |     Tous   -> Refactoring : renommer un symbole = erreur partout  |
 |            -> Zero runtime surprise : tout verifie au build       |
 +------------------------------------------------------------------+

@@ -1,7 +1,7 @@
 /**
  * Type tests — values captured with a fact (strate 1c, lot 3, ADR-23)
  *
- * `ui<TEl>()(events, { data })` declares the names; the required DOM handler
+ * `ui<TElement>()(events, { data })` declares the names; the required DOM handler
  * receives `TFact<names>`, whose `data` is typed by them.
  *
  * @jest-environment node

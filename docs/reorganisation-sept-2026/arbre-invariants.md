@@ -157,11 +157,11 @@
 - `D` I93 — `listens`/`queries` en `abstract get`
 - `D` I81 — getters modulaires évalués une fois au `mount()`
 - `D` I83 — pattern modulaire des contrats consommateurs
-- `D` I85 — `ui<TEl>()(events)`, helper officiel
+- `D` I85 — `ui<TElement>()(events)`, helper officiel
   - `D` I86 — `events` toujours présent, tableau
-  - `D` I89 — events restreints à `TEventsFor<TEl>` (pas de `CustomEvent`) ↔ P2
+  - `D` I89 — events restreints à `TEventsFor<TElement>` (pas de `CustomEvent`) ↔ P2
   - `C` I90 — pas de doublon dans `events`
-  - `D` I91 — `TEventsFor<TEl>`, table officielle
+  - `D` I91 — `TEventsFor<TElement>`, table officielle
 
 ---
 

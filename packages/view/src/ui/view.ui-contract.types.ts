@@ -7,7 +7,7 @@
  *
  * Invariants:
  *   I86 — `events` is always present in TUIEntry (never optional)
- *   I89–I91 — events belong to TEventsFor<TEl> (ADR-15)
+ *   I89–I91 — events belong to TEventsFor<TElement> (ADR-15)
  */
 
 import type { TEventsFor } from "./view.dom-events.types";
@@ -32,26 +32,26 @@ export type HasNoDuplicates<
  *
  * - `events`: declared DOM events (REQUIRED — I86)
  *             `[]` = explicitly non-interactive element (projection only).
- *             Constrained to `TEventsFor<TEl>` — valid names + semantic consistency (I89 / I91).
+ *             Constrained to `TEventsFor<TElement>` — valid names + semantic consistency (I89 / I91).
  * - `cancelDefault?`: declared events whose host default action (following a
  *             link, submitting a form) is cancelled at capture, before the
  *             handler and whatever the unit's outcome (D20). Absent = none.
  * - `data?`  : names of values captured with a fact of the key (ADR-23, C.5):
  *             `itemId` reads `data-item-id` on the closest carrying ancestor.
- * - `_el?`  : phantom TEl (compile time only, never allocated at runtime).
- *             Types the events of the key (`TEventsFor<TEl>`).
+ * - `_el?`  : phantom TElement (compile time only, never allocated at runtime).
+ *             Types the events of the key (`TEventsFor<TElement>`).
  *
  * NO CSS selector here — it lives in `get uiElements()` (overridable, ADR-21).
  */
 export type TUIEntry<
-  TEl extends HTMLElement = HTMLElement,
-  TEvts extends ReadonlyArray<TEventsFor<TEl>> = ReadonlyArray<TEventsFor<TEl>>,
+  TElement extends HTMLElement = HTMLElement,
+  TEvents extends ReadonlyArray<TEventsFor<TElement>> = ReadonlyArray<TEventsFor<TElement>>,
   TData extends string = string
 > = {
-  readonly events: TEvts;
-  readonly cancelDefault?: ReadonlyArray<TEvts[number]>;
+  readonly events: TEvents;
+  readonly cancelDefault?: ReadonlyArray<TEvents[number]>;
   readonly data?: ReadonlyArray<TData>;
-  readonly _el?: TEl;
+  readonly _el?: TElement;
 };
 
 /**
@@ -84,7 +84,7 @@ export type TUIElements<TUI extends TUIContract> = {
 
 /** Extracts the HTMLElement subtype of a TUIEntry through the phantom. */
 export type ExtractEl<TEntry extends TUIEntry> =
-  TEntry extends TUIEntry<infer TEl, infer _TEvts, infer _TData> ? TEl : HTMLElement;
+  TEntry extends TUIEntry<infer TElement, infer _TEvents, infer _TData> ? TElement : HTMLElement;
 
 /** Names of the values a UI entry captures with its facts (ADR-23). */
 export type ExtractData<TEntry extends TUIEntry> =

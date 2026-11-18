@@ -1,4 +1,4 @@
-# ADR-15 — Événements UI : `ui<TEl>()(events)`, `TEventsFor<TEl>`, auto-discovery
+# ADR-15 — Événements UI : `ui<TElement>()(events)`, `TEventsFor<TElement>`, auto-discovery
 
 | Champ | Valeur |
 | --- | --- |
@@ -29,14 +29,14 @@ const uiElements = { total: ".cart-total", addBtn: "#add-btn", qty: "#qty" }
   satisfies TUIElements<typeof uiEvents>;            // un sélecteur par clé
 ```
 
-1. **`ui<TEl>()(events)` est l'unique helper** (I85) : la forme curryfiée fixe
-   `TEl` tout en gardant le tuple `events` littéral. `TEl` est un champ fantôme qui
+1. **`ui<TElement>()(events)` est l'unique helper** (I85) : la forme curryfiée fixe
+   `TElement` tout en gardant le tuple `events` littéral. `TElement` est un champ fantôme qui
    contraint les événements admis et les projections de `getUI("qty")`.
 2. **`events` est obligatoire** (I86) ; `[]` déclare explicitement un élément non interactif.
-3. **Noms contraints par `TEventsFor<TEl>`** (I89, I91) ⊆ `keyof HTMLElementEventMap` :
+3. **Noms contraints par `TEventsFor<TElement>`** (I89, I91) ⊆ `keyof HTMLElementEventMap` :
    mapping sémantique élément → catégories (pointeur, focus, clavier, valeur,
    formulaire, média, défilement, bascule…). `"clic"` et `"play"` sur un bouton ne compilent pas.
-4. **Pas de doublon** (I90) : `HasNoDuplicates<TEvts>` rend le paramètre `never`.
+4. **Pas de doublon** (I90) : `HasNoDuplicates<TEvents>` rend le paramètre `never`.
 5. **Action par défaut** (D20) : `ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] })`
    annule à la capture l'action par défaut de l'hôte pour les événements cités, qui
    doivent être déclarés par la clé (compilation, puis description de la View).
@@ -64,5 +64,5 @@ périmètre : la communication entre composants passe par les Channels.
 
 - `TEventsFor` est plus strict que `lib.dom.d.ts` : toute évolution passe par cet ADR (I91).
 - **Écart livré** : la branche « conteneurs » du type conditionnel inclut `HTMLElement`, donc tout élément non listé (dont `HTMLElement` lui-même) reçoit `TUIBaseEvents | TUIScrollEvents`. La branche de repli prévue (union large) n'est jamais atteinte : `ui<HTMLElement>()(["input"])` (ex. `contenteditable`) ne compile pas.
-- **Écart livré** : `TUIContract` est `Record<string, TUIEntry>` avec `TEl = HTMLElement` par défaut, donc `events` y est contraint à `TUIBaseEvents | TUIScrollEvents`. `ui<HTMLInputElement>()(["input"])` compile seul (les tests de type s'arrêtent là), mais `{ … } satisfies TUIContract` et `TViewContract<F, U>` le rejettent (TS2322/TS2344) : `input`/`change`, `submit`, `toggle`, les événements média… ne sont utilisables dans aucun contrat de View. `click`, `keydown`, `focus`, `scroll` passent.
+- **Écart livré** : `TUIContract` est `Record<string, TUIEntry>` avec `TElement = HTMLElement` par défaut, donc `events` y est contraint à `TUIBaseEvents | TUIScrollEvents`. `ui<HTMLInputElement>()(["input"])` compile seul (les tests de type s'arrêtent là), mais `{ … } satisfies TUIContract` et `TViewContract<F, U>` le rejettent (TS2322/TS2344) : `input`/`change`, `submit`, `toggle`, les événements média… ne sont utilisables dans aucun contrat de View. `click`, `keydown`, `focus`, `scroll` passent.
 - Un fait est admis par la seule View dont la part est la plus interne (A5.d) ; sa clé est la première, dans l'ordre de déclaration, dont le sélecteur correspond à la cible ou à un ancêtre.

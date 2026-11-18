@@ -91,9 +91,9 @@ export type TUIEntryHandlers<
   TEntry extends TUIEntry,
   TContract extends TViewContract = TViewContract
 > =
-  TEntry extends TUIEntry<infer _TEl, infer TEvts, infer _TData>
+  TEntry extends TUIEntry<infer _TElement, infer TEvents, infer _TData>
     ? {
-        [E in TEvts[number] as `on${Capitalize<TKey>}${Capitalize<E & string>}`]: (
+        [E in TEvents[number] as `on${Capitalize<TKey>}${Capitalize<E & string>}`]: (
           fact: TFact<ExtractData<TEntry>>,
           context: TFactContext<TContract>
         ) => void;

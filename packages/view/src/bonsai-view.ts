@@ -38,11 +38,11 @@
  *   I82 — Missing handler → compile error through `implements TViewCallbacks`;
  *         optional for an Event cited in the `on` of a template binding (ADR-26)
  *   I84 — A non-empty `events: [E, ...]` requires the matching DOM handlers
- *   I85 — `ui<TEl>()(events)` is the only TUIEntry helper (curried form)
+ *   I85 — `ui<TElement>()(events)` is the only TUIEntry helper (curried form)
  *   I86 — `events` is always present in TUIEntry (never optional)
  *   I87 — object key ≡ namespace of the referenced Feature
  *   I88 — Contract/Callbacks symmetry
- *   I89–I91 — events belong to TEventsFor<TEl> ⊆ keyof HTMLElementEventMap (ADR-15)
+ *   I89–I91 — events belong to TEventsFor<TElement> ⊆ keyof HTMLElementEventMap (ADR-15)
  *
  * Known limit (view.md §4.4): a projection receives the whole part, slot
  * contents included; writing there is forbidden by review, not by construction.

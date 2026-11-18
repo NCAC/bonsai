@@ -443,7 +443,7 @@ jamais via des listeners individuels sur chaque élément.
 import { View, ui, type TUIContract, type TUIElements } from "@bonsai/view";
 
 // ── Module 2 — TUIContract : contrat structurel de la CartView (ADR-14) ──
-// Chaque clé = un nœud d'interaction ; `ui<TEl>()(events)` déclare le
+// Chaque clé = un nœud d'interaction ; `ui<TElement>()(events)` déclare le
 // sous-type HTML ET les events DOM (I85). Le framework auto-dérive les
 // handlers depuis cette déclaration (ADR-15).
 const cartViewUiEvents = {

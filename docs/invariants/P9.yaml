@@ -219,9 +219,9 @@
   nature: D
   parents: [P9]
   roles: [View]
-  enonce: "`ui<TEl>()(events)` est le helper officiel pour construire une `TUIEntry`."
+  enonce: "`ui<TElement>()(events)` est le helper officiel pour construire une `TUIEntry`."
   pourquoi: >
-    La forme curryfiée préserve l'inférence littérale de `events` et le sous-type d'élément `TEl`,
+    La forme curryfiée préserve l'inférence littérale de `events` et le sous-type d'élément `TElement`,
     que l'écriture directe perd (ADR-14).
   mode: revue
   etat: convention
@@ -241,7 +241,7 @@
   nature: D
   parents: [I85, P2]
   roles: [View]
-  enonce: Tout événement déclaré dans `events` appartient à `TEventsFor<TEl>` ; les `CustomEvent` arbitraires sont exclus.
+  enonce: Tout événement déclaré dans `events` appartient à `TEventsFor<TElement>` ; les `CustomEvent` arbitraires sont exclus.
   pourquoi: >
     La communication entre composants passe par les Channels : autoriser des `CustomEvent` DOM
     ouvrirait un canal non déclaré (P2) (ADR-15).
@@ -260,7 +260,7 @@
   nature: D
   parents: [I85]
   roles: [View]
-  enonce: "`TEventsFor<TEl>` est la table officielle entre sous-types d'éléments HTML et événements DOM cohérents."
+  enonce: "`TEventsFor<TElement>` est la table officielle entre sous-types d'éléments HTML et événements DOM cohérents."
   pourquoi: >
     Une table maintenue par le framework rend les événements autorisés dépendants du type d'élément,
     plutôt que d'accepter tout `HTMLElementEventMap` (ADR-15).

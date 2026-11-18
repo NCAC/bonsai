@@ -58,7 +58,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 | Getter | Obligatoire | Rôle |
 | --- | --- | --- |
 | `features` | oui | Contrat vers les Features (I81) |
-| `uiEvents` | oui | `TUIContract` : clé → `ui<TEl>()([événements])` (I85, I86), avec `{ cancelDefault: [événements] }` en option (§5, D20) |
+| `uiEvents` | oui | `TUIContract` : clé → `ui<TElement>()([événements])` (I85, I86), avec `{ cancelDefault: [événements] }` en option (§5, D20) |
 | `uiElements` | oui | `TUIElements` : clé → sélecteur (ADR-21) ; une clé de `uiEvents` à événements doit y figurer |
 | `template` | non | HTML du contenu initial de la part, projeté à la création ; vide par défaut. Emplacement provisoire du rendu (annexe A) |
 | `composers` | non | Slots de la part (§6) |
@@ -177,11 +177,11 @@ type TProductViewContract = TViewContract<typeof productFeatures, typeof product
 
 - **Paramètres de création** : le troisième paramètre `P` de `TViewContract` déclare ce que la View attend de son Composer. `this.params` et la fonction `params` d'un binding de template le reçoivent typé ; le Composer doit le donner exactement : obligatoire si un champ est requis, interdit si la View n'en déclare pas, propriété inconnue ou de mauvais type refusée (`TViewParamsOf<V>`, `TComposition`). Rien n'est vérifié à l'exécution : les params viennent d'un Composer, code typé ; un schéma valibot facultatif est une piste (ROADMAP).
 
-- `TViewCallbacks<TContract>` = `TEventCallbacks<TContract>` & `TUICallbacks<TContract["ui"], TContract>` : les handlers requis, signatures comprises (I88). Un événement non listé dans `TEventsFor<TEl>` est rejeté (I89–I91).
+- `TViewCallbacks<TContract>` = `TEventCallbacks<TContract>` & `TUICallbacks<TContract["ui"], TContract>` : les handlers requis, signatures comprises (I88). Un événement non listé dans `TEventsFor<TElement>` est rejeté (I89–I91).
 - `context.trigger` et `context.query` sont typés par `TFlatTriggers`, `TFlatQueries`, `TCommandPayloadFor`, `TQueryParamsFor`, `TQueryResultFor` : une clé non déclarée, un mauvais payload ou un Event pris pour une Command sont des erreurs de compilation (I77).
 - Le Channel n'est jamais manipulé par le consommateur : il nomme des **Features**, pas des jetons (I80).
 - `TViewClass` est le type structurel d'une classe de View, utilisé par les Composers.
-- `TUIContract` sans argument vaut `TUIEntry<HTMLElement, …>` : seuls les événements communs y sont assignables ; un sous-type d'élément porte ses propres événements via `ui<TEl>()`.
+- `TUIContract` sans argument vaut `TUIEntry<HTMLElement, …>` : seuls les événements communs y sont assignables ; un sous-type d'élément porte ses propres événements via `ui<TElement>()`.
 
 ## 8. Cycle de vie
 
@@ -339,7 +339,7 @@ const accountViewFeatures = {
   },
 } satisfies TFeatureContract;
 
-// ═══ Étape 2 — Module UI events (TUIContract typé via ui<TEl>()) ═══
+// ═══ Étape 2 — Module UI events (TUIContract typé via ui<TElement>()) ═══
 
 const accountViewUiEvents = {
   loginContainer: ui<HTMLDivElement>()([]),                    // pas d'event direct — couvert par template

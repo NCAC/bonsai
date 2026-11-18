@@ -26009,7 +26009,7 @@ declare class HistoryAdapter {
  * Types only: nothing here exists at runtime.
  *
  * Invariants:
- *   I89–I91 — events belong to TEventsFor<TEl> ⊆ keyof HTMLElementEventMap (ADR-15)
+ *   I89–I91 — events belong to TEventsFor<TElement> ⊆ keyof HTMLElementEventMap (ADR-15)
  */
 /**
  * Pointer events: mouse, touch, pointer API, wheel.
@@ -26058,11 +26058,11 @@ type TUIToggleEvents = "beforetoggle" | "cancel" | "close" | "toggle";
  * gets base + scroll events and the broad fallback is never reached.
  *
  * Deliberately stricter than lib.dom.d.ts for known elements.
- * `TEventsFor<TEl>` is a subtype of `keyof HTMLElementEventMap` (I89).
+ * `TEventsFor<TElement>` is a subtype of `keyof HTMLElementEventMap` (I89).
  *
  * @see ADR-15
  */
-type TEventsFor<TEl extends HTMLElement> = TEl extends HTMLInputElement | HTMLTextAreaElement ? TUIBaseEvents | TUIFormValueEvents : TEl extends HTMLSelectElement ? TUIBaseEvents | "change" | "input" | "invalid" : TEl extends HTMLFormElement ? TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents : TEl extends HTMLButtonElement | HTMLAnchorElement ? TUIBaseEvents : TEl extends HTMLVideoElement ? TUIBaseEvents | TUIMediaEvents | TUIScrollEvents | "enterpictureinpicture" | "leavepictureinpicture" : TEl extends HTMLAudioElement ? TUIBaseEvents | TUIMediaEvents : TEl extends HTMLDetailsElement ? TUIBaseEvents | "toggle" | "beforetoggle" : TEl extends HTMLDialogElement ? TUIBaseEvents | TUIToggleEvents : TEl extends HTMLDivElement | HTMLElement | HTMLUListElement | HTMLOListElement | HTMLTableElement ? TUIBaseEvents | TUIScrollEvents : TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents | TUIScrollEvents | TUIMediaEvents | TUIToggleEvents;
+type TEventsFor<TElement extends HTMLElement> = TElement extends HTMLInputElement | HTMLTextAreaElement ? TUIBaseEvents | TUIFormValueEvents : TElement extends HTMLSelectElement ? TUIBaseEvents | "change" | "input" | "invalid" : TElement extends HTMLFormElement ? TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents : TElement extends HTMLButtonElement | HTMLAnchorElement ? TUIBaseEvents : TElement extends HTMLVideoElement ? TUIBaseEvents | TUIMediaEvents | TUIScrollEvents | "enterpictureinpicture" | "leavepictureinpicture" : TElement extends HTMLAudioElement ? TUIBaseEvents | TUIMediaEvents : TElement extends HTMLDetailsElement ? TUIBaseEvents | "toggle" | "beforetoggle" : TElement extends HTMLDialogElement ? TUIBaseEvents | TUIToggleEvents : TElement extends HTMLDivElement | HTMLElement | HTMLUListElement | HTMLOListElement | HTMLTableElement ? TUIBaseEvents | TUIScrollEvents : TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents | TUIScrollEvents | TUIMediaEvents | TUIToggleEvents;
 
 /**
  * @bonsai/view — UI contract types (ADR-14)
@@ -26073,7 +26073,7 @@ type TEventsFor<TEl extends HTMLElement> = TEl extends HTMLInputElement | HTMLTe
  *
  * Invariants:
  *   I86 — `events` is always present in TUIEntry (never optional)
- *   I89–I91 — events belong to TEventsFor<TEl> (ADR-15)
+ *   I89–I91 — events belong to TEventsFor<TElement> (ADR-15)
  */
 
 /**
@@ -26088,22 +26088,22 @@ type HasNoDuplicates<T extends readonly unknown[], Seen extends readonly unknown
  *
  * - `events`: declared DOM events (REQUIRED — I86)
  *             `[]` = explicitly non-interactive element (projection only).
- *             Constrained to `TEventsFor<TEl>` — valid names + semantic consistency (I89 / I91).
+ *             Constrained to `TEventsFor<TElement>` — valid names + semantic consistency (I89 / I91).
  * - `cancelDefault?`: declared events whose host default action (following a
  *             link, submitting a form) is cancelled at capture, before the
  *             handler and whatever the unit's outcome (D20). Absent = none.
  * - `data?`  : names of values captured with a fact of the key (ADR-23, C.5):
  *             `itemId` reads `data-item-id` on the closest carrying ancestor.
- * - `_el?`  : phantom TEl (compile time only, never allocated at runtime).
- *             Types the events of the key (`TEventsFor<TEl>`).
+ * - `_el?`  : phantom TElement (compile time only, never allocated at runtime).
+ *             Types the events of the key (`TEventsFor<TElement>`).
  *
  * NO CSS selector here — it lives in `get uiElements()` (overridable, ADR-21).
  */
-type TUIEntry<TEl extends HTMLElement = HTMLElement, TEvts extends ReadonlyArray<TEventsFor<TEl>> = ReadonlyArray<TEventsFor<TEl>>, TData extends string = string> = {
-    readonly events: TEvts;
-    readonly cancelDefault?: ReadonlyArray<TEvts[number]>;
+type TUIEntry<TElement extends HTMLElement = HTMLElement, TEvents extends ReadonlyArray<TEventsFor<TElement>> = ReadonlyArray<TEventsFor<TElement>>, TData extends string = string> = {
+    readonly events: TEvents;
+    readonly cancelDefault?: ReadonlyArray<TEvents[number]>;
     readonly data?: ReadonlyArray<TData>;
-    readonly _el?: TEl;
+    readonly _el?: TElement;
 };
 /**
  * Options of a UI entry.
@@ -26131,7 +26131,7 @@ type TUIElements<TUI extends TUIContract> = {
     readonly [K in keyof TUI]: string;
 };
 /** Extracts the HTMLElement subtype of a TUIEntry through the phantom. */
-type ExtractEl<TEntry extends TUIEntry> = TEntry extends TUIEntry<infer TEl, infer _TEvts, infer _TData> ? TEl : HTMLElement;
+type ExtractEl<TEntry extends TUIEntry> = TEntry extends TUIEntry<infer TElement, infer _TEvents, infer _TData> ? TElement : HTMLElement;
 /** Names of the values a UI entry captures with its facts (ADR-23). */
 type ExtractData<TEntry extends TUIEntry> = TEntry extends {
     readonly data?: ReadonlyArray<infer TData>;
@@ -26282,7 +26282,7 @@ type TViewSlotDeclaration = {
  * Projection onto the element of a UI key. Each call *prepares* an effect,
  * engaged after the unit validates (C.3); none reads the document.
  */
-type TProjectionNode<_TEl extends HTMLElement = HTMLElement> = {
+type TProjectionNode<_TElement extends HTMLElement = HTMLElement> = {
     /** Sets textContent */
     text(value: string): void;
     /** Sets an attribute */
@@ -26354,8 +26354,8 @@ type TDOMEventFor<S extends string> = S extends keyof HTMLElementEventMap ? HTML
  * DOM handlers REQUIRED for a UI entry: one per declared event.
  * I48 UI convention: `on{UIKey}{DomEvent}` (no suffix — ADR-15).
  */
-type TUIEntryHandlers<TKey extends string, TEntry extends TUIEntry, TContract extends TViewContract = TViewContract> = TEntry extends TUIEntry<infer _TEl, infer TEvts, infer _TData> ? {
-    [E in TEvts[number] as `on${Capitalize<TKey>}${Capitalize<E & string>}`]: (fact: TFact<ExtractData<TEntry>>, context: TFactContext<TContract>) => void;
+type TUIEntryHandlers<TKey extends string, TEntry extends TUIEntry, TContract extends TViewContract = TViewContract> = TEntry extends TUIEntry<infer _TElement, infer TEvents, infer _TData> ? {
+    [E in TEvents[number] as `on${Capitalize<TKey>}${Capitalize<E & string>}`]: (fact: TFact<ExtractData<TEntry>>, context: TFactContext<TContract>) => void;
 } : never;
 /**
  * Intersection of every DOM handler required by a `TUIContract`.
@@ -26615,21 +26615,21 @@ declare class ProjectionSwitch<TNodes = unknown> {
  * @bonsai/view — `ui()`, the builder of a UI entry (ADR-14, ADR-15)
  *
  * Invariants:
- *   I85 — `ui<TEl>()(events)` is the only TUIEntry helper (curried form)
+ *   I85 — `ui<TElement>()(events)` is the only TUIEntry helper (curried form)
  *   I86 — `events` is always present in TUIEntry (never optional)
  */
 
 /**
  * Builder of a UI entry (I85 — the only mechanism).
  *
- * Encodes the TEl subtype through the `_el?` phantom and captures the runtime
- * events. The curried form keeps literal inference of `events` while `TEl` is
+ * Encodes the TElement subtype through the `_el?` phantom and captures the runtime
+ * events. The curried form keeps literal inference of `events` while `TElement` is
  * given explicitly (TypeScript limitation: `const T` on a parameter loses the
  * literal when another type parameter is passed explicitly with a default).
  *
  * Constraints (ADR-15):
- *  - `TEvts` ⊆ `TEventsFor<TEl>` — valid names + consistent semantics
- *  - `HasNoDuplicates<TEvts>` — forbids double addEventListener binding
+ *  - `TEvents` ⊆ `TEventsFor<TElement>` — valid names + consistent semantics
+ *  - `HasNoDuplicates<TEvents>` — forbids double addEventListener binding
  *
  * @example ui<HTMLButtonElement>()(["click"])           // interactive
  * @example ui<HTMLSpanElement>()([])                    // explicitly non-interactive
@@ -26637,7 +26637,7 @@ declare class ProjectionSwitch<TNodes = unknown> {
  * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
  * @example ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })  // fact.data.itemId (ADR-23)
  */
-declare function ui<TEl extends HTMLElement = HTMLElement>(): <const TEvts extends ReadonlyArray<TEventsFor<TEl>>, const TData extends string = never>(events: HasNoDuplicates<TEvts> extends true ? TEvts : never, options?: TUIEntryOptions<NoInfer<TEvts[number]>, TData>) => TUIEntry<TEl, TEvts, TData>;
+declare function ui<TElement extends HTMLElement = HTMLElement>(): <const TEvents extends ReadonlyArray<TEventsFor<TElement>>, const TData extends string = never>(events: HasNoDuplicates<TEvents> extends true ? TEvents : never, options?: TUIEntryOptions<NoInfer<TEvents[number]>, TData>) => TUIEntry<TElement, TEvents, TData>;
 
 /**
  * Typed binding helper (ADR-26): `select` receives the result of the Query,

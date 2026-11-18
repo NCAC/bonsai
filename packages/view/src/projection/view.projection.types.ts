@@ -2,7 +2,7 @@
  * Projection onto the element of a UI key. Each call *prepares* an effect,
  * engaged after the unit validates (C.3); none reads the document.
  */
-export type TProjectionNode<_TEl extends HTMLElement = HTMLElement> = {
+export type TProjectionNode<_TElement extends HTMLElement = HTMLElement> = {
   /** Sets textContent */
   text(value: string): void;
   /** Sets an attribute */

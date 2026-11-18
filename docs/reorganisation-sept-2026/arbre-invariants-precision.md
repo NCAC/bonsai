@@ -162,11 +162,11 @@ Chaque invariant porte ⟨mode · état · tests⟩, repris de la matrice de vé
 - `D` I93 — `listens`/`queries` en `abstract get` ⟨type · ✅ · R T⟩
 - `D` I81 — getters modulaires évalués une fois au `mount()` ⟨boot · ✅ · R⟩
 - `D` I83 — pattern modulaire des contrats consommateurs ⟨revue · 📐 · R⟩
-- `D` I85 — `ui<TEl>()(events)`, helper officiel ⟨revue · 📐 · R T⟩
+- `D` I85 — `ui<TElement>()(events)`, helper officiel ⟨revue · 📐 · R T⟩
   - `D` I86 — `events` toujours présent, tableau ⟨type · ✅ · R T⟩
-  - `D` I89 — events restreints à `TEventsFor<TEl>` (pas de `CustomEvent`) ↔ P2 ⟨type · ⚠️ · T⟩
+  - `D` I89 — events restreints à `TEventsFor<TElement>` (pas de `CustomEvent`) ↔ P2 ⟨type · ⚠️ · T⟩
   - `C` I90 — pas de doublon dans `events` ⟨type · ✅ · T⟩
-  - `D` I91 — `TEventsFor<TEl>`, table officielle ⟨type · ⚠️ · T⟩
+  - `D` I91 — `TEventsFor<TElement>`, table officielle ⟨type · ⚠️ · T⟩
 
 ---
 

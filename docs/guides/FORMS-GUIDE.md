@@ -694,7 +694,7 @@ onUsernameInputInput(fact: TFact, context: TFactContext<TRegistrationViewContrac
 ## 7. Checklist formulaire
 
 - [ ] **Pattern choisi** selon l'arbre de décision (§1)
-- [ ] **`uiEvents` complet** : champs, formulaire, zones d'erreur via `ui<TEl>()(events)`, `uiElements` en 1:1
+- [ ] **`uiEvents` complet** : champs, formulaire, zones d'erreur via `ui<TElement>()(events)`, `uiElements` en 1:1
 - [ ] **`implements TFeatureCallbacks<…>` / `TViewCallbacks<…>`** : pas de handler manquant (erreur compile)
 - [ ] **Soumission par `context.trigger("ns:cmd", payload)`** depuis le handler d'un fait (D18)
 - [ ] **Action par défaut du `submit` annulée par déclaration** (`cancelDefault`, D20)

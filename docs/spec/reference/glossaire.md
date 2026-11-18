@@ -79,7 +79,7 @@ référencée dans toute la documentation.
 | **`TComposition<TCC>`** | Retour de `resolve(context)` : `{ view, key, params? }[]`, où `view` est une clé du catalogue `views` (I37). |
 | **`TEntitySchema<T>`** | ⏳ Schéma Valibot d'une Entity (ADR-11), non livré. |
 | **`TEventPayloadFor<F, K>`** | Extracteur du payload d'une clé `"ns:event"` du contrat (ADR-14), pour les handlers `on{NS}{Event}Event`. |
-| **`TEventsFor<TEl>`** | Mapping sous-type `HTMLElement` → événements DOM autorisés (ADR-15) ; sous-type de `keyof HTMLElementEventMap` (I89). Contraint `events` dans `ui<TEl>()(events)`, sans doublons (I90). |
+| **`TEventsFor<TElement>`** | Mapping sous-type `HTMLElement` → événements DOM autorisés (ADR-15) ; sous-type de `keyof HTMLElementEventMap` (I89). Contraint `events` dans `ui<TElement>()(events)`, sans doublons (I90). |
 | **TFeatureContract** | Module contractuel des interactions **Feature-groupées** (ADR-14) : `{ cart: { feature: CartFeature; listens: [...]; triggers: [...]; queries: [...] } }`. La clé d'objet DOIT être le namespace de la Feature (I87). |
 | **`TFeatureCallbacks<TDef, TListens, TEntity>`** | Clause `implements` d'une Feature ([ADR-09](../../adr/ADR-09-feature-contract.md), I92) : `TCommandCallbacks<TDef> & TQueryCallbacks<TDef> & TListenCallbacks<TListens>`. Handler manquant → `TS2420` ; signature fautive → `TS2416`. |
 | **`TFeatureRef<TDef, NS>`** / **`TFeatureRefForNS<NS>`** | Contrainte structurelle d'une référence Feature (objet exposant `channel: TChannelToken<TDef, NS>`), et sa spécialisation où le namespace est imposé par la clé du contrat (I87). |
@@ -90,14 +90,14 @@ référencée dans toute la documentation.
 | **TProjectionRead** | ⏳ Cible strate 1c : lecture seule d'une clé couverte par un template (N2/N3). |
 | **Tri-lane** | Les trois voies d'un contrat de Channel : `commands`, `events`, `queries` (ADR-14). |
 | **`TUICallbacks<U>`** | Mapped type qui génère depuis un `TUIContract` les handlers `on{UIKey}{DomEvent}(fact, context)` requis (ADR-15, I48). |
-| **`TUIContract`** | Module contractuel des nœuds DOM typés (ADR-14) : chaque `TUIEntry<TEl, TEvts>` porte ses événements et, optionnellement, `cancelDefault` (D20). Le sélecteur vit dans `TUIElements`. |
+| **`TUIContract`** | Module contractuel des nœuds DOM typés (ADR-14) : chaque `TUIEntry<TElement, TEvents>` porte ses événements et, optionnellement, `cancelDefault` (D20). Le sélecteur vit dans `TUIElements`. |
 | **`TUIElements<TUI>`** | Map clé → sélecteur CSS, résolu dans la part de la View (ADR-14). ⏳ Surcharge par le Composer (ADR-21) non livrée. |
-| **`TUIEntry<TEl, TEvts>`** | Entrée d'un `TUIContract` : `{ events; cancelDefault?; _el? }`, construite par `ui<TEl>()(events, options?)`. Le phantom `_el?` encode `TEl` (I85) ; `events: []` = entrée non interactive (I86). |
+| **`TUIEntry<TElement, TEvents>`** | Entrée d'un `TUIContract` : `{ events; cancelDefault?; _el? }`, construite par `ui<TElement>()(events, options?)`. Le phantom `_el?` encode `TElement` (I85) ; `events: []` = entrée non interactive (I86). |
 | **`TViewCallbacks<TContract>`** | Clause `implements` d'une View (ADR-14, I88) : `TEventCallbacks<TContract> & TUICallbacks<TContract["ui"], TContract>`. |
 | **`TViewClass`** | Surface structurelle d'une classe View, indépendante de son contrat : `abstract new (...args: any[]) => View<any>` ; utilisée par le catalogue d'un Composer. |
 | **`TViewContract<F, U, P>`** | Contrat View composé : `{ features: F; ui: U; params: P }` (ADR-14) ; `P`, paramètres de création donnés par le Composer, est facultatif (aucun par défaut, ADR-18). Un seul générique sur `View<TContract>`. |
 | **Feature-groupé** | (ADR-14) Forme de déclaration où chaque Feature consommée est une clé d'objet portant ses voies (`{ cart: { listens, triggers, queries } }`). |
-| **Helper `ui<TEl>()(events, options?)`** | (I85) Fabrique curryfiée d'une `TUIEntry<TEl, TEvts>` ; `options.cancelDefault` déclare l'annulation de l'action par défaut (D20). |
+| **Helper `ui<TElement>()(events, options?)`** | (I85) Fabrique curryfiée d'une `TUIEntry<TElement, TEvents>` ; `options.cancelDefault` déclare l'annulation de l'action par défaut (D20). |
 | **Module contractuel** | (ADR-14) Brique réutilisable de contrat : `TFeatureContract`, `TUIContract`, `TUIElements<TUI>`. View = features + ui ; Composer = features + views ; Behavior ⏳ = features + ui. |
 | **Symétrie Contract/Callbacks** | (ADR-14, I88) Un composant dont le contrat dérive des handlers expose la paire `T{Component}Contract` / `T{Component}Callbacks<TC>` : Feature, View, ⏳ Behavior. |
 | **Unité de validation** | Traitement exécuté par le noyau (Command, Event, notification, fait du DOM, démarrage) : il réussit entièrement ou est défait — état, structure, messages différés et effets (G7). |

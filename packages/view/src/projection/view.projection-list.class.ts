@@ -48,25 +48,25 @@ export class ProjectionList<TItem, TItemNodes> {
     const seen = new Set<string>();
     let previous: Element | null = null;
     items.forEach((item, index) => {
-      const k = key(item);
-      if (seen.has(k)) throw ProjectionList.#duplicate(k);
-      seen.add(k);
-      let entry = this.#entries.get(k);
+      const itemKey = key(item);
+      if (seen.has(itemKey)) throw ProjectionList.#duplicate(itemKey);
+      seen.add(itemKey);
+      let entry = this.#entries.get(itemKey);
       if (entry === undefined) {
         const element = create(item, index);
-        element.setAttribute(keyAttr, k);
+        element.setAttribute(keyAttr, itemKey);
         entry = { element, nodes: setup(element) };
-        this.#entries.set(k, entry);
+        this.#entries.set(itemKey, entry);
       }
       const expected: Element | null = previous === null ? container.firstElementChild : previous.nextElementSibling;
       if (entry.element !== expected) container.insertBefore(entry.element, expected);
       update(entry.nodes, item, index);
       previous = entry.element;
     });
-    for (const [k, entry] of this.#entries) {
-      if (seen.has(k)) continue;
+    for (const [itemKey, entry] of this.#entries) {
+      if (seen.has(itemKey)) continue;
       entry.element.remove();
-      this.#entries.delete(k);
+      this.#entries.delete(itemKey);
     }
   }
 

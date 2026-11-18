@@ -6,7 +6,7 @@
  * Types only: nothing here exists at runtime.
  *
  * Invariants:
- *   I89–I91 — events belong to TEventsFor<TEl> ⊆ keyof HTMLElementEventMap (ADR-15)
+ *   I89–I91 — events belong to TEventsFor<TElement> ⊆ keyof HTMLElementEventMap (ADR-15)
  */
 
 
@@ -152,39 +152,39 @@ export type TUIToggleEvents = "beforetoggle" | "cancel" | "close" | "toggle";
  * gets base + scroll events and the broad fallback is never reached.
  *
  * Deliberately stricter than lib.dom.d.ts for known elements.
- * `TEventsFor<TEl>` is a subtype of `keyof HTMLElementEventMap` (I89).
+ * `TEventsFor<TElement>` is a subtype of `keyof HTMLElementEventMap` (I89).
  *
  * @see ADR-15
  */
-export type TEventsFor<TEl extends HTMLElement> =
+export type TEventsFor<TElement extends HTMLElement> =
   // ── Value elements ────────────────────────────────────────────────────────
-  TEl extends HTMLInputElement | HTMLTextAreaElement
+  TElement extends HTMLInputElement | HTMLTextAreaElement
     ? TUIBaseEvents | TUIFormValueEvents
-    : TEl extends HTMLSelectElement
+    : TElement extends HTMLSelectElement
       ? TUIBaseEvents | "change" | "input" | "invalid"
       : // ── Form container ───────────────────────────────────────────────────
-        TEl extends HTMLFormElement
+        TElement extends HTMLFormElement
         ? TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents
         : // ── Interactive elements without a value ─────────────────────────
-          TEl extends HTMLButtonElement | HTMLAnchorElement
+          TElement extends HTMLButtonElement | HTMLAnchorElement
           ? TUIBaseEvents
           : // ── Media elements ───────────────────────────────────────────────
-            TEl extends HTMLVideoElement
+            TElement extends HTMLVideoElement
             ?
                 | TUIBaseEvents
                 | TUIMediaEvents
                 | TUIScrollEvents
                 | "enterpictureinpicture"
                 | "leavepictureinpicture"
-            : TEl extends HTMLAudioElement
+            : TElement extends HTMLAudioElement
               ? TUIBaseEvents | TUIMediaEvents
               : // ── Toggle elements ───────────────────────────────────────────
-                TEl extends HTMLDetailsElement
+                TElement extends HTMLDetailsElement
                 ? TUIBaseEvents | "toggle" | "beforetoggle"
-                : TEl extends HTMLDialogElement
+                : TElement extends HTMLDialogElement
                   ? TUIBaseEvents | TUIToggleEvents
                   : // ── Known scrollable containers ───────────────────────────
-                    TEl extends
+                    TElement extends
                         | HTMLDivElement
                         | HTMLElement // matches every element — makes the fallback below unreachable (ADR-15)
                         | HTMLUListElement

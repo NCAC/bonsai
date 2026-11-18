@@ -20,7 +20,7 @@
 > - **Feature** : `class extends Feature<E, TDef, "ns">` avec `static readonly channel: TChannelToken<TDef, "ns">` et `get listens()` / `get queries()` d'instance (ADR-09, I93). Pas de `static namespace` (I68).
 > - **Manifest applicatif** : `new Application({ foundation, features, document }).start()` où `features satisfies StrictManifest<AppManifest>` (ADR-08).
 > - **View** : `extends View<TViewContract<F, U>>` + `implements TViewCallbacks<TContract>` (I88). Trois getters : `features` / `uiEvents` / `uiElements` ; optionnels : `template`, `composers`.
-> - **Helper UI** : `ui<TEl>()(events, options?)` curryfié (I85).
+> - **Helper UI** : `ui<TElement>()(events, options?)` curryfié (I85).
 > - **Query côté Feature** : `context.query(OtherFeature.channel, "name", params)` — token typé explicite (ADR-14).
 > - **Query côté View et Composer** : `context.query("ns:name", params)` — clé plate namespacée (I80).
 > - **Une Query est synchrone** et rend une valeur, jamais une `Promise` ni un `null` de substitution ; son échec fait échouer l'unité de l'auteur (G5, G7).

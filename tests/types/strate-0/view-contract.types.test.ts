@@ -30,13 +30,13 @@
  *     littérale absente du contrat est rejetée par le compilateur.
  *   - I80 : Channel privé — aucun TChannelToken dans la surface consommateur.
  *   - I84 : events: ["click"] sur un élément impose onXxxClick.
- *   - I85 : `ui<TEl>()(events)` est l'unique helper officiel — chaque fixture
+ *   - I85 : `ui<TElement>()(events)` est l'unique helper officiel — chaque fixture
  *     du fichier utilise la forme curryfiée (cf. lignes 77, 277, etc.).
  *   - I86 : champ `events` toujours présent (tableau, possiblement vide),
- *     sous-typé à `TEventsFor<TEl>` sans doublons (cf. I89/I90/I91 ci-dessous).
+ *     sous-typé à `TEventsFor<TElement>` sans doublons (cf. I89/I90/I91 ci-dessous).
  *   - I87 : clé d'objet ≡ namespace de la Feature référencée.
  *   - I90 (ADR-15) : doublons dans events[] → HasNoDuplicates retourne never.
- *   - I89/I91 (ADR-15) : TEventsFor<TEl> — events incohérents avec le
+ *   - I89/I91 (ADR-15) : TEventsFor<TElement> — events incohérents avec le
  *     sous-type d'élément → erreur compile ; fallback HTMLElement permissif.
  *
  * @jest-environment node
@@ -367,14 +367,14 @@ const _key_ns_loose = {
 
 // ─── ADR-15 — HasNoDuplicates : doublons dans events[] → never ────────────
 
-// ❌ Doublon → HasNoDuplicates<TEvts> extends false → paramètre de type never (I90).
+// ❌ Doublon → HasNoDuplicates<TEvents> extends false → paramètre de type never (I90).
 // @ts-expect-error — "submit" apparaît deux fois → never.
 const _duplicates_ko = ui<HTMLFormElement>()(["submit", "submit"]);
 
 // ✅ Pas de doublon → compilation normale.
 const _duplicates_ok = ui<HTMLFormElement>()(["submit", "reset"]);
 
-// ─── ADR-15 — TEventsFor<TEl> : restriction sémantique par sous-type ──────
+// ─── ADR-15 — TEventsFor<TElement> : restriction sémantique par sous-type ──────
 
 // ✅ Cas positifs — events cohérents avec le sous-type déclaré.
 // La vérification est que ces lignes compilent sans erreur.
@@ -442,7 +442,7 @@ describe("View contract — compile-time enforcement (ADR-14)", () => {
     void _cancel_contract;
   });
 
-  it("ADR-15 : TEventsFor<TEl> — restriction sémantique par sous-type (I89/I91)", () => {
+  it("ADR-15 : TEventsFor<TElement> — restriction sémantique par sous-type (I89/I91)", () => {
     void _semantic_btn_ok;
     void _semantic_input_ok;
     void _semantic_video_ok;
