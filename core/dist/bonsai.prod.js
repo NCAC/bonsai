@@ -16717,6 +16717,169 @@ function checkTemplates(parameters) {
     });
 }
 
+var _View_instances, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_unit, _View_run, _View_eventContext, _View_factContext;
+/**
+ * View — presentation layer parameterised by a single generic: `TViewContract`.
+ *
+ * ```ts
+ * class CartView
+ *   extends View<TCartViewContract>
+ *   implements TViewCallbacks<TCartViewContract>
+ * {
+ *   get features()   { return cartViewFeatures; }
+ *   get uiEvents()   { return cartViewUiEvents; }
+ *   get uiElements() { return cartViewUiElements; }
+ *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
+ *
+ *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+ *     context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
+ *   }
+ *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+ *     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
+ *   }
+ * }
+ * ```
+ */
+class View {
+    constructor() {
+        _View_instances.add(this);
+        /** The unit context of the handler being run, for `getUI` and `params`. */
+        _View_current.set(this, null);
+        _View_selectors.set(this, {});
+        /** Keys covered by a template binding (`root` covers the whole part), I41. */
+        _View_templated.set(this, new Set());
+        /**
+         * Last output projected by each binding: confined local state of the View
+         * (16.5), journaled so that a failed unit restores it (G7).
+         */
+        _View_projected.set(this, new Map());
+        /** Nodes located by `setup()`, per container; read and written only at engagement (C.3). */
+        _View_nodes.set(this, new WeakMap());
+    }
+    // ─── Optional declarations ──────────────────────────────────────────
+    /** Initial content of the part (HTML). Projected when the part exists. */
+    get template() {
+        return "";
+    }
+    /**
+     * Slots of the part and their Composers (Composer §1.3). Keys are disjoint
+     * from the UI keys; each slot selector matches exactly one element of the
+     * part, in the content produced by `template`.
+     */
+    get composers() {
+        return {};
+    }
+    /**
+     * Template bindings (ADR-26): for each zone, the template, the declared
+     * Query that feeds it and the Events that re-run it. `null` (default): no
+     * template. Projected when the View is created, then after each Event of
+     * an `on`, unless the output is shallow-equal to the last one projected.
+     */
+    get templates() {
+        return null;
+    }
+    // ─── Handler-only API ───────────────────────────────────────────────
+    /** Creation parameters given by the Composer, frozen (6.2). Only inside a handler. */
+    get params() {
+        return (__classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, "params").params() ?? {});
+    }
+    /**
+     * I39 — typed projection on a UI key. Every operation is *prepared*: it is
+     * engaged after the unit validates (C.3). Only inside a handler.
+     */
+    getUI(key) {
+        const c = __classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, `getUI("${key}")`);
+        if (__classPrivateFieldGet(this, _View_templated, "f").has(key) || __classPrivateFieldGet(this, _View_templated, "f").has("root")) {
+            throw new BonsaiError("TEMPLATE_OWNED_KEY", `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`, {
+                component: this.constructor.name,
+                suggestion: "Project this zone through its template, or remove the binding."
+            });
+        }
+        const selector = __classPrivateFieldGet(this, _View_selectors, "f")[key];
+        if (selector === undefined) {
+            throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(__classPrivateFieldGet(this, _View_selectors, "f")).join(", ")}`);
+        }
+        const part = c.resolve(c.designation());
+        const write = (label, apply) => {
+            c.project(part, `${key}.${label}`, (root) => {
+                const el = root.querySelector(selector);
+                if (el === null)
+                    throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
+                apply(el);
+            });
+        };
+        return {
+            text: (value) => write("text", (el) => { el.textContent = value; }),
+            attr: (name, value) => write(`attr:${name}`, (el) => { el.setAttribute(name, value); }),
+            toggleClass: (className, force) => write(`class:${className}`, (el) => { el.classList.toggle(className, force); }),
+            visible: (show) => write("visible", (el) => { el.style.display = show ? "" : "none"; }),
+            style: (property, value) => write(`style:${property}`, (el) => { el.style.setProperty(property, value); })
+        };
+    }
+    // ─── Kernel description (internal) ─────────────────────────────────
+    /** @internal Description given to the kernel by the Composer that creates the View. */
+    [(_View_current = new WeakMap(), _View_selectors = new WeakMap(), _View_templated = new WeakMap(), _View_projected = new WeakMap(), _View_nodes = new WeakMap(), _View_instances = new WeakSet(), DESCRIBE)]() {
+        const features = this.features;
+        const uiEvents = this.uiEvents;
+        const selectors = this.uiElements;
+        __classPrivateFieldSet(this, _View_selectors, selectors, "f");
+        const initial = this.template;
+        const bindings = __classPrivateFieldGet(this, _View_instances, "m", _View_checkTemplates).call(this, features, selectors, initial);
+        return describeView({
+            component: this.constructor.name,
+            features,
+            uiEvents,
+            selectors,
+            initial,
+            bindings,
+            composers: () => this.composers,
+            methods: declaredMethodNames(this, View.prototype),
+            receiver: this,
+            run: (context, action) => __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, context, action),
+            eventContext: (context) => __classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, context),
+            factContext: (context) => __classPrivateFieldGet(this, _View_instances, "m", _View_factContext).call(this, context),
+            projectBindings: (context, checked, creation, part) => __classPrivateFieldGet(this, _View_instances, "m", _View_projectBindings).call(this, context, checked, creation, part)
+        });
+    }
+}
+_View_checkTemplates = function _View_checkTemplates(features, selectors, initial) {
+    const checked = checkTemplates({
+        declared: this.templates,
+        features,
+        selectors,
+        initial,
+        component: this.constructor.name
+    });
+    __classPrivateFieldSet(this, _View_templated, new Set(checked.map((binding) => binding.key)), "f");
+    return checked;
+}, _View_projectBindings = function _View_projectBindings(context, bindings, creation, part) {
+    projectBindings({
+        context,
+        bindings,
+        creation,
+        state: { projected: __classPrivateFieldGet(this, _View_projected, "f"), nodes: __classPrivateFieldGet(this, _View_nodes, "f"), selectors: __classPrivateFieldGet(this, _View_selectors, "f") },
+        ...(part === undefined ? {} : { part })
+    });
+}, _View_unit = function _View_unit(operation) {
+    if (__classPrivateFieldGet(this, _View_current, "f") === null) {
+        throw new BonsaiError("OUTSIDE_HANDLER", `${operation} is usable only inside a handler of the View (C.3)`);
+    }
+    return __classPrivateFieldGet(this, _View_current, "f");
+}, _View_run = function _View_run(c, fn) {
+    const previous = __classPrivateFieldGet(this, _View_current, "f");
+    __classPrivateFieldSet(this, _View_current, c, "f");
+    try {
+        return fn();
+    }
+    finally {
+        __classPrivateFieldSet(this, _View_current, previous, "f");
+    }
+}, _View_eventContext = function _View_eventContext(context) {
+    return eventContextOf(context);
+}, _View_factContext = function _View_factContext(context) {
+    return factContextOf(context);
+};
+
 /**
  * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
  *
@@ -16956,221 +17119,6 @@ function ui() {
 function bind() {
     return (binding) => binding;
 }
-
-/**
- * @bonsai/view — View base class (ADR-14, migration lot M6.2)
- *
- * A View projects the domain onto the part of the document its Composer
- * attributed to it. It is a child of a Composer only (D11).
- *
- * Every handler receives a context as its second argument (D18):
- *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — a fact of the host
- *     admitted in the View's part: `context.query` and `context.trigger`
- *   - `on{Ns}{Event}Event(payload, context: TEventContext)` — an Event of a Feature:
- *     `context.query` only. No `trigger`: an Event grants no right to command.
- *
- * A handler runs inside a validation unit (G7). Its projections (`getUI(key)`)
- * are *prepared* during the unit and engaged after it validates (C.3); a
- * handler therefore never reads the document.
- *
- * Declarations (read once, when the View is described to the kernel):
- *   1. `get features()`   — Features it listens to, queries and addresses
- *   2. `get uiEvents()`   — UI keys, their element subtype and host events
- *   3. `get uiElements()` — CSS selector of each key, inside the View's part
- *   4. `get template()`   — initial content of the part (HTML string; default empty)
- *   5. `get composers()`  — slots of the part and the Composer of each
- *   6. `get templates()`  — template bindings (N2/N3, ADR-26): the Query that
- *      feeds each zone and the Events that re-run it
- *
- * Removed with this lot: `this.trigger`, `this.request`, `mount()`, `onAttach()`,
- * and `TProjectionNode.element()` (a raw element contradicts I39 and cannot be
- * given before engagement).
- *
- * Invariants:
- *   I4  — A View NEVER has emit() — absent from the type
- *   I36 — A View never composes other Views directly (only declares Composers)
- *   I39 — DOM access only through getUI(key) or a template binding, as prepared effects
- *   I41 — A key covered by a template binding is not a target of getUI(key)
- *   I48 — Handlers are auto-discovered by naming convention
- *   I80 — No TChannelToken in the consumer public surface
- *   I81 — `features` / `uiEvents` / `uiElements` are the sources of truth
- *   I82 — Missing handler → compile error through `implements TViewCallbacks`;
- *         optional for an Event cited in the `on` of a template binding (ADR-26)
- *   I84 — A non-empty `events: [E, ...]` requires the matching DOM handlers
- *   I85 — `ui<TEl>()(events)` is the only TUIEntry helper (curried form)
- *   I86 — `events` is always present in TUIEntry (never optional)
- *   I87 — object key ≡ namespace of the referenced Feature
- *   I88 — Contract/Callbacks symmetry
- *   I89–I91 — events belong to TEventsFor<TEl> ⊆ keyof HTMLElementEventMap (ADR-15)
- *
- * Known limit (view.md §4.4): a projection receives the whole part, slot
- * contents included; writing there is forbidden by review, not by construction.
- *
- * @packageDocumentation
- */
-var _View_instances, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_unit, _View_run, _View_eventContext, _View_factContext;
-// ─── View abstract class (ADR-14) ─────────────────────────────────────────
-/**
- * View — presentation layer parameterised by a single generic: `TViewContract`.
- *
- * ```ts
- * class CartView
- *   extends View<TCartViewContract>
- *   implements TViewCallbacks<TCartViewContract>
- * {
- *   get features()   { return cartViewFeatures; }
- *   get uiEvents()   { return cartViewUiEvents; }
- *   get uiElements() { return cartViewUiElements; }
- *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
- *
- *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
- *     context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
- *   }
- *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
- *     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
- *   }
- * }
- * ```
- */
-class View {
-    constructor() {
-        _View_instances.add(this);
-        /** The unit context of the handler being run, for `getUI` and `params`. */
-        _View_current.set(this, null);
-        _View_selectors.set(this, {});
-        /** Keys covered by a template binding (`root` covers the whole part), I41. */
-        _View_templated.set(this, new Set());
-        /**
-         * Last output projected by each binding: confined local state of the View
-         * (16.5), journaled so that a failed unit restores it (G7).
-         */
-        _View_projected.set(this, new Map());
-        /** Nodes located by `setup()`, per container; read and written only at engagement (C.3). */
-        _View_nodes.set(this, new WeakMap());
-    }
-    // ─── Optional declarations ──────────────────────────────────────────
-    /** Initial content of the part (HTML). Projected when the part exists. */
-    get template() {
-        return "";
-    }
-    /**
-     * Slots of the part and their Composers (Composer §1.3). Keys are disjoint
-     * from the UI keys; each slot selector matches exactly one element of the
-     * part, in the content produced by `template`.
-     */
-    get composers() {
-        return {};
-    }
-    /**
-     * Template bindings (ADR-26): for each zone, the template, the declared
-     * Query that feeds it and the Events that re-run it. `null` (default): no
-     * template. Projected when the View is created, then after each Event of
-     * an `on`, unless the output is shallow-equal to the last one projected.
-     */
-    get templates() {
-        return null;
-    }
-    // ─── Handler-only API ───────────────────────────────────────────────
-    /** Creation parameters given by the Composer, frozen (6.2). Only inside a handler. */
-    get params() {
-        return (__classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, "params").params() ?? {});
-    }
-    /**
-     * I39 — typed projection on a UI key. Every operation is *prepared*: it is
-     * engaged after the unit validates (C.3). Only inside a handler.
-     */
-    getUI(key) {
-        const c = __classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, `getUI("${key}")`);
-        if (__classPrivateFieldGet(this, _View_templated, "f").has(key) || __classPrivateFieldGet(this, _View_templated, "f").has("root")) {
-            throw new BonsaiError("TEMPLATE_OWNED_KEY", `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`, {
-                component: this.constructor.name,
-                suggestion: "Project this zone through its template, or remove the binding."
-            });
-        }
-        const selector = __classPrivateFieldGet(this, _View_selectors, "f")[key];
-        if (selector === undefined) {
-            throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(__classPrivateFieldGet(this, _View_selectors, "f")).join(", ")}`);
-        }
-        const part = c.resolve(c.designation());
-        const write = (label, apply) => {
-            c.project(part, `${key}.${label}`, (root) => {
-                const el = root.querySelector(selector);
-                if (el === null)
-                    throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-                apply(el);
-            });
-        };
-        return {
-            text: (value) => write("text", (el) => { el.textContent = value; }),
-            attr: (name, value) => write(`attr:${name}`, (el) => { el.setAttribute(name, value); }),
-            toggleClass: (className, force) => write(`class:${className}`, (el) => { el.classList.toggle(className, force); }),
-            visible: (show) => write("visible", (el) => { el.style.display = show ? "" : "none"; }),
-            style: (property, value) => write(`style:${property}`, (el) => { el.style.setProperty(property, value); })
-        };
-    }
-    // ─── Kernel description (internal) ─────────────────────────────────
-    /** @internal Description given to the kernel by the Composer that creates the View. */
-    [(_View_current = new WeakMap(), _View_selectors = new WeakMap(), _View_templated = new WeakMap(), _View_projected = new WeakMap(), _View_nodes = new WeakMap(), _View_instances = new WeakSet(), DESCRIBE)]() {
-        const features = this.features;
-        const uiEvents = this.uiEvents;
-        const selectors = this.uiElements;
-        __classPrivateFieldSet(this, _View_selectors, selectors, "f");
-        const initial = this.template;
-        const bindings = __classPrivateFieldGet(this, _View_instances, "m", _View_checkTemplates).call(this, features, selectors, initial);
-        return describeView({
-            component: this.constructor.name,
-            features,
-            uiEvents,
-            selectors,
-            initial,
-            bindings,
-            composers: () => this.composers,
-            methods: declaredMethodNames(this, View.prototype),
-            receiver: this,
-            run: (context, action) => __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, context, action),
-            eventContext: (context) => __classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, context),
-            factContext: (context) => __classPrivateFieldGet(this, _View_instances, "m", _View_factContext).call(this, context),
-            projectBindings: (context, checked, creation, part) => __classPrivateFieldGet(this, _View_instances, "m", _View_projectBindings).call(this, context, checked, creation, part)
-        });
-    }
-}
-_View_checkTemplates = function _View_checkTemplates(features, selectors, initial) {
-    const checked = checkTemplates({
-        declared: this.templates,
-        features,
-        selectors,
-        initial,
-        component: this.constructor.name
-    });
-    __classPrivateFieldSet(this, _View_templated, new Set(checked.map((binding) => binding.key)), "f");
-    return checked;
-}, _View_projectBindings = function _View_projectBindings(context, bindings, creation, part) {
-    projectBindings({
-        context,
-        bindings,
-        creation,
-        state: { projected: __classPrivateFieldGet(this, _View_projected, "f"), nodes: __classPrivateFieldGet(this, _View_nodes, "f"), selectors: __classPrivateFieldGet(this, _View_selectors, "f") },
-        ...(part === undefined ? {} : { part })
-    });
-}, _View_unit = function _View_unit(operation) {
-    if (__classPrivateFieldGet(this, _View_current, "f") === null) {
-        throw new BonsaiError("OUTSIDE_HANDLER", `${operation} is usable only inside a handler of the View (C.3)`);
-    }
-    return __classPrivateFieldGet(this, _View_current, "f");
-}, _View_run = function _View_run(c, fn) {
-    const previous = __classPrivateFieldGet(this, _View_current, "f");
-    __classPrivateFieldSet(this, _View_current, c, "f");
-    try {
-        return fn();
-    }
-    finally {
-        __classPrivateFieldSet(this, _View_current, previous, "f");
-    }
-}, _View_eventContext = function _View_eventContext(context) {
-    return eventContextOf(context);
-}, _View_factContext = function _View_factContext(context) {
-    return factContextOf(context);
-};
 
 /**
  * @bonsai/composer — Composer abstract base class (migration lot M6.2)

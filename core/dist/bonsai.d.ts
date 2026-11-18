@@ -26464,6 +26464,62 @@ type TBind<TVC extends TViewContract> = {
 type TViewCallbacks<TVC extends TViewContract, TTemplates = null> = TEventCallbacks<TVC, TTemplateEvents<TTemplates>> & TUICallbacks<TVC["ui"], TVC>;
 
 /**
+ * View — presentation layer parameterised by a single generic: `TViewContract`.
+ *
+ * ```ts
+ * class CartView
+ *   extends View<TCartViewContract>
+ *   implements TViewCallbacks<TCartViewContract>
+ * {
+ *   get features()   { return cartViewFeatures; }
+ *   get uiEvents()   { return cartViewUiEvents; }
+ *   get uiElements() { return cartViewUiElements; }
+ *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
+ *
+ *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+ *     context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
+ *   }
+ *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+ *     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
+ *   }
+ * }
+ * ```
+ */
+declare abstract class View<TVC extends TViewContract = TViewContract> {
+    #private;
+    /** Features: Events it listens to, Queries it asks, Commands it addresses. */
+    abstract get features(): TVC["features"];
+    /** UI keys with their element subtype and the host events they declare. */
+    abstract get uiEvents(): TVC["ui"];
+    /** CSS selector of each UI key, resolved inside the View's part. */
+    abstract get uiElements(): TUIElements<TVC["ui"]>;
+    /** Initial content of the part (HTML). Projected when the part exists. */
+    get template(): string;
+    /**
+     * Slots of the part and their Composers (Composer §1.3). Keys are disjoint
+     * from the UI keys; each slot selector matches exactly one element of the
+     * part, in the content produced by `template`.
+     */
+    get composers(): Readonly<Record<string, TViewSlotDeclaration>>;
+    /**
+     * Template bindings (ADR-26): for each zone, the template, the declared
+     * Query that feeds it and the Events that re-run it. `null` (default): no
+     * template. Projected when the View is created, then after each Event of
+     * an `on`, unless the output is shallow-equal to the last one projected.
+     */
+    get templates(): TViewTemplates<TVC>;
+    /** Creation parameters given by the Composer, frozen (6.2). Only inside a handler. */
+    protected get params(): Readonly<TVC["params"]>;
+    /**
+     * I39 — typed projection on a UI key. Every operation is *prepared*: it is
+     * engaged after the unit validates (C.3). Only inside a handler.
+     */
+    getUI<K extends keyof TVC["ui"] & string>(key: K): TProjectionNode<ExtractEl<TVC["ui"][K]>>;
+    /** @internal Description given to the kernel by the Composer that creates the View. */
+    [DESCRIBE$1](): TComponentSpec;
+}
+
+/**
  * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
  *
  * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
@@ -26594,114 +26650,6 @@ declare function ui<TEl extends HTMLElement = HTMLElement>(): <const TEvts exten
  * ```
  */
 declare function bind<TVC extends TViewContract>(): TBind<TVC>;
-
-/**
- * @bonsai/view — View base class (ADR-14, migration lot M6.2)
- *
- * A View projects the domain onto the part of the document its Composer
- * attributed to it. It is a child of a Composer only (D11).
- *
- * Every handler receives a context as its second argument (D18):
- *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — a fact of the host
- *     admitted in the View's part: `context.query` and `context.trigger`
- *   - `on{Ns}{Event}Event(payload, context: TEventContext)` — an Event of a Feature:
- *     `context.query` only. No `trigger`: an Event grants no right to command.
- *
- * A handler runs inside a validation unit (G7). Its projections (`getUI(key)`)
- * are *prepared* during the unit and engaged after it validates (C.3); a
- * handler therefore never reads the document.
- *
- * Declarations (read once, when the View is described to the kernel):
- *   1. `get features()`   — Features it listens to, queries and addresses
- *   2. `get uiEvents()`   — UI keys, their element subtype and host events
- *   3. `get uiElements()` — CSS selector of each key, inside the View's part
- *   4. `get template()`   — initial content of the part (HTML string; default empty)
- *   5. `get composers()`  — slots of the part and the Composer of each
- *   6. `get templates()`  — template bindings (N2/N3, ADR-26): the Query that
- *      feeds each zone and the Events that re-run it
- *
- * Removed with this lot: `this.trigger`, `this.request`, `mount()`, `onAttach()`,
- * and `TProjectionNode.element()` (a raw element contradicts I39 and cannot be
- * given before engagement).
- *
- * Invariants:
- *   I4  — A View NEVER has emit() — absent from the type
- *   I36 — A View never composes other Views directly (only declares Composers)
- *   I39 — DOM access only through getUI(key) or a template binding, as prepared effects
- *   I41 — A key covered by a template binding is not a target of getUI(key)
- *   I48 — Handlers are auto-discovered by naming convention
- *   I80 — No TChannelToken in the consumer public surface
- *   I81 — `features` / `uiEvents` / `uiElements` are the sources of truth
- *   I82 — Missing handler → compile error through `implements TViewCallbacks`;
- *         optional for an Event cited in the `on` of a template binding (ADR-26)
- *   I84 — A non-empty `events: [E, ...]` requires the matching DOM handlers
- *   I85 — `ui<TEl>()(events)` is the only TUIEntry helper (curried form)
- *   I86 — `events` is always present in TUIEntry (never optional)
- *   I87 — object key ≡ namespace of the referenced Feature
- *   I88 — Contract/Callbacks symmetry
- *   I89–I91 — events belong to TEventsFor<TEl> ⊆ keyof HTMLElementEventMap (ADR-15)
- *
- * Known limit (view.md §4.4): a projection receives the whole part, slot
- * contents included; writing there is forbidden by review, not by construction.
- *
- * @packageDocumentation
- */
-
-/**
- * View — presentation layer parameterised by a single generic: `TViewContract`.
- *
- * ```ts
- * class CartView
- *   extends View<TCartViewContract>
- *   implements TViewCallbacks<TCartViewContract>
- * {
- *   get features()   { return cartViewFeatures; }
- *   get uiEvents()   { return cartViewUiEvents; }
- *   get uiElements() { return cartViewUiElements; }
- *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
- *
- *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
- *     context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
- *   }
- *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
- *     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
- *   }
- * }
- * ```
- */
-declare abstract class View<TVC extends TViewContract = TViewContract> {
-    #private;
-    /** Features: Events it listens to, Queries it asks, Commands it addresses. */
-    abstract get features(): TVC["features"];
-    /** UI keys with their element subtype and the host events they declare. */
-    abstract get uiEvents(): TVC["ui"];
-    /** CSS selector of each UI key, resolved inside the View's part. */
-    abstract get uiElements(): TUIElements<TVC["ui"]>;
-    /** Initial content of the part (HTML). Projected when the part exists. */
-    get template(): string;
-    /**
-     * Slots of the part and their Composers (Composer §1.3). Keys are disjoint
-     * from the UI keys; each slot selector matches exactly one element of the
-     * part, in the content produced by `template`.
-     */
-    get composers(): Readonly<Record<string, TViewSlotDeclaration>>;
-    /**
-     * Template bindings (ADR-26): for each zone, the template, the declared
-     * Query that feeds it and the Events that re-run it. `null` (default): no
-     * template. Projected when the View is created, then after each Event of
-     * an `on`, unless the output is shallow-equal to the last one projected.
-     */
-    get templates(): TViewTemplates<TVC>;
-    /** Creation parameters given by the Composer, frozen (6.2). Only inside a handler. */
-    protected get params(): Readonly<TVC["params"]>;
-    /**
-     * I39 — typed projection on a UI key. Every operation is *prepared*: it is
-     * engaged after the unit validates (C.3). Only inside a handler.
-     */
-    getUI<K extends keyof TVC["ui"] & string>(key: K): TProjectionNode<ExtractEl<TVC["ui"][K]>>;
-    /** @internal Description given to the kernel by the Composer that creates the View. */
-    [DESCRIBE$1](): TComponentSpec;
-}
 
 /**
  * @bonsai/foundation — Foundation abstract base class (migration lot M6.2)

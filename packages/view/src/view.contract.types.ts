@@ -12,7 +12,7 @@
 
 import type { TFeatureContract } from "@bonsai/feature";
 import type { TComposerClass } from "@bonsai/composer";
-import type { View } from "./bonsai-view";
+import type { View } from "./view.class";
 import type { TUIContract } from "./ui/view.ui-contract.types";
 
 /** Creation parameters of a View: values only (A3.d), given by its Composer. */
