@@ -377,6 +377,22 @@ describe("View on the kernel", () => {
     expect(got).toEqual([{ label: "A" }]);
   });
 
+  it("creation params are an empty object when the Composer gives none", () => {
+    const got: unknown[] = [];
+    class WithoutParams extends CounterView {
+      override onCounterChangedEvent(): void { got.push(this.params); }
+    }
+    class C extends Composer<TComposerC> {
+      get features() { return composerFeatures; }
+      get views() { return { counter: WithoutParams }; }
+      resolve(): TComposition<TComposerC> { return [{ view: "counter", key: "c" } as never]; }
+    }
+    class P extends Foundation { get composers() { return { main: { slot: "#main", composer: C } } as const; } }
+    drive({ counter: CounterFeature }, { foundation: P, document });
+    (document.querySelector("[data-ui='button']") as HTMLElement).click();
+    expect(got).toEqual([{}]);
+  });
+
   it("I36 — a View may declare slots filled by nested Composers", () => {
     class InnerView extends View<TViewContract<Record<string, never>, Record<string, never>>> {
       get features() { return {}; }

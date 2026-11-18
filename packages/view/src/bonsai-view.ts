@@ -54,7 +54,6 @@ import {
   DESCRIBE,
   describeComponent,
   type TComponentSpec,
-  type TDomAdmission,
   type TResourceHandle,
   type TUnitContext
 } from "@bonsai/kernel";
@@ -63,8 +62,13 @@ import { BonsaiError } from "@bonsai/error";
 import type { TUIContract, TUIEntry, TUIElements, ExtractEl } from "./ui/view.ui-contract.types";
 import type { TEventContext, TFact, TFactContext } from "./view.handlers.types";
 import type { TViewContract, TViewSlotDeclaration } from "./view.contract.types";
+import { admitDomEvents } from "./view.dom-admission";
+import { channelHandlerName, uiHandlerName } from "./view.handler-names";
+import { parseNamespacedKey } from "./view.namespaced-key";
+import { checkTemplates, type TDeclaredTemplates } from "./render/view.template-check";
+import type { TCheckedBinding } from "./render/view.template-check.types";
 import type { TProjectionNode } from "./projection/view.projection.types";
-import type { TProjectionTemplate, TQueryBinding, TViewTemplates } from "./render/view.template-bindings.types";
+import type { TViewTemplates } from "./render/view.template-bindings.types";
 
 export { ProjectionList, type TProjectionListOptions } from "./projection-list";
 export { ProjectionSwitch, type TSwitchCreate, type TSwitchSetup } from "./projection-switch";
@@ -132,8 +136,6 @@ export { bind } from "./render/view.template-bind";
 
 // ─── Internal helpers ────────────────────────────────────────────────────────
 
-const capitalize = (s: string): string => (s.length === 0 ? s : s[0]!.toUpperCase() + s.slice(1));
-
 /** Shallow equality of two projected outputs (5-rendu §7bis R4). */
 function shallowEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
@@ -154,24 +156,6 @@ function queryIdentity(query: string, params: unknown): string | null {
   } catch {
     return null;
   }
-}
-
-/** A template binding after its checks at description (internal). */
-type TCheckedBinding = {
-  readonly key: string;
-  readonly template: TProjectionTemplate;
-  readonly query: { readonly namespace: string; readonly name: string; readonly key: string } | null;
-  readonly params: unknown;
-  readonly on: readonly string[];
-  readonly select: ((result: unknown) => unknown) | null;
-};
-
-function parseNSKey(key: string): { namespace: string; name: string } {
-  const idx = key.indexOf(":");
-  if (idx <= 0 || idx === key.length - 1) {
-    throw new BonsaiError("MALFORMED_KEY", `Malformed namespaced key "${key}". Expected "namespace:name".`);
-  }
-  return { namespace: key.slice(0, idx), name: key.slice(idx + 1) };
 }
 
 // ─── View abstract class (ADR-14) ─────────────────────────────────────────
@@ -303,57 +287,7 @@ export abstract class View<TVC extends TViewContract = TViewContract> {
     const self = this as unknown as Record<string, (...args: unknown[]) => void>;
 
     // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
-    const domTypes = new Map<string, Record<string, string>>();
-    const cancelled = new Map<string, string[]>();
-    // ADR-23, C.5 — values captured with the facts of a key.
-    const captured: Record<string, readonly string[]> = {};
-    for (const [uiKey, entry] of Object.entries(uiEvents)) {
-      const data = entry.data ?? [];
-      for (const name of data) {
-        if (!/^[a-z][a-zA-Z]*$/.test(name)) {
-          throw new BonsaiError("MALFORMED_DATA_NAME", `ui.${uiKey} captures "${name}"; a captured name is camelCase letters (itemId → data-item-id).`, { component: this.constructor.name });
-        }
-      }
-      if (data.length > 0) {
-        if (entry.events.length === 0) {
-          throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${data.join(", ")} but declares no event: no fact would carry them.`, { component: this.constructor.name });
-        }
-        captured[uiKey] = [...data];
-      }
-      if (entry.events.length === 0) continue;
-      const selector = selectors[uiKey];
-      if (selector === undefined) {
-        throw new BonsaiError("MISSING_UI_ELEMENT", `UI key "${uiKey}" declared in uiEvents but missing in uiElements.`);
-      }
-      for (const domEvent of entry.events) {
-        const handlerName = `on${capitalize(uiKey)}${capitalize(domEvent)}`;
-        if (!methods.includes(handlerName)) {
-          throw new BonsaiError("MISSING_HANDLER", 
-            `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. ` +
-              `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`
-          );
-        }
-        const keys = domTypes.get(domEvent) ?? {};
-        keys[uiKey] = selector;
-        domTypes.set(domEvent, keys);
-      }
-      // D20 — the default action is cancelled by declaration only, for a declared event.
-      for (const domEvent of entry.cancelDefault ?? []) {
-        if (!entry.events.includes(domEvent)) {
-          throw new BonsaiError("UNDECLARED_DEFAULT_CANCEL", 
-            `ui.${uiKey} cancels the default action of "${domEvent}", which it does not declare in events (D20).`
-          );
-        }
-        const keys = cancelled.get(domEvent) ?? [];
-        keys.push(uiKey);
-        cancelled.set(domEvent, keys);
-      }
-    }
-    const dom: Record<string, TDomAdmission> = {};
-    for (const [type, keys] of domTypes) {
-      const cancelDefault = cancelled.get(type);
-      dom[type] = cancelDefault === undefined ? { local: "fact", keys, data: captured } : { local: "fact", keys, cancelDefault, data: captured };
-    }
+    const dom = admitDomEvents({ uiEvents, selectors, methods, component: this.constructor.name });
 
     // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
     // on the bindings it re-runs (ADR-26). The handler is optional for an
@@ -361,7 +295,7 @@ export abstract class View<TVC extends TViewContract = TViewContract> {
     const listens: NonNullable<TComponentSpec["listens"]>[number][] = [];
     for (const [namespace, entry] of Object.entries(features)) {
       for (const event of entry.listens) {
-        const handlerName = `on${capitalize(namespace)}${capitalize(event)}Event`;
+        const handlerName = channelHandlerName(namespace, event);
         const rerun = bindings.filter((b) => b.on.includes(`${namespace}:${event}`));
         const handler = typeof self[handlerName] === "function" ? self[handlerName] : null;
         if (handler === null && rerun.length === 0) {
@@ -392,7 +326,7 @@ export abstract class View<TVC extends TViewContract = TViewContract> {
         fact: (payload, c) => {
           const fact = payload as TFact;
           if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type as never)) return;
-          const handlerName = `on${capitalize(fact.ui)}${capitalize(fact.type)}`;
+          const handlerName = uiHandlerName(fact.ui, fact.type);
           this.#run(c, () => self[handlerName]!(fact, this.#factContext(c)));
         }
       },
@@ -413,65 +347,16 @@ export abstract class View<TVC extends TViewContract = TViewContract> {
 
   // ─── Private ───────────────────────────────────────────────────────
 
-  /**
-   * Reads `templates` once and checks it against the contract (O2, ADR-26):
-   * keys are UI keys or a lone `root`, every `query` and every Event of `on`
-   * is declared, a binding with a Query has a non-empty `on`.
-   */
-  #checkTemplates(
-    features: TFeatureContract,
-    selectors: Readonly<Record<string, string>>,
-    initial: string
-  ): TCheckedBinding[] {
-    const declared = this.templates as Readonly<Record<string, Partial<TQueryBinding<TViewContract, never>> & { template?: TProjectionTemplate }>> | null;
-    if (declared === null) return [];
-    const component = this.constructor.name;
-    const fail = (code: string, message: string, suggestion?: string): never => {
-      throw new BonsaiError(code, message, suggestion === undefined ? { component } : { component, suggestion });
-    };
-    const keys = Object.keys(declared);
-    if (keys.includes("root")) {
-      if (keys.length > 1) fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((k) => k !== "root").join(", ")}.`);
-      if (initial !== "") fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
-    }
-    const checked = keys.map((key): TCheckedBinding => {
-      const binding = declared[key]!;
-      if (key !== "root" && selectors[key] === undefined) {
-        fail("UNKNOWN_TEMPLATE_KEY", `templates.${key} is neither a UI key nor "root".`, `Declare "${key}" in uiEvents and uiElements.`);
-      }
-      if (typeof binding.template?.create !== "function") {
-        fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
-      }
-      if (binding.query === undefined) {
-        if (binding.on !== undefined || binding.select !== undefined || binding.params !== undefined) {
-          fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query.`, "Add the Query that feeds it, or make it static.");
-        }
-        return { key, template: binding.template!, query: null, params: null, on: [], select: null };
-      }
-      const query = parseNSKey(binding.query);
-      if (!features[query.namespace]?.queries.includes(query.name)) {
-        fail("UNDECLARED_QUERY", `templates.${key} reads "${binding.query}", which is not declared.`, `Add "${query.name}" to features.${query.namespace}.queries.`);
-      }
-      const on = (binding.on ?? []) as readonly string[];
-      if (on.length === 0) {
-        fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event re-runs it.`, "List in `on` the Events that change its result.");
-      }
-      for (const eventKey of on) {
-        const event = parseNSKey(eventKey);
-        if (!features[event.namespace]?.listens.includes(event.name)) {
-          fail("UNDECLARED_LISTEN", `templates.${key} is re-run by "${eventKey}", which is not listened to.`, `Add "${event.name}" to features.${event.namespace}.listens.`);
-        }
-      }
-      return {
-        key,
-        template: binding.template!,
-        query: { ...query, key: binding.query },
-        params: binding.params ?? null,
-        on,
-        select: (binding.select as ((result: unknown) => unknown) | undefined) ?? null
-      };
+  /** Reads `templates` once, checks it against the contract and records the keys it covers (I41). */
+  #checkTemplates(features: TFeatureContract, selectors: Readonly<Record<string, string>>, initial: string): TCheckedBinding[] {
+    const checked = checkTemplates({
+      declared: this.templates as TDeclaredTemplates | null,
+      features,
+      selectors,
+      initial,
+      component: this.constructor.name
     });
-    this.#templated = new Set(keys);
+    this.#templated = new Set(checked.map((binding) => binding.key));
     return checked;
   }
 
@@ -579,7 +464,7 @@ export abstract class View<TVC extends TViewContract = TViewContract> {
     return {
       cause: c.cause,
       query: ((key: string, params: unknown) => {
-        const { namespace, name } = parseNSKey(key);
+        const { namespace, name } = parseNamespacedKey(key);
         return c.query(namespace, name, params);
       }) as TEventContext<TVC>["query"]
     };
@@ -589,7 +474,7 @@ export abstract class View<TVC extends TViewContract = TViewContract> {
     return {
       ...this.#eventContext(c),
       trigger: ((key: string, payload: unknown) => {
-        const { namespace, name } = parseNSKey(key);
+        const { namespace, name } = parseNamespacedKey(key);
         c.trigger(namespace, name, payload);
       }) as TFactContext<TVC>["trigger"]
     };

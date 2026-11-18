@@ -413,6 +413,21 @@ describe("View template bindings (ADR-26)", () => {
     expect(counts.label).toBe(2);
   });
 
+  it("a function of the creation parameters receives an empty object when there are none", () => {
+    const received: unknown[] = [];
+    class Parameterised extends HandledView {
+      override get templates(): TViewTemplates<TContract> {
+        const params = (viewParams: Readonly<Record<string, unknown>>) => {
+          received.push(viewParams);
+          return { upper: false };
+        };
+        return { title: bind<TContract>()({ template: TextTemplate("a"), query: "list:label", params, on: ["list:renamed"] }) };
+      }
+    }
+    mount(Parameterised, null as never);
+    expect(received).toEqual([{}]);
+  });
+
   it("a container left without nodes by a failed creation is set up again at the next projection", () => {
     let broken = true;
     const Fragile: TProjectionTemplate<readonly string[], { list: HTMLElement }> = {

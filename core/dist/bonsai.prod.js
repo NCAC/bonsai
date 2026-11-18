@@ -16379,6 +16379,148 @@ HistoryAdapter.category = "history";
 HistoryAdapter.requires = ["router"];
 
 /**
+ * Handler names of a View, by the I48 convention. Single place where the
+ * convention is written: the description, the fact dispatch and the error
+ * messages all derive the name from here.
+ */
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+/** I48 UI — handler of a host fact: `on{UiKey}{DomEvent}` (`onAddButtonClick`). */
+function uiHandlerName(uiKey, domEvent) {
+    return `on${capitalize(uiKey)}${capitalize(domEvent)}`;
+}
+/** I48 channel — handler of an external Event: `on{Namespace}{Event}Event` (`onCartItemAddedEvent`). */
+function channelHandlerName(namespace, event) {
+    return `on${capitalize(namespace)}${capitalize(event)}Event`;
+}
+
+/**
+ * Builds the DOM admissions given to the kernel from the declared `uiEvents`
+ * (I48 UI, I84, D20, ADR-23): one admission per host event type, with the keys
+ * and selectors it covers, the default actions it cancels and the values
+ * captured with its facts. A missing handler or an inconsistent declaration is
+ * an error at description.
+ */
+function admitDomEvents(parameters) {
+    const { uiEvents, selectors, methods, component } = parameters;
+    const domTypes = new Map();
+    const cancelled = new Map();
+    // ADR-23, C.5 — values captured with the facts of a key.
+    const captured = {};
+    for (const [uiKey, entry] of Object.entries(uiEvents)) {
+        const data = entry.data ?? [];
+        for (const name of data) {
+            if (!/^[a-z][a-zA-Z]*$/.test(name)) {
+                throw new BonsaiError("MALFORMED_DATA_NAME", `ui.${uiKey} captures "${name}"; a captured name is camelCase letters (itemId → data-item-id).`, { component });
+            }
+        }
+        if (data.length > 0) {
+            if (entry.events.length === 0) {
+                throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${data.join(", ")} but declares no event: no fact would carry them.`, { component });
+            }
+            captured[uiKey] = [...data];
+        }
+        if (entry.events.length === 0)
+            continue;
+        const selector = selectors[uiKey];
+        if (selector === undefined) {
+            throw new BonsaiError("MISSING_UI_ELEMENT", `UI key "${uiKey}" declared in uiEvents but missing in uiElements.`);
+        }
+        for (const domEvent of entry.events) {
+            const handlerName = uiHandlerName(uiKey, domEvent);
+            if (!methods.includes(handlerName)) {
+                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. ` +
+                    `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`);
+            }
+            const keys = domTypes.get(domEvent) ?? {};
+            keys[uiKey] = selector;
+            domTypes.set(domEvent, keys);
+        }
+        // D20 — the default action is cancelled by declaration only, for a declared event.
+        for (const domEvent of entry.cancelDefault ?? []) {
+            if (!entry.events.includes(domEvent)) {
+                throw new BonsaiError("UNDECLARED_DEFAULT_CANCEL", `ui.${uiKey} cancels the default action of "${domEvent}", which it does not declare in events (D20).`);
+            }
+            const keys = cancelled.get(domEvent) ?? [];
+            keys.push(uiKey);
+            cancelled.set(domEvent, keys);
+        }
+    }
+    const dom = {};
+    for (const [type, keys] of domTypes) {
+        const cancelDefault = cancelled.get(type);
+        dom[type] = cancelDefault === undefined ? { local: "fact", keys, data: captured } : { local: "fact", keys, cancelDefault, data: captured };
+    }
+    return dom;
+}
+
+/** Splits a `"namespace:name"` key; a malformed key is an error (MALFORMED_KEY). */
+function parseNamespacedKey(key) {
+    const separatorIndex = key.indexOf(":");
+    if (separatorIndex <= 0 || separatorIndex === key.length - 1) {
+        throw new BonsaiError("MALFORMED_KEY", `Malformed namespaced key "${key}". Expected "namespace:name".`);
+    }
+    return { namespace: key.slice(0, separatorIndex), name: key.slice(separatorIndex + 1) };
+}
+
+/**
+ * Checks the declared `templates` against the contract (O2, ADR-26): keys are
+ * UI keys or a lone `root`, every `query` and every Event of `on` is declared,
+ * a binding with a Query has a non-empty `on`.
+ */
+function checkTemplates(parameters) {
+    const { declared, features, selectors, initial, component } = parameters;
+    if (declared === null)
+        return [];
+    const fail = (code, message, suggestion) => {
+        throw new BonsaiError(code, message, suggestion === undefined ? { component } : { component, suggestion });
+    };
+    const keys = Object.keys(declared);
+    if (keys.includes("root")) {
+        if (keys.length > 1)
+            fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((key) => key !== "root").join(", ")}.`);
+        if (initial !== "")
+            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
+    }
+    return keys.map((key) => {
+        const binding = declared[key];
+        if (key !== "root" && selectors[key] === undefined) {
+            fail("UNKNOWN_TEMPLATE_KEY", `templates.${key} is neither a UI key nor "root".`, `Declare "${key}" in uiEvents and uiElements.`);
+        }
+        if (typeof binding.template?.create !== "function") {
+            fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
+        }
+        if (binding.query === undefined) {
+            if (binding.on !== undefined || binding.select !== undefined || binding.params !== undefined) {
+                fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query.`, "Add the Query that feeds it, or make it static.");
+            }
+            return { key, template: binding.template, query: null, params: null, on: [], select: null };
+        }
+        const query = parseNamespacedKey(binding.query);
+        if (!features[query.namespace]?.queries.includes(query.name)) {
+            fail("UNDECLARED_QUERY", `templates.${key} reads "${binding.query}", which is not declared.`, `Add "${query.name}" to features.${query.namespace}.queries.`);
+        }
+        const on = (binding.on ?? []);
+        if (on.length === 0) {
+            fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event re-runs it.`, "List in `on` the Events that change its result.");
+        }
+        for (const eventKey of on) {
+            const event = parseNamespacedKey(eventKey);
+            if (!features[event.namespace]?.listens.includes(event.name)) {
+                fail("UNDECLARED_LISTEN", `templates.${key} is re-run by "${eventKey}", which is not listened to.`, `Add "${event.name}" to features.${event.namespace}.listens.`);
+            }
+        }
+        return {
+            key,
+            template: binding.template,
+            query: { ...query, key: binding.query },
+            params: binding.params ?? null,
+            on,
+            select: binding.select ?? null
+        };
+    });
+}
+
+/**
  * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
  *
  * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
@@ -16671,7 +16813,6 @@ function bind() {
  */
 var _View_instances, _a, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_remember, _View_container, _View_unit, _View_run, _View_methodNames, _View_eventContext, _View_factContext;
 // ─── Internal helpers ────────────────────────────────────────────────────────
-const capitalize = (s) => (s.length === 0 ? s : s[0].toUpperCase() + s.slice(1));
 /** Shallow equality of two projected outputs (5-rendu §7bis R4). */
 function shallowEqual(a, b) {
     if (Object.is(a, b))
@@ -16696,13 +16837,6 @@ function queryIdentity(query, params) {
     catch {
         return null;
     }
-}
-function parseNSKey(key) {
-    const idx = key.indexOf(":");
-    if (idx <= 0 || idx === key.length - 1) {
-        throw new BonsaiError("MALFORMED_KEY", `Malformed namespaced key "${key}". Expected "namespace:name".`);
-    }
-    return { namespace: key.slice(0, idx), name: key.slice(idx + 1) };
 }
 // ─── View abstract class (ADR-14) ─────────────────────────────────────────
 /**
@@ -16815,61 +16949,14 @@ class View {
         const methods = __classPrivateFieldGet(this, _View_instances, "m", _View_methodNames).call(this);
         const self = this;
         // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
-        const domTypes = new Map();
-        const cancelled = new Map();
-        // ADR-23, C.5 — values captured with the facts of a key.
-        const captured = {};
-        for (const [uiKey, entry] of Object.entries(uiEvents)) {
-            const data = entry.data ?? [];
-            for (const name of data) {
-                if (!/^[a-z][a-zA-Z]*$/.test(name)) {
-                    throw new BonsaiError("MALFORMED_DATA_NAME", `ui.${uiKey} captures "${name}"; a captured name is camelCase letters (itemId → data-item-id).`, { component: this.constructor.name });
-                }
-            }
-            if (data.length > 0) {
-                if (entry.events.length === 0) {
-                    throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${data.join(", ")} but declares no event: no fact would carry them.`, { component: this.constructor.name });
-                }
-                captured[uiKey] = [...data];
-            }
-            if (entry.events.length === 0)
-                continue;
-            const selector = selectors[uiKey];
-            if (selector === undefined) {
-                throw new BonsaiError("MISSING_UI_ELEMENT", `UI key "${uiKey}" declared in uiEvents but missing in uiElements.`);
-            }
-            for (const domEvent of entry.events) {
-                const handlerName = `on${capitalize(uiKey)}${capitalize(domEvent)}`;
-                if (!methods.includes(handlerName)) {
-                    throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. ` +
-                        `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`);
-                }
-                const keys = domTypes.get(domEvent) ?? {};
-                keys[uiKey] = selector;
-                domTypes.set(domEvent, keys);
-            }
-            // D20 — the default action is cancelled by declaration only, for a declared event.
-            for (const domEvent of entry.cancelDefault ?? []) {
-                if (!entry.events.includes(domEvent)) {
-                    throw new BonsaiError("UNDECLARED_DEFAULT_CANCEL", `ui.${uiKey} cancels the default action of "${domEvent}", which it does not declare in events (D20).`);
-                }
-                const keys = cancelled.get(domEvent) ?? [];
-                keys.push(uiKey);
-                cancelled.set(domEvent, keys);
-            }
-        }
-        const dom = {};
-        for (const [type, keys] of domTypes) {
-            const cancelDefault = cancelled.get(type);
-            dom[type] = cancelDefault === undefined ? { local: "fact", keys, data: captured } : { local: "fact", keys, cancelDefault, data: captured };
-        }
+        const dom = admitDomEvents({ uiEvents, selectors, methods, component: this.constructor.name });
         // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
         // on the bindings it re-runs (ADR-26). The handler is optional for an
         // Event cited in an `on` (I82 amended).
         const listens = [];
         for (const [namespace, entry] of Object.entries(features)) {
             for (const event of entry.listens) {
-                const handlerName = `on${capitalize(namespace)}${capitalize(event)}Event`;
+                const handlerName = channelHandlerName(namespace, event);
                 const rerun = bindings.filter((b) => b.on.includes(`${namespace}:${event}`));
                 const handler = typeof self[handlerName] === "function" ? self[handlerName] : null;
                 if (handler === null && rerun.length === 0) {
@@ -16899,7 +16986,7 @@ class View {
                     const fact = payload;
                     if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type))
                         return;
-                    const handlerName = `on${capitalize(fact.ui)}${capitalize(fact.type)}`;
+                    const handlerName = uiHandlerName(fact.ui, fact.type);
                     __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, c, () => self[handlerName](fact, __classPrivateFieldGet(this, _View_instances, "m", _View_factContext).call(this, c)));
                 }
             },
@@ -16922,58 +17009,14 @@ class View {
     }
 }
 _a = View, _View_checkTemplates = function _View_checkTemplates(features, selectors, initial) {
-    const declared = this.templates;
-    if (declared === null)
-        return [];
-    const component = this.constructor.name;
-    const fail = (code, message, suggestion) => {
-        throw new BonsaiError(code, message, suggestion === undefined ? { component } : { component, suggestion });
-    };
-    const keys = Object.keys(declared);
-    if (keys.includes("root")) {
-        if (keys.length > 1)
-            fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((k) => k !== "root").join(", ")}.`);
-        if (initial !== "")
-            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
-    }
-    const checked = keys.map((key) => {
-        const binding = declared[key];
-        if (key !== "root" && selectors[key] === undefined) {
-            fail("UNKNOWN_TEMPLATE_KEY", `templates.${key} is neither a UI key nor "root".`, `Declare "${key}" in uiEvents and uiElements.`);
-        }
-        if (typeof binding.template?.create !== "function") {
-            fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
-        }
-        if (binding.query === undefined) {
-            if (binding.on !== undefined || binding.select !== undefined || binding.params !== undefined) {
-                fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query.`, "Add the Query that feeds it, or make it static.");
-            }
-            return { key, template: binding.template, query: null, params: null, on: [], select: null };
-        }
-        const query = parseNSKey(binding.query);
-        if (!features[query.namespace]?.queries.includes(query.name)) {
-            fail("UNDECLARED_QUERY", `templates.${key} reads "${binding.query}", which is not declared.`, `Add "${query.name}" to features.${query.namespace}.queries.`);
-        }
-        const on = (binding.on ?? []);
-        if (on.length === 0) {
-            fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event re-runs it.`, "List in `on` the Events that change its result.");
-        }
-        for (const eventKey of on) {
-            const event = parseNSKey(eventKey);
-            if (!features[event.namespace]?.listens.includes(event.name)) {
-                fail("UNDECLARED_LISTEN", `templates.${key} is re-run by "${eventKey}", which is not listened to.`, `Add "${event.name}" to features.${event.namespace}.listens.`);
-            }
-        }
-        return {
-            key,
-            template: binding.template,
-            query: { ...query, key: binding.query },
-            params: binding.params ?? null,
-            on,
-            select: binding.select ?? null
-        };
+    const checked = checkTemplates({
+        declared: this.templates,
+        features,
+        selectors,
+        initial,
+        component: this.constructor.name
     });
-    __classPrivateFieldSet(this, _View_templated, new Set(keys), "f");
+    __classPrivateFieldSet(this, _View_templated, new Set(checked.map((binding) => binding.key)), "f");
     return checked;
 }, _View_projectBindings = function _View_projectBindings(c, bindings, creation, part = c.resolve(c.designation())) {
     const results = new Map();
@@ -17058,7 +17101,7 @@ _a = View, _View_checkTemplates = function _View_checkTemplates(features, select
     return {
         cause: c.cause,
         query: ((key, params) => {
-            const { namespace, name } = parseNSKey(key);
+            const { namespace, name } = parseNamespacedKey(key);
             return c.query(namespace, name, params);
         })
     };
@@ -17066,7 +17109,7 @@ _a = View, _View_checkTemplates = function _View_checkTemplates(features, select
     return {
         ...__classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, c),
         trigger: ((key, payload) => {
-            const { namespace, name } = parseNSKey(key);
+            const { namespace, name } = parseNamespacedKey(key);
             c.trigger(namespace, name, payload);
         })
     };
