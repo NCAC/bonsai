@@ -65,6 +65,7 @@ import type { TViewContract, TViewSlotDeclaration } from "./view.contract.types"
 import { admitDomEvents } from "./view.dom-admission";
 import { channelHandlerName, uiHandlerName } from "./view.handler-names";
 import { parseNamespacedKey } from "./view.namespaced-key";
+import { projectBindings } from "./render/view.template-project";
 import { checkTemplates, type TDeclaredTemplates } from "./render/view.template-check";
 import type { TCheckedBinding } from "./render/view.template-check.types";
 import type { TProjectionNode } from "./projection/view.projection.types";
@@ -133,30 +134,6 @@ export type {
   TViewCallbacks
 } from "./render/view.template-bindings.types";
 export { bind } from "./render/view.template-bind";
-
-// ─── Internal helpers ────────────────────────────────────────────────────────
-
-/** Shallow equality of two projected outputs (5-rendu §7bis R4). */
-function shallowEqual(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  const ka = Object.keys(a);
-  const kb = Object.keys(b);
-  if (ka.length !== kb.length) return false;
-  const ra = a as Record<string, unknown>;
-  const rb = b as Record<string, unknown>;
-  return ka.every((k) => Object.prototype.hasOwnProperty.call(rb, k) && Object.is(ra[k], rb[k]));
-}
-
-/** Identity of a Query asked with its parameters, for one pass; `null` when not comparable. */
-function queryIdentity(query: string, params: unknown): string | null {
-  try {
-    return `${query}\u0000${String(JSON.stringify(params))}`;
-  } catch {
-    return null;
-  }
-}
 
 // ─── View abstract class (ADR-14) ─────────────────────────────────────────
 
@@ -360,74 +337,15 @@ export abstract class View<TVC extends TViewContract = TViewContract> {
     return checked;
   }
 
-  /**
-   * One pass on bindings (ADR-26): Query (once per Query and parameters),
-   * `select`, skip when shallow-equal to the last projected output, then a
-   * prepared projection (C.3). At creation the content is created instead.
-   */
-  #projectBindings(
-    c: TUnitContext,
-    bindings: readonly TCheckedBinding[],
-    creation: boolean,
-    part: TResourceHandle = c.resolve(c.designation()!)
-  ): void {
-    const results = new Map<string, unknown>();
-    for (const binding of bindings) {
-      let data: unknown = undefined;
-      if (binding.query !== null) {
-        const { namespace, name, key } = binding.query;
-        const params =
-          typeof binding.params === "function"
-            ? (binding.params as (p: Readonly<Record<string, unknown>>) => unknown)(c.params<Readonly<Record<string, unknown>>>() ?? {})
-            : binding.params;
-        const id = queryIdentity(key, params);
-        let result: unknown;
-        if (id !== null && results.has(id)) {
-          result = results.get(id);
-        } else {
-          result = c.query(namespace, name, params);
-          if (id !== null) results.set(id, result);
-        }
-        data = binding.select === null ? result : binding.select(result);
-      }
-      if (!creation && shallowEqual(this.#projected.get(binding.key), data)) continue;
-      this.#remember(c, binding.key, data);
-      const { template } = binding;
-      c.project(part, `templates.${binding.key}`, (root) => {
-        const container = this.#container(root, binding.key);
-        if (creation) {
-          container.replaceChildren(template.create(data));
-          this.#nodes.set(container, template.setup(container));
-          return;
-        }
-        let nodes = this.#nodes.get(container);
-        if (nodes === undefined) {
-          nodes = template.setup(container);
-          this.#nodes.set(container, nodes);
-        }
-        template.project(nodes, data);
-      });
-    }
-  }
-
-  /** Records the last projected output of a binding, undone if the unit fails (G7). */
-  #remember(c: TUnitContext, key: string, data: unknown): void {
-    const had = this.#projected.has(key);
-    const previous = this.#projected.get(key);
-    this.#projected.set(key, data);
-    c.journal(() => {
-      if (had) this.#projected.set(key, previous);
-      else this.#projected.delete(key);
+  /** One projection pass on bindings, over the View's confined state. */
+  #projectBindings(context: TUnitContext, bindings: readonly TCheckedBinding[], creation: boolean, part?: TResourceHandle): void {
+    projectBindings({
+      context,
+      bindings,
+      creation,
+      state: { projected: this.#projected, nodes: this.#nodes, selectors: this.#selectors },
+      ...(part === undefined ? {} : { part })
     });
-  }
-
-  /** Container of a binding at engagement: the part itself, or its UI key element. */
-  #container(root: Element, key: string): HTMLElement {
-    if (key === "root") return root as HTMLElement;
-    const selector = this.#selectors[key]!;
-    const el = root.querySelector(selector) as HTMLElement | null;
-    if (el === null) throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-    return el;
   }
 
   #unit(operation: string): TUnitContext {

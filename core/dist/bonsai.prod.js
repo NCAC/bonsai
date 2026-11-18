@@ -16462,6 +16462,102 @@ function parseNamespacedKey(key) {
     return { namespace: key.slice(0, separatorIndex), name: key.slice(separatorIndex + 1) };
 }
 
+/** Shallow equality of two projected outputs (5-rendu §7bis R4). */
+function shallowEqual(first, second) {
+    if (Object.is(first, second))
+        return true;
+    if (typeof first !== "object" || typeof second !== "object" || first === null || second === null)
+        return false;
+    if (Array.isArray(first) !== Array.isArray(second))
+        return false;
+    const firstKeys = Object.keys(first);
+    const secondKeys = Object.keys(second);
+    if (firstKeys.length !== secondKeys.length)
+        return false;
+    const firstRecord = first;
+    const secondRecord = second;
+    return firstKeys.every((key) => Object.prototype.hasOwnProperty.call(secondRecord, key) && Object.is(firstRecord[key], secondRecord[key]));
+}
+/** Identity of a Query asked with its parameters, for one pass; `null` when not comparable. */
+function queryIdentity(query, parameters) {
+    try {
+        return `${query}\u0000${String(JSON.stringify(parameters))}`;
+    }
+    catch {
+        return null;
+    }
+}
+/** Records the last projected output of a binding, undone if the unit fails (G7). */
+function remember(context, projected, key, data) {
+    const had = projected.has(key);
+    const previous = projected.get(key);
+    projected.set(key, data);
+    context.journal(() => {
+        if (had)
+            projected.set(key, previous);
+        else
+            projected.delete(key);
+    });
+}
+/** Container of a binding at engagement: the part itself, or its UI key element. */
+function containerOf(root, key, selectors) {
+    if (key === "root")
+        return root;
+    const selector = selectors[key];
+    const element = root.querySelector(selector);
+    if (element === null)
+        throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
+    return element;
+}
+/**
+ * One pass on bindings (ADR-26): Query (once per Query and parameters),
+ * `select`, skip when shallow-equal to the last projected output, then a
+ * prepared projection (C.3). At creation the content is created instead.
+ */
+function projectBindings(parameters) {
+    const { context, bindings, creation, state } = parameters;
+    const part = parameters.part ?? context.resolve(context.designation());
+    const results = new Map();
+    for (const binding of bindings) {
+        let data = undefined;
+        if (binding.query !== null) {
+            const { namespace, name, key } = binding.query;
+            const queryParameters = typeof binding.params === "function"
+                ? binding.params(context.params() ?? {})
+                : binding.params;
+            const identity = queryIdentity(key, queryParameters);
+            let result;
+            if (identity !== null && results.has(identity)) {
+                result = results.get(identity);
+            }
+            else {
+                result = context.query(namespace, name, queryParameters);
+                if (identity !== null)
+                    results.set(identity, result);
+            }
+            data = binding.select === null ? result : binding.select(result);
+        }
+        if (!creation && shallowEqual(state.projected.get(binding.key), data))
+            continue;
+        remember(context, state.projected, binding.key, data);
+        const { template } = binding;
+        context.project(part, `templates.${binding.key}`, (root) => {
+            const container = containerOf(root, binding.key, state.selectors);
+            if (creation) {
+                container.replaceChildren(template.create(data));
+                state.nodes.set(container, template.setup(container));
+                return;
+            }
+            let nodes = state.nodes.get(container);
+            if (nodes === undefined) {
+                nodes = template.setup(container);
+                state.nodes.set(container, nodes);
+            }
+            template.project(nodes, data);
+        });
+    }
+}
+
 /**
  * Checks the declared `templates` against the contract (O2, ADR-26): keys are
  * UI keys or a lone `root`, every `query` and every Event of `on` is declared,
@@ -16811,33 +16907,7 @@ function bind() {
  *
  * @packageDocumentation
  */
-var _View_instances, _a, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_remember, _View_container, _View_unit, _View_run, _View_methodNames, _View_eventContext, _View_factContext;
-// ─── Internal helpers ────────────────────────────────────────────────────────
-/** Shallow equality of two projected outputs (5-rendu §7bis R4). */
-function shallowEqual(a, b) {
-    if (Object.is(a, b))
-        return true;
-    if (typeof a !== "object" || typeof b !== "object" || a === null || b === null)
-        return false;
-    if (Array.isArray(a) !== Array.isArray(b))
-        return false;
-    const ka = Object.keys(a);
-    const kb = Object.keys(b);
-    if (ka.length !== kb.length)
-        return false;
-    const ra = a;
-    const rb = b;
-    return ka.every((k) => Object.prototype.hasOwnProperty.call(rb, k) && Object.is(ra[k], rb[k]));
-}
-/** Identity of a Query asked with its parameters, for one pass; `null` when not comparable. */
-function queryIdentity(query, params) {
-    try {
-        return `${query}\u0000${String(JSON.stringify(params))}`;
-    }
-    catch {
-        return null;
-    }
-}
+var _View_instances, _a, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_unit, _View_run, _View_methodNames, _View_eventContext, _View_factContext;
 // ─── View abstract class (ADR-14) ─────────────────────────────────────────
 /**
  * View — presentation layer parameterised by a single generic: `TViewContract`.
@@ -17018,64 +17088,14 @@ _a = View, _View_checkTemplates = function _View_checkTemplates(features, select
     });
     __classPrivateFieldSet(this, _View_templated, new Set(checked.map((binding) => binding.key)), "f");
     return checked;
-}, _View_projectBindings = function _View_projectBindings(c, bindings, creation, part = c.resolve(c.designation())) {
-    const results = new Map();
-    for (const binding of bindings) {
-        let data = undefined;
-        if (binding.query !== null) {
-            const { namespace, name, key } = binding.query;
-            const params = typeof binding.params === "function"
-                ? binding.params(c.params() ?? {})
-                : binding.params;
-            const id = queryIdentity(key, params);
-            let result;
-            if (id !== null && results.has(id)) {
-                result = results.get(id);
-            }
-            else {
-                result = c.query(namespace, name, params);
-                if (id !== null)
-                    results.set(id, result);
-            }
-            data = binding.select === null ? result : binding.select(result);
-        }
-        if (!creation && shallowEqual(__classPrivateFieldGet(this, _View_projected, "f").get(binding.key), data))
-            continue;
-        __classPrivateFieldGet(this, _View_instances, "m", _View_remember).call(this, c, binding.key, data);
-        const { template } = binding;
-        c.project(part, `templates.${binding.key}`, (root) => {
-            const container = __classPrivateFieldGet(this, _View_instances, "m", _View_container).call(this, root, binding.key);
-            if (creation) {
-                container.replaceChildren(template.create(data));
-                __classPrivateFieldGet(this, _View_nodes, "f").set(container, template.setup(container));
-                return;
-            }
-            let nodes = __classPrivateFieldGet(this, _View_nodes, "f").get(container);
-            if (nodes === undefined) {
-                nodes = template.setup(container);
-                __classPrivateFieldGet(this, _View_nodes, "f").set(container, nodes);
-            }
-            template.project(nodes, data);
-        });
-    }
-}, _View_remember = function _View_remember(c, key, data) {
-    const had = __classPrivateFieldGet(this, _View_projected, "f").has(key);
-    const previous = __classPrivateFieldGet(this, _View_projected, "f").get(key);
-    __classPrivateFieldGet(this, _View_projected, "f").set(key, data);
-    c.journal(() => {
-        if (had)
-            __classPrivateFieldGet(this, _View_projected, "f").set(key, previous);
-        else
-            __classPrivateFieldGet(this, _View_projected, "f").delete(key);
+}, _View_projectBindings = function _View_projectBindings(context, bindings, creation, part) {
+    projectBindings({
+        context,
+        bindings,
+        creation,
+        state: { projected: __classPrivateFieldGet(this, _View_projected, "f"), nodes: __classPrivateFieldGet(this, _View_nodes, "f"), selectors: __classPrivateFieldGet(this, _View_selectors, "f") },
+        ...(part === undefined ? {} : { part })
     });
-}, _View_container = function _View_container(root, key) {
-    if (key === "root")
-        return root;
-    const selector = __classPrivateFieldGet(this, _View_selectors, "f")[key];
-    const el = root.querySelector(selector);
-    if (el === null)
-        throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-    return el;
 }, _View_unit = function _View_unit(operation) {
     if (__classPrivateFieldGet(this, _View_current, "f") === null) {
         throw new BonsaiError("OUTSIDE_HANDLER", `${operation} is usable only inside a handler of the View (C.3)`);
