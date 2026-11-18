@@ -14737,7 +14737,7 @@ function assertValidNamespace(ns, options) {
  *
  * @packageDocumentation
  */
-var _Feature_instances, _a$3, _Feature_namespace, _Feature_entity, _Feature_methodNames, _Feature_run, _Feature_queryContext, _Feature_featureContext, _Feature_checkEntityHandlers, _Feature_dispatchEntityEvent;
+var _Feature_instances, _a$2, _Feature_namespace, _Feature_entity, _Feature_methodNames, _Feature_run, _Feature_queryContext, _Feature_featureContext, _Feature_checkEntityHandlers, _Feature_dispatchEntityEvent;
 // ─── Framework description of a Feature ──────────────────────────────────────
 const DESCRIBE$1 = Symbol("bonsai.feature.describe");
 /** Name of the local message a Feature sends itself after a mutation (I96). */
@@ -14891,9 +14891,9 @@ class Feature {
         };
     }
 }
-_a$3 = Feature, _Feature_methodNames = function _Feature_methodNames() {
+_a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
     const names = new Set();
-    for (let proto = Object.getPrototypeOf(this); proto !== null && proto !== _a$3.prototype; proto = Object.getPrototypeOf(proto)) {
+    for (let proto = Object.getPrototypeOf(this); proto !== null && proto !== _a$2.prototype; proto = Object.getPrototypeOf(proto)) {
         for (const name of Object.getOwnPropertyNames(proto))
             names.add(name);
     }
@@ -16444,6 +16444,18 @@ function uiHandlerName(uiKey, domEvent) {
 function channelHandlerName(namespace, event) {
     return `on${capitalize(namespace)}${capitalize(event)}Event`;
 }
+/**
+ * Names of the methods an instance inherits from its subclasses, up to (and
+ * excluding) the abstract base: the candidates for I48 handler discovery.
+ */
+function declaredMethodNames(instance, base) {
+    const names = new Set();
+    for (let prototype = Object.getPrototypeOf(instance); prototype !== null && prototype !== base; prototype = Object.getPrototypeOf(prototype)) {
+        for (const name of Object.getOwnPropertyNames(prototype))
+            names.add(name);
+    }
+    return [...names];
+}
 
 /**
  * Builds the DOM admissions given to the kernel from the declared `uiEvents`
@@ -16505,6 +16517,74 @@ function admitDomEvents(parameters) {
     return dom;
 }
 
+/**
+ * Builds the description given to the kernel (I48): the DOM admissions, one
+ * handler per listened Event, the fact dispatch and the creation of the part.
+ * The View keeps its state; what it must do with it comes in as `run` and
+ * `projectBindings`.
+ */
+function describeView(parameters) {
+    const { component, features, uiEvents, selectors, initial, bindings, composers, methods, receiver, run, eventContext, factContext, projectBindings } = parameters;
+    // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
+    const dom = admitDomEvents({ uiEvents, selectors, methods, component });
+    // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
+    // on the bindings it re-runs (ADR-26). The handler is optional for an
+    // Event cited in an `on` (I82 amended).
+    const listens = [];
+    for (const [namespace, entry] of Object.entries(features)) {
+        for (const event of entry.listens) {
+            const handlerName = channelHandlerName(namespace, event);
+            const rerun = bindings.filter((binding) => binding.on.includes(`${namespace}:${event}`));
+            const handler = typeof receiver[handlerName] === "function" ? receiver[handlerName] : null;
+            if (handler === null && rerun.length === 0) {
+                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
+                    `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, ` +
+                    `or remove "${event}" from features.${namespace}.listens.`);
+            }
+            listens.push({
+                namespace,
+                event,
+                handler: (payload, context) => run(context, () => {
+                    if (handler !== null)
+                        handler.call(receiver, payload, eventContext(context));
+                    if (rerun.length > 0)
+                        projectBindings(context, rerun, false);
+                })
+            });
+        }
+    }
+    return {
+        name: component,
+        ui: true,
+        dom,
+        listens,
+        locals: {
+            fact: (payload, context) => {
+                const fact = payload;
+                if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type))
+                    return;
+                const handlerName = uiHandlerName(fact.ui, fact.type);
+                run(context, () => receiver[handlerName](fact, factContext(context)));
+            }
+        },
+        init: (context) => {
+            run(context, () => {
+                const part = context.resolve(context.designation());
+                if (initial !== "")
+                    context.project(part, "template", (element) => { element.innerHTML = initial; });
+                if (bindings.length > 0)
+                    projectBindings(context, bindings, true, part);
+                for (const [key, { slot, composer }] of Object.entries(composers())) {
+                    if (key in uiEvents)
+                        throw new BonsaiError("SLOT_KEY_COLLISION", `slot key "${key}" collides with a UI key (D13)`);
+                    const ComposerClass = composer;
+                    context.create(describeComponent(new ComposerClass()), { part: { resource: part, portion: key, host: slot } });
+                }
+            });
+        }
+    };
+}
+
 /** Splits a `"namespace:name"` key; a malformed key is an error (MALFORMED_KEY). */
 function parseNamespacedKey(key) {
     const separatorIndex = key.indexOf(":");
@@ -16512,6 +16592,27 @@ function parseNamespacedKey(key) {
         throw new BonsaiError("MALFORMED_KEY", `Malformed namespaced key "${key}". Expected "namespace:name".`);
     }
     return { namespace: key.slice(0, separatorIndex), name: key.slice(separatorIndex + 1) };
+}
+
+/** Context given to the handler of an Event (D18): the cause and Queries, no `trigger`. */
+function eventContextOf(context) {
+    return {
+        cause: context.cause,
+        query: ((key, parameters) => {
+            const { namespace, name } = parseNamespacedKey(key);
+            return context.query(namespace, name, parameters);
+        })
+    };
+}
+/** Context given to the handler of a host fact: the Event context, plus `trigger`. */
+function factContextOf(context) {
+    return {
+        ...eventContextOf(context),
+        trigger: ((key, payload) => {
+            const { namespace, name } = parseNamespacedKey(key);
+            context.trigger(namespace, name, payload);
+        })
+    };
 }
 
 /** Shallow equality of two projected outputs (5-rendu §7bis R4). */
@@ -16679,7 +16780,7 @@ function checkTemplates(parameters) {
  *
  * @packageDocumentation
  */
-var _a$2, _ProjectionList_container, _ProjectionList_options, _ProjectionList_entries, _ProjectionList_duplicate;
+var _a$1, _ProjectionList_container, _ProjectionList_options, _ProjectionList_entries, _ProjectionList_duplicate;
 /**
  * Keyed list over the element children of a container. At construction it
  * adopts the children carrying `keyAttr` — those `create()` of the template
@@ -16697,7 +16798,7 @@ class ProjectionList {
             if (key === null)
                 continue;
             if (__classPrivateFieldGet(this, _ProjectionList_entries, "f").has(key))
-                throw __classPrivateFieldGet(_a$2, _a$2, "m", _ProjectionList_duplicate).call(_a$2, key);
+                throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionList_duplicate).call(_a$1, key);
             const el = child;
             __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(key, { el, nodes: options.setup(el) });
         }
@@ -16715,7 +16816,7 @@ class ProjectionList {
         items.forEach((item, index) => {
             const k = key(item);
             if (seen.has(k))
-                throw __classPrivateFieldGet(_a$2, _a$2, "m", _ProjectionList_duplicate).call(_a$2, k);
+                throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionList_duplicate).call(_a$1, k);
             seen.add(k);
             let entry = __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(k);
             if (entry === undefined) {
@@ -16742,7 +16843,7 @@ class ProjectionList {
         return __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(key)?.nodes;
     }
 }
-_a$2 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionList_options = new WeakMap(), _ProjectionList_entries = new WeakMap(), _ProjectionList_duplicate = function _ProjectionList_duplicate(key) {
+_a$1 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionList_options = new WeakMap(), _ProjectionList_entries = new WeakMap(), _ProjectionList_duplicate = function _ProjectionList_duplicate(key) {
     return new BonsaiError("DUPLICATE_KEY", `duplicate key "${key}" in a list.`, {
         component: "ProjectionList",
         suggestion: "Each item needs a unique key (key / keyAttr)."
@@ -16764,7 +16865,7 @@ _a$2 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionLis
  *
  * @packageDocumentation
  */
-var _ProjectionSwitch_instances, _a$1, _ProjectionSwitch_start, _ProjectionSwitch_end, _ProjectionSwitch_branch, _ProjectionSwitch_nodes, _ProjectionSwitch_first, _ProjectionSwitch_findEnd, _ProjectionSwitch_mismatch;
+var _ProjectionSwitch_instances, _a, _ProjectionSwitch_start, _ProjectionSwitch_end, _ProjectionSwitch_branch, _ProjectionSwitch_nodes, _ProjectionSwitch_first, _ProjectionSwitch_findEnd, _ProjectionSwitch_mismatch;
 const START = /^bonsai-if:(-?\d+)$/;
 const END = "/bonsai-if";
 class ProjectionSwitch {
@@ -16789,9 +16890,9 @@ class ProjectionSwitch {
         _ProjectionSwitch_nodes.set(this, void 0);
         const match = start instanceof Comment ? START.exec(start.data) : null;
         if (match === null)
-            throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionSwitch_mismatch).call(_a$1, "no start marker <!--bonsai-if:N--> where the template expects one");
+            throw __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_mismatch).call(_a, "no start marker <!--bonsai-if:N--> where the template expects one");
         __classPrivateFieldSet(this, _ProjectionSwitch_start, start, "f");
-        __classPrivateFieldSet(this, _ProjectionSwitch_end, __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionSwitch_findEnd).call(_a$1, __classPrivateFieldGet(this, _ProjectionSwitch_start, "f")), "f");
+        __classPrivateFieldSet(this, _ProjectionSwitch_end, __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_findEnd).call(_a, __classPrivateFieldGet(this, _ProjectionSwitch_start, "f")), "f");
         __classPrivateFieldSet(this, _ProjectionSwitch_branch, Number(match[1]), "f");
         __classPrivateFieldSet(this, _ProjectionSwitch_nodes, setup(__classPrivateFieldGet(this, _ProjectionSwitch_branch, "f"), __classPrivateFieldGet(this, _ProjectionSwitch_instances, "m", _ProjectionSwitch_first).call(this)), "f");
     }
@@ -16830,7 +16931,7 @@ class ProjectionSwitch {
         return __classPrivateFieldGet(this, _ProjectionSwitch_nodes, "f");
     }
 }
-_a$1 = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwitch_end = new WeakMap(), _ProjectionSwitch_branch = new WeakMap(), _ProjectionSwitch_nodes = new WeakMap(), _ProjectionSwitch_instances = new WeakSet(), _ProjectionSwitch_first = function _ProjectionSwitch_first() {
+_a = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwitch_end = new WeakMap(), _ProjectionSwitch_branch = new WeakMap(), _ProjectionSwitch_nodes = new WeakMap(), _ProjectionSwitch_instances = new WeakSet(), _ProjectionSwitch_first = function _ProjectionSwitch_first() {
     const first = __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").nextSibling;
     return first === __classPrivateFieldGet(this, _ProjectionSwitch_end, "f") ? null : first;
 }, _ProjectionSwitch_findEnd = function _ProjectionSwitch_findEnd(start) {
@@ -16846,7 +16947,7 @@ _a$1 = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwi
             depth--;
         }
     }
-    throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionSwitch_mismatch).call(_a$1, "start marker <!--bonsai-if:N--> without its end marker <!--/bonsai-if-->");
+    throw __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_mismatch).call(_a, "start marker <!--bonsai-if:N--> without its end marker <!--/bonsai-if-->");
 }, _ProjectionSwitch_mismatch = function _ProjectionSwitch_mismatch(detail) {
     return new BonsaiError("TEMPLATE_MISMATCH", `the DOM does not match the template: ${detail}.`, {
         component: "ProjectionSwitch",
@@ -16959,7 +17060,7 @@ function bind() {
  *
  * @packageDocumentation
  */
-var _View_instances, _a, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_unit, _View_run, _View_methodNames, _View_eventContext, _View_factContext;
+var _View_instances, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_unit, _View_run, _View_eventContext, _View_factContext;
 // ─── View abstract class (ADR-14) ─────────────────────────────────────────
 /**
  * View — presentation layer parameterised by a single generic: `TViewContract`.
@@ -17068,69 +17169,24 @@ class View {
         __classPrivateFieldSet(this, _View_selectors, selectors, "f");
         const initial = this.template;
         const bindings = __classPrivateFieldGet(this, _View_instances, "m", _View_checkTemplates).call(this, features, selectors, initial);
-        const methods = __classPrivateFieldGet(this, _View_instances, "m", _View_methodNames).call(this);
-        const self = this;
-        // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
-        const dom = admitDomEvents({ uiEvents, selectors, methods, component: this.constructor.name });
-        // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
-        // on the bindings it re-runs (ADR-26). The handler is optional for an
-        // Event cited in an `on` (I82 amended).
-        const listens = [];
-        for (const [namespace, entry] of Object.entries(features)) {
-            for (const event of entry.listens) {
-                const handlerName = channelHandlerName(namespace, event);
-                const rerun = bindings.filter((b) => b.on.includes(`${namespace}:${event}`));
-                const handler = typeof self[handlerName] === "function" ? self[handlerName] : null;
-                if (handler === null && rerun.length === 0) {
-                    throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
-                        `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, ` +
-                        `or remove "${event}" from features.${namespace}.listens.`);
-                }
-                listens.push({
-                    namespace,
-                    event,
-                    handler: (payload, c) => __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, c, () => {
-                        if (handler !== null)
-                            handler.call(this, payload, __classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, c));
-                        if (rerun.length > 0)
-                            __classPrivateFieldGet(this, _View_instances, "m", _View_projectBindings).call(this, c, rerun, false);
-                    })
-                });
-            }
-        }
-        return {
-            name: this.constructor.name,
-            ui: true,
-            dom,
-            listens,
-            locals: {
-                fact: (payload, c) => {
-                    const fact = payload;
-                    if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type))
-                        return;
-                    const handlerName = uiHandlerName(fact.ui, fact.type);
-                    __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, c, () => self[handlerName](fact, __classPrivateFieldGet(this, _View_instances, "m", _View_factContext).call(this, c)));
-                }
-            },
-            init: (c) => {
-                __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, c, () => {
-                    const part = c.resolve(c.designation());
-                    if (initial !== "")
-                        c.project(part, "template", (el) => { el.innerHTML = initial; });
-                    if (bindings.length > 0)
-                        __classPrivateFieldGet(this, _View_instances, "m", _View_projectBindings).call(this, c, bindings, true, part);
-                    for (const [key, { slot, composer }] of Object.entries(this.composers)) {
-                        if (key in uiEvents)
-                            throw new BonsaiError("SLOT_KEY_COLLISION", `slot key "${key}" collides with a UI key (D13)`);
-                        const ComposerClass = composer;
-                        c.create(describeComponent(new ComposerClass()), { part: { resource: part, portion: key, host: slot } });
-                    }
-                });
-            }
-        };
+        return describeView({
+            component: this.constructor.name,
+            features,
+            uiEvents,
+            selectors,
+            initial,
+            bindings,
+            composers: () => this.composers,
+            methods: declaredMethodNames(this, View.prototype),
+            receiver: this,
+            run: (context, action) => __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, context, action),
+            eventContext: (context) => __classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, context),
+            factContext: (context) => __classPrivateFieldGet(this, _View_instances, "m", _View_factContext).call(this, context),
+            projectBindings: (context, checked, creation, part) => __classPrivateFieldGet(this, _View_instances, "m", _View_projectBindings).call(this, context, checked, creation, part)
+        });
     }
 }
-_a = View, _View_checkTemplates = function _View_checkTemplates(features, selectors, initial) {
+_View_checkTemplates = function _View_checkTemplates(features, selectors, initial) {
     const checked = checkTemplates({
         declared: this.templates,
         features,
@@ -17162,29 +17218,10 @@ _a = View, _View_checkTemplates = function _View_checkTemplates(features, select
     finally {
         __classPrivateFieldSet(this, _View_current, previous, "f");
     }
-}, _View_methodNames = function _View_methodNames() {
-    const names = new Set();
-    for (let proto = Object.getPrototypeOf(this); proto !== null && proto !== _a.prototype; proto = Object.getPrototypeOf(proto)) {
-        for (const name of Object.getOwnPropertyNames(proto))
-            names.add(name);
-    }
-    return [...names];
-}, _View_eventContext = function _View_eventContext(c) {
-    return {
-        cause: c.cause,
-        query: ((key, params) => {
-            const { namespace, name } = parseNamespacedKey(key);
-            return c.query(namespace, name, params);
-        })
-    };
-}, _View_factContext = function _View_factContext(c) {
-    return {
-        ...__classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, c),
-        trigger: ((key, payload) => {
-            const { namespace, name } = parseNamespacedKey(key);
-            c.trigger(namespace, name, payload);
-        })
-    };
+}, _View_eventContext = function _View_eventContext(context) {
+    return eventContextOf(context);
+}, _View_factContext = function _View_factContext(context) {
+    return factContextOf(context);
 };
 
 /**

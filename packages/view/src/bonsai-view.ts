@@ -52,7 +52,6 @@
 
 import {
   DESCRIBE,
-  describeComponent,
   type TComponentSpec,
   type TResourceHandle,
   type TUnitContext
@@ -60,11 +59,11 @@ import {
 import type { TFeatureContract } from "@bonsai/feature";
 import { BonsaiError } from "@bonsai/error";
 import type { TUIContract, TUIEntry, TUIElements, ExtractEl } from "./ui/view.ui-contract.types";
-import type { TEventContext, TFact, TFactContext } from "./view.handlers.types";
 import type { TViewContract, TViewSlotDeclaration } from "./view.contract.types";
-import { admitDomEvents } from "./view.dom-admission";
-import { channelHandlerName, uiHandlerName } from "./view.handler-names";
-import { parseNamespacedKey } from "./view.namespaced-key";
+import { describeView } from "./view.description";
+import { eventContextOf, factContextOf } from "./view.handler-contexts";
+import type { TEventContext, TFactContext } from "./view.handlers.types";
+import { declaredMethodNames } from "./view.handler-names";
 import { projectBindings } from "./render/view.template-project";
 import { checkTemplates, type TDeclaredTemplates } from "./render/view.template-check";
 import type { TCheckedBinding } from "./render/view.template-check.types";
@@ -260,66 +259,21 @@ export abstract class View<TVC extends TViewContract = TViewContract> {
     this.#selectors = selectors;
     const initial = this.template;
     const bindings = this.#checkTemplates(features, selectors, initial);
-    const methods = this.#methodNames();
-    const self = this as unknown as Record<string, (...args: unknown[]) => void>;
-
-    // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
-    const dom = admitDomEvents({ uiEvents, selectors, methods, component: this.constructor.name });
-
-    // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
-    // on the bindings it re-runs (ADR-26). The handler is optional for an
-    // Event cited in an `on` (I82 amended).
-    const listens: NonNullable<TComponentSpec["listens"]>[number][] = [];
-    for (const [namespace, entry] of Object.entries(features)) {
-      for (const event of entry.listens) {
-        const handlerName = channelHandlerName(namespace, event);
-        const rerun = bindings.filter((b) => b.on.includes(`${namespace}:${event}`));
-        const handler = typeof self[handlerName] === "function" ? self[handlerName] : null;
-        if (handler === null && rerun.length === 0) {
-          throw new BonsaiError("MISSING_HANDLER", 
-            `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
-              `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, ` +
-              `or remove "${event}" from features.${namespace}.listens.`
-          );
-        }
-        listens.push({
-          namespace,
-          event,
-          handler: (payload, c) =>
-            this.#run(c, () => {
-              if (handler !== null) handler.call(this, payload, this.#eventContext(c));
-              if (rerun.length > 0) this.#projectBindings(c, rerun, false);
-            })
-        });
-      }
-    }
-
-    return {
-      name: this.constructor.name,
-      ui: true,
-      dom,
-      listens,
-      locals: {
-        fact: (payload, c) => {
-          const fact = payload as TFact;
-          if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type as never)) return;
-          const handlerName = uiHandlerName(fact.ui, fact.type);
-          this.#run(c, () => self[handlerName]!(fact, this.#factContext(c)));
-        }
-      },
-      init: (c) => {
-        this.#run(c, () => {
-          const part = c.resolve(c.designation()!);
-          if (initial !== "") c.project(part, "template", (el) => { el.innerHTML = initial; });
-          if (bindings.length > 0) this.#projectBindings(c, bindings, true, part);
-          for (const [key, { slot, composer }] of Object.entries(this.composers)) {
-            if (key in uiEvents) throw new BonsaiError("SLOT_KEY_COLLISION", `slot key "${key}" collides with a UI key (D13)`);
-            const ComposerClass = composer as unknown as new () => object;
-            c.create(describeComponent(new ComposerClass()), { part: { resource: part, portion: key, host: slot } });
-          }
-        });
-      }
-    };
+    return describeView({
+      component: this.constructor.name,
+      features,
+      uiEvents,
+      selectors,
+      initial,
+      bindings,
+      composers: () => this.composers,
+      methods: declaredMethodNames(this, View.prototype),
+      receiver: this as unknown as Record<string, (...argumentList: unknown[]) => void>,
+      run: (context, action) => this.#run(context, action),
+      eventContext: (context) => this.#eventContext(context),
+      factContext: (context) => this.#factContext(context),
+      projectBindings: (context, checked, creation, part) => this.#projectBindings(context, checked, creation, part)
+    });
   }
 
   // ─── Private ───────────────────────────────────────────────────────
@@ -366,35 +320,13 @@ export abstract class View<TVC extends TViewContract = TViewContract> {
     }
   }
 
-  #methodNames(): string[] {
-    const names = new Set<string>();
-    for (
-      let proto = Object.getPrototypeOf(this) as object | null;
-      proto !== null && proto !== View.prototype;
-      proto = Object.getPrototypeOf(proto) as object | null
-    ) {
-      for (const name of Object.getOwnPropertyNames(proto)) names.add(name);
-    }
-    return [...names];
+  // These two stay on the class although they only delegate: their return types are the
+  // places where `TVC` is inferred from a View (`TViewParamsOf`, `View<infer C>`).
+  #eventContext(context: TUnitContext): TEventContext<TVC> {
+    return eventContextOf<TVC>(context);
   }
 
-  #eventContext(c: TUnitContext): TEventContext<TVC> {
-    return {
-      cause: c.cause,
-      query: ((key: string, params: unknown) => {
-        const { namespace, name } = parseNamespacedKey(key);
-        return c.query(namespace, name, params);
-      }) as TEventContext<TVC>["query"]
-    };
-  }
-
-  #factContext(c: TUnitContext): TFactContext<TVC> {
-    return {
-      ...this.#eventContext(c),
-      trigger: ((key: string, payload: unknown) => {
-        const { namespace, name } = parseNamespacedKey(key);
-        c.trigger(namespace, name, payload);
-      }) as TFactContext<TVC>["trigger"]
-    };
+  #factContext(context: TUnitContext): TFactContext<TVC> {
+    return factContextOf<TVC>(context);
   }
 }
