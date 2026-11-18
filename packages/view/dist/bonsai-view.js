@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T09:00:04.901Z
+ * Date: 2026-11-18T09:01:56.461Z
  */
 import { describeComponent, DESCRIBE } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';
@@ -465,18 +465,18 @@ class View {
         const part = context.resolve(context.designation());
         const write = (label, apply) => {
             context.project(part, `${key}.${label}`, (root) => {
-                const el = root.querySelector(selector);
-                if (el === null)
+                const element = root.querySelector(selector);
+                if (element === null)
                     throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-                apply(el);
+                apply(element);
             });
         };
         return {
-            text: (value) => write("text", (el) => { el.textContent = value; }),
-            attr: (name, value) => write(`attr:${name}`, (el) => { el.setAttribute(name, value); }),
-            toggleClass: (className, force) => write(`class:${className}`, (el) => { el.classList.toggle(className, force); }),
-            visible: (show) => write("visible", (el) => { el.style.display = show ? "" : "none"; }),
-            style: (property, value) => write(`style:${property}`, (el) => { el.style.setProperty(property, value); })
+            text: (value) => write("text", (element) => { element.textContent = value; }),
+            attr: (name, value) => write(`attr:${name}`, (element) => { element.setAttribute(name, value); }),
+            toggleClass: (className, force) => write(`class:${className}`, (element) => { element.classList.toggle(className, force); }),
+            visible: (show) => write("visible", (element) => { element.style.display = show ? "" : "none"; }),
+            style: (property, value) => write(`style:${property}`, (element) => { element.style.setProperty(property, value); })
         };
     }
     // ─── Kernel description (internal) ─────────────────────────────────
@@ -573,8 +573,8 @@ class ProjectionList {
                 continue;
             if (__classPrivateFieldGet(this, _ProjectionList_entries, "f").has(key))
                 throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionList_duplicate).call(_a$1, key);
-            const el = child;
-            __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(key, { el, nodes: options.setup(el) });
+            const element = child;
+            __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(key, { element, nodes: options.setup(element) });
         }
     }
     /**
@@ -594,21 +594,21 @@ class ProjectionList {
             seen.add(k);
             let entry = __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(k);
             if (entry === undefined) {
-                const el = create(item, index);
-                el.setAttribute(keyAttr, k);
-                entry = { el, nodes: setup(el) };
+                const element = create(item, index);
+                element.setAttribute(keyAttr, k);
+                entry = { element, nodes: setup(element) };
                 __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(k, entry);
             }
             const expected = previous === null ? container.firstElementChild : previous.nextElementSibling;
-            if (entry.el !== expected)
-                container.insertBefore(entry.el, expected);
+            if (entry.element !== expected)
+                container.insertBefore(entry.element, expected);
             update(entry.nodes, item, index);
-            previous = entry.el;
+            previous = entry.element;
         });
         for (const [k, entry] of __classPrivateFieldGet(this, _ProjectionList_entries, "f")) {
             if (seen.has(k))
                 continue;
-            entry.el.remove();
+            entry.element.remove();
             __classPrivateFieldGet(this, _ProjectionList_entries, "f").delete(k);
         }
     }

@@ -7,7 +7,7 @@ export type TProjectionListOptions<TItem, TItemNodes> = {
   /** Creates the element of a new item at `index`; the list sets `keyAttr` on it. */
   readonly create: (item: TItem, index: number) => HTMLElement;
   /** Locates the dynamic nodes of an item element. */
-  readonly setup: (el: HTMLElement) => TItemNodes;
+  readonly setup: (element: HTMLElement) => TItemNodes;
   /**
    * Updates the nodes of an item. Called for every item on every
    * reconciliation, changed or not: it must guard each node

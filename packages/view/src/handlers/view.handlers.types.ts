@@ -6,7 +6,7 @@
  *
  * Every handler receives a context as its second argument (D18):
  *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — `context.query` and `context.trigger`
- *   - `on{Ns}{Event}Event(payload, context: TEventContext)` — `context.query` only
+ *   - `on{Namespace}{Event}Event(payload, context: TEventContext)` — `context.query` only
  *
  * Invariants:
  *   I48 — Handlers are auto-discovered by naming convention

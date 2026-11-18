@@ -1,7 +1,7 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T09:00:13.759Z
+ * Date: 2026-11-18T09:02:03.177Z
  */
 import { isDev, BonsaiError } from '@bonsai/error';
 import { reportToConsole, Root, describeComponent } from '@bonsai/kernel';
@@ -158,23 +158,23 @@ class Application {
             __classPrivateFieldGet(this, _Application_featureInstances, "f").push(new FeatureClass(namespace));
         }
         // ── Phase 0c — cross-reference validation from the instances (I70) ───
-        const known = new Set(entries.map(([ns]) => ns));
+        const known = new Set(entries.map(([namespace]) => namespace));
         if (__classPrivateFieldGet(this, _Application_router, "f"))
             known.add("router");
         for (let i = 0; i < entries.length; i++) {
-            const [ownNs] = entries[i];
+            const [ownNamespace] = entries[i];
             const instance = __classPrivateFieldGet(this, _Application_featureInstances, "f")[i];
             const queried = new Set(instance.queries.map((t) => t.namespace));
             for (const dependency of instance.dependsOn) {
                 // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
                 if (!queried.has(dependency.namespace)) {
-                    throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNs}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
+                    throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
                 }
             }
             const refs = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((t) => t.namespace);
             for (const ref of refs) {
                 if (!known.has(ref)) {
-                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNs}" declares unknown channel "${ref}". ` +
+                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${ref}". ` +
                         `Known namespaces: ${[...known].join(", ")}`);
                 }
             }
@@ -223,23 +223,23 @@ class Application {
 _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_adapterOptions = new WeakMap(), _Application_stop = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_instances = new WeakSet(), _Application_validateManifest = function _Application_validateManifest() {
     const namespaces = Object.keys(__classPrivateFieldGet(this, _Application_manifest, "f"));
     // I21/I57/I71 — delegates to assertValidNamespace
-    for (const ns of namespaces) {
-        assertValidNamespace(ns);
+    for (const namespace of namespaces) {
+        assertValidNamespace(namespace);
     }
-    for (const [ownNs, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
+    for (const [ownNamespace, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
         const cls = FeatureClass;
         const token = cls.channel;
         if (token === undefined ||
             token === null ||
             typeof token !== "object" ||
             typeof token.namespace !== "string") {
-            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNs}" does not declare \`static readonly channel: ` +
-                `TChannelToken<TDef, "${ownNs}">\` (I73 — ADR-14). Add ` +
-                `\`static readonly channel = { namespace: "${ownNs}" }\` ` +
+            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
+                `TChannelToken<TDef, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
+                `\`static readonly channel = { namespace: "${ownNamespace}" }\` ` +
                 `to the class.`);
         }
-        if (token.namespace !== ownNs) {
-            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNs}" declares ` +
+        if (token.namespace !== ownNamespace) {
+            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares ` +
                 `channel.namespace="${token.namespace}" — must match the manifest ` +
                 `key (I22, I73). The channel token namespace and the manifest key ` +
                 `are the authoritative identity of the Feature.`);

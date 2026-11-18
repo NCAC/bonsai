@@ -115,19 +115,19 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
       throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(this.#selectors).join(", ")}`);
     }
     const part = context.resolve(context.designation()!);
-    const write = (label: string, apply: (el: HTMLElement) => void): void => {
+    const write = (label: string, apply: (element: HTMLElement) => void): void => {
       context.project(part, `${key}.${label}`, (root) => {
-        const el = root.querySelector(selector) as HTMLElement | null;
-        if (el === null) throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-        apply(el);
+        const element = root.querySelector(selector) as HTMLElement | null;
+        if (element === null) throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
+        apply(element);
       });
     };
     return {
-      text: (value) => write("text", (el) => { el.textContent = value; }),
-      attr: (name, value) => write(`attr:${name}`, (el) => { el.setAttribute(name, value); }),
-      toggleClass: (className, force) => write(`class:${className}`, (el) => { el.classList.toggle(className, force); }),
-      visible: (show) => write("visible", (el) => { el.style.display = show ? "" : "none"; }),
-      style: (property, value) => write(`style:${property}`, (el) => { el.style.setProperty(property, value); })
+      text: (value) => write("text", (element) => { element.textContent = value; }),
+      attr: (name, value) => write(`attr:${name}`, (element) => { element.setAttribute(name, value); }),
+      toggleClass: (className, force) => write(`class:${className}`, (element) => { element.classList.toggle(className, force); }),
+      visible: (show) => write("visible", (element) => { element.style.display = show ? "" : "none"; }),
+      style: (property, value) => write(`style:${property}`, (element) => { element.style.setProperty(property, value); })
     };
   }
 

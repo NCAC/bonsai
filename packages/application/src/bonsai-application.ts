@@ -203,10 +203,10 @@ export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
     }
 
     // ── Phase 0c — cross-reference validation from the instances (I70) ───
-    const known = new Set(entries.map(([ns]) => ns));
+    const known = new Set(entries.map(([namespace]) => namespace));
     if (this.#router) known.add("router");
     for (let i = 0; i < entries.length; i++) {
-      const [ownNs] = entries[i]!;
+      const [ownNamespace] = entries[i]!;
       const instance = this.#featureInstances[i]!;
       const queried = new Set(instance.queries.map((t) => t.namespace));
       for (const dependency of instance.dependsOn) {
@@ -214,7 +214,7 @@ export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
         if (!queried.has(dependency.namespace)) {
           throw new BonsaiNamespaceError(
             "FEATURE_DEPENDENCY_NOT_QUERIED",
-            `Feature "${ownNs}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`
+            `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`
           );
         }
       }
@@ -225,7 +225,7 @@ export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
         if (!known.has(ref)) {
           throw new BonsaiNamespaceError(
             "NAMESPACE_UNKNOWN_REFERENCE",
-            `Feature "${ownNs}" declares unknown channel "${ref}". ` +
+            `Feature "${ownNamespace}" declares unknown channel "${ref}". ` +
               `Known namespaces: ${[...known].join(", ")}`
           );
         }
@@ -301,8 +301,8 @@ export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
     const namespaces = Object.keys(this.#manifest);
 
     // I21/I57/I71 — delegates to assertValidNamespace
-    for (const ns of namespaces) {
-      assertValidNamespace(ns);
+    for (const namespace of namespaces) {
+      assertValidNamespace(namespace);
     }
 
     // I73 — each Feature MUST expose `static readonly channel`
@@ -310,7 +310,7 @@ export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
     type TWithChannel = {
       channel?: TChannelToken<TChannelDefinition>;
     };
-    for (const [ownNs, FeatureClass] of Object.entries(this.#manifest)) {
+    for (const [ownNamespace, FeatureClass] of Object.entries(this.#manifest)) {
       const cls = FeatureClass as unknown as TWithChannel;
       const token = cls.channel;
       if (
@@ -321,16 +321,16 @@ export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
       ) {
         throw new BonsaiNamespaceError(
           "FEATURE_MISSING_CHANNEL",
-          `Feature "${ownNs}" does not declare \`static readonly channel: ` +
-            `TChannelToken<TDef, "${ownNs}">\` (I73 — ADR-14). Add ` +
-            `\`static readonly channel = { namespace: "${ownNs}" }\` ` +
+          `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
+            `TChannelToken<TDef, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
+            `\`static readonly channel = { namespace: "${ownNamespace}" }\` ` +
             `to the class.`
         );
       }
-      if (token.namespace !== ownNs) {
+      if (token.namespace !== ownNamespace) {
         throw new BonsaiNamespaceError(
           "FEATURE_CHANNEL_NAMESPACE_MISMATCH",
-          `Feature registered under "${ownNs}" declares ` +
+          `Feature registered under "${ownNamespace}" declares ` +
             `channel.namespace="${token.namespace}" — must match the manifest ` +
             `key (I22, I73). The channel token namespace and the manifest key ` +
             `are the authoritative identity of the Feature.`

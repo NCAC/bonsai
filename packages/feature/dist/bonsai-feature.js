@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T08:59:59.830Z
+ * Date: 2026-11-18T09:01:52.952Z
  */
 import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';
@@ -104,12 +104,12 @@ class BonsaiNamespaceError extends BonsaiError {
 const CAMEL_CASE_REGEX = /^[a-z][a-zA-Z]*$/;
 // ─── Runtime safety net ─────────────────────────────────────────────────────
 /** Runtime camelCase format check. */
-function isCamelCaseNamespace(ns) {
-    return CAMEL_CASE_REGEX.test(ns);
+function isCamelCaseNamespace(namespace) {
+    return CAMEL_CASE_REGEX.test(namespace);
 }
 /** Runtime reserved-name check. */
-function isReservedNamespace(ns) {
-    return RESERVED_NAMESPACES.includes(ns);
+function isReservedNamespace(namespace) {
+    return RESERVED_NAMESPACES.includes(namespace);
 }
 /**
  * Safety net — checks format + reservation at runtime.
@@ -118,15 +118,15 @@ function isReservedNamespace(ns) {
  * `Application.start()` (whole-manifest validation). Throws
  * `BonsaiNamespaceError` with a stable code.
  */
-function assertValidNamespace(ns, options) {
-    if (typeof ns !== "string" || ns.length === 0) {
-        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace must be a non-empty string, received: ${String(ns)}`);
+function assertValidNamespace(namespace, options) {
+    if (typeof namespace !== "string" || namespace.length === 0) {
+        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace must be a non-empty string, received: ${String(namespace)}`);
     }
-    if (!isCamelCaseNamespace(ns)) {
-        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace "${ns}" must be camelCase (lowercase first letter, letters only)`);
+    if (!isCamelCaseNamespace(namespace)) {
+        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace "${namespace}" must be camelCase (lowercase first letter, letters only)`);
     }
-    if (isReservedNamespace(ns) && options?.framework !== true) {
-        throw new BonsaiNamespaceError("NAMESPACE_RESERVED", `Namespace "${ns}" is reserved by the framework`);
+    if (isReservedNamespace(namespace) && options?.framework !== true) {
+        throw new BonsaiNamespaceError("NAMESPACE_RESERVED", `Namespace "${namespace}" is reserved by the framework`);
     }
 }
 

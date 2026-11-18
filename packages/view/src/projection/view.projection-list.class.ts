@@ -13,7 +13,7 @@
 import { BonsaiError } from "@bonsai/error";
 import type { TProjectionListOptions } from "./view.projection-list.types";
 
-type TEntry<TItemNodes> = { readonly el: HTMLElement; readonly nodes: TItemNodes };
+type TEntry<TItemNodes> = { readonly element: HTMLElement; readonly nodes: TItemNodes };
 
 /**
  * Keyed list over the element children of a container. At construction it
@@ -32,8 +32,8 @@ export class ProjectionList<TItem, TItemNodes> {
       const key = child.getAttribute(options.keyAttr);
       if (key === null) continue;
       if (this.#entries.has(key)) throw ProjectionList.#duplicate(key);
-      const el = child as HTMLElement;
-      this.#entries.set(key, { el, nodes: options.setup(el) });
+      const element = child as HTMLElement;
+      this.#entries.set(key, { element, nodes: options.setup(element) });
     }
   }
 
@@ -53,19 +53,19 @@ export class ProjectionList<TItem, TItemNodes> {
       seen.add(k);
       let entry = this.#entries.get(k);
       if (entry === undefined) {
-        const el = create(item, index);
-        el.setAttribute(keyAttr, k);
-        entry = { el, nodes: setup(el) };
+        const element = create(item, index);
+        element.setAttribute(keyAttr, k);
+        entry = { element, nodes: setup(element) };
         this.#entries.set(k, entry);
       }
       const expected: Element | null = previous === null ? container.firstElementChild : previous.nextElementSibling;
-      if (entry.el !== expected) container.insertBefore(entry.el, expected);
+      if (entry.element !== expected) container.insertBefore(entry.element, expected);
       update(entry.nodes, item, index);
-      previous = entry.el;
+      previous = entry.element;
     });
     for (const [k, entry] of this.#entries) {
       if (seen.has(k)) continue;
-      entry.el.remove();
+      entry.element.remove();
       this.#entries.delete(k);
     }
   }

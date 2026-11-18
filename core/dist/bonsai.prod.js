@@ -14647,12 +14647,12 @@ class BonsaiNamespaceError extends BonsaiError {
 const CAMEL_CASE_REGEX = /^[a-z][a-zA-Z]*$/;
 // ─── Runtime safety net ─────────────────────────────────────────────────────
 /** Runtime camelCase format check. */
-function isCamelCaseNamespace(ns) {
-    return CAMEL_CASE_REGEX.test(ns);
+function isCamelCaseNamespace(namespace) {
+    return CAMEL_CASE_REGEX.test(namespace);
 }
 /** Runtime reserved-name check. */
-function isReservedNamespace(ns) {
-    return RESERVED_NAMESPACES.includes(ns);
+function isReservedNamespace(namespace) {
+    return RESERVED_NAMESPACES.includes(namespace);
 }
 /**
  * Safety net — checks format + reservation at runtime.
@@ -14661,15 +14661,15 @@ function isReservedNamespace(ns) {
  * `Application.start()` (whole-manifest validation). Throws
  * `BonsaiNamespaceError` with a stable code.
  */
-function assertValidNamespace(ns, options) {
-    if (typeof ns !== "string" || ns.length === 0) {
-        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace must be a non-empty string, received: ${String(ns)}`);
+function assertValidNamespace(namespace, options) {
+    if (typeof namespace !== "string" || namespace.length === 0) {
+        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace must be a non-empty string, received: ${String(namespace)}`);
     }
-    if (!isCamelCaseNamespace(ns)) {
-        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace "${ns}" must be camelCase (lowercase first letter, letters only)`);
+    if (!isCamelCaseNamespace(namespace)) {
+        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace "${namespace}" must be camelCase (lowercase first letter, letters only)`);
     }
-    if (isReservedNamespace(ns) && options?.framework !== true) {
-        throw new BonsaiNamespaceError("NAMESPACE_RESERVED", `Namespace "${ns}" is reserved by the framework`);
+    if (isReservedNamespace(namespace) && options?.framework !== true) {
+        throw new BonsaiNamespaceError("NAMESPACE_RESERVED", `Namespace "${namespace}" is reserved by the framework`);
     }
 }
 
@@ -16802,18 +16802,18 @@ class View {
         const part = context.resolve(context.designation());
         const write = (label, apply) => {
             context.project(part, `${key}.${label}`, (root) => {
-                const el = root.querySelector(selector);
-                if (el === null)
+                const element = root.querySelector(selector);
+                if (element === null)
                     throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-                apply(el);
+                apply(element);
             });
         };
         return {
-            text: (value) => write("text", (el) => { el.textContent = value; }),
-            attr: (name, value) => write(`attr:${name}`, (el) => { el.setAttribute(name, value); }),
-            toggleClass: (className, force) => write(`class:${className}`, (el) => { el.classList.toggle(className, force); }),
-            visible: (show) => write("visible", (el) => { el.style.display = show ? "" : "none"; }),
-            style: (property, value) => write(`style:${property}`, (el) => { el.style.setProperty(property, value); })
+            text: (value) => write("text", (element) => { element.textContent = value; }),
+            attr: (name, value) => write(`attr:${name}`, (element) => { element.setAttribute(name, value); }),
+            toggleClass: (className, force) => write(`class:${className}`, (element) => { element.classList.toggle(className, force); }),
+            visible: (show) => write("visible", (element) => { element.style.display = show ? "" : "none"; }),
+            style: (property, value) => write(`style:${property}`, (element) => { element.style.setProperty(property, value); })
         };
     }
     // ─── Kernel description (internal) ─────────────────────────────────
@@ -16910,8 +16910,8 @@ class ProjectionList {
                 continue;
             if (__classPrivateFieldGet(this, _ProjectionList_entries, "f").has(key))
                 throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionList_duplicate).call(_a$1, key);
-            const el = child;
-            __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(key, { el, nodes: options.setup(el) });
+            const element = child;
+            __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(key, { element, nodes: options.setup(element) });
         }
     }
     /**
@@ -16931,21 +16931,21 @@ class ProjectionList {
             seen.add(k);
             let entry = __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(k);
             if (entry === undefined) {
-                const el = create(item, index);
-                el.setAttribute(keyAttr, k);
-                entry = { el, nodes: setup(el) };
+                const element = create(item, index);
+                element.setAttribute(keyAttr, k);
+                entry = { element, nodes: setup(element) };
                 __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(k, entry);
             }
             const expected = previous === null ? container.firstElementChild : previous.nextElementSibling;
-            if (entry.el !== expected)
-                container.insertBefore(entry.el, expected);
+            if (entry.element !== expected)
+                container.insertBefore(entry.element, expected);
             update(entry.nodes, item, index);
-            previous = entry.el;
+            previous = entry.element;
         });
         for (const [k, entry] of __classPrivateFieldGet(this, _ProjectionList_entries, "f")) {
             if (seen.has(k))
                 continue;
-            entry.el.remove();
+            entry.element.remove();
             __classPrivateFieldGet(this, _ProjectionList_entries, "f").delete(k);
         }
     }
@@ -17403,23 +17403,23 @@ class Application {
             __classPrivateFieldGet(this, _Application_featureInstances, "f").push(new FeatureClass(namespace));
         }
         // ── Phase 0c — cross-reference validation from the instances (I70) ───
-        const known = new Set(entries.map(([ns]) => ns));
+        const known = new Set(entries.map(([namespace]) => namespace));
         if (__classPrivateFieldGet(this, _Application_router, "f"))
             known.add("router");
         for (let i = 0; i < entries.length; i++) {
-            const [ownNs] = entries[i];
+            const [ownNamespace] = entries[i];
             const instance = __classPrivateFieldGet(this, _Application_featureInstances, "f")[i];
             const queried = new Set(instance.queries.map((t) => t.namespace));
             for (const dependency of instance.dependsOn) {
                 // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
                 if (!queried.has(dependency.namespace)) {
-                    throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNs}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
+                    throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
                 }
             }
             const refs = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((t) => t.namespace);
             for (const ref of refs) {
                 if (!known.has(ref)) {
-                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNs}" declares unknown channel "${ref}". ` +
+                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${ref}". ` +
                         `Known namespaces: ${[...known].join(", ")}`);
                 }
             }
@@ -17468,23 +17468,23 @@ class Application {
 _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_adapterOptions = new WeakMap(), _Application_stop = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_instances = new WeakSet(), _Application_validateManifest = function _Application_validateManifest() {
     const namespaces = Object.keys(__classPrivateFieldGet(this, _Application_manifest, "f"));
     // I21/I57/I71 — delegates to assertValidNamespace
-    for (const ns of namespaces) {
-        assertValidNamespace(ns);
+    for (const namespace of namespaces) {
+        assertValidNamespace(namespace);
     }
-    for (const [ownNs, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
+    for (const [ownNamespace, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
         const cls = FeatureClass;
         const token = cls.channel;
         if (token === undefined ||
             token === null ||
             typeof token !== "object" ||
             typeof token.namespace !== "string") {
-            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNs}" does not declare \`static readonly channel: ` +
-                `TChannelToken<TDef, "${ownNs}">\` (I73 — ADR-14). Add ` +
-                `\`static readonly channel = { namespace: "${ownNs}" }\` ` +
+            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
+                `TChannelToken<TDef, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
+                `\`static readonly channel = { namespace: "${ownNamespace}" }\` ` +
                 `to the class.`);
         }
-        if (token.namespace !== ownNs) {
-            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNs}" declares ` +
+        if (token.namespace !== ownNamespace) {
+            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares ` +
                 `channel.namespace="${token.namespace}" — must match the manifest ` +
                 `key (I22, I73). The channel token namespace and the manifest key ` +
                 `are the authoritative identity of the Feature.`);

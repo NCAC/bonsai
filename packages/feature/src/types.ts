@@ -567,13 +567,13 @@ export type TFeatureCallbacks<
 // ─── Runtime safety net ─────────────────────────────────────────────────────
 
 /** Runtime camelCase format check. */
-export function isCamelCaseNamespace(ns: string): boolean {
-  return CAMEL_CASE_REGEX.test(ns);
+export function isCamelCaseNamespace(namespace: string): boolean {
+  return CAMEL_CASE_REGEX.test(namespace);
 }
 
 /** Runtime reserved-name check. */
-export function isReservedNamespace(ns: string): ns is ReservedNamespace {
-  return (RESERVED_NAMESPACES as readonly string[]).includes(ns);
+export function isReservedNamespace(namespace: string): namespace is ReservedNamespace {
+  return (RESERVED_NAMESPACES as readonly string[]).includes(namespace);
 }
 
 /**
@@ -583,23 +583,23 @@ export function isReservedNamespace(ns: string): ns is ReservedNamespace {
  * `Application.start()` (whole-manifest validation). Throws
  * `BonsaiNamespaceError` with a stable code.
  */
-export function assertValidNamespace(ns: string, options?: { readonly framework?: boolean }): void {
-  if (typeof ns !== "string" || ns.length === 0) {
+export function assertValidNamespace(namespace: string, options?: { readonly framework?: boolean }): void {
+  if (typeof namespace !== "string" || namespace.length === 0) {
     throw new BonsaiNamespaceError(
       "NAMESPACE_INVALID_FORMAT",
-      `Namespace must be a non-empty string, received: ${String(ns)}`
+      `Namespace must be a non-empty string, received: ${String(namespace)}`
     );
   }
-  if (!isCamelCaseNamespace(ns)) {
+  if (!isCamelCaseNamespace(namespace)) {
     throw new BonsaiNamespaceError(
       "NAMESPACE_INVALID_FORMAT",
-      `Namespace "${ns}" must be camelCase (lowercase first letter, letters only)`
+      `Namespace "${namespace}" must be camelCase (lowercase first letter, letters only)`
     );
   }
-  if (isReservedNamespace(ns) && options?.framework !== true) {
+  if (isReservedNamespace(namespace) && options?.framework !== true) {
     throw new BonsaiNamespaceError(
       "NAMESPACE_RESERVED",
-      `Namespace "${ns}" is reserved by the framework`
+      `Namespace "${namespace}" is reserved by the framework`
     );
   }
 }

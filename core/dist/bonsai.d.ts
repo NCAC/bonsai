@@ -25670,9 +25670,9 @@ type TListenCallbacks<TListens extends readonly TChannelToken<TChannelDefinition
  */
 type TFeatureCallbacks<TDef extends TChannelDefinition, TListens extends readonly TChannelToken<TChannelDefinition, string>[] = readonly [], TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = TCommandCallbacks<TDef, TEntity> & TQueryCallbacks<TDef> & TListenCallbacks<TListens, TDef, TEntity>;
 /** Runtime camelCase format check. */
-declare function isCamelCaseNamespace(ns: string): boolean;
+declare function isCamelCaseNamespace(namespace: string): boolean;
 /** Runtime reserved-name check. */
-declare function isReservedNamespace(ns: string): ns is ReservedNamespace;
+declare function isReservedNamespace(namespace: string): namespace is ReservedNamespace;
 /**
  * Safety net — checks format + reservation at runtime.
  *
@@ -25680,7 +25680,7 @@ declare function isReservedNamespace(ns: string): ns is ReservedNamespace;
  * `Application.start()` (whole-manifest validation). Throws
  * `BonsaiNamespaceError` with a stable code.
  */
-declare function assertValidNamespace(ns: string, options?: {
+declare function assertValidNamespace(namespace: string, options?: {
     readonly framework?: boolean;
 }): void;
 
@@ -26303,7 +26303,7 @@ type TProjectionNode<_TEl extends HTMLElement = HTMLElement> = {
  *
  * Every handler receives a context as its second argument (D18):
  *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — `context.query` and `context.trigger`
- *   - `on{Ns}{Event}Event(payload, context: TEventContext)` — `context.query` only
+ *   - `on{Namespace}{Event}Event(payload, context: TEventContext)` — `context.query` only
  *
  * Invariants:
  *   I48 — Handlers are auto-discovered by naming convention
@@ -26528,7 +26528,7 @@ type TProjectionListOptions<TItem, TItemNodes> = {
     /** Creates the element of a new item at `index`; the list sets `keyAttr` on it. */
     readonly create: (item: TItem, index: number) => HTMLElement;
     /** Locates the dynamic nodes of an item element. */
-    readonly setup: (el: HTMLElement) => TItemNodes;
+    readonly setup: (element: HTMLElement) => TItemNodes;
     /**
      * Updates the nodes of an item. Called for every item on every
      * reconciliation, changed or not: it must guard each node

@@ -7,7 +7,7 @@
  * Every handler receives a context as its second argument (D18):
  *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — a fact of the host
  *     admitted in the View's part: `context.query` and `context.trigger`
- *   - `on{Ns}{Event}Event(payload, context: TEventContext)` — an Event of a Feature:
+ *   - `on{Namespace}{Event}Event(payload, context: TEventContext)` — an Event of a Feature:
  *     `context.query` only. No `trigger`: an Event grants no right to command.
  *
  * A handler runs inside a validation unit (G7). Its projections (`getUI(key)`)
