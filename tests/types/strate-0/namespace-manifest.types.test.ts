@@ -12,9 +12,9 @@
  *   I21 — Format camelCase compile-time
  *   I28 / I57 / I71 — Mots réservés (`local`, `router`)
  *   I68 — Pas de static namespace
- *   I72 — `TSelfNS` ↔ clé du manifest
+ *   I72 — `TSelfNamespace` ↔ clé du manifest
  *   I69 — the manifest is the single source of a Feature's identity: proved
- *         together by I68 (no static namespace) and I72 (TSelfNS = key)
+ *         together by I68 (no static namespace) and I72 (TSelfNamespace = key)
  *
  * @jest-environment node
  */
@@ -77,7 +77,7 @@ class UserFeature extends Feature<NoopEntity, TChannelDefinition, "user"> {
 // ─── Type-level assertions (ADR-08) ───────────────────────────────
 
 describe("ADR-08 — Compile-time type enforcement", () => {
-  it("CamelCaseNamespace<S> accepts camelCase strings", () => {
+  it("CamelCaseNamespace<TName> accepts camelCase strings", () => {
     type T1 = CamelCaseNamespace<"cart">;
     type T2 = CamelCaseNamespace<"userProfile">;
     type T3 = CamelCaseNamespace<"a">;
@@ -90,7 +90,7 @@ describe("ADR-08 — Compile-time type enforcement", () => {
     void _t3;
   });
 
-  it("CamelCaseNamespace<S> rejects non-camelCase strings (→ never)", () => {
+  it("CamelCaseNamespace<TName> rejects non-camelCase strings (→ never)", () => {
     type T1 = CamelCaseNamespace<"Cart">; // PascalCase
     type T2 = CamelCaseNamespace<"my-cart">; // kebab
     type T3 = CamelCaseNamespace<"my_cart">; // snake
@@ -126,7 +126,7 @@ describe("ADR-08 — Compile-time type enforcement", () => {
     void RESERVED_NAMESPACES;
   });
 
-  it("StrictManifest<M> — clé valide + TSelfNS aligné = OK", () => {
+  it("StrictManifest<TManifest> — clé valide + TSelfNamespace aligné = OK", () => {
     type AppManifest = {
       cart: unknown;
       user: unknown;
@@ -138,14 +138,14 @@ describe("ADR-08 — Compile-time type enforcement", () => {
     void _features;
   });
 
-  it("StrictManifest<M> — TSelfNS désaligné de la clé → erreur (I72)", () => {
+  it("StrictManifest<TManifest> — TSelfNamespace désaligné de la clé → erreur (I72)", () => {
     type AppManifest = {
       cart: unknown;
       user: unknown;
     };
     const _features = {
       cart: CartFeature,
-      // CartFeature a TSelfNS="cart", on le met sous la clé "user"
+      // CartFeature a TSelfNamespace="cart", on le met sous la clé "user"
       // → violation I72, refusée par satisfies
       // @ts-expect-error
       user: CartFeature
@@ -153,7 +153,7 @@ describe("ADR-08 — Compile-time type enforcement", () => {
     void _features;
   });
 
-  it("StrictManifest<M> — Feature sans `static channel` → erreur (I95, ADR-09)", () => {
+  it("StrictManifest<TManifest> — Feature sans `static channel` → erreur (I95, ADR-09)", () => {
     type AppManifest = {
       cart: unknown;
     };
@@ -181,7 +181,7 @@ describe("ADR-08 — Compile-time type enforcement", () => {
     void _features;
   });
 
-  it("StrictManifest<M> — clé non camelCase → never (I21)", () => {
+  it("StrictManifest<TManifest> — clé non camelCase → never (I21)", () => {
     type AppManifest = {
       "my-cart": unknown;
     };
@@ -194,7 +194,7 @@ describe("ADR-08 — Compile-time type enforcement", () => {
     void _features;
   });
 
-  it("StrictManifest<M> — clé réservée → never (I71)", () => {
+  it("StrictManifest<TManifest> — clé réservée → never (I71)", () => {
     type AppManifest = {
       local: unknown;
     };
@@ -206,7 +206,7 @@ describe("ADR-08 — Compile-time type enforcement", () => {
     void _features;
   });
 
-  it("StrictManifest<M> — clé `router` réservée → never (I28, I71)", () => {
+  it("StrictManifest<TManifest> — clé `router` réservée → never (I28, I71)", () => {
     type AppManifest = {
       router: unknown;
     };

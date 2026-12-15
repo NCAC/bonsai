@@ -28,13 +28,13 @@ const features = {
   todo: { feature: TodoFeature, listens: ["changed"] as const, triggers: [] as const, queries: ["todos", "count"] as const }
 } satisfies TFeatureContract;
 const uiEvents = { list: ui<HTMLElement>()([]) } satisfies TUIContract;
-type TC = TViewContract<typeof features, typeof uiEvents>;
+type TSlotContract = TViewContract<typeof features, typeof uiEvents>;
 
 // The exported data type is the declared one.
 const _data: TTodoListTemplateData = { todos: [] } satisfies TTodoListData;
 const _template: TProjectionTemplate<TTodoListData> = TodoListTemplate;
 
-const _ok = bind<TC>()({
+const _ok = bind<TSlotContract>()({
   template: TodoListTemplate,
   query: "todo:todos",
   params: null,
@@ -42,7 +42,7 @@ const _ok = bind<TC>()({
   select: (todos) => ({ todos })
 });
 
-const _ko_shape = bind<TC>()({
+const _ko_shape = bind<TSlotContract>()({
   template: TodoListTemplate,
   query: "todo:todos",
   params: null,
@@ -52,9 +52,9 @@ const _ko_shape = bind<TC>()({
 });
 
 // @ts-expect-error — without select, the result of todo:count (number) is not the data of the template
-const _ko_query = bind<TC>()({ template: TodoListTemplate, query: "todo:count", params: null, on: ["todo:changed"] });
+const _ko_query = bind<TSlotContract>()({ template: TodoListTemplate, query: "todo:count", params: null, on: ["todo:changed"] });
 
-const _ko_item = bind<TC>()({
+const _ko_item = bind<TSlotContract>()({
   template: TodoListTemplate,
   query: "todo:todos",
   params: null,

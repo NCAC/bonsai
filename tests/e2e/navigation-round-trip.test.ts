@@ -66,11 +66,11 @@ class NavView extends View<TContract> implements TViewCallbacks<TContract> {
 
 const composerFeatures = { router: { feature: RouterFeature, listens: [] as const, queries: [] as const } };
 const views = { nav: NavView };
-type TC = TComposerContract<typeof composerFeatures, typeof views>;
-class NavComposer extends Composer<TC> {
+type TSlotContract = TComposerContract<typeof composerFeatures, typeof views>;
+class NavComposer extends Composer<TSlotContract> {
   get features() { return composerFeatures; }
   get views() { return views; }
-  resolve(_ctx: TComposeContext<TC>): TComposition<TC> { return [{ view: "nav", key: "nav" }]; }
+  resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> { return [{ view: "nav", key: "nav" }]; }
 }
 class Page extends Foundation {
   get composers() { return { main: { slot: "#main", composer: NavComposer } } as const; }
@@ -88,7 +88,7 @@ describe("Navigation — from the click to the address and back", () => {
   it("a click writes an entry and the View shows the route; the user going back is followed", async () => {
     const app = new Application({ document, foundation: Page, router: true, adapters: [HistoryAdapter] });
     app.start();
-    const q = <T extends Element>(selector: string): T => document.querySelector(selector) as T;
+    const q = <TElement extends Element>(selector: string): TElement => document.querySelector(selector) as TElement;
     /** Clicks a link as the user does; true when the host's default action was cancelled (D20). */
     const follow = (selector: string): boolean =>
       !q(selector).dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));

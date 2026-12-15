@@ -16,9 +16,9 @@ import {
 } from "../../../packages/kernel/src/kernel";
 
 /** Starts a root and returns handles created by `build`. */
-function boot<T>(build: (context: TUnitContext) => T, causalBound = 50): { root: Root; handles: T } {
+function boot<THandles>(build: (context: TUnitContext) => THandles, causalBound = 50): { root: Root; handles: THandles } {
   const root = new Root({ causalBound });
-  let handles!: T;
+  let handles!: THandles;
   root.start((context) => {
     handles = build(context);
   });

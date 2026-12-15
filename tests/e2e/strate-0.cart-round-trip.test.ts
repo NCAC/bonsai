@@ -22,7 +22,7 @@
  *
  * Invariants prouvés (par transitivité) :
  *   I1, I10, I11, I22, I25, I31, I39, I48, I51
- *   I73 — CartFeature déclare `static readonly channel: TChannelToken<TDef, "cart">`
+ *   I73 — CartFeature déclare `static readonly channel: TChannelToken<TChannel, "cart">`
  *         (cf. tests/fixtures/cart-feature.fixture.ts — sans cette déclaration,
  *         Application.start() ne peut pas câbler le Channel propre).
  *   I74 — `TChannelDefinition` co-localisé dans le fichier `.feature.ts` du

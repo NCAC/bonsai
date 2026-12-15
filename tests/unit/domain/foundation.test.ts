@@ -18,11 +18,11 @@ class Leaf extends View<TNo> {
   get uiElements() { return {}; }
   get template() { return "leaf"; }
 }
-type TC = TComposerContract<Record<string, never>, { leaf: typeof Leaf }>;
-class LeafComposer extends Composer<TC> {
+type TSlotContract = TComposerContract<Record<string, never>, { leaf: typeof Leaf }>;
+class LeafComposer extends Composer<TSlotContract> {
   get features() { return {}; }
   get views() { return { leaf: Leaf }; }
-  resolve(): TComposition<TC> { return [{ view: "leaf", key: "l" }]; }
+  resolve(): TComposition<TSlotContract> { return [{ view: "leaf", key: "l" }]; }
 }
 
 const foundationOf = (slots: Record<string, string>) =>

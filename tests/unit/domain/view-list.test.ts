@@ -129,11 +129,11 @@ class TodoView extends View<TContract> implements TViewCallbacks<TContract, type
 const mount = (ViewClass: typeof TodoView = TodoView) => {
   const composerFeatures = { todo: { feature: TodoFeature, listens: [] as const, queries: [] as const } };
   const composerViews = { todo: ViewClass };
-  type TC = TComposerContract<typeof composerFeatures, typeof composerViews>;
-  class Host extends Composer<TC> {
+  type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+  class Host extends Composer<TSlotContract> {
     get features() { return composerFeatures; }
     get views() { return composerViews; }
-    resolve(_ctx: TComposeContext<TC>): TComposition<TC> { return [{ view: "todo", key: "t" }]; }
+    resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> { return [{ view: "todo", key: "t" }]; }
   }
   class Page extends Foundation {
     get composers() { return { main: { slot: "#main", composer: Host } } as const; }

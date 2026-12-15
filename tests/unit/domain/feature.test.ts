@@ -91,7 +91,7 @@ class PricingFeature
   onInit(): void { PricingFeature.started.push("pricing"); }
   static started: string[] = [];
 
-  onGetItemPriceQuery(params: { productId: string }, _ctx: TFeatureQueryContext): number | null {
+  onGetItemPriceQuery(params: { productId: string }, _context: TFeatureQueryContext): number | null {
     return this.entity.query.getItemPrice(params.productId);
   }
 }
@@ -131,8 +131,8 @@ class CartFeature
     context.emit("priced", { price: context.query(PRICING, "getItemPrice", payload) });
   }
 
-  onGetTotalQuery(_p: null, _ctx: TFeatureQueryContext): number { return this.entity.query.getTotal(); }
-  onGetItemsQuery(_p: null, _ctx: TFeatureQueryContext): TItem[] { return this.entity.query.getItems(); }
+  onGetTotalQuery(_params: null, _context: TFeatureQueryContext): number { return this.entity.query.getTotal(); }
+  onGetItemsQuery(_params: null, _context: TFeatureQueryContext): TItem[] { return this.entity.query.getItems(); }
 }
 
 type TListenerDef = { commands: Record<never, never>; events: Record<never, never>; queries: { lastEvent: { params: null; result: string | null } } };
@@ -337,7 +337,7 @@ describe("Feature on the kernel — lot M6.1", () => {
     it("its context offers no trigger at runtime", () => {
       let seen: Record<string, unknown> | null = null;
       class Spy extends CartFeature {
-        override onAddItemCommand(_p: TItem, context: TFeatureContext<TCartDef, CartEntity>): void {
+        override onAddItemCommand(_params: TItem, context: TFeatureContext<TCartDef, CartEntity>): void {
           seen = context as unknown as Record<string, unknown>;
         }
       }

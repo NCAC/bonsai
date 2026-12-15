@@ -71,7 +71,7 @@ export class CartEntity extends Entity<TCartState> {
 
 // ─── Channel definition (ADR-14 — I74 : co-localisé dans le fichier feature) ─
 
-export type TCartChannelDef = {
+export type TCartChannel = {
   commands: {
     addItem: TCartItem;
   };
@@ -89,14 +89,14 @@ const cartListens = [] as const;
 // ─── Feature ────────────────────────────────────────────────────────────────
 
 /**
- * CartFeature — `TSelfNS = "cart"` ancre la classe à la clé du manifest
+ * CartFeature — `TSelfNamespace = "cart"` ancre la classe à la clé du manifest
  * applicatif (ADR-08 — I72). Plus de `static namespace`.
  */
 export class CartFeature
-  extends Feature<CartEntity, TCartChannelDef, "cart">
-  implements TFeatureCallbacks<TCartChannelDef, typeof cartListens, CartEntity>
+  extends Feature<CartEntity, TCartChannel, "cart">
+  implements TFeatureCallbacks<TCartChannel, typeof cartListens, CartEntity>
 {
-  static readonly channel: TChannelToken<TCartChannelDef, "cart"> = {
+  static readonly channel: TChannelToken<TCartChannel, "cart"> = {
     namespace: "cart",
     events: ["itemAdded"]
   };
@@ -112,7 +112,7 @@ export class CartFeature
   }
 
   // C2 — Command handler auto-discovered (I48)
-  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannelDef, CartEntity>): void {
+  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
     context.mutate("addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price * payload.qty;
@@ -122,11 +122,11 @@ export class CartFeature
   }
 
   // C4 — Reply auto-discovered
-  onGetItemCountQuery(_params: null, _ctx: TFeatureQueryContext): number {
+  onGetItemCountQuery(_params: null, _context: TFeatureQueryContext): number {
     return this.entity.query.getItemCount();
   }
 
-  onGetTotalQuery(_params: null, _ctx: TFeatureQueryContext): number {
+  onGetTotalQuery(_params: null, _context: TFeatureQueryContext): number {
     return this.entity.query.getTotal();
   }
 }
@@ -228,7 +228,7 @@ export class MainComposer extends Composer<TMainComposerContract> {
     return mainComposerViews;
   }
 
-  resolve(_ctx: TComposeContext<TMainComposerContract>): TComposition<TMainComposerContract> {
+  resolve(_context: TComposeContext<TMainComposerContract>): TComposition<TMainComposerContract> {
     return [{ view: "cart", key: "cart" }];
   }
 }

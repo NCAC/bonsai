@@ -138,13 +138,13 @@ describe("Concrete layer capabilities [I4, I25]", () => {
 
 describe("Composition and DOM access [I37, I39]", () => {
   it("I37 — a composition names only Views of the Composer's catalogue, each with a key", () => {
-    type TCC = TComposerContract<Record<string, never>, { row: typeof View; empty: typeof View }>;
-    const ok: TComposition<TCC> = [{ view: "row", key: "a" }, { view: "empty", key: "b" }, { view: "row", key: "c" }];
-    const none: TComposition<TCC> = [];
+    type TSlotContract = TComposerContract<Record<string, never>, { row: typeof View; empty: typeof View }>;
+    const ok: TComposition<TSlotContract> = [{ view: "row", key: "a" }, { view: "empty", key: "b" }, { view: "row", key: "c" }];
+    const none: TComposition<TSlotContract> = [];
     // @ts-expect-error — "other" is not in the catalogue (I37)
-    const outside: TComposition<TCC> = [{ view: "other", key: "x" }];
+    const outside: TComposition<TSlotContract> = [{ view: "other", key: "x" }];
     // @ts-expect-error — every composed View has a key (I37)
-    const keyless: TComposition<TCC> = [{ view: "row" }];
+    const keyless: TComposition<TSlotContract> = [{ view: "row" }];
     void [ok, none, outside, keyless];
   });
 

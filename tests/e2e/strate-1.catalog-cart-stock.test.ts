@@ -124,8 +124,8 @@ class CartFeature
     });
     context.emit("productAdded", { productId: payload.productId });
   }
-  onCountQuery(_p: null, _ctx: TFeatureQueryContext): number { return this.entity.state.lines.reduce((n, l) => n + l.qty, 0); }
-  onTotalQuery(_p: null, _ctx: TFeatureQueryContext): number { return this.entity.state.lines.reduce((n, l) => n + l.qty * l.price, 0); }
+  onCountQuery(_params: null, _context: TFeatureQueryContext): number { return this.entity.state.lines.reduce((n, l) => n + l.qty, 0); }
+  onTotalQuery(_params: null, _context: TFeatureQueryContext): number { return this.entity.state.lines.reduce((n, l) => n + l.qty * l.price, 0); }
 }
 
 // ─── stock (listens to cart) ────────────────────────────────────────────────
@@ -263,7 +263,7 @@ class Page extends Foundation {
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-const q = <T extends Element>(selector: string): T => document.querySelector(selector) as T;
+const q = <TElement extends Element>(selector: string): TElement => document.querySelector(selector) as TElement;
 const card = (id: string): HTMLElement => q(`article[data-product-id='${id}']`);
 const cards = (): string[] => Array.from(document.querySelectorAll("article")).map((a) => a.getAttribute("data-product-id")!);
 const badges = (): string[] => Array.from(document.querySelectorAll(".stock-slot [data-ui='level']")).map((b) => b.textContent!);

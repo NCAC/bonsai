@@ -53,7 +53,7 @@ const features = {
 } satisfies TFeatureContract;
 const uiEvents = { list: ui<HTMLElement>()([]), price: ui<HTMLElement>()([]) } satisfies TUIContract;
 const uiElements = { list: "ul", price: "b" } satisfies TUIElements<typeof uiEvents>;
-type TC = TViewContract<typeof features, typeof uiEvents>;
+type TSlotContract = TViewContract<typeof features, typeof uiEvents>;
 
 /** A template typed by its data; never run here. */
 const template = <TData>(): TProjectionTemplate<TData> => ({ create: () => ({}) as Node, setup: () => null, project: () => {} });
@@ -63,7 +63,7 @@ const PriceTemplate = template<number>();
 
 // ─── bind<TContract>() ─────────────────────────────────────────────────────────────
 
-const _ok_select = bind<TC>()({
+const _ok_select = bind<TSlotContract>()({
   template: IdsTemplate,
   query: "cart:items",
   params: null,
@@ -71,9 +71,9 @@ const _ok_select = bind<TC>()({
   select: (items) => items.map((i) => i.id) // items: readonly TItem[]
 });
 
-const _ok_identity = bind<TC>()({ template: ItemsTemplate, query: "cart:items", params: null, on: ["cart:itemAdded"] });
+const _ok_identity = bind<TSlotContract>()({ template: ItemsTemplate, query: "cart:items", params: null, on: ["cart:itemAdded"] });
 
-const _ok_params_fn = bind<TC>()({
+const _ok_params_fn = bind<TSlotContract>()({
   template: PriceTemplate,
   query: "cart:price",
   params: (viewParams) => ({ id: String(viewParams["id"]) }),
@@ -81,19 +81,19 @@ const _ok_params_fn = bind<TC>()({
 });
 
 // @ts-expect-error — undeclared Query
-const _ko_query = bind<TC>()({ template: ItemsTemplate, query: "cart:total", on: ["cart:itemAdded"] });
+const _ko_query = bind<TSlotContract>()({ template: ItemsTemplate, query: "cart:total", on: ["cart:itemAdded"] });
 
 // @ts-expect-error — an Event that is not listened to
-const _ko_on = bind<TC>()({ template: ItemsTemplate, query: "cart:items", on: ["cart:itemMoved"] });
+const _ko_on = bind<TSlotContract>()({ template: ItemsTemplate, query: "cart:items", on: ["cart:itemMoved"] });
 
 // @ts-expect-error — `on` cannot be empty
-const _ko_on_empty = bind<TC>()({ template: ItemsTemplate, query: "cart:items", on: [] });
+const _ko_on_empty = bind<TSlotContract>()({ template: ItemsTemplate, query: "cart:items", on: [] });
 
 // @ts-expect-error — params typed by the Query
-const _ko_params = bind<TC>()({ template: PriceTemplate, query: "cart:price", params: { sku: "x" }, on: ["cart:itemAdded"] });
+const _ko_params = bind<TSlotContract>()({ template: PriceTemplate, query: "cart:price", params: { sku: "x" }, on: ["cart:itemAdded"] });
 
 // @ts-expect-error — the template receives the output of `select`: readonly TItem[] here, not a number
-const _ko_template = bind<TC>()({
+const _ko_template = bind<TSlotContract>()({
   template: ItemsTemplate,
   query: "cart:items",
   on: ["cart:itemAdded"],
@@ -101,20 +101,20 @@ const _ko_template = bind<TC>()({
 });
 
 // @ts-expect-error — without select, the template receives the result of the Query: readonly TItem[], not number
-const _ko_no_select = bind<TC>()({ template: PriceTemplate, query: "cart:items", on: ["cart:itemAdded"] });
+const _ko_no_select = bind<TSlotContract>()({ template: PriceTemplate, query: "cart:items", on: ["cart:itemAdded"] });
 
 // ─── TViewTemplates ─────────────────────────────────────────────────────────
 
-const _keys_ok: TViewTemplates<TC> = { list: _ok_select, price: _ok_params_fn };
-const _root_ok: TViewTemplates<TC> = { root: _ok_identity };
+const _keys_ok: TViewTemplates<TSlotContract> = { list: _ok_select, price: _ok_params_fn };
+const _root_ok: TViewTemplates<TSlotContract> = { root: _ok_identity };
 // @ts-expect-error — a key that is not a UI key
-const _keys_ko: TViewTemplates<TC> = { header: _ok_identity };
+const _keys_ko: TViewTemplates<TSlotContract> = { header: _ok_identity };
 
 // ─── I82 amended ─────────────────────────────────────────────────────────────
 
 const templates = { list: _ok_select } as const; // cites cart:itemAdded and cart:itemRemoved
 
-class TemplatedView extends View<TC> implements TViewCallbacks<TC, typeof templates> {
+class TemplatedView extends View<TSlotContract> implements TViewCallbacks<TSlotContract, typeof templates> {
   get features() { return features; }
   get uiEvents() { return uiEvents; }
   get uiElements() { return uiElements; }
@@ -123,14 +123,14 @@ class TemplatedView extends View<TC> implements TViewCallbacks<TC, typeof templa
 }
 
 // @ts-expect-error — onCartClearedEvent missing: "cleared" re-runs no binding
-class MissingHandlerView extends View<TC> implements TViewCallbacks<TC, typeof templates> {
+class MissingHandlerView extends View<TSlotContract> implements TViewCallbacks<TSlotContract, typeof templates> {
   get features() { return features; }
   get uiEvents() { return uiEvents; }
   get uiElements() { return uiElements; }
   override get templates() { return templates; }
 }
 
-class OptionalHandlerView extends View<TC> implements TViewCallbacks<TC, typeof templates> {
+class OptionalHandlerView extends View<TSlotContract> implements TViewCallbacks<TSlotContract, typeof templates> {
   get features() { return features; }
   get uiEvents() { return uiEvents; }
   get uiElements() { return uiElements; }
@@ -140,7 +140,7 @@ class OptionalHandlerView extends View<TC> implements TViewCallbacks<TC, typeof 
   onCartItemAddedEvent(_payload: { id: string }): void {}
 }
 
-class BadOptionalHandlerView extends View<TC> implements TViewCallbacks<TC, typeof templates> {
+class BadOptionalHandlerView extends View<TSlotContract> implements TViewCallbacks<TSlotContract, typeof templates> {
   get features() { return features; }
   get uiEvents() { return uiEvents; }
   get uiElements() { return uiElements; }

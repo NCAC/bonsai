@@ -69,15 +69,15 @@ class OtherView extends RowView {
 
 const features = { list: { feature: ListFeature, listens: ["changed"] as const, queries: ["rows"] as const } };
 const views = { row: RowView, other: OtherView };
-type TC = TComposerContract<typeof features, typeof views>;
+type TSlotContract = TComposerContract<typeof features, typeof views>;
 
 let viewOf: (row: TRow) => "row" | "other" = () => "row";
 let paramsOf: (row: TRow) => Record<string, string> = (r) => ({ variant: r.variant });
 const causes: TCausalContext[] = [];
-class ListComposer extends Composer<TC> {
+class ListComposer extends Composer<TSlotContract> {
   get features() { return features; }
   get views() { return views; }
-  resolve(context: TComposeContext<TC>): TComposition<TC> {
+  resolve(context: TComposeContext<TSlotContract>): TComposition<TSlotContract> {
     causes.push(context.cause);
     return context.query("list:rows", null).map((r) => ({ view: viewOf(r), key: r.id, params: paramsOf(r) }));
   }

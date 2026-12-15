@@ -78,7 +78,7 @@ describe("ProjectionList (ADR-23)", () => {
     list.reconcile(rows("a", "b", "c"));
     const moves: string[] = [];
     const insertBefore = ul.insertBefore.bind(ul);
-    ul.insertBefore = (<T extends Node>(node: T, child: Node | null): T => {
+    ul.insertBefore = (<TNode extends Node>(node: TNode, child: Node | null): TNode => {
       moves.push((node as unknown as Element).getAttribute("data-item-id")!);
       return insertBefore(node, child);
     }) as typeof ul.insertBefore;

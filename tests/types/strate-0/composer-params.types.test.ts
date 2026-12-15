@@ -70,15 +70,15 @@ class EmptyView extends View<TEmptyContract> {
 }
 
 const views = { product: ProductView, filter: FilterView, empty: EmptyView };
-type TC = TComposerContract<{ catalog: { feature: typeof CatalogFeature; listens: readonly ["changed"]; queries: readonly ["ids"] } }, typeof views>;
+type TSlotContract = TComposerContract<{ catalog: { feature: typeof CatalogFeature; listens: readonly ["changed"]; queries: readonly ["ids"] } }, typeof views>;
 
 // The params of a View class are those of its contract.
 const _productParams: TViewParamsOf<typeof ProductView> = { productId: "p" };
 
-class _Composer extends Composer<TC> {
+class _Composer extends Composer<TSlotContract> {
   get features() { return { catalog: { feature: CatalogFeature, listens: ["changed"] as const, queries: ["ids"] as const } }; }
   get views() { return views; }
-  resolve(context: TComposeContext<TC>): TComposition<TC> {
+  resolve(context: TComposeContext<TSlotContract>): TComposition<TSlotContract> {
     return [
       ...context.query("catalog:ids", null).map((id) => ({ view: "product" as const, key: id, params: { productId: id } })),
       { view: "filter", key: "f" },                          // nothing required: params may be omitted
@@ -89,13 +89,13 @@ class _Composer extends Composer<TC> {
 }
 
 // @ts-expect-error — the params of ProductView are required
-const _missing: TComposition<TC> = [{ view: "product", key: "p" }];
+const _missing: TComposition<TSlotContract> = [{ view: "product", key: "p" }];
 // @ts-expect-error — unknown property
-const _unknown: TComposition<TC> = [{ view: "product", key: "p", params: { productID: "p" } }];
+const _unknown: TComposition<TSlotContract> = [{ view: "product", key: "p", params: { productID: "p" } }];
 // @ts-expect-error — wrong type
-const _wrong: TComposition<TC> = [{ view: "product", key: "p", params: { productId: 42 } }];
+const _wrong: TComposition<TSlotContract> = [{ view: "product", key: "p", params: { productId: 42 } }];
 // @ts-expect-error — EmptyView declares no params
-const _none: TComposition<TC> = [{ view: "empty", key: "e", params: { x: 1 } }];
+const _none: TComposition<TSlotContract> = [{ view: "empty", key: "e", params: { x: 1 } }];
 
 describe("Composition params typed by the View's contract (ADR-18)", () => {
   it("compiles (see the @ts-expect-error directives)", () => undefined);

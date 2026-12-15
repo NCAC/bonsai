@@ -178,7 +178,7 @@ class ListView extends View<TContract> implements TViewCallbacks<TContract, type
     context.trigger("list:add", { id: "b", qty: 2 });
   }
   // Optional (cited in an `on`): runs before the pass, may still project on a free key.
-  onListAddedEvent(payload: { id: string }, _ctx: TEventContext<TContract>): void {
+  onListAddedEvent(payload: { id: string }, _context: TEventContext<TContract>): void {
     seen.handled.push(`added:${payload.id}`);
     calls.push("handler.added");
     this.getUI("flash").text(`${payload.id} added`);
@@ -196,11 +196,11 @@ class HandledView extends ListView {
 const mount = (ViewClass: typeof ListView, params: { upper?: boolean } = { upper: true }) => {
   const composerFeatures = { list: { feature: ListFeature, listens: [] as const, queries: [] as const } };
   const composerViews = { list: ViewClass };
-  type TC = TComposerContract<typeof composerFeatures, typeof composerViews>;
-  class Host extends Composer<TC> {
+  type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+  class Host extends Composer<TSlotContract> {
     get features() { return composerFeatures; }
     get views() { return composerViews; }
-    resolve(_ctx: TComposeContext<TC>): TComposition<TC> { return [{ view: "list", key: "l", params }]; }
+    resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> { return [{ view: "list", key: "l", params }]; }
   }
   class Page extends Foundation {
     get composers() { return { main: { slot: "#main", composer: Host } } as const; }
@@ -356,11 +356,11 @@ describe("View template bindings (ADR-26)", () => {
     const lines: Array<{ label: string; outcome: string }> = [];
     const composerFeatures = { list: { feature: ListFeature, listens: [] as const, queries: [] as const } };
     const composerViews = { list: Missing };
-    type TC = TComposerContract<typeof composerFeatures, typeof composerViews>;
-    class Host extends Composer<TC> {
+    type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+    class Host extends Composer<TSlotContract> {
       get features() { return composerFeatures; }
       get views() { return composerViews; }
-      resolve(_ctx: TComposeContext<TC>): TComposition<TC> { return [{ view: "list", key: "l", params: { upper: true } }]; }
+      resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> { return [{ view: "list", key: "l", params: { upper: true } }]; }
     }
     class Page extends Foundation {
       get composers() { return { main: { slot: "#main", composer: Host } } as const; }

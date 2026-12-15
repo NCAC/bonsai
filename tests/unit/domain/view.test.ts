@@ -97,11 +97,11 @@ class CounterView extends View<TContract> implements TViewCallbacks<TContract> {
 
 const composerFeatures = { counter: { feature: CounterFeature, listens: [] as const, queries: [] as const } };
 const composerViews = { counter: CounterView };
-type TComposerC = TComposerContract<typeof composerFeatures, typeof composerViews>;
-class HostComposer extends Composer<TComposerC> {
+type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+class HostComposer extends Composer<TSlotContract> {
   get features() { return composerFeatures; }
   get views() { return composerViews; }
-  resolve(_ctx: TComposeContext<TComposerC>): TComposition<TComposerC> { return [{ view: "counter", key: "c" }]; }
+  resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> { return [{ view: "counter", key: "c" }]; }
 }
 class Page extends Foundation {
   get composers() { return { main: { slot: "#main", composer: HostComposer } } as const; }
@@ -260,9 +260,9 @@ describe("View on the kernel", () => {
       get uiEvents() { return uiEvents; }
       get uiElements() { return uiElements; }
     }
-    class C extends HostComposer { override get views() { return { counter: NoHandler as never }; } }
-    class P extends Foundation { get composers() { return { main: { slot: "#main", composer: C } } as const; } }
-    expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: P, document }))).toMatch(/Missing handler "onButtonClick"/);
+    class TestComposer extends HostComposer { override get views() { return { counter: NoHandler as never }; } }
+    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
+    expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: TestFoundation, document }))).toMatch(/Missing handler "onButtonClick"/);
   });
 
   it("I82 — a listened Event without handler is refused when the View is described", () => {
@@ -271,18 +271,18 @@ describe("View on the kernel", () => {
       get uiEvents() { return { label: uiEvents.label, button: ui<HTMLButtonElement>()([]) } as never; }
       get uiElements() { return uiElements; }
     }
-    class C extends HostComposer { override get views() { return { counter: NoEvent as never }; } }
-    class P extends Foundation { get composers() { return { main: { slot: "#main", composer: C } } as const; } }
-    expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: P, document }))).toMatch(/Missing handler "onCounterChangedEvent"/);
+    class TestComposer extends HostComposer { override get views() { return { counter: NoEvent as never }; } }
+    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
+    expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: TestFoundation, document }))).toMatch(/Missing handler "onCounterChangedEvent"/);
   });
 
   it("a UI key declared with events but absent from uiElements is refused", () => {
     class NoSelector extends CounterView {
       override get uiElements() { return { label: uiElements.label } as never; }
     }
-    class C extends HostComposer { override get views() { return { counter: NoSelector as never }; } }
-    class P extends Foundation { get composers() { return { main: { slot: "#main", composer: C } } as const; } }
-    expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: P, document }))).toMatch(/missing in uiElements/);
+    class TestComposer extends HostComposer { override get views() { return { counter: NoSelector as never }; } }
+    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
+    expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: TestFoundation, document }))).toMatch(/missing in uiElements/);
   });
 
   describe("D20 — the default action of a fact is cancelled by declaration", () => {
@@ -295,9 +295,9 @@ describe("View on the kernel", () => {
           return { label: uiEvents.label, button: ui<HTMLButtonElement>()(["click"], { cancelDefault: ["click"] }) } as never;
         }
       }
-      class C extends HostComposer { override get views() { return { counter: Cancelling as never }; } }
-      class P extends Foundation { get composers() { return { main: { slot: "#main", composer: C } } as const; } }
-      const d = drive({ counter: CounterFeature }, { foundation: P, document });
+      class TestComposer extends HostComposer { override get views() { return { counter: Cancelling as never }; } }
+      class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
+      const d = drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
       expect(clickButton()).toBe(true);
       expect(seen.fact).toEqual({ type: "click", ui: "button", data: {} });
       expect(d.ask<number>("counter", "get", null)).toBe(1);
@@ -313,9 +313,9 @@ describe("View on the kernel", () => {
       class Undeclared extends CounterView {
         override get uiEvents() { return { label: uiEvents.label, button: { events: ["click"], cancelDefault: ["keydown"] } } as never; }
       }
-      class C extends HostComposer { override get views() { return { counter: Undeclared as never }; } }
-      class P extends Foundation { get composers() { return { main: { slot: "#main", composer: C } } as const; } }
-      expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: P, document }))).toMatch(
+      class TestComposer extends HostComposer { override get views() { return { counter: Undeclared as never }; } }
+      class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
+      expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: TestFoundation, document }))).toMatch(
         /ui\.button cancels the default action of "keydown", which it does not declare in events \(D20\)/
       );
     });
@@ -325,19 +325,19 @@ describe("View on the kernel", () => {
     class Bad extends CounterView {
       override onCounterChangedEvent(): void { (this as unknown as { getUI(k: string): unknown }).getUI("nope"); }
     }
-    class C extends HostComposer { override get views() { return { counter: Bad }; } }
-    class P extends Foundation { get composers() { return { main: { slot: "#main", composer: C } } as const; } }
-    const d = drive({ counter: CounterFeature }, { foundation: P, document });
+    class TestComposer extends HostComposer { override get views() { return { counter: Bad }; } }
+    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
+    const d = drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
     expect(d.failures().some((f) => /Unknown UI key "nope"/.test(String((f.error as Error).message)))).toBe(true);
   });
 
-  it("a UI element missing from the part fails its projection, not the unit (C.3)", () => {
+  it("a UI element missing from the part fails its projection, not the unit (TestComposer.3)", () => {
     const d = page();
     document.querySelector("[data-ui='label']")!.remove();
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
     expect(d.failures()).toEqual([]);
-    expect(d.ask<number>("counter", "get", null)).toBe(1); // the validated state stays (C.3)
+    expect(d.ask<number>("counter", "get", null)).toBe(1); // the validated state stays (TestComposer.3)
     const lines = d.root.trace.flatMap((e) => (e.type === "effects" ? e.report : []));
     const failed = lines.find((l) => l.outcome === "failed")!;
     expect(failed.label).toBe("label.text");
@@ -353,9 +353,9 @@ describe("View on the kernel", () => {
     class Colliding extends CounterView {
       override get composers() { return { label: { slot: "[data-ui='label']", composer: Empty } } as const; }
     }
-    class C extends HostComposer { override get views() { return { counter: Colliding }; } }
-    class P extends Foundation { get composers() { return { main: { slot: "#main", composer: C } } as const; } }
-    expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: P, document }))).toMatch(
+    class TestComposer extends HostComposer { override get views() { return { counter: Colliding }; } }
+    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
+    expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: TestFoundation, document }))).toMatch(
       /slot key "label" collides with a UI key \(D13\)/
     );
   });
@@ -365,14 +365,14 @@ describe("View on the kernel", () => {
     class WithParams extends CounterView {
       override onCounterChangedEvent(): void { got.push(this.params); }
     }
-    class C extends Composer<TComposerC> {
+    class TestComposer extends Composer<TSlotContract> {
       get features() { return composerFeatures; }
       get views() { return { counter: WithParams }; }
-      resolve(): TComposition<TComposerC> { return [{ view: "counter", key: "c", params: { label: "A" } } as never]; }
+      resolve(): TComposition<TSlotContract> { return [{ view: "counter", key: "c", params: { label: "A" } } as never]; }
     }
-    class P extends Foundation { get composers() { return { main: { slot: "#main", composer: C } } as const; } }
+    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
     // the Composer listens to nothing: the View still receives counter Events
-    drive({ counter: CounterFeature }, { foundation: P, document });
+    drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
     expect(got).toEqual([{ label: "A" }]);
   });
@@ -382,13 +382,13 @@ describe("View on the kernel", () => {
     class WithoutParams extends CounterView {
       override onCounterChangedEvent(): void { got.push(this.params); }
     }
-    class C extends Composer<TComposerC> {
+    class TestComposer extends Composer<TSlotContract> {
       get features() { return composerFeatures; }
       get views() { return { counter: WithoutParams }; }
-      resolve(): TComposition<TComposerC> { return [{ view: "counter", key: "c" } as never]; }
+      resolve(): TComposition<TSlotContract> { return [{ view: "counter", key: "c" } as never]; }
     }
-    class P extends Foundation { get composers() { return { main: { slot: "#main", composer: C } } as const; } }
-    drive({ counter: CounterFeature }, { foundation: P, document });
+    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
+    drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
     expect(got).toEqual([{}]);
   });
@@ -436,7 +436,7 @@ describe("View on the kernel", () => {
     class ProbingComposer extends Composer<TProbing> {
       get features() { return composerFeatures; }
       get views() { return probingViews; }
-      resolve(_ctx: TComposeContext<TProbing>): TComposition<TProbing> { return [{ view: "counter", key: "c" }]; }
+      resolve(_context: TComposeContext<TProbing>): TComposition<TProbing> { return [{ view: "counter", key: "c" }]; }
     }
     class TwoSlots extends Foundation {
       get composers() {

@@ -21,7 +21,7 @@ export type TDrive = {
   /** Addresses a Command as an independent fact would (admitted, then drained). */
   send(namespace: string, command: string, payload?: unknown): void;
   /** Asks a Query and returns its result (throws if the probe's unit failed). */
-  ask<T = unknown>(namespace: string, name: string, params?: unknown): T;
+  ask<TResult = unknown>(namespace: string, name: string, params?: unknown): TResult;
   /** Events received by the probe, in order. */
   readonly received: Array<{ namespace: string; event: string; payload: unknown }>;
   /** Failed units, in order. */
@@ -34,12 +34,12 @@ export function drive(
     listen?: ReadonlyArray<{ namespace: string; event: string }>;
     components?: readonly TManifestEntry[];
     causalBound?: number;
-    foundation?: ConstructorParameters<typeof Application>[0] extends infer O ? (O extends { foundation?: infer F } ? F : never) : never;
+    foundation?: ConstructorParameters<typeof Application>[0] extends infer Options ? (Options extends { foundation?: infer FoundationClass } ? FoundationClass : never) : never;
     document?: Document;
     anchor?: string;
     router?: boolean;
-    adapters?: ConstructorParameters<typeof Application>[0] extends infer O ? (O extends { adapters?: infer A } ? A : never) : never;
-    adapterOptions?: ConstructorParameters<typeof Application>[0] extends infer O ? (O extends { adapterOptions?: infer A } ? A : never) : never;
+    adapters?: ConstructorParameters<typeof Application>[0] extends infer Options ? (Options extends { adapters?: infer Adapters } ? Adapters : never) : never;
+    adapterOptions?: ConstructorParameters<typeof Application>[0] extends infer Options ? (Options extends { adapterOptions?: infer AdapterOptions } ? AdapterOptions : never) : never;
     /** Technical sink of the trace; `null` by default, so that failures under test stay off the console. */
     onTrace?: ((entry: TTraceEntry) => void) | null;
   } = {}
@@ -99,7 +99,7 @@ export function drive(
     send: (namespace, command, payload) => {
       root.admit(probe, "send", { namespace, command, payload }, { kind: "independent" });
     },
-    ask: <T>(namespace: string, name: string, params?: unknown): T => {
+    ask: <TResult>(namespace: string, name: string, params?: unknown): TResult => {
       answer = { done: false };
       const before = failures().length;
       root.admit(probe, "ask", { namespace, name, params }, { kind: "independent" });
@@ -107,7 +107,7 @@ export function drive(
         const failed = failures().slice(before).at(-1);
         throw failed?.error ?? new Error(`Query ${namespace}:${name} produced no answer`);
       }
-      return answer.value as T;
+      return answer.value as TResult;
     }
   };
 }

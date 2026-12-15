@@ -25,25 +25,25 @@ class EmptyEntity extends Entity<{ n: number }> {
   protected defineInitialState() { return { n: 0 }; }
 }
 
-type TDef = TChannelDefinition;
+type TChannel = TChannelDefinition;
 const order: string[] = [];
 beforeEach(() => { order.length = 0; });
 
 /** Builds a Feature class that records its onInit and declares its dependencies. */
-function feature(ns: string, deps: { listens?: string[]; queries?: string[]; dependsOn?: string[] } = {}, init?: () => void) {
-  const token = (n: string): TChannelToken<TDef, string> => ({ namespace: n });
-  class F extends Feature<EmptyEntity, TDef, string> {
-    static readonly channel: TChannelToken<TDef, string> = { namespace: ns };
-    get listens() { return (deps.listens ?? []).map(token); }
-    get queries() { return (deps.queries ?? []).map(token); }
-    get dependsOn() { return (deps.dependsOn ?? []).map(token); }
+function feature(namespace: string, dependencies: { listens?: string[]; queries?: string[]; dependsOn?: string[] } = {}, init?: () => void) {
+  const token = (target: string): TChannelToken<TChannel, string> => ({ namespace: target });
+  class RecordingFeature extends Feature<EmptyEntity, TChannel, string> {
+    static readonly channel: TChannelToken<TChannel, string> = { namespace };
+    get listens() { return (dependencies.listens ?? []).map(token); }
+    get queries() { return (dependencies.queries ?? []).map(token); }
+    get dependsOn() { return (dependencies.dependsOn ?? []).map(token); }
     protected get Entity() { return EmptyEntity; }
-    onInit(_ctx: TFeatureContext<TDef, EmptyEntity>): void {
-      order.push(ns);
+    onInit(_context: TFeatureContext<TChannel, EmptyEntity>): void {
+      order.push(namespace);
       init?.();
     }
   }
-  return F;
+  return RecordingFeature;
 }
 
 // ─── Tests ─────────────────────────────────────────────────────────────────
@@ -58,7 +58,7 @@ describe("Application on the kernel — lot M6.1", () => {
     it("instantiates each Feature with the namespace of its key (I72)", () => {
       const seen: string[] = [];
       class Probe extends feature("alpha") {
-        constructor(ns: string) { super(ns); seen.push(ns); }
+        constructor(namespace: string) { super(namespace); seen.push(namespace); }
       }
       new Application({ features: { alpha: Probe } }).start();
       expect(seen).toEqual(["alpha"]);
@@ -99,7 +99,7 @@ describe("Application on the kernel — lot M6.1", () => {
     });
 
     it("a Feature without static channel → FEATURE_MISSING_CHANNEL (I73)", () => {
-      class NoChannel extends Feature<EmptyEntity, TDef, string> {
+      class NoChannel extends Feature<EmptyEntity, TChannel, string> {
         get listens() { return [] as const; }
         get queries() { return [] as const; }
         protected get Entity() { return EmptyEntity; }

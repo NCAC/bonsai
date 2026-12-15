@@ -29,14 +29,14 @@ import {
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
-type TCartChannelDef = {
+type TCartChannel = {
   commands: { addItem: { id: string } };
   events: { itemAdded: { id: string } };
   queries: Record<never, never>;
 };
 
 const cartListens = [
-  null as unknown as TChannelToken<TCartChannelDef, "cart">
+  null as unknown as TChannelToken<TCartChannel, "cart">
 ] as const;
 
 const saveUi = {
@@ -50,7 +50,7 @@ type TSaveViewContract = TViewContract<Record<never, never>, typeof saveUi>;
 describe("Contract/Callbacks symmetry — I88", () => {
   it("Feature: both halves of the pair are exposed by @bonsai/feature", () => {
     type TContract = TFeatureContract;
-    type TCallbacks = TFeatureCallbacks<TCartChannelDef, typeof cartListens>;
+    type TCallbacks = TFeatureCallbacks<TCartChannel, typeof cartListens>;
     const _contract: TContract | null = null;
     const _callbacks: TCallbacks | null = null;
     void _contract;
@@ -59,7 +59,7 @@ describe("Contract/Callbacks symmetry — I88", () => {
 
   it("Feature: callbacks require the handlers derived from the definition", () => {
     // @ts-expect-error — onAddItemCommand (derived from `commands.addItem`) is missing
-    class _MissingHandlers implements TFeatureCallbacks<TCartChannelDef, readonly []> {}
+    class _MissingHandlers implements TFeatureCallbacks<TCartChannel, readonly []> {}
     void _MissingHandlers;
   });
 
@@ -78,7 +78,7 @@ describe("Contract/Callbacks symmetry — I88", () => {
     // @ts-expect-error — onSaveBtnClick (derived from `saveBtn: ["click"]`) is missing
     const _missing: TViewCallbacks<TSaveViewContract> = {};
     const _complete: TViewCallbacks<TSaveViewContract> = {
-      onSaveBtnClick: (_fact: TFact, _ctx: TFactContext<TSaveViewContract>) => {}
+      onSaveBtnClick: (_fact: TFact, _context: TFactContext<TSaveViewContract>) => {}
     };
     void _missing;
     void _complete;

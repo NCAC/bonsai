@@ -39,7 +39,7 @@ class CounterEntity extends Entity<TState> {
   }
 }
 
-type TDef = {
+type TChannel = {
   commands: {
     inc: { by: number };
     setLabel: { label: string };
@@ -64,73 +64,73 @@ const events: TEntityEvent<TState>[] = [];
 const causes: TCausalContext[] = [];
 let handlerBehaviour: "ok" | "throw" | "loop" = "ok";
 
-type TCtx = TFeatureContext<TDef, CounterEntity>;
+type TContext = TFeatureContext<TChannel, CounterEntity>;
 
-class CounterFeature extends Feature<CounterEntity, TDef, "counter"> {
-  static readonly channel: TChannelToken<TDef, "counter"> = { namespace: "counter", events: ["changed"] };
+class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
+  static readonly channel: TChannelToken<TChannel, "counter"> = { namespace: "counter", events: ["changed"] };
   get listens() { return [] as const; }
   get queries() { return [] as const; }
   protected get Entity() { return CounterEntity; }
 
-  onIncCommand(p: { by: number }, context: TCtx): void {
+  onIncCommand(p: { by: number }, context: TContext): void {
     const event = context.mutate("inc", (d) => { d.count += p.by; });
     if (event !== null) events.push(event);
   }
-  onSetLabelCommand(p: { label: string }, context: TCtx): void {
+  onSetLabelCommand(p: { label: string }, context: TContext): void {
     events.push(context.mutate("setLabel", (d) => { d.label = p.label; })!);
   }
-  onNoopCommand(_p: null, context: TCtx): void {
+  onNoopCommand(_params: null, context: TContext): void {
     log.push(`noop returned ${String(context.mutate("noop", (d) => { d.label = d.label; }))}`);
   }
-  onNoopWithPayloadCommand(_p: null, context: TCtx): void {
+  onNoopWithPayloadCommand(_params: null, context: TContext): void {
     context.mutate("noop", { payload: 1 }, () => undefined);
   }
-  onTagTwiceCommand(_p: null, context: TCtx): void {
+  onTagTwiceCommand(_params: null, context: TContext): void {
     context.mutate("tag", (d) => { d.tags.push("a"); });
     context.mutate("tag", (d) => { d.tags.push("b"); });
   }
-  onExplodeCommand(_p: null, context: TCtx): void {
+  onExplodeCommand(_params: null, context: TContext): void {
     context.mutate("explode", (d) => { d.count = 99; throw new Error("recipe failed"); });
   }
-  onBreakAndRepairCommand(_p: null, context: TCtx): void {
+  onBreakAndRepairCommand(_params: null, context: TContext): void {
     // Intermediate violation, repaired before the end of the unit (A4.a).
     context.mutate("break", (d) => { d.count = -5; });
     context.mutate("repair", (d) => { d.count = 5; });
   }
-  onBreakCountCommand(_p: null, context: TCtx): void {
+  onBreakCountCommand(_params: null, context: TContext): void {
     context.mutate("break", (d) => { d.count = -1; });
   }
-  onWithPayloadCommand(p: { payload: unknown }, context: TCtx): void {
+  onWithPayloadCommand(p: { payload: unknown }, context: TContext): void {
     causes.push(context.cause);
     events.push(context.mutate("withPayload", { payload: p.payload }, (d) => { d.count += 1; })!);
   }
-  onSetBothCommand(_p: null, context: TCtx): void {
+  onSetBothCommand(_params: null, context: TContext): void {
     // label is written before count: changedKeys follow the patches, handlers follow the alphabet.
     context.mutate("both", (d) => { d.label = "both"; d.count = 9; });
   }
-  onLoopCommand(_p: null, context: TCtx): void {
+  onLoopCommand(_params: null, context: TContext): void {
     handlerBehaviour = "loop";
     context.mutate("loop", (d) => { d.count += 1; });
   }
-  onEmitThenFailCommand(_p: null, context: TCtx): void {
+  onEmitThenFailCommand(_params: null, context: TContext): void {
     context.mutate("x", (d) => { d.count = 7; });
     context.emit("changed", { count: 7 });
     throw new Error("late failure");
   }
 
   // I96 — notifications
-  onCountEntityUpdated(prev: number, next: number, patches: unknown[], _ctx: TCtx): void {
+  onCountEntityUpdated(prev: number, next: number, patches: unknown[], _context: TContext): void {
     log.push(`count ${prev}->${next} patches=${patches.length}`);
     if (handlerBehaviour === "throw") throw new Error("handler failed");
   }
   onLabelEntityUpdated(prev: string, next: string): void { log.push(`label ${prev}->${next}`); }
   onTagsEntityUpdated(prev: string[], next: string[]): void { log.push(`tags ${prev.length}->${next.length}`); }
-  onAnyEntityUpdated(event: TEntityEvent<TState>, context: TCtx): void {
+  onAnyEntityUpdated(event: TEntityEvent<TState>, context: TContext): void {
     log.push(`any ${event.intent} [${event.changedKeys.join(",")}]`);
     if (handlerBehaviour === "loop") context.mutate("loop", (d) => { d.count += 1; });
   }
 
-  onStateQuery(_p: null, _c: TFeatureQueryContext): TState { return this.entity.state; }
+  onStateQuery(_params: null, _c: TFeatureQueryContext): TState { return this.entity.state; }
   onNotificationsQuery(): string[] { return [...log]; }
 }
 

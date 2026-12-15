@@ -22,9 +22,9 @@ import {
   type TFact
 } from "@bonsai/view";
 
-type TDef = { readonly commands: { remove: { id: string } }; readonly events: {}; readonly queries: {} };
+type TChannel = { readonly commands: { remove: { id: string } }; readonly events: {}; readonly queries: {} };
 class ListFeature {
-  static readonly channel: TChannelToken<TDef, "list"> = { namespace: "list" };
+  static readonly channel: TChannelToken<TChannel, "list"> = { namespace: "list" };
 }
 const features = {
   list: { feature: ListFeature, listens: [] as const, triggers: ["remove"] as const, queries: [] as const }
@@ -35,27 +35,27 @@ const uiEvents = {
   plain: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
 const uiElements = { remove: ".remove", plain: ".plain" } satisfies TUIElements<typeof uiEvents>;
-type TC = TViewContract<typeof features, typeof uiEvents>;
+type TSlotContract = TViewContract<typeof features, typeof uiEvents>;
 
 // The data names are kept literally in the entry.
 const _names: readonly "itemId"[] | undefined = uiEvents.remove.data;
 
 // The handler receives the typed data: string | null.
-type TRemoveFact = Parameters<TUIEntryHandlers<"remove", typeof uiEvents.remove, TC>["onRemoveClick"]>[0];
+type TRemoveFact = Parameters<TUIEntryHandlers<"remove", typeof uiEvents.remove, TSlotContract>["onRemoveClick"]>[0];
 const _read = (fact: TRemoveFact): string | null => fact.data.itemId;
 // @ts-expect-error — a name the key does not capture
 const _readUnknown = (fact: TRemoveFact): unknown => fact.data.rowId;
 // `null` cannot be rejected here: no tsconfig enables strictNullChecks (CLAUDE.md).
 
 // A key without capture: data is empty.
-type TPlainFact = Parameters<TUIEntryHandlers<"plain", typeof uiEvents.plain, TC>["onPlainClick"]>[0];
+type TPlainFact = Parameters<TUIEntryHandlers<"plain", typeof uiEvents.plain, TSlotContract>["onPlainClick"]>[0];
 // @ts-expect-error — nothing captured on "plain"
 const _readPlain = (fact: TPlainFact): unknown => fact.data.itemId;
 
 // @ts-expect-error — data names are strings
 const _ko_names = ui<HTMLButtonElement>()(["click"], { data: [1] });
 
-class ListView extends View<TC> implements TViewCallbacks<TC> {
+class ListView extends View<TSlotContract> implements TViewCallbacks<TSlotContract> {
   get features() { return features; }
   get uiEvents() { return uiEvents; }
   get uiElements() { return uiElements; }

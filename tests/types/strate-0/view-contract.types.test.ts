@@ -15,15 +15,15 @@
  *   - implements TViewCallbacks<TContract> : handler manquant ou payload mal typé
  *     → erreur compile (channel handlers ET DOM handlers — symétrie I88).
  *   - I73 : CartFeature/UserFeature déclarent `static readonly channel:
- *     TChannelToken<TDef, NS>` (cf. lignes 53-63) — porteur de TYPE consommé
+ *     TChannelToken<TChannel, NS>` (cf. lignes 53-63) — porteur de TYPE consommé
  *     sans instance ; les Views typent leurs appels via ce token.
  *   - I75 : aucun `any` / `unknown` dans la surface publique exercée — les
  *     génériques de View, TFeatureContract, TUIContract, TChannelToken sont
  *     strictement typés (le fichier compile sous `--strict` sans cast).
- *   - I76 : `Channel<TDef>` accepte uniquement `keyof TDef['commands' |
+ *   - I76 : `Channel<TChannel>` accepte uniquement `keyof TChannel['commands' |
  *     'events' | 'queries']` — testé indirectement via les `@ts-expect-error`
- *     sur `trigger`/`request` qui dépendent structurellement de `Channel<TDef>`.
- *   - I77 : `View.trigger("ns:cmd")` rejette toute clé hors `TFlatTriggers<F>`
+ *     sur `trigger`/`request` qui dépendent structurellement de `Channel<TChannel>`.
+ *   - I77 : `View.trigger("ns:cmd")` rejette toute clé hors `TFlatTriggers<TFeatures>`
  *     (cf. callKO_triggerUnknownNamespace/UnknownCommand/ListenAsTrigger).
  *   - I78 : `View.getUI(key)` rejette toute clé hors `keyof TContract["ui"]` — la
  *     contrainte est sur la signature elle-même de `View.getUI` ; toute clé
@@ -60,26 +60,26 @@ import {
 
 // ─── Fixtures : deux Features factices avec leurs TChannelDef ───────────────
 
-type TCartChannelDef = {
+type TCartChannel = {
   readonly commands: { addItem: { productId: string; qty: number } };
   readonly events: { itemAdded: { productId: string } };
   readonly queries: { getCount: { params: void; result: number } };
 };
 
-type TUserChannelDef = {
+type TUserChannel = {
   readonly commands: { signIn: { email: string } };
   readonly events: { signedIn: { userId: string } };
   readonly queries: { getProfile: { params: void; result: { name: string } } };
 };
 
 class CartFeature {
-  static readonly channel: TChannelToken<TCartChannelDef, "cart"> = {
+  static readonly channel: TChannelToken<TCartChannel, "cart"> = {
     namespace: "cart"
   };
 }
 
 class UserFeature {
-  static readonly channel: TChannelToken<TUserChannelDef, "user"> = {
+  static readonly channel: TChannelToken<TUserChannel, "user"> = {
     namespace: "user"
   };
 }
@@ -162,8 +162,8 @@ class CartOnlyView
     context.query("cart:nope", undefined);
   }
 
-  // ── handler channel — payload inféré depuis TCartChannelDef.events.itemAdded ─
-  onCartItemAddedEvent(payload: { productId: string }, _ctx: TEventContext<TCartOnlyContract>): void {
+  // ── handler channel — payload inféré depuis TCartChannel.events.itemAdded ─
+  onCartItemAddedEvent(payload: { productId: string }, _context: TEventContext<TCartOnlyContract>): void {
     this.getUI("count").text(payload.productId);
   }
 }
@@ -208,7 +208,7 @@ class ListenOnlyView
     context.trigger("cart:addItem", { productId: "x", qty: 1 });
   }
 
-  onCartItemAddedEvent(_payload: { productId: string }, _ctx: TEventContext<TListenOnlyContract>): void {}
+  onCartItemAddedEvent(_payload: { productId: string }, _context: TEventContext<TListenOnlyContract>): void {}
 }
 
 // ─── Handler payload mismatch détecté par implements TViewCallbacks ───────
@@ -321,7 +321,7 @@ class UIHandlerOK
     return uiHandlerUiElements;
   }
 
-  onSaveBtnClick(_fact: TFact, _ctx: TFactContext<TUIHandlerContract>): void {}
+  onSaveBtnClick(_fact: TFact, _context: TFactContext<TUIHandlerContract>): void {}
 }
 
 // Régression : handler DOM manquant alors que events: ["click"] déclaré → rejet compile (I84/I88).
