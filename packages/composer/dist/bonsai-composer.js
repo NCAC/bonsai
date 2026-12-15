@@ -1,7 +1,7 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-15T10:36:19.405Z
+ * Date: 2026-12-15T14:47:36.488Z
  */
 import { BonsaiError } from '@bonsai/error';
 

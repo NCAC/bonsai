@@ -27,6 +27,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Removed
 
+- `@bonsai/types` et `@bonsai/core` : les utilitaires de types que le framework n'utilisait pas (une soixantaine, recopiés de utility-types, type-fest et lodash : `ValuesType`, `TDictionary`, `TJsonValue`, `PickByValue`, `TConstructor`…). Restent `CamelCase`, `UnionToIntersection`, `TCausalContext` et `TOriginKind`
 - Prototype `tools/pug-to-ts-template` (compilateur Pug → VDOM), remplacé par `tools/pug-compiler`
 
 ---
