@@ -10,12 +10,12 @@ import { describe, it, expect } from "@jest/globals";
 import { compile } from "../../helpers/pug";
 import { PugError } from "@tools/pug-compiler/src/bonsai-pug";
 
-const refused = (src: string): PugError => {
+const refused = (source: string): PugError => {
   try {
-    compile(src);
-  } catch (e) {
-    if (e instanceof PugError) return e;
-    throw e;
+    compile(source);
+  } catch (error) {
+    if (error instanceof PugError) return error;
+    throw error;
   }
   throw new Error("compiled without error");
 };
@@ -61,16 +61,16 @@ describe("Compile errors", () => {
     ["block outside a mixin", `div\n  block`, "BLOCK_OUTSIDE_MIXIN", 2],
     ["unknown node (doctype)", `doctype html`, "UNSUPPORTED", 1],
     ["svg (namespace)", `div\n  svg(viewBox="0 0 1 1")`, "UNSUPPORTED", 2]
-  ])("%s", (_label, src, code, line) => {
-    const e = refused(src);
-    expect(e.code).toBe(`PUG:${code}`);
-    expect(e.line).toBe(line);
+  ])("%s", (_label, source, code, line) => {
+    const error = refused(source);
+    expect(error.code).toBe(`PUG:${code}`);
+    expect(error.line).toBe(line);
   });
 
   it("the message quotes the template with a caret at the position", () => {
-    const e = refused(`//- @data { s: string }\np\n  span(class=s)`);
-    expect(e.message).toContain("test.template.pug:3");
-    expect(e.message).toMatch(/> 3\|\s+span\(class=s\)/);
-    expect(e.message).toContain("data-state");
+    const error = refused(`//- @data { s: string }\np\n  span(class=s)`);
+    expect(error.message).toContain("test.template.pug:3");
+    expect(error.message).toMatch(/> 3\|\s+span\(class=s\)/);
+    expect(error.message).toContain("data-state");
   });
 });

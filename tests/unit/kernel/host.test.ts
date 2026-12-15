@@ -20,10 +20,10 @@ import {
 const click = { kind: "independent" } as const;
 
 function parts(selector = "#app"): string {
-  const describe = (el: Element): string => {
-    const children = Array.from(el.children).map(describe).join("");
-    const text = el.children.length === 0 ? el.textContent ?? "" : "";
-    return `<${el.getAttribute("data-bonsai-part") ?? el.id}${text ? `:${text}` : ""}>${children}`;
+  const describe = (element: Element): string => {
+    const children = Array.from(element.children).map(describe).join("");
+    const text = element.children.length === 0 ? element.textContent ?? "" : "";
+    return `<${element.getAttribute("data-bonsai-part") ?? element.id}${text ? `:${text}` : ""}>${children}`;
   };
   return describe(document.querySelector(selector)!);
 }
@@ -35,28 +35,28 @@ beforeEach(() => {
 function setup() {
   const reports: Record<string, unknown[]> = {};
   const seenDuringInit: number[] = [];
-  const h: { composer?: TComponentHandle; a?: TComponentHandle } = {};
+  const handles: { composer?: TComponentHandle; a?: TComponentHandle } = {};
   let slot!: TResourceHandle;
 
   const view = (name: string, text: string, failing = false): TComponentSpec => ({
     name,
     entity: { name, initial: { label: text } },
-    channel: { namespace: name, queries: { label: (_p, c) => c.state<{ label: string }>().label } },
-    init: (c) => {
+    channel: { namespace: name, queries: { label: (_payload, context) => context.state<{ label: string }>().label } },
+    init: (context) => {
       seenDuringInit.push(document.querySelectorAll("[data-bonsai-part]").length);
-      const part = c.resolve(c.designation()!);
-      c.project(part, "render", (el) => { el.textContent = text; });
+      const part = context.resolve(context.designation()!);
+      context.project(part, "render", (element) => { element.textContent = text; });
     },
     locals: {
-      rename: (p, c) => {
-        c.mutate<{ label: string }>((d) => { d.label = p as string; });
-        const part = c.resolve(c.designation()!);
-        c.project(part, "render", (el) => {
+      rename: (payload, context) => {
+        context.mutate<{ label: string }>((draft) => { draft.label = payload as string; });
+        const part = context.resolve(context.designation()!);
+        context.project(part, "render", (element) => {
           if (failing) throw new Error("host refused the write");
-          el.textContent = p as string;
+          element.textContent = payload as string;
         });
       },
-      $effects: (p) => { (reports[name] ??= []).push(p); }
+      $effects: (report) => { (reports[name] ??= []).push(report); }
     }
   });
 
@@ -65,26 +65,26 @@ function setup() {
   root.start((context) => {
     context.create({
       name: "foundation",
-      init: (c) => {
-        const body = c.admitDistributable("#app");
-        h.composer = c.create({
+      init: (foundationContext) => {
+        const body = foundationContext.admitDistributable("#app");
+        handles.composer = foundationContext.create({
           name: "composer",
-          init: (cc) => {
-            slot = cc.resolve(cc.designation()!);
-            h.a = cc.create(view("viewA", "A", true), { part: { resource: slot, portion: "a" } });
-            cc.create(view("viewB", "B"), { part: { resource: slot, portion: "b" } });
+          init: (composerContext) => {
+            slot = composerContext.resolve(composerContext.designation()!);
+            handles.a = composerContext.create(view("viewA", "A", true), { part: { resource: slot, portion: "a" } });
+            composerContext.create(view("viewB", "B"), { part: { resource: slot, portion: "b" } });
           },
           locals: {
-            swap: (_p, cc) => { cc.destroy(h.a!); h.a = cc.create(view("viewA2", "A2"), { part: { resource: slot, portion: "a", before: "b" } }); },
-            swapThenFail: (_p, cc) => { cc.destroy(h.a!); cc.create(view("viewX", "X"), { part: { resource: slot, portion: "x" } }); throw new Error("cancel"); },
-            $effects: (p) => { (reports.composer ??= []).push(p); }
+            swap: (_payload, context) => { context.destroy(handles.a!); handles.a = context.create(view("viewA2", "A2"), { part: { resource: slot, portion: "a", before: "b" } }); },
+            swapThenFail: (_payload, context) => { context.destroy(handles.a!); context.create(view("viewX", "X"), { part: { resource: slot, portion: "x" } }); throw new Error("cancel"); },
+            $effects: (report) => { (reports.composer ??= []).push(report); }
           }
         }, { part: { resource: body, portion: "main" } });
       }
     });
-    reader = context.create({ name: "reader", locals: { read: (p, c) => { (reports.read ??= []).push(c.query(p as string, "label")); } } });
+    reader = context.create({ name: "reader", locals: { read: (payload, context) => { (reports.read ??= []).push(context.query(payload as string, "label")); } } });
   });
-  return { root, reports, seenDuringInit, h, reader };
+  return { root, reports, seenDuringInit, h: handles, reader };
 }
 
 describe("M4 — materialization after validation (C.3, 9.10)", () => {
@@ -143,9 +143,9 @@ describe("M6.2 — declared slots and UI keys", () => {
     root.start((context) => {
       context.create({
         name: "foundation",
-        init: (c) => {
-          const app = c.admitDistributable("#app");
-          c.create({ name: "main", init: (cc) => { cc.project(cc.resolve(cc.designation()!), "fill", (el) => { el.append("hello"); }); } }, { part: { resource: app, portion: "main", host: "[data-slot='main']" } });
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          foundationContext.create({ name: "main", init: (mainContext) => { mainContext.project(mainContext.resolve(mainContext.designation()!), "fill", (element) => { element.append("hello"); }); } }, { part: { resource: app, portion: "main", host: "[data-slot='main']" } });
         }
       });
     });
@@ -161,16 +161,16 @@ describe("M6.2 — declared slots and UI keys", () => {
     root.start((context) => {
       context.create({
         name: "foundation",
-        init: (c) => {
-          const app = c.admitDistributable("#app");
-          c.create({ name: "main" }, { part: { resource: app, portion: "main", host: "[data-slot='x']" } });
-          c.create({ name: "other" }, { part: { resource: app, portion: "other", host: "[data-slot='absent']" } });
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          foundationContext.create({ name: "main" }, { part: { resource: app, portion: "main", host: "[data-slot='x']" } });
+          foundationContext.create({ name: "other" }, { part: { resource: app, portion: "other", host: "[data-slot='absent']" } });
         }
       });
     });
-    const failed = root.trace.filter((e) => e.type === "effects").flatMap((e) => (e.type === "effects" ? e.report : []));
+    const failed = root.trace.filter((entry) => entry.type === "effects").flatMap((entry) => (entry.type === "effects" ? entry.report : []));
     // Sibling parts are disjoint (T7): the first failure does not prevent the second attempt (C.3).
-    expect(failed.map((r) => `${r.label}:${r.outcome}`)).toEqual(["materialize #app/main:failed", "materialize #app/other:failed"]);
+    expect(failed.map((line) => `${line.label}:${line.outcome}`)).toEqual(["materialize #app/main:failed", "materialize #app/other:failed"]);
     expect(String((failed[0] as { error?: unknown }).error)).toMatch(/matches 2 elements/);
     expect(String((failed[1] as { error?: unknown }).error)).toMatch(/matches 0 elements/);
   });
@@ -182,14 +182,14 @@ describe("M6.2 — declared slots and UI keys", () => {
     root.start((context) => {
       context.create({
         name: "foundation",
-        init: (c) => {
-          const app = c.admitDistributable("#app");
-          c.create({
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          foundationContext.create({
             name: "view",
             ui: true,
             dom: { click: { local: "fact", keys: { add: ".add", row: "li" } } },
-            locals: { fact: (p) => { seen.push(p); } },
-            init: (cc) => { cc.project(cc.resolve(cc.designation()!), "fill", (el) => { el.innerHTML = `<button class="add"><b>+</b></button><ul><li><span>x</span></li></ul><p>none</p>`; }); }
+            locals: { fact: (fact) => { seen.push(fact); } },
+            init: (viewContext) => { viewContext.project(viewContext.resolve(viewContext.designation()!), "fill", (element) => { element.innerHTML = `<button class="add"><b>+</b></button><ul><li><span>x</span></li></ul><p>none</p>`; }); }
           }, { part: { resource: app, portion: "v" } });
         }
       });
@@ -208,23 +208,23 @@ describe("D20 — the host's default action is cancelled by declaration, at capt
     root.start((context) => {
       context.create({
         name: "foundation",
-        init: (c) => {
-          const app = c.admitDistributable("#app");
-          c.create({
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          foundationContext.create({
             name: "view",
             ui: true,
             dom: { click: { local: "fact", keys: { go: "a.go", stay: "a.stay", nested: "section a" }, cancelDefault: ["go", "nested"] } },
             locals: { fact: () => { options.onFact?.(); } },
-            init: (cc) => {
-              const part = cc.resolve(cc.designation()!);
-              cc.project(part, "fill", (el) => { el.innerHTML = `<a class="go" href="/go"><b>go</b></a><a class="stay" href="/stay">stay</a><section></section>`; });
+            init: (viewContext) => {
+              const part = viewContext.resolve(viewContext.designation()!);
+              viewContext.project(part, "fill", (element) => { element.innerHTML = `<a class="go" href="/go"><b>go</b></a><a class="stay" href="/stay">stay</a><section></section>`; });
               if (options.inner === true) {
-                cc.create({
+                viewContext.create({
                   name: "inner",
                   ui: true,
                   dom: { click: "fact" },
                   locals: { fact: () => undefined },
-                  init: (i) => { i.project(i.resolve(i.designation()!), "fill", (el) => { el.innerHTML = `<a href="/inner">inner</a>`; }); }
+                  init: (innerContext) => { innerContext.project(innerContext.resolve(innerContext.designation()!), "fill", (element) => { element.innerHTML = `<a href="/inner">inner</a>`; }); }
                 }, { part: { resource: part, portion: "inner", host: "section" } });
               }
             }
@@ -252,7 +252,7 @@ describe("D20 — the host's default action is cancelled by declaration, at capt
     document.addEventListener("click", (event) => { current = event; }, { capture: true });
     expect(cancelled("a.go")).toBe(true);
     expect(seenByTreatment).toBe(true);
-    expect(root.trace.filter((e) => e.type === "unit-failed")).toHaveLength(1);
+    expect(root.trace.filter((entry) => entry.type === "unit-failed")).toHaveLength(1);
   });
 
   it("follows the declaration of the admitter: an occurrence in a nested part is not cancelled by its container (A5.d)", () => {
@@ -264,7 +264,7 @@ describe("D20 — the host's default action is cancelled by declaration, at capt
 
 /** Outcomes of every engagement of the trace, as "label:outcome", in trace order. */
 function outcomes(root: Root): string[] {
-  return root.trace.flatMap((e) => (e.type === "effects" ? e.report.map((r) => `${r.label}:${r.outcome}`) : []));
+  return root.trace.flatMap((entry) => (entry.type === "effects" ? entry.report.map((line) => `${line.label}:${line.outcome}`) : []));
 }
 
 describe("C.3 — a synchronous failure closes the resource it aims at, not the rest of the list", () => {
@@ -275,11 +275,11 @@ describe("C.3 — a synchronous failure closes the resource it aims at, not the 
       root.start((context) => {
         context.create({
           name: "foundation",
-          init: (c) => {
-            const app = c.admitDistributable("#app");
+          init: (foundationContext) => {
+            const app = foundationContext.admitDistributable("#app");
             for (const name of order) {
-              c.create(
-                { name, init: (cc) => { cc.project(cc.resolve(cc.designation()!), "fill", (el) => { el.append(name); }); } },
+              foundationContext.create(
+                { name, init: (context) => { context.project(context.resolve(context.designation()!), "fill", (element) => { element.append(name); }); } },
                 { part: { resource: app, portion: name, host: `[data-slot='${name}']` } }
               );
             }
@@ -298,20 +298,20 @@ describe("C.3 — a synchronous failure closes the resource it aims at, not the 
     root.start((context) => {
       context.create({
         name: "foundation",
-        init: (c) => {
-          const app = c.admitDistributable("#app");
-          c.create({
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          foundationContext.create({
             name: "composer",
-            init: (cc) => {
-              const slot = cc.resolve(cc.designation()!);
-              cc.create(
-                { name: "view", init: (v) => { v.project(v.resolve(v.designation()!), "render", (el) => { el.append("view"); }); } },
+            init: (composerContext) => {
+              const slot = composerContext.resolve(composerContext.designation()!);
+              composerContext.create(
+                { name: "view", init: (viewContext) => { viewContext.project(viewContext.resolve(viewContext.designation()!), "render", (element) => { element.append("view"); }); } },
                 { part: { resource: slot, portion: "v" } }
               );
             }
           }, { part: { resource: app, portion: "lost", host: "[data-slot='absent']" } });
-          c.create(
-            { name: "other", init: (o) => { o.project(o.resolve(o.designation()!), "render", (el) => { el.append("other"); }); } },
+          foundationContext.create(
+            { name: "other", init: (otherContext) => { otherContext.project(otherContext.resolve(otherContext.designation()!), "render", (element) => { element.append("other"); }); } },
             { part: { resource: app, portion: "other" } }
           );
         }
@@ -333,18 +333,18 @@ describe("C.3 — a synchronous failure closes the resource it aims at, not the 
     root.start((context) => {
       context.create({
         name: "foundation",
-        init: (c) => {
-          const app = c.admitDistributable("#app");
-          c.create({
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          foundationContext.create({
             name: "broken",
-            init: (b) => {
-              const part = b.resolve(b.designation()!);
-              b.project(part, "first", () => { throw new Error("half-written"); });
-              b.project(part, "second", (el) => { el.append("never"); });
+            init: (brokenContext) => {
+              const part = brokenContext.resolve(brokenContext.designation()!);
+              brokenContext.project(part, "first", () => { throw new Error("half-written"); });
+              brokenContext.project(part, "second", (element) => { element.append("never"); });
             }
           }, { part: { resource: app, portion: "broken" } });
-          c.create(
-            { name: "sound", init: (o) => { o.project(o.resolve(o.designation()!), "third", (el) => { el.append("sound"); }); } },
+          foundationContext.create(
+            { name: "sound", init: (soundContext) => { soundContext.project(soundContext.resolve(soundContext.designation()!), "third", (element) => { element.append("sound"); }); } },
             { part: { resource: app, portion: "sound" } }
           );
         }
@@ -358,13 +358,13 @@ describe("C.3 — a synchronous failure closes the resource it aims at, not the 
     document.body.innerHTML = `<div id="app"></div>`;
     const root = new Root({ causalBound: 10, document });
     root.start((context) => {
-      context.create({ name: "adapter", init: (a) => { a.prepareEffect("history.observe", () => { throw new Error("no history"); }); } });
+      context.create({ name: "adapter", init: (adapterContext) => { adapterContext.prepareEffect("history.observe", () => { throw new Error("no history"); }); } });
       context.create({
         name: "foundation",
-        init: (c) => {
-          const app = c.admitDistributable("#app");
-          c.create(
-            { name: "view", init: (v) => { v.project(v.resolve(v.designation()!), "render", (el) => { el.append("shown"); }); } },
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          foundationContext.create(
+            { name: "view", init: (viewContext) => { viewContext.project(viewContext.resolve(viewContext.designation()!), "render", (element) => { element.append("shown"); }); } },
             { part: { resource: app, portion: "main" } }
           );
         }
@@ -380,10 +380,10 @@ describe("C.3 — a synchronous failure closes the resource it aims at, not the 
     root.start((context) => {
       context.create({
         name: "foundation",
-        init: (c) => {
-          const app = c.admitDistributable("#app");
-          c.create({ name: "lost" }, { part: { resource: app, portion: "lost", host: "[data-slot='absent']" } });
-          c.create({ name: "placed" }, { part: { resource: app, portion: "placed", before: "lost" } });
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          foundationContext.create({ name: "lost" }, { part: { resource: app, portion: "lost", host: "[data-slot='absent']" } });
+          foundationContext.create({ name: "placed" }, { part: { resource: app, portion: "placed", before: "lost" } });
         }
       });
     });

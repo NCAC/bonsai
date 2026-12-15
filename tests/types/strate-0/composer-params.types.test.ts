@@ -15,13 +15,13 @@ import type { TFeatureContract } from "@bonsai/feature";
 import { Composer, type TComposerContract, type TComposeContext, type TComposition } from "@bonsai/composer";
 import { View, ui, bind, type TViewContract, type TUIContract, type TViewParamsOf, type TProjectionTemplate } from "@bonsai/view";
 
-type TCatalogDef = {
+type TCatalogChannel = {
   readonly commands: Record<string, never>;
   readonly events: { changed: null };
   readonly queries: { ids: { params: null; result: readonly string[] }; name: { params: { id: string }; result: string } };
 };
 class CatalogFeature {
-  static readonly channel: TChannelToken<TCatalogDef, "catalog"> = { namespace: "catalog" };
+  static readonly channel: TChannelToken<TCatalogChannel, "catalog"> = { namespace: "catalog" };
 }
 const features = {
   catalog: { feature: CatalogFeature, listens: ["changed"] as const, triggers: [] as const, queries: ["ids", "name"] as const }
@@ -44,7 +44,7 @@ class ProductView extends View<TProductContract> {
       name: bind<TProductContract>()({
         template: NameTemplate,
         query: "catalog:name",
-        params: (p) => ({ id: p.productId }),   // p is typed by the contract
+        params: (item) => ({ id: item.productId }),   // p is typed by the contract
         on: ["catalog:changed"]
       })
     };

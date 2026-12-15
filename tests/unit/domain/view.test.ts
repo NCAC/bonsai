@@ -31,22 +31,22 @@ class CounterEntity extends Entity<{ n: number }> {
     return { n: 0 };
   }
 }
-type TCounterDef = {
+type TCounterChannel = {
   commands: { inc: null };
   events: { changed: { n: number } };
   queries: { get: { params: null; result: number } };
 };
 const counterListens = [] as const;
 class CounterFeature
-  extends Feature<CounterEntity, TCounterDef, "counter">
-  implements TFeatureCallbacks<TCounterDef, typeof counterListens, CounterEntity>
+  extends Feature<CounterEntity, TCounterChannel, "counter">
+  implements TFeatureCallbacks<TCounterChannel, typeof counterListens, CounterEntity>
 {
-  static readonly channel: TChannelToken<TCounterDef, "counter"> = { namespace: "counter", events: ["changed"] };
+  static readonly channel: TChannelToken<TCounterChannel, "counter"> = { namespace: "counter", events: ["changed"] };
   get listens() { return counterListens; }
   get queries() { return [] as const; }
   protected get Entity() { return CounterEntity; }
-  onIncCommand(_p: null, context: TFeatureContext<TCounterDef, CounterEntity>): void {
-    context.mutate("inc", (d) => { d.n += 1; });
+  onIncCommand(_payload: null, context: TFeatureContext<TCounterChannel, CounterEntity>): void {
+    context.mutate("inc", (draft) => { draft.n += 1; });
     context.emit("changed", { n: this.entity.state.n });
   }
   onGetQuery(): number { return this.entity.state.n; }
@@ -109,7 +109,7 @@ class Page extends Foundation {
 
 /** Startup wraps the cause of a refused description (§2.5). */
 const startupCause = (run: () => unknown): string => {
-  try { run(); } catch (e) { return String(((e as { cause?: Error }).cause ?? (e as Error)).message); }
+  try { run(); } catch (error) { return String(((error as { cause?: Error }).cause ?? (error as Error)).message); }
   return "no error";
 };
 
@@ -119,11 +119,11 @@ describe("View on the kernel", () => {
   beforeEach(() => {
     resetDOM();
     document.body.innerHTML = `<div id="main"></div>`;
-    for (const k of Object.keys(seen)) delete (seen as Record<string, unknown>)[k];
+    for (const key of Object.keys(seen)) delete (seen as Record<string, unknown>)[key];
   });
 
   it("I81 — reads features, uiEvents and uiElements once, when the View is described to the kernel", () => {
-    for (const k of Object.keys(declarationReads)) declarationReads[k as keyof typeof declarationReads] = 0;
+    for (const key of Object.keys(declarationReads)) declarationReads[key as keyof typeof declarationReads] = 0;
     page();
     expect(declarationReads).toEqual({ features: 1, uiEvents: 1, uiElements: 1 });
     const button = document.querySelector("[data-ui='button']") as HTMLElement;
@@ -134,21 +134,21 @@ describe("View on the kernel", () => {
   });
 
   it("I34 — projects its template into the part attributed by the Composer", () => {
-    const d = page();
+    const driver = page();
     const main = document.getElementById("main")!;
     expect(main.children).toHaveLength(1);
     expect(main.querySelector("[data-ui='label']")!.textContent).toBe("0");
-    expect(d.failures()).toEqual([]);
+    expect(driver.failures()).toEqual([]);
   });
 
   it("a click is admitted as a fact { type, ui, data }, and the handler may trigger and query", () => {
-    const d = page();
+    const driver = page();
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
     expect(seen.fact).toEqual({ type: "click", ui: "button", data: {} });
     expect(seen.ctxKeys).toEqual(["cause", "query", "trigger"]);
-    expect(d.ask<number>("counter", "get", null)).toBe(1);
+    expect(driver.ask<number>("counter", "get", null)).toBe(1);
     expect(document.querySelector("[data-ui='label']")!.textContent).toBe("1");
-    expect(d.failures()).toEqual([]);
+    expect(driver.failures()).toEqual([]);
   });
 
   it("an Event handler can query but has no `trigger` (D18)", () => {
@@ -181,18 +181,18 @@ describe("View on the kernel", () => {
   });
 
   it("a fact on an element that declares no such event, or no UI key, is ignored without failure", () => {
-    const d = page();
+    const driver = page();
     (document.querySelector("[data-ui='label']") as HTMLElement).click(); // key without events
     (document.querySelector("#main > [data-bonsai-part]") as HTMLElement).click(); // part itself: no key
     expect(seen.fact).toBeUndefined();
-    expect(d.failures()).toEqual([]);
+    expect(driver.failures()).toEqual([]);
   });
 
   it("a fact outside the View's own part is not admitted to it", () => {
-    const d = page();
+    const driver = page();
     document.body.insertAdjacentHTML("beforeend", `<button data-ui="button" id="stray">x</button>`);
     document.getElementById("stray")!.click();
-    expect(d.ask<number>("counter", "get", null)).toBe(0);
+    expect(driver.ask<number>("counter", "get", null)).toBe(0);
   });
 
   it("a projection prepared in a unit that fails is never engaged (C.3, G7)", () => {
@@ -208,9 +208,9 @@ describe("View on the kernel", () => {
     class FailPage extends Foundation {
       get composers() { return { main: { slot: "#main", composer: FailComposer } } as const; }
     }
-    const d = drive({ counter: CounterFeature }, { foundation: FailPage, document });
+    const driver = drive({ counter: CounterFeature }, { foundation: FailPage, document });
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
-    expect(d.failures().length).toBeGreaterThan(0);
+    expect(driver.failures().length).toBeGreaterThan(0);
     expect(document.querySelector("[data-ui='label']")!.textContent).toBe("0");
   });
 
@@ -230,13 +230,13 @@ describe("View on the kernel", () => {
     class BarePage extends Foundation {
       get composers() { return { main: { slot: "#main", composer: BareComposer } } as const; }
     }
-    const d = drive({ counter: CounterFeature }, { foundation: BarePage, document });
+    const driver = drive({ counter: CounterFeature }, { foundation: BarePage, document });
     const part = document.querySelector("#main > [data-bonsai-part]") as HTMLElement;
     expect(part.innerHTML).toBe("");
     part.insertAdjacentHTML("beforeend", `<button data-ui="button">+</button>`);
     (part.querySelector("[data-ui='button']") as HTMLElement).click();
-    expect(String(d.failures()[0]!.error)).toMatch(/Malformed namespaced key "inc"/);
-    expect(d.ask<number>("counter", "get", null)).toBe(0);
+    expect(String(driver.failures()[0]!.error)).toMatch(/Malformed namespaced key "inc"/);
+    expect(driver.ask<number>("counter", "get", null)).toBe(0);
   });
 
   it("getUI and params are usable only inside a handler", () => {
@@ -244,14 +244,14 @@ describe("View on the kernel", () => {
       read() { return this.getUI("label"); }
       readParams() { return this.params; }
     }
-    const v = new Probe();
-    expect(() => v.read()).toThrow(/only inside a handler/);
-    expect(() => v.readParams()).toThrow(/only inside a handler/);
+    const view = new Probe();
+    expect(() => view.read()).toThrow(/only inside a handler/);
+    expect(() => view.readParams()).toThrow(/only inside a handler/);
   });
 
   it("has no emit, no trigger, no request, no element() (I4, I39)", () => {
-    const v = new CounterView() as unknown as Record<string, unknown>;
-    for (const name of ["emit", "trigger", "request", "mount", "onAttach"]) expect(v[name]).toBeUndefined();
+    const view = new CounterView() as unknown as Record<string, unknown>;
+    for (const name of ["emit", "trigger", "request", "mount", "onAttach"]) expect(view[name]).toBeUndefined();
   });
 
   it("I84 — a declared host event without handler is refused when the View is described", () => {
@@ -297,10 +297,10 @@ describe("View on the kernel", () => {
       }
       class TestComposer extends HostComposer { override get views() { return { counter: Cancelling as never }; } }
       class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
-      const d = drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
+      const driver = drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
       expect(clickButton()).toBe(true);
       expect(seen.fact).toEqual({ type: "click", ui: "button", data: {} });
-      expect(d.ask<number>("counter", "get", null)).toBe(1);
+      expect(driver.ask<number>("counter", "get", null)).toBe(1);
     });
 
     it("without the declaration, the default action is left to the host", () => {
@@ -323,23 +323,23 @@ describe("View on the kernel", () => {
 
   it("an unknown UI key in getUI is an error", () => {
     class Bad extends CounterView {
-      override onCounterChangedEvent(): void { (this as unknown as { getUI(k: string): unknown }).getUI("nope"); }
+      override onCounterChangedEvent(): void { (this as unknown as { getUI(key: string): unknown }).getUI("nope"); }
     }
     class TestComposer extends HostComposer { override get views() { return { counter: Bad }; } }
     class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
-    const d = drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
+    const driver = drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
-    expect(d.failures().some((f) => /Unknown UI key "nope"/.test(String((f.error as Error).message)))).toBe(true);
+    expect(driver.failures().some((context) => /Unknown UI key "nope"/.test(String((context.error as Error).message)))).toBe(true);
   });
 
   it("a UI element missing from the part fails its projection, not the unit (TestComposer.3)", () => {
-    const d = page();
+    const driver = page();
     document.querySelector("[data-ui='label']")!.remove();
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
-    expect(d.failures()).toEqual([]);
-    expect(d.ask<number>("counter", "get", null)).toBe(1); // the validated state stays (TestComposer.3)
-    const lines = d.root.trace.flatMap((e) => (e.type === "effects" ? e.report : []));
-    const failed = lines.find((l) => l.outcome === "failed")!;
+    expect(driver.failures()).toEqual([]);
+    expect(driver.ask<number>("counter", "get", null)).toBe(1); // the validated state stays (TestComposer.3)
+    const lines = driver.root.trace.flatMap((entry) => (entry.type === "effects" ? entry.report : []));
+    const failed = lines.find((line) => line.outcome === "failed")!;
     expect(failed.label).toBe("label.text");
     expect(String(failed.error)).toMatch(/UI element "label" not found with selector "\[data-ui='label'\]" in the part/);
   });
@@ -417,10 +417,10 @@ describe("View on the kernel", () => {
       get views() { return { outer: Outer }; }
       resolve() { return [{ view: "outer" as const, key: "o" }]; }
     }
-    class P extends Foundation { get composers() { return { main: { slot: "#main", composer: OuterComposer } } as const; } }
-    const d = drive({}, { foundation: P, document });
+    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: OuterComposer } } as const; } }
+    const driver = drive({}, { foundation: TestFoundation, document });
     expect(document.querySelector("#main .slot")!.textContent).toBe("inner");
-    expect(d.failures()).toEqual([]);
+    expect(driver.failures()).toEqual([]);
   });
 
   describe("a View whose element cannot be created is destroyed by its Composer (D12, C.3)", () => {
@@ -446,22 +446,22 @@ describe("View on the kernel", () => {
         } as const;
       }
     }
-    const failedMessages = (d: ReturnType<typeof drive>): string[] =>
-      d.root.trace.flatMap((t) =>
-        t.type === "effects" ? t.report.filter((r) => r.outcome === "failed").map((r) => String((r.error as Error).message)) : []
+    const failedMessages = (driver: ReturnType<typeof drive>): string[] =>
+      driver.root.trace.flatMap((entry) =>
+        entry.type === "effects" ? entry.report.filter((line) => line.outcome === "failed").map((line) => String((line.error as Error).message)) : []
       );
 
     it("the Composer destroys it on its engagement report; no unit fails", () => {
       Probing.reactions = 0;
-      const d = drive({ counter: CounterFeature }, { foundation: TwoSlots, document });
-      expect(failedMessages(d).join()).toMatch(/matches 0 elements/);   // the slot was never found
-      const lines = d.root.trace.flatMap((t) => (t.type === "effects" ? t.report : []));
-      expect(lines.find((l) => l.label === "materialize body/lost/c")).toMatchObject({ outcome: "not-attempted", admitted: true });
-      d.send("counter", "inc");
+      const driver = drive({ counter: CounterFeature }, { foundation: TwoSlots, document });
+      expect(failedMessages(driver).join()).toMatch(/matches 0 elements/);   // the slot was never found
+      const lines = driver.root.trace.flatMap((entry) => (entry.type === "effects" ? entry.report : []));
+      expect(lines.find((line) => line.label === "materialize body/lost/c")).toMatchObject({ outcome: "not-attempted", admitted: true });
+      driver.send("counter", "inc");
       expect(Probing.reactions).toBe(1);                                // only the View of #main is alive
-      d.send("counter", "inc");
+      driver.send("counter", "inc");
       expect(Probing.reactions).toBe(2);                                // recomposed, created again, destroyed again: never reacts
-      expect(d.failures()).toEqual([]);                                 // effects failed, no unit did
+      expect(driver.failures()).toEqual([]);                                 // effects failed, no unit did
     });
 
     class MainFirst extends Foundation {
@@ -477,8 +477,8 @@ describe("View on the kernel", () => {
       for (const foundation of [TwoSlots, MainFirst]) {
         resetDOM();
         document.body.innerHTML = `<div id="main"></div>`;
-        const d = drive({ counter: CounterFeature }, { foundation, document });
-        const outcomes = d.root.trace.flatMap((t) => (t.type === "effects" ? t.report.map((r) => `${r.label}:${r.outcome}`) : []));
+        const driver = drive({ counter: CounterFeature }, { foundation, document });
+        const outcomes = driver.root.trace.flatMap((entry) => (entry.type === "effects" ? entry.report.map((line) => `${line.label}:${line.outcome}`) : []));
         expect(outcomes).toEqual(expect.arrayContaining([
           "materialize body/lost:failed",
           "materialize body/lost/c:not-attempted",   // the View of the failing slot lies below it
@@ -486,9 +486,9 @@ describe("View on the kernel", () => {
           "materialize body/main/c:engaged"
         ]));
         expect(document.querySelector("#main [data-ui='label']")!.textContent).toBe("0");
-        d.send("counter", "inc");
+        driver.send("counter", "inc");
         expect(document.querySelector("#main [data-ui='label']")!.textContent).toBe("1");
-        expect(d.failures()).toEqual([]);
+        expect(driver.failures()).toEqual([]);
       }
     });
   });

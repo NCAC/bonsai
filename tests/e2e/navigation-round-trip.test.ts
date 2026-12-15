@@ -88,24 +88,24 @@ describe("Navigation — from the click to the address and back", () => {
   it("a click writes an entry and the View shows the route; the user going back is followed", async () => {
     const app = new Application({ document, foundation: Page, router: true, adapters: [HistoryAdapter] });
     app.start();
-    const q = <TElement extends Element>(selector: string): TElement => document.querySelector(selector) as TElement;
+    const select = <TElement extends Element>(selector: string): TElement => document.querySelector(selector) as TElement;
     /** Clicks a link as the user does; true when the host's default action was cancelled (D20). */
     const follow = (selector: string): boolean =>
-      !q(selector).dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+      !select(selector).dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
 
     expect(follow("[data-ui='toA']")).toBe(true);
     expect(here()).toBe("/a");
-    expect(q("[data-ui='current']").textContent).toBe("/a");
+    expect(select("[data-ui='current']").textContent).toBe("/a");
 
     expect(follow("[data-ui='toB']")).toBe(true);
     expect(here()).toBe("/b?x=1");
-    expect(q("[data-ui='current']").textContent).toBe("/b");
+    expect(select("[data-ui='current']").textContent).toBe("/b");
 
     window.history.back(); // the user's button
     await until(() => here() === "/a");
-    expect(q("[data-ui='current']").textContent).toBe("/a");
+    expect(select("[data-ui='current']").textContent).toBe("/a");
 
-    expect(app.root!.trace.filter((t) => t.type === "unit-failed")).toEqual([]);
+    expect(app.root!.trace.filter((entry) => entry.type === "unit-failed")).toEqual([]);
     app.stop();
   });
 });

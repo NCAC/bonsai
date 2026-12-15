@@ -49,26 +49,26 @@ class TodoEntity extends Entity<{ todos: TTodo[] }> {
     };
   }
 }
-type TTodoDef = {
+type TTodoChannel = {
   commands: { remove: { id: string }; toggle: { id: string } };
   events: { changed: null };
   queries: { todos: { params: null; result: readonly TTodo[] } };
 };
 class TodoFeature
-  extends Feature<TodoEntity, TTodoDef, "todo">
-  implements TFeatureCallbacks<TTodoDef, readonly [], TodoEntity>
+  extends Feature<TodoEntity, TTodoChannel, "todo">
+  implements TFeatureCallbacks<TTodoChannel, readonly [], TodoEntity>
 {
-  static readonly channel: TChannelToken<TTodoDef, "todo"> = { namespace: "todo", events: ["changed"] };
+  static readonly channel: TChannelToken<TTodoChannel, "todo"> = { namespace: "todo", events: ["changed"] };
   get listens() { return [] as const; }
   get queries() { return [] as const; }
   protected get Entity() { return TodoEntity; }
-  onRemoveCommand(payload: { id: string }, context: TFeatureContext<TTodoDef, TodoEntity>): void {
-    context.mutate("remove", (d) => { d.todos = d.todos.filter((t) => t.id !== payload.id); });
+  onRemoveCommand(payload: { id: string }, context: TFeatureContext<TTodoChannel, TodoEntity>): void {
+    context.mutate("remove", (draft) => { draft.todos = draft.todos.filter((todo) => todo.id !== payload.id); });
     context.emit("changed", null);
   }
-  onToggleCommand(payload: { id: string }, context: TFeatureContext<TTodoDef, TodoEntity>): void {
-    context.mutate("toggle", (d) => {
-      const todo = d.todos.find((t) => t.id === payload.id);
+  onToggleCommand(payload: { id: string }, context: TFeatureContext<TTodoChannel, TodoEntity>): void {
+    context.mutate("toggle", (draft) => {
+      const todo = draft.todos.find((todo) => todo.id === payload.id);
       if (todo !== undefined) todo.done = !todo.done;
     });
     context.emit("changed", null);
@@ -128,7 +128,7 @@ const mount = () => {
 };
 
 const rows = () =>
-  Array.from(document.querySelectorAll("li")).map((li) => `${li.getAttribute("data-item-id")}:${li.getAttribute("data-state")}:${li.querySelector("s") === null ? "" : "~"}${li.querySelector(".title")!.textContent}`);
+  Array.from(document.querySelectorAll("li")).map((item) => `${item.getAttribute("data-item-id")}:${item.getAttribute("data-state")}:${item.querySelector("s") === null ? "" : "~"}${item.querySelector(".title")!.textContent}`);
 const row = (id: string) => document.querySelector(`li[data-item-id='${id}']`) as HTMLElement;
 
 describe("A View rendered by a compiled Pug template", () => {
@@ -143,28 +143,28 @@ describe("A View rendered by a compiled Pug template", () => {
   });
 
   it("creation projects the result of the Query through select", () => {
-    const d = mount();
+    const driver = mount();
     expect(rows()).toEqual(["t1:open:one", "t2:done:~two", "t3:open:three"]);
     expect(document.querySelector("ul")!.getAttribute("data-count")).toBe("3");
-    expect(d.failures()).toEqual([]);
+    expect(driver.failures()).toEqual([]);
   });
 
   it("an Event re-projects: the zone of the item switches, the other rows keep their nodes", () => {
-    const d = mount();
+    const driver = mount();
     const [t1, t2, t3] = ["t1", "t2", "t3"].map(row);
     (row("t1").querySelector(".title") as HTMLElement).click();
     expect(rows()).toEqual(["t1:done:~one", "t2:done:~two", "t3:open:three"]);
     expect([row("t1"), row("t2"), row("t3")]).toEqual([t1, t2, t3]);
-    expect(d.failures()).toEqual([]);
+    expect(driver.failures()).toEqual([]);
   });
 
   it("removing an item reconciles the list by key", () => {
-    const d = mount();
-    const t3 = row("t3");
+    const driver = mount();
+    const third = row("t3");
     (row("t2").querySelector(".remove") as HTMLElement).click();
     expect(rows()).toEqual(["t1:open:one", "t3:open:three"]);
-    expect(row("t3")).toBe(t3);
+    expect(row("t3")).toBe(third);
     expect(document.querySelector("ul")!.getAttribute("data-count")).toBe("2");
-    expect(d.failures()).toEqual([]);
+    expect(driver.failures()).toEqual([]);
   });
 });

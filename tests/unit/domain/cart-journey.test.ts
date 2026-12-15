@@ -10,39 +10,39 @@ import { describe, it, expect } from "@jest/globals";
 import { drive } from "../../helpers/drive";
 import { CartFeature, type TCartItem } from "../../fixtures/cart-feature.fixture";
 
-const item = (productId: string, qty: number, price: number): TCartItem => ({ productId, qty, price });
+const item = (productId: string, quantity: number, price: number): TCartItem => ({ productId, qty: quantity, price });
 
 describe("Cart journey — domain on the kernel", () => {
   it("adds items: state updated, Events delivered in order, Query reads the result", () => {
-    const d = drive({ cart: CartFeature }, { listen: [{ namespace: "cart", event: "itemAdded" }] });
+    const driver = drive({ cart: CartFeature }, { listen: [{ namespace: "cart", event: "itemAdded" }] });
 
-    d.send("cart", "addItem", item("abc", 2, 5));
-    d.send("cart", "addItem", item("def", 1, 7.5));
+    driver.send("cart", "addItem", item("abc", 2, 5));
+    driver.send("cart", "addItem", item("def", 1, 7.5));
 
-    expect(d.received.map((r) => r.payload)).toEqual([
+    expect(driver.received.map((message) => message.payload)).toEqual([
       { item: item("abc", 2, 5) },
       { item: item("def", 1, 7.5) }
     ]);
-    expect(d.ask<number>("cart", "getItemCount", null)).toBe(2);
-    expect(d.failures()).toEqual([]);
+    expect(driver.ask<number>("cart", "getItemCount", null)).toBe(2);
+    expect(driver.failures()).toEqual([]);
   });
 
   it("the Command is delivered after the fact that provoked it is fully admitted, and the Event after the Command's unit (G5)", () => {
-    const d = drive({ cart: CartFeature }, { listen: [{ namespace: "cart", event: "itemAdded" }] });
-    d.send("cart", "addItem", item("abc", 1, 1));
-    const delivered = d.root.trace
-      .filter((e) => e.type === "delivered")
-      .map((e) => (e.type === "delivered" ? `${e.kind}:${e.to}:${e.name}` : ""));
+    const driver = drive({ cart: CartFeature }, { listen: [{ namespace: "cart", event: "itemAdded" }] });
+    driver.send("cart", "addItem", item("abc", 1, 1));
+    const delivered = driver.root.trace
+      .filter((entry) => entry.type === "delivered")
+      .map((context) => (context.type === "delivered" ? `${context.kind}:${context.to}:${context.name}` : ""));
     // D8: deferred messages leave in the order they were produced — the Entity
     // notification (from mutate) before the Event (from emit).
     expect(delivered).toEqual(["local:probe:send", "command:cart:addItem", "local:cart:entityUpdated", "event:probe:itemAdded"]);
   });
 
   it("an unknown Command is refused without touching the state", () => {
-    const d = drive({ cart: CartFeature });
-    d.send("cart", "removeItem", {});
-    expect(d.failures()).toHaveLength(1);
-    expect(d.ask<number>("cart", "getItemCount", null)).toBe(0);
+    const driver = drive({ cart: CartFeature });
+    driver.send("cart", "removeItem", {});
+    expect(driver.failures()).toHaveLength(1);
+    expect(driver.ask<number>("cart", "getItemCount", null)).toBe(0);
   });
 
   it("the state is a coherent whole: either the unit applied entirely or not at all", () => {
@@ -52,12 +52,12 @@ describe("Cart journey — domain on the kernel", () => {
         if (payload.qty < 0) throw new Error("negative quantity");
       }
     }
-    const d = drive({ cart: Strict }, { listen: [{ namespace: "cart", event: "itemAdded" }] });
-    d.send("cart", "addItem", item("abc", -1, 5));
-    expect(d.failures()).toHaveLength(1);
-    expect(d.received).toEqual([]);                       // no Event from a failed unit
-    expect(d.ask<number>("cart", "getItemCount", null)).toBe(0);   // no trace of the mutation
-    d.send("cart", "addItem", item("abc", 1, 5));
-    expect(d.ask<number>("cart", "getItemCount", null)).toBe(1);   // the model keeps working
+    const driver = drive({ cart: Strict }, { listen: [{ namespace: "cart", event: "itemAdded" }] });
+    driver.send("cart", "addItem", item("abc", -1, 5));
+    expect(driver.failures()).toHaveLength(1);
+    expect(driver.received).toEqual([]);                       // no Event from a failed unit
+    expect(driver.ask<number>("cart", "getItemCount", null)).toBe(0);   // no trace of the mutation
+    driver.send("cart", "addItem", item("abc", 1, 5));
+    expect(driver.ask<number>("cart", "getItemCount", null)).toBe(1);   // the model keeps working
   });
 });

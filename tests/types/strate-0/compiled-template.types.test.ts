@@ -16,13 +16,13 @@ import { ui, bind, type TViewContract, type TUIContract, type TProjectionTemplat
 import { TodoListTemplate, type TTodoListTemplateData } from "../../fixtures/templates/todo-list.template";
 import type { TTodo, TTodoListData } from "../../fixtures/templates/todo.types";
 
-type TTodoDef = {
+type TTodoChannel = {
   readonly commands: Record<string, never>;
   readonly events: { changed: null };
   readonly queries: { todos: { params: null; result: readonly TTodo[] }; count: { params: null; result: number } };
 };
 class TodoFeature {
-  static readonly channel: TChannelToken<TTodoDef, "todo"> = { namespace: "todo" };
+  static readonly channel: TChannelToken<TTodoChannel, "todo"> = { namespace: "todo" };
 }
 const features = {
   todo: { feature: TodoFeature, listens: ["changed"] as const, triggers: [] as const, queries: ["todos", "count"] as const }

@@ -31,7 +31,7 @@ import {
 } from "@bonsai/view";
 
 type TItem = { id: string; qty: number };
-type TCartDef = {
+type TCartChannel = {
   readonly commands: { addItem: TItem };
   readonly events: { itemAdded: { id: string }; itemRemoved: { id: string }; cleared: null };
   readonly queries: {
@@ -40,7 +40,7 @@ type TCartDef = {
   };
 };
 class CartFeature {
-  static readonly channel: TChannelToken<TCartDef, "cart"> = { namespace: "cart" };
+  static readonly channel: TChannelToken<TCartChannel, "cart"> = { namespace: "cart" };
 }
 
 const features = {
@@ -68,7 +68,7 @@ const _ok_select = bind<TSlotContract>()({
   query: "cart:items",
   params: null,
   on: ["cart:itemAdded", "cart:itemRemoved"],
-  select: (items) => items.map((i) => i.id) // items: readonly TItem[]
+  select: (items) => items.map((item) => item.id) // items: readonly TItem[]
 });
 
 const _ok_identity = bind<TSlotContract>()({ template: ItemsTemplate, query: "cart:items", params: null, on: ["cart:itemAdded"] });

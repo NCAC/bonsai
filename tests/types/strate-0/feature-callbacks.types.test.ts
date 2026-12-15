@@ -101,8 +101,8 @@ describe("TFeatureCallbacks — I92 (ADR-09)", () => {
     type TFixed = TListenCallbacks<TCartListenerListens>;
     // @ts-expect-error TS2420 — manque onWishlistProductSavedEvent
     class IncompleteListenerFeature implements TFixed {
-      onCartItemAddedEvent(_: { id: string }): void {}
-      onCartItemRemovedEvent(_: { id: string }): void {}
+      onCartItemAddedEvent(_payload: { id: string }): void {}
+      onCartItemRemovedEvent(_payload: { id: string }): void {}
     }
     void IncompleteListenerFeature;
   });
@@ -110,9 +110,9 @@ describe("TFeatureCallbacks — I92 (ADR-09)", () => {
   it("classe complète implements TListenCallbacks sans erreur (I92)", () => {
     type TFixed = TListenCallbacks<TCartListenerListens>;
     class CompleteListenerFeature implements TFixed {
-      onCartItemAddedEvent(_: { id: string }): void {}
-      onCartItemRemovedEvent(_: { id: string }): void {}
-      onWishlistProductSavedEvent(_: { sku: string }): void {}
+      onCartItemAddedEvent(_payload: { id: string }): void {}
+      onCartItemRemovedEvent(_payload: { id: string }): void {}
+      onWishlistProductSavedEvent(_payload: { sku: string }): void {}
     }
     void CompleteListenerFeature;
   });
@@ -124,9 +124,9 @@ describe("TFeatureCallbacks — I92 (ADR-09)", () => {
       onGetTotalQuery(_params: null): number {
         return 0;
       }
-      onCartItemAddedEvent(_: { id: string }): void {}
-      onCartItemRemovedEvent(_: { id: string }): void {}
-      onWishlistProductSavedEvent(_: { sku: string }): void {}
+      onCartItemAddedEvent(_payload: { id: string }): void {}
+      onCartItemRemovedEvent(_payload: { id: string }): void {}
+      onWishlistProductSavedEvent(_payload: { sku: string }): void {}
     }
     void MissingCommandFeature;
   });

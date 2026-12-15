@@ -40,26 +40,26 @@ class TodoEntity extends Entity<{ todos: TTodo[] }> {
     return { todos: [{ id: "t1", title: "one" }, { id: "t2", title: "two" }, { id: "t3", title: "three" }] };
   }
 }
-type TTodoDef = {
+type TTodoChannel = {
   commands: { remove: { id: string }; reverse: null };
   events: { changed: null };
   queries: { todos: { params: null; result: readonly TTodo[] } };
 };
 const todoListens = [] as const;
 class TodoFeature
-  extends Feature<TodoEntity, TTodoDef, "todo">
-  implements TFeatureCallbacks<TTodoDef, typeof todoListens, TodoEntity>
+  extends Feature<TodoEntity, TTodoChannel, "todo">
+  implements TFeatureCallbacks<TTodoChannel, typeof todoListens, TodoEntity>
 {
-  static readonly channel: TChannelToken<TTodoDef, "todo"> = { namespace: "todo", events: ["changed"] };
+  static readonly channel: TChannelToken<TTodoChannel, "todo"> = { namespace: "todo", events: ["changed"] };
   get listens() { return todoListens; }
   get queries() { return [] as const; }
   protected get Entity() { return TodoEntity; }
-  onRemoveCommand(payload: { id: string }, context: TFeatureContext<TTodoDef, TodoEntity>): void {
-    context.mutate("remove", (d) => { d.todos = d.todos.filter((t) => t.id !== payload.id); });
+  onRemoveCommand(payload: { id: string }, context: TFeatureContext<TTodoChannel, TodoEntity>): void {
+    context.mutate("remove", (draft) => { draft.todos = draft.todos.filter((todo) => todo.id !== payload.id); });
     context.emit("changed", null);
   }
-  onReverseCommand(_p: null, context: TFeatureContext<TTodoDef, TodoEntity>): void {
-    context.mutate("reverse", (d) => { d.todos.reverse(); });
+  onReverseCommand(_payload: null, context: TFeatureContext<TTodoChannel, TodoEntity>): void {
+    context.mutate("reverse", (draft) => { draft.todos.reverse(); });
     context.emit("changed", null);
   }
   onTodosQuery(): readonly TTodo[] { return this.entity.state.todos; }
@@ -82,23 +82,23 @@ type TContract = TViewContract<typeof features, typeof uiEvents>;
 
 type TRowNodes = { title: HTMLElement };
 const row = (todo: TTodo): HTMLElement => {
-  const li = document.createElement("li");
-  li.setAttribute("data-todo-id", todo.id);
-  li.innerHTML = `<span class="title">${todo.title}</span><button class="remove">x</button>`;
-  return li;
+  const item = document.createElement("li");
+  item.setAttribute("data-todo-id", todo.id);
+  item.innerHTML = `<span class="title">${todo.title}</span><button class="remove">x</button>`;
+  return item;
 };
 const TodoListTemplate: TProjectionTemplate<readonly TTodo[], ProjectionList<TTodo, TRowNodes>> = {
   create: (todos) => {
-    const ul = document.createElement("ul");
-    for (const todo of todos) ul.append(row(todo));
-    return ul;
+    const list = document.createElement("ul");
+    for (const todo of todos) list.append(row(todo));
+    return list;
   },
   setup: (container) =>
     new ProjectionList<TTodo, TRowNodes>(container.querySelector("ul")!, {
       keyAttr: "data-todo-id",
       key: (todo) => todo.id,
       create: row,
-      setup: (el) => ({ title: el.querySelector(".title") as HTMLElement }),
+      setup: (element) => ({ title: element.querySelector(".title") as HTMLElement }),
       update: (nodes, todo) => { if (nodes.title.textContent !== todo.title) nodes.title.textContent = todo.title; }
     }),
   project: (list, todos) => list.reconcile(todos)
@@ -141,7 +141,7 @@ const mount = (ViewClass: typeof TodoView = TodoView) => {
   return drive({ todo: TodoFeature }, { foundation: Page, document });
 };
 
-const ids = (): (string | null)[] => Array.from(document.querySelectorAll("li[data-todo-id]")).map((li) => li.getAttribute("data-todo-id"));
+const ids = (): (string | null)[] => Array.from(document.querySelectorAll("li[data-todo-id]")).map((element) => element.getAttribute("data-todo-id"));
 const removeButton = (id: string): HTMLElement => document.querySelector(`[data-todo-id='${id}'] .remove`) as HTMLElement;
 
 describe("Interactive list: ProjectionList + captured item key (ADR-23)", () => {
@@ -152,12 +152,12 @@ describe("Interactive list: ProjectionList + captured item key (ADR-23)", () => 
   });
 
   it("C.5, I39 — the fact carries the key of the row, captured at admission; null for an absent attribute", () => {
-    const d = mount();
+    const driver = mount();
     removeButton("t2").click();
     expect(facts[0]).toEqual({ type: "click", ui: "remove", data: { todoId: "t2", missing: null } });
     expect(Object.isFrozen(facts[0]!.data)).toBe(true);
     expect(ids()).toEqual(["t1", "t3"]);
-    expect(d.failures()).toEqual([]);
+    expect(driver.failures()).toEqual([]);
   });
 
   it("the captured value is detached: changing the attribute afterwards changes nothing", () => {
@@ -169,12 +169,12 @@ describe("Interactive list: ProjectionList + captured item key (ADR-23)", () => 
   });
 
   it("reconciles in place: kept rows keep their element, a reversal moves them", () => {
-    const d = mount();
-    const before = new Map(Array.from(document.querySelectorAll("li")).map((li) => [li.getAttribute("data-todo-id"), li]));
+    const driver = mount();
+    const before = new Map(Array.from(document.querySelectorAll("li")).map((item) => [item.getAttribute("data-todo-id"), item]));
     (document.querySelector("[data-ui='reverse']") as HTMLElement).click();
     expect(ids()).toEqual(["t3", "t2", "t1"]);
-    for (const li of Array.from(document.querySelectorAll("li"))) expect(li).toBe(before.get(li.getAttribute("data-todo-id")));
-    expect(d.failures()).toEqual([]);
+    for (const item of Array.from(document.querySelectorAll("li"))) expect(item).toBe(before.get(item.getAttribute("data-todo-id")));
+    expect(driver.failures()).toEqual([]);
   });
 
   it("a carrier outside the part is not read: the value is null", () => {
@@ -191,7 +191,7 @@ describe("Interactive list: ProjectionList + captured item key (ADR-23)", () => 
       class Bad extends TodoView {
         override get uiEvents() { return { ...uiEvents, ...entries } as typeof uiEvents; }
       }
-      try { mount(Bad); } catch (e) { return ((e as { cause?: unknown }).cause ?? e) as BonsaiError; }
+      try { mount(Bad); } catch (error) { return ((error as { cause?: unknown }).cause ?? error) as BonsaiError; }
       return undefined;
     };
 

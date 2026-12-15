@@ -51,8 +51,8 @@ export function drive(
   const probeSpec: TManifestEntry = {
     name: "probe",
     ui: true,
-    init: (c) => {
-      probe = c.self;
+    init: (probeContext) => {
+      probe = probeContext.self;
     },
     listens: (options.listen ?? []).map(({ namespace, event }) => ({
       namespace,
@@ -62,13 +62,13 @@ export function drive(
       }
     })),
     locals: {
-      send: (p, c) => {
-        const { namespace, command, payload } = p as { namespace: string; command: string; payload?: unknown };
-        c.trigger(namespace, command, payload);
+      send: (payloadValue, context) => {
+        const { namespace, command, payload } = payloadValue as { namespace: string; command: string; payload?: unknown };
+        context.trigger(namespace, command, payload);
       },
-      ask: (p, c) => {
-        const { namespace, name, params } = p as { namespace: string; name: string; params?: unknown };
-        answer = { value: c.query(namespace, name, params), done: true };
+      ask: (payload, context) => {
+        const { namespace, name, params } = payload as { namespace: string; name: string; params?: unknown };
+        answer = { value: context.query(namespace, name, params), done: true };
       }
     }
   };
@@ -89,7 +89,7 @@ export function drive(
   const root = application.root!;
 
   const failures = (): ReturnType<TDrive["failures"]> =>
-    root.trace.filter((e): e is Extract<TTraceEntry, { type: "unit-failed" }> => e.type === "unit-failed");
+    root.trace.filter((entry): entry is Extract<TTraceEntry, { type: "unit-failed" }> => entry.type === "unit-failed");
 
   return {
     application,

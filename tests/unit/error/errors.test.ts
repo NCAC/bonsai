@@ -41,9 +41,9 @@ describe("BonsaiError (ADR-05) — root of every framework error", () => {
       new ManifestError("CYCLIC_DEPENDENCIES", "a ↔ b"),
       new BonsaiNamespaceError("NAMESPACE_RESERVED", "router")
     ];
-    expect(errors.map((e) => e instanceof BonsaiError)).toEqual([true, true, true, true, true]);
-    expect(errors.map((e) => e.code)).toEqual(["NOT_AUTHORIZED", "INVARIANT_VIOLATED", "STARTUP_FAILED", "CYCLIC_DEPENDENCIES", "NAMESPACE_RESERVED"]);
-    expect(errors.map((e) => e.name)).toEqual(["TransportError", "InvariantError", "StartupError", "ManifestError", "BonsaiNamespaceError"]);
+    expect(errors.map((error) => error instanceof BonsaiError)).toEqual([true, true, true, true, true]);
+    expect(errors.map((error) => error.code)).toEqual(["NOT_AUTHORIZED", "INVARIANT_VIOLATED", "STARTUP_FAILED", "CYCLIC_DEPENDENCIES", "NAMESPACE_RESERVED"]);
+    expect(errors.map((error) => error.name)).toEqual(["TransportError", "InvariantError", "StartupError", "ManifestError", "BonsaiNamespaceError"]);
     expect(errors[1]!.component).toBe("cart");
   });
 });

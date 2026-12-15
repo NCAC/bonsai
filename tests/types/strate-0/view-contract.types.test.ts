@@ -58,7 +58,7 @@ import {
   type TEventContext
 } from "@bonsai/view";
 
-// ─── Fixtures : deux Features factices avec leurs TChannelDef ───────────────
+// ─── Fixtures : deux Features factices avec leurs TChannel ───────────────
 
 type TCartChannel = {
   readonly commands: { addItem: { productId: string; qty: number } };

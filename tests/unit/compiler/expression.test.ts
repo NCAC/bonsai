@@ -8,9 +8,9 @@
 import { describe, it, expect } from "@jest/globals";
 import { analyzeExpression, staticValue } from "@tools/pug-compiler/src/expression";
 
-const free = (src: string): string[] => [...analyzeExpression(src)!.free].sort();
-const rewrite = (src: string, names: Record<string, string>): string =>
-  analyzeExpression(src)!.rewrite(new Map(Object.entries(names)));
+const free = (source: string): string[] => [...analyzeExpression(source)!.free].sort();
+const rewrite = (source: string, names: Record<string, string>): string =>
+  analyzeExpression(source)!.rewrite(new Map(Object.entries(names)));
 
 describe("analyzeExpression", () => {
   it("free identifiers: references only, not properties, keys, locals nor globals", () => {

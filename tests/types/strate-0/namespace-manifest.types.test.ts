@@ -39,7 +39,7 @@ class NoopEntity extends Entity<TNoopState> {
   }
 }
 
-// Ces fixtures ne prouvent que les invariants namespace d'ADR-08 — `TChannelDef`
+// Ces fixtures ne prouvent que les invariants namespace d'ADR-08 — `TChannel`
 // reste générique. `static channel` est désormais requis au compile-time par
 // `StrictManifest` (ADR-09, I95) ; `listens`/`queries` sont des
 // getters instance (M1 — I93). Couverture des handlers : hors scope de ce test
@@ -78,40 +78,40 @@ class UserFeature extends Feature<NoopEntity, TChannelDefinition, "user"> {
 
 describe("ADR-08 — Compile-time type enforcement", () => {
   it("CamelCaseNamespace<TName> accepts camelCase strings", () => {
-    type T1 = CamelCaseNamespace<"cart">;
-    type T2 = CamelCaseNamespace<"userProfile">;
-    type T3 = CamelCaseNamespace<"a">;
+    type TCart = CamelCaseNamespace<"cart">;
+    type TUserProfile = CamelCaseNamespace<"userProfile">;
+    type TSingleLetter = CamelCaseNamespace<"a">;
     // Asserts via assignability — no runtime work.
-    const _t1: T1 = "cart";
-    const _t2: T2 = "userProfile";
-    const _t3: T3 = "a";
-    void _t1;
-    void _t2;
-    void _t3;
+    const _first: TCart = "cart";
+    const _second: TUserProfile = "userProfile";
+    const _third: TSingleLetter = "a";
+    void _first;
+    void _second;
+    void _third;
   });
 
   it("CamelCaseNamespace<TName> rejects non-camelCase strings (→ never)", () => {
-    type T1 = CamelCaseNamespace<"Cart">; // PascalCase
-    type T2 = CamelCaseNamespace<"my-cart">; // kebab
-    type T3 = CamelCaseNamespace<"my_cart">; // snake
-    type T4 = CamelCaseNamespace<"cart2">; // digit
-    type T5 = CamelCaseNamespace<"">; // empty
+    type TPascalCase = CamelCaseNamespace<"Cart">; // PascalCase
+    type TKebabCase = CamelCaseNamespace<"my-cart">; // kebab
+    type TSnakeCase = CamelCaseNamespace<"my_cart">; // snake
+    type TWithDigit = CamelCaseNamespace<"cart2">; // digit
+    type TEmpty = CamelCaseNamespace<"">; // empty
 
-    // @ts-expect-error — T1 résout à `never`, "Cart" n'est pas assignable
-    const _t1: T1 = "Cart";
+    // @ts-expect-error — TPascalCase résout à `never`, "Cart" n'est pas assignable
+    const _first: TPascalCase = "Cart";
     // @ts-expect-error
-    const _t2: T2 = "my-cart";
+    const _second: TKebabCase = "my-cart";
     // @ts-expect-error
-    const _t3: T3 = "my_cart";
+    const _third: TSnakeCase = "my_cart";
     // @ts-expect-error
-    const _t4: T4 = "cart2";
+    const _fourth: TWithDigit = "cart2";
     // @ts-expect-error
-    const _t5: T5 = "";
-    void _t1;
-    void _t2;
-    void _t3;
-    void _t4;
-    void _t5;
+    const _fifth: TEmpty = "";
+    void _first;
+    void _second;
+    void _third;
+    void _fourth;
+    void _fifth;
   });
 
   it("RESERVED_NAMESPACES contient 'local' et 'router' (I28, I57, I71)", () => {
@@ -221,7 +221,7 @@ describe("ADR-08 — Compile-time type enforcement", () => {
   it("Le `static namespace` n'existe plus sur Feature (I68)", () => {
     // CartFeature ne porte plus aucun `static namespace`.
     // @ts-expect-error — Property 'namespace' does not exist on type 'typeof CartFeature'
-    const _ns = CartFeature.namespace;
-    void _ns;
+    const _namespace = CartFeature.namespace;
+    void _namespace;
   });
 });

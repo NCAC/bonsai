@@ -66,7 +66,7 @@ class CatalogEntity extends Entity<{ products: TProduct[] }> {
     };
   }
 }
-type TCatalogDef = {
+type TCatalogChannel = {
   commands: { discontinue: { productId: string } };
   events: { changed: null };
   queries: {
@@ -76,23 +76,23 @@ type TCatalogDef = {
   };
 };
 class CatalogFeature
-  extends Feature<CatalogEntity, TCatalogDef, "catalog">
-  implements TFeatureCallbacks<TCatalogDef, readonly [], CatalogEntity>
+  extends Feature<CatalogEntity, TCatalogChannel, "catalog">
+  implements TFeatureCallbacks<TCatalogChannel, readonly [], CatalogEntity>
 {
-  static readonly channel: TChannelToken<TCatalogDef, "catalog"> = { namespace: "catalog", events: ["changed"] };
+  static readonly channel: TChannelToken<TCatalogChannel, "catalog"> = { namespace: "catalog", events: ["changed"] };
   get listens() { return [] as const; }
   get queries() { return [] as const; }
   protected get Entity() { return CatalogEntity; }
-  onDiscontinueCommand(payload: { productId: string }, context: TFeatureContext<TCatalogDef, CatalogEntity>): void {
-    context.mutate("discontinue", (d) => {
-      const product = d.products.find((p) => p.id === payload.productId);
+  onDiscontinueCommand(payload: { productId: string }, context: TFeatureContext<TCatalogChannel, CatalogEntity>): void {
+    context.mutate("discontinue", (draft) => {
+      const product = draft.products.find((product) => product.id === payload.productId);
       if (product !== undefined) product.discontinued = true;
     });
     context.emit("changed", null);
   }
-  onProductsQuery(): readonly TProduct[] { return this.entity.state.products.filter((p) => !p.discontinued); }
-  onProductQuery(params: { id: string }): TProduct { return this.entity.state.products.find((p) => p.id === params.id)!; }
-  onPriceQuery(params: { id: string }): number { return this.entity.state.products.find((p) => p.id === params.id)!.price; }
+  onProductsQuery(): readonly TProduct[] { return this.entity.state.products.filter((product) => !product.discontinued); }
+  onProductQuery(params: { id: string }): TProduct { return this.entity.state.products.find((product) => product.id === params.id)!; }
+  onPriceQuery(params: { id: string }): number { return this.entity.state.products.find((product) => product.id === params.id)!.price; }
 }
 
 // ─── cart (reads the price in catalog) ──────────────────────────────────────
@@ -101,31 +101,31 @@ type TLine = { productId: string; qty: number; price: number };
 class CartEntity extends Entity<{ lines: TLine[] }> {
   protected defineInitialState() { return { lines: [] }; }
 }
-type TCartDef = {
+type TCartChannel = {
   commands: { addProduct: { productId: string } };
   events: { productAdded: { productId: string } };
   queries: { count: { params: null; result: number }; total: { params: null; result: number } };
 };
 class CartFeature
-  extends Feature<CartEntity, TCartDef, "cart">
-  implements TFeatureCallbacks<TCartDef, readonly [], CartEntity>
+  extends Feature<CartEntity, TCartChannel, "cart">
+  implements TFeatureCallbacks<TCartChannel, readonly [], CartEntity>
 {
-  static readonly channel: TChannelToken<TCartDef, "cart"> = { namespace: "cart", events: ["productAdded"] };
+  static readonly channel: TChannelToken<TCartChannel, "cart"> = { namespace: "cart", events: ["productAdded"] };
   get listens() { return [] as const; }
   get queries() { return [CatalogFeature.channel] as const; }
   protected get Entity() { return CartEntity; }
-  onAddProductCommand(payload: { productId: string }, context: TFeatureContext<TCartDef, CartEntity>): void {
+  onAddProductCommand(payload: { productId: string }, context: TFeatureContext<TCartChannel, CartEntity>): void {
     seen.push({ step: "cart.addProduct", cause: context.cause });
     const price = context.query(CatalogFeature.channel, "price", { id: payload.productId });
-    context.mutate("addProduct", (d) => {
-      const line = d.lines.find((l) => l.productId === payload.productId);
-      if (line === undefined) d.lines.push({ productId: payload.productId, qty: 1, price });
+    context.mutate("addProduct", (draft) => {
+      const line = draft.lines.find((line) => line.productId === payload.productId);
+      if (line === undefined) draft.lines.push({ productId: payload.productId, qty: 1, price });
       else line.qty++;
     });
     context.emit("productAdded", { productId: payload.productId });
   }
-  onCountQuery(_params: null, _context: TFeatureQueryContext): number { return this.entity.state.lines.reduce((n, l) => n + l.qty, 0); }
-  onTotalQuery(_params: null, _context: TFeatureQueryContext): number { return this.entity.state.lines.reduce((n, l) => n + l.qty * l.price, 0); }
+  onCountQuery(_params: null, _context: TFeatureQueryContext): number { return this.entity.state.lines.reduce((total, line) => total + line.qty, 0); }
+  onTotalQuery(_params: null, _context: TFeatureQueryContext): number { return this.entity.state.lines.reduce((total, line) => total + line.qty * line.price, 0); }
 }
 
 // ─── stock (listens to cart) ────────────────────────────────────────────────
@@ -133,27 +133,27 @@ class CartFeature
 class StockEntity extends Entity<{ levels: Record<string, number> }> {
   protected defineInitialState() { return { levels: { p1: 3, p2: 5, p3: 1 } }; }
 }
-type TStockDef = {
+type TStockChannel = {
   commands: Record<never, never>;
   events: { levelChanged: { productId: string; level: number } };
   queries: { total: { params: null; result: number } };
 };
 const stockListens = [CartFeature.channel] as const;
 class StockFeature
-  extends Feature<StockEntity, TStockDef, "stock">
-  implements TFeatureCallbacks<TStockDef, typeof stockListens, StockEntity>
+  extends Feature<StockEntity, TStockChannel, "stock">
+  implements TFeatureCallbacks<TStockChannel, typeof stockListens, StockEntity>
 {
-  static readonly channel: TChannelToken<TStockDef, "stock"> = { namespace: "stock", events: ["levelChanged"] };
+  static readonly channel: TChannelToken<TStockChannel, "stock"> = { namespace: "stock", events: ["levelChanged"] };
   get listens() { return stockListens; }
   get queries() { return [] as const; }
   protected get Entity() { return StockEntity; }
-  onCartProductAddedEvent(payload: { productId: string }, context: TFeatureContext<TStockDef, StockEntity>): void {
+  onCartProductAddedEvent(payload: { productId: string }, context: TFeatureContext<TStockChannel, StockEntity>): void {
     seen.push({ step: "stock.productAdded", cause: context.cause });
     let level = 0;
-    context.mutate("decrement", (d) => { level = --d.levels[payload.productId]; });
+    context.mutate("decrement", (draft) => { level = --draft.levels[payload.productId]; });
     context.emit("levelChanged", { productId: payload.productId, level });
   }
-  onTotalQuery(): number { return Object.values(this.entity.state.levels).reduce((n, l) => n + l, 0); }
+  onTotalQuery(): number { return Object.values(this.entity.state.levels).reduce((total, level) => total + level, 0); }
 }
 
 // ─── StockBadgeView: nested, no template (N1 through getUI) ─────────────────
@@ -244,7 +244,7 @@ class CatalogComposer extends Composer<TCatalogComposer> {
   get views() { return catalogViews; }
   resolve(context: TComposeContext<TCatalogComposer>): TComposition<TCatalogComposer> {
     seen.push({ step: "catalogComposer.resolve", cause: context.cause });
-    return context.query("catalog:products", null).map((p) => ({ view: "product" as const, key: p.id, params: { productId: p.id } }));
+    return context.query("catalog:products", null).map((product) => ({ view: "product" as const, key: product.id, params: { productId: product.id } }));
   }
 }
 class SummaryComposer extends Composer<TComposerContract<Record<string, never>, { summary: typeof CartSummaryView }>> {
@@ -263,10 +263,10 @@ class Page extends Foundation {
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-const q = <TElement extends Element>(selector: string): TElement => document.querySelector(selector) as TElement;
-const card = (id: string): HTMLElement => q(`article[data-product-id='${id}']`);
-const cards = (): string[] => Array.from(document.querySelectorAll("article")).map((a) => a.getAttribute("data-product-id")!);
-const badges = (): string[] => Array.from(document.querySelectorAll(".stock-slot [data-ui='level']")).map((b) => b.textContent!);
+const select = <TElement extends Element>(selector: string): TElement => document.querySelector(selector) as TElement;
+const card = (id: string): HTMLElement => select(`article[data-product-id='${id}']`);
+const cards = (): string[] => Array.from(document.querySelectorAll("article")).map((element) => element.getAttribute("data-product-id")!);
+const badges = (): string[] => Array.from(document.querySelectorAll(".stock-slot [data-ui='level']")).map((element) => element.textContent!);
 
 const mount = () => drive({ catalog: CatalogFeature, cart: CartFeature, stock: StockFeature }, { foundation: Page, document });
 
@@ -278,27 +278,27 @@ describe("🚪 GATE Strate 1 — catalog / cart / stock, causal context [ADR-31]
   });
 
   it("one card per product, rendered by the compiled Pug template; nested View and summary without template", () => {
-    const d = mount();
+    const driver = mount();
     expect(cards()).toEqual(["p1", "p2", "p3"]);
     expect(card("p2").querySelector(".name")!.textContent).toBe("Pot");
     expect(card("p2").querySelector(".price")!.textContent).toBe("12.5");
     expect(badges()).toEqual(["…", "…", "…"]);
-    expect(q("[data-ui='count']").textContent).toBe("0");
-    expect(d.failures()).toEqual([]);
+    expect(select("[data-ui='count']").textContent).toBe("0");
+    expect(driver.failures()).toEqual([]);
   });
 
   it("a click crosses three Features under one origin; handlers read the chain through context.cause", () => {
-    const d = mount();
+    const driver = mount();
     seen.length = 0;
     (card("p2").querySelector(".add") as HTMLElement).click();
 
     // Views, without template: summary and every nested badge are projected in N1
-    expect(q("[data-ui='count']").textContent).toBe("1");
-    expect(q("[data-ui='total']").textContent).toBe("12.50");
+    expect(select("[data-ui='count']").textContent).toBe("1");
+    expect(select("[data-ui='total']").textContent).toBe("12.50");
     expect(badges()).toEqual(["8", "8", "8"]); // stock total: 3 + 5 + 1, minus the unit added
 
-    const [command, event] = seen.map((s) => s.cause);
-    expect(seen.map((s) => s.step)).toEqual(["cart.addProduct", "stock.productAdded"]);
+    const [command, event] = seen.map((context) => context.cause);
+    expect(seen.map((context) => context.step)).toEqual(["cart.addProduct", "stock.productAdded"]);
     expect(command.originKind).toBe(event.originKind);
     expect(event.originId).toBe(command.originId);        // same origin
     expect(event.parentId).toBe(command.id);              // the Event comes from the Command's unit
@@ -306,17 +306,17 @@ describe("🚪 GATE Strate 1 — catalog / cart / stock, causal context [ADR-31]
 
     // Trace: every delivery of the chain carries the origin of the click
     const origin = command.originId;
-    const chain = d.root.trace.flatMap((e) =>
-      e.type === "delivered" && e.context.originId === origin ? [`${e.kind}:${e.to}:${e.name}`] : []
+    const chain = driver.root.trace.flatMap((entry) =>
+      entry.type === "delivered" && entry.context.originId === origin ? [`${entry.kind}:${entry.to}:${entry.name}`] : []
     );
     expect(chain).toEqual(expect.arrayContaining(["command:cart:addProduct", "event:stock:productAdded"]));
-    expect(d.failures()).toEqual([]);
+    expect(driver.failures()).toEqual([]);
   });
 
   it("discontinuing a product destroys its card and its nested View, and only those", () => {
-    const d = mount();
+    const driver = mount();
     const [p1, p3] = [card("p1"), card("p3")];
-    d.send("catalog", "discontinue", { productId: "p2" });
+    driver.send("catalog", "discontinue", { productId: "p2" });
 
     expect(cards()).toEqual(["p1", "p3"]);
     expect(card("p1")).toBe(p1);                     // untouched cards keep their nodes
@@ -326,7 +326,7 @@ describe("🚪 GATE Strate 1 — catalog / cart / stock, causal context [ADR-31]
 
     // the remaining chain still works end to end
     (card("p3").querySelector(".add") as HTMLElement).click();
-    expect(q("[data-ui='count']").textContent).toBe("1");
-    expect(d.failures()).toEqual([]);
+    expect(select("[data-ui='count']").textContent).toBe("1");
+    expect(driver.failures()).toEqual([]);
   });
 });

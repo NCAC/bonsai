@@ -88,6 +88,6 @@ describe("🚪 GATE Strate 0 — Cart round-trip E2E [ADR-31]", () => {
     expect(total.textContent).toBe("19.98");
 
     // ── 5. Aucune unité n'a échoué ────────────────────────────────────
-    expect(app.root!.trace.filter((t) => t.type === "unit-failed")).toEqual([]);
+    expect(app.root!.trace.filter((entry) => entry.type === "unit-failed")).toEqual([]);
   });
 });

@@ -175,7 +175,7 @@ describe("Application on the kernel — lot M6.1", () => {
       const app = new Application({ features: { a: feature("a"), b: feature("b") } });
       app.start();
       expect(order).toEqual(["a", "b"]);
-      expect(app.root!.trace.some((e) => e.type === "unit-failed")).toBe(false);
+      expect(app.root!.trace.some((entry) => entry.type === "unit-failed")).toBe(false);
     });
 
     it("a Feature failing in onInit abandons the whole model (StartupError)", () => {
@@ -220,7 +220,7 @@ describe("Application — technical sink and adapters of the host", () => {
   function crashing(): { app: Application; go: () => void } {
     let handle!: TComponentHandle;
     const app = new Application({
-      components: [{ name: "crash", init: (c) => { handle = c.self; }, locals: { go: () => { throw new Error("boom"); } } }]
+      components: [{ name: "crash", init: (crashContext) => { handle = crashContext.self; }, locals: { go: () => { throw new Error("boom"); } } }]
     });
     app.start();
     return { app, go: () => app.root!.admit(handle, "go", null, { kind: "independent" }) };
@@ -242,7 +242,7 @@ describe("Application — technical sink and adapters of the host", () => {
       }
       production.go(); // the sink was chosen at construction: none
       expect(error).toHaveBeenCalledTimes(1);
-      expect(production.app.root!.trace.some((e) => e.type === "unit-failed")).toBe(true);
+      expect(production.app.root!.trace.some((entry) => entry.type === "unit-failed")).toBe(true);
     } finally {
       error.mockRestore();
     }

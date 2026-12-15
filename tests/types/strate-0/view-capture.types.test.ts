@@ -64,12 +64,12 @@ class ListView extends View<TSlotContract> implements TViewCallbacks<TSlotContra
 }
 
 // ProjectionList: options typed by the item and its nodes.
-const _list = (ul: HTMLElement) =>
-  new ProjectionList<{ id: string }, { label: HTMLElement }>(ul, {
+const _list = (elementValue: HTMLElement) =>
+  new ProjectionList<{ id: string }, { label: HTMLElement }>(elementValue, {
     keyAttr: "data-item-id",
     key: (item) => item.id,
     create: () => document.createElement("li"),
-    setup: (el) => ({ label: el }),
+    setup: (element) => ({ label: element }),
     // @ts-expect-error — nodes are typed by setup
     update: (nodes) => nodes.missing
   });

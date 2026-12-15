@@ -10,7 +10,7 @@ import { Root, reportToConsole, type TComponentHandle, type TTraceEntry } from "
 const click = { kind: "independent" } as const;
 
 type TEffectsEntry = Extract<TTraceEntry, { type: "effects" }>;
-const lists = (root: Root): TEffectsEntry[] => root.trace.filter((e): e is TEffectsEntry => e.type === "effects");
+const lists = (root: Root): TEffectsEntry[] => root.trace.filter((entry): entry is TEffectsEntry => entry.type === "effects");
 
 /** Startup of a Foundation with two slots, each holding a View that renders: `lost` matches no element. */
 function twoSlots(order: readonly ("lost" | "main")[], options: { onTrace?: (entry: TTraceEntry) => void } = {}): Root {
@@ -19,16 +19,16 @@ function twoSlots(order: readonly ("lost" | "main")[], options: { onTrace?: (ent
   root.start((context) => {
     context.create({
       name: "foundation",
-      init: (c) => {
-        const app = c.admitDistributable("#app");
+      init: (foundationContext) => {
+        const app = foundationContext.admitDistributable("#app");
         for (const name of order) {
-          c.create(
+          foundationContext.create(
             {
               name: `${name}Composer`,
-              init: (cc) => {
-                cc.create(
-                  { name: `${name}View`, init: (v) => { v.project(v.resolve(v.designation()!), "render", (el) => { el.append(name); }); } },
-                  { part: { resource: cc.resolve(cc.designation()!), portion: "v" } }
+              init: (composerContext) => {
+                composerContext.create(
+                  { name: `${name}View`, init: (viewContext) => { viewContext.project(viewContext.resolve(viewContext.designation()!), "render", (element) => { element.append(name); }); } },
+                  { part: { resource: composerContext.resolve(composerContext.designation()!), portion: "v" } }
                 );
               }
             },
@@ -45,7 +45,7 @@ describe("6.2 — one trace entry per engagement list, in the real order of enga
   it("interleaves the owners as the effects were engaged, instead of grouping them by owner", () => {
     const root = twoSlots(["main", "lost"]);
     expect(lists(root)).toHaveLength(1);
-    expect(lists(root)[0]!.report.map((l) => `${l.owner}:${l.label}:${l.outcome}`)).toEqual([
+    expect(lists(root)[0]!.report.map((line) => `${line.owner}:${line.label}:${line.outcome}`)).toEqual([
       "foundation:materialize #app/main:engaged",
       "mainComposer:materialize #app/main/v:engaged",
       "mainView:render:engaged",
@@ -57,14 +57,14 @@ describe("6.2 — one trace entry per engagement list, in the real order of enga
 
   it("names, for each line not attempted, the failed line that closed its resource", () => {
     const report = lists(twoSlots(["lost", "main"]))[0]!.report;
-    const failed = report.findIndex((l) => l.outcome === "failed");
+    const failed = report.findIndex((line) => line.outcome === "failed");
     expect(report[failed]!.label).toBe("materialize #app/lost");
-    expect(report.filter((l) => l.outcome === "not-attempted").map((l) => [l.label, l.closedBy])).toEqual([
+    expect(report.filter((line) => line.outcome === "not-attempted").map((line) => [line.label, line.closedBy])).toEqual([
       ["materialize #app/lost/v", failed],
       ["render", failed]
     ]);
-    expect(report.filter((l) => l.outcome !== "not-attempted").every((l) => l.closedBy === undefined)).toBe(true);
-    expect(report.every((l) => l.context !== undefined)).toBe(true);
+    expect(report.filter((line) => line.outcome !== "not-attempted").every((line) => line.closedBy === undefined)).toBe(true);
+    expect(report.every((line) => line.context !== undefined)).toBe(true);
   });
 
   it("admits to each owner declaring $effects its own lines only, and marks them admitted", () => {
@@ -75,18 +75,18 @@ describe("6.2 — one trace entry per engagement list, in the real order of enga
       handle = context.create({
         name: "client",
         locals: {
-          go: (_p, c) => {
-            c.prepareEffect("send", () => { throw new Error("refused"); }, { target: "request" });
-            c.create({ name: "silent", init: (s) => { s.prepareEffect("log", () => undefined); } });
+          go: (_payload, clientContext) => {
+            clientContext.prepareEffect("send", () => { throw new Error("refused"); }, { target: "request" });
+            clientContext.create({ name: "silent", init: (silentContext) => { silentContext.prepareEffect("log", () => undefined); } });
           },
-          $effects: (p) => { received.push(p); }
+          $effects: (report) => { received.push(report); }
         }
       });
     });
     root.admit(handle, "go", {}, click);
     expect(received).toEqual([[{ label: "send", outcome: "failed" }]]);
     const report = lists(root)[0]!.report;
-    expect(report.map((l) => [l.owner, l.label, l.admitted])).toEqual([
+    expect(report.map((line) => [line.owner, line.label, line.admitted])).toEqual([
       ["client", "send", true],
       ["silent", "log", false]
     ]);
@@ -98,13 +98,13 @@ describe("6.1 — technical sink of the trace (O2)", () => {
     const seen: TTraceEntry[] = [];
     const root = twoSlots(["lost", "main"], { onTrace: (entry) => seen.push(entry) });
     expect(seen).toEqual([...root.trace]);
-    expect(seen.some((e) => e.type === "effects")).toBe(true);
+    expect(seen.some((entry) => entry.type === "effects")).toBe(true);
   });
 
   it("a sink that throws changes nothing in the model", () => {
     const root = twoSlots(["lost", "main"], { onTrace: () => { throw new Error("sink down"); } });
     expect(document.querySelector("section")!.textContent).toBe("main");
-    expect(root.trace.filter((e) => e.type === "unit-failed")).toEqual([]);
+    expect(root.trace.filter((entry) => entry.type === "unit-failed")).toEqual([]);
   });
 
   describe("reportToConsole", () => {
@@ -123,12 +123,12 @@ describe("6.1 — technical sink of the trace (O2)", () => {
 
     it("stays silent about a failed effect admitted in an $effects result", () => {
       const out = output();
-      const root = new Root({ causalBound: 10, onTrace: (e) => reportToConsole(e, out) });
+      const root = new Root({ causalBound: 10, onTrace: (entry) => reportToConsole(entry, out) });
       let handle!: TComponentHandle;
       root.start((context) => {
         handle = context.create({
           name: "client",
-          locals: { go: (_p, c) => { c.prepareEffect("send", () => { throw new Error("refused"); }); }, $effects: () => undefined }
+          locals: { go: (_payload, context) => { context.prepareEffect("send", () => { throw new Error("refused"); }); }, $effects: () => undefined }
         });
       });
       root.admit(handle, "go", {}, click);
@@ -137,7 +137,7 @@ describe("6.1 — technical sink of the trace (O2)", () => {
 
     it("reports a failed treatment after startup, not a failed startup, which start() throws", () => {
       const out = output();
-      const root = new Root({ causalBound: 10, onTrace: (e) => reportToConsole(e, out) });
+      const root = new Root({ causalBound: 10, onTrace: (entry) => reportToConsole(entry, out) });
       let handle!: TComponentHandle;
       root.start((context) => {
         handle = context.create({ name: "view", locals: { go: () => { throw new Error("boom"); } } });
@@ -146,37 +146,37 @@ describe("6.1 — technical sink of the trace (O2)", () => {
       expect(out.error).toHaveBeenCalledTimes(1);
       expect(out.error.mock.calls[0]![0]).toBe(`[Bonsai] a treatment of "view" failed and was rolled back (G7)`);
 
-      const failing = new Root({ causalBound: 10, onTrace: (e) => reportToConsole(e, out) });
+      const failing = new Root({ causalBound: 10, onTrace: (entry) => reportToConsole(entry, out) });
       expect(() => failing.start(() => { throw new Error("startup"); })).toThrow();
       expect(out.error).toHaveBeenCalledTimes(1);
     });
 
     it("names no effect not attempted when the failure closed nothing else", () => {
       const out = output();
-      const root = new Root({ causalBound: 10, onTrace: (e) => reportToConsole(e, out) });
+      const root = new Root({ causalBound: 10, onTrace: (entry) => reportToConsole(entry, out) });
       let handle!: TComponentHandle;
       root.start((context) => {
-        handle = context.create({ name: "client", locals: { go: (_p, c) => { c.prepareEffect("send", () => { throw new Error("refused"); }); } } });
+        handle = context.create({ name: "client", locals: { go: (_payload, context) => { context.prepareEffect("send", () => { throw new Error("refused"); }); } } });
       });
       root.admit(handle, "go", {}, click);
-      expect(out.warn.mock.calls.map((c) => c[0])).toEqual([`[Bonsai] effect "send" of "client" failed (C.3)`]);
+      expect(out.warn.mock.calls.map((call) => call[0])).toEqual([`[Bonsai] effect "send" of "client" failed (C.3)`]);
     });
 
     it("stays silent about a delivery abandoned because its recipient is gone (C.6)", () => {
       const out = output();
-      const root = new Root({ causalBound: 10, onTrace: (e) => reportToConsole(e, out) });
-      let src!: TComponentHandle;
-      let sub!: TComponentHandle;
+      const root = new Root({ causalBound: 10, onTrace: (entry) => reportToConsole(entry, out) });
+      let source!: TComponentHandle;
+      let subscriber!: TComponentHandle;
       root.start((context) => {
-        src = context.create({
+        source = context.create({
           name: "src",
           channel: { namespace: "src", events: ["e"] },
-          init: (c) => { sub = c.create({ name: "sub", listens: [{ namespace: "src", event: "e", handler: () => undefined }] }); },
-          locals: { go: (_p, c) => { c.emit("e"); c.destroy(sub); } }
+          init: (srcContext) => { subscriber = srcContext.create({ name: "sub", listens: [{ namespace: "src", event: "e", handler: () => undefined }] }); },
+          locals: { go: (_payload, context) => { context.emit("e"); context.destroy(subscriber); } }
         });
       });
-      root.admit(src, "go", {}, click);
-      expect(root.trace.some((e) => e.type === "delivery-abandoned")).toBe(true);
+      root.admit(source, "go", {}, click);
+      expect(root.trace.some((entry) => entry.type === "delivery-abandoned")).toBe(true);
       expect(out.warn).not.toHaveBeenCalled();
       expect(out.error).not.toHaveBeenCalled();
     });
@@ -185,7 +185,7 @@ describe("6.1 — technical sink of the trace (O2)", () => {
       const out = output();
       reportToConsole({ type: "admission-abandoned", reason: "causal bound", name: "$effects" }, out);
       reportToConsole({ type: "admission-abandoned", reason: "occurrence no longer alive", name: "late" }, out);
-      expect(out.warn.mock.calls.map((c) => c[0])).toEqual([`[Bonsai] "$effects" abandoned: causal bound reached (D9)`]);
+      expect(out.warn.mock.calls.map((call) => call[0])).toEqual([`[Bonsai] "$effects" abandoned: causal bound reached (D9)`]);
     });
   });
 });

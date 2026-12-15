@@ -28,10 +28,10 @@ describe("ADR-06 — development and production bundles", () => {
   });
 
   it("selects the production bundle by the `production` condition of `exports`", () => {
-    const pkg = JSON.parse(readFileSync(join(root, "core", "package.json"), "utf8")) as {
+    const packageJson = JSON.parse(readFileSync(join(root, "core", "package.json"), "utf8")) as {
       exports: { ".": Record<string, string> };
     };
-    expect(pkg.exports["."]).toEqual({
+    expect(packageJson.exports["."]).toEqual({
       types: "./dist/bonsai.d.ts",
       production: "./dist/bonsai.prod.js",
       default: "./dist/bonsai.js"

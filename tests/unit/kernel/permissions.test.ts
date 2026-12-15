@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 function failures(root: Root): TransportError[] {
-  return root.trace.filter((e) => e.type === "unit-failed").map((e) => (e as { error: unknown }).error as TransportError);
+  return root.trace.filter((entry) => entry.type === "unit-failed").map((context) => (context as { error: unknown }).error as TransportError);
 }
 
 /**
@@ -36,24 +36,24 @@ function setup() {
   const log: string[] = [];
   let added = 0;
   const tokens: Record<string, TCorrelationToken> = {};
-  const h: Record<string, TComponentHandle> = {};
+  const handles: Record<string, TComponentHandle> = {};
   const parts: Record<string, TResourceHandle> = {};
 
   const view = (name: string, extra: Partial<TComponentSpec> = {}): TComponentSpec => ({
     name,
     ui: true,
     dom: { click: "click" },
-    listens: [{ namespace: "cart", event: "added", handler: (_p, c) => {
+    listens: [{ namespace: "cart", event: "added", handler: (_payload, context) => {
       log.push(`${name} sees added`);
-      if (name === "outer") c.trigger("cart", "add");   // refused: an Event grants no right (D18)
+      if (name === "outer") context.trigger("cart", "add");   // refused: an Event grants no right (D18)
     } }],
-    init: (c) => { parts[name] = c.resolve(c.designation()!); },
+    init: (context) => { parts[name] = context.resolve(context.designation()!); },
     locals: {
-      click: (_p, c) => { log.push(`${name} admits click`); c.query("cart", "count"); c.trigger("cart", "add"); },
-      relay: (_p, c) => { c.trigger("cart", "add"); },
-      launder: (_p, c) => { c.simulate(parts[name]!, "click"); },
-      arm: (_p, c) => { tokens[name] = c.correlate(); },
-      result: (_p, c) => { c.trigger("cart", "add"); }
+      click: (_payload, context) => { log.push(`${name} admits click`); context.query("cart", "count"); context.trigger("cart", "add"); },
+      relay: (_payload, context) => { context.trigger("cart", "add"); },
+      launder: (_payload, context) => { context.simulate(parts[name]!, "click"); },
+      arm: (_payload, context) => { tokens[name] = context.correlate(); },
+      result: (_payload, context) => { context.trigger("cart", "add"); }
     },
     ...extra
   });
@@ -66,25 +66,25 @@ function setup() {
         namespace: "cart",
         events: ["added"],
         queries: { count: () => added },
-        commands: { add: (_p, c) => { added++; c.journal(() => { added--; }); c.emit("added"); } }
+        commands: { add: (_payload, context) => { added++; context.journal(() => { added--; }); context.emit("added"); } }
       }
     });
     context.create({
       name: "foundation",
-      init: (c) => {
-        const body = c.admitDistributable("#app");
-        c.create({
+      init: (foundationContext) => {
+        const body = foundationContext.admitDistributable("#app");
+        foundationContext.create({
           name: "composer",
-          init: (cc) => {
-            const slot = cc.resolve(cc.designation()!);
-            h.outer = cc.create(view("outer", {
-              init: (v) => {
-                parts.outer = v.resolve(v.designation()!);
-                v.create({
+          init: (composerContext) => {
+            const slot = composerContext.resolve(composerContext.designation()!);
+            handles.outer = composerContext.create(view("outer", {
+              init: (outerContext) => {
+                parts.outer = outerContext.resolve(outerContext.designation()!);
+                outerContext.create({
                   name: "innerComposer",
-                  init: (ic) => {
-                    const innerSlot = ic.resolve(ic.designation()!);
-                    h.inner = ic.create(view("inner"), { part: { resource: innerSlot, portion: "inner" } });
+                  init: (innerComposerContext) => {
+                    const innerSlot = innerComposerContext.resolve(innerComposerContext.designation()!);
+                    handles.inner = innerComposerContext.create(view("inner"), { part: { resource: innerSlot, portion: "inner" } });
                   }
                 }, { part: { resource: parts.outer, portion: "slot" } });
               }
@@ -95,21 +95,21 @@ function setup() {
     });
   });
   const element = (portion: string) => document.querySelector(`[data-bonsai-part="${portion}"]`) as HTMLElement;
-  return { root, log, h, tokens, element, count: () => added };
+  return { root, log, h: handles, tokens, element, count: () => added };
 }
 
 describe("M5 — admission in the innermost part (D10, A5.d)", () => {
   it("admits a user click once, by the View owning the innermost part; the click may command", () => {
     const { log, element, count } = setup();
     element("inner").click();
-    expect(log.filter((l) => l.includes("admits"))).toEqual(["inner admits click"]);
+    expect(log.filter((line) => line.includes("admits"))).toEqual(["inner admits click"]);
     expect(count()).toBe(1);
   });
 
   it("admits a click in the outer part, outside the slot, by the outer View only", () => {
     const { log, element, count } = setup();
     element("outer").click();
-    expect(log.filter((l) => l.includes("admits"))).toEqual(["outer admits click"]);
+    expect(log.filter((line) => line.includes("admits"))).toEqual(["outer admits click"]);
     expect(count()).toBe(1);
   });
 });
@@ -118,7 +118,7 @@ describe("M5 — D18, I13: the right to command follows the trigger", () => {
   it("refuses a Command in reaction to an Event", () => {
     const { root, element, count } = setup();
     element("inner").click();                              // inner commands → cart emits added
-    const refused = root.trace.find((e) => e.type === "unit-failed");
+    const refused = root.trace.find((entry) => entry.type === "unit-failed");
     expect(refused && refused.type === "unit-failed" && refused.owner).toBe("outer");
     expect((failures(root)[0]!).code).toBe("NOT_AUTHORIZED");
     expect(count()).toBe(1);                               // the refused Command never ran
@@ -129,12 +129,12 @@ describe("M5 — D18, I13: the right to command follows the trigger", () => {
     let count = 0;
     let view!: TComponentHandle;
     root.start((context) => {
-      context.create({ name: "cart", channel: { namespace: "cart", events: ["added"], commands: { add: (_p, c) => { count++; c.emit("added"); } } } });
+      context.create({ name: "cart", channel: { namespace: "cart", events: ["added"], commands: { add: (_payload, context) => { count++; context.emit("added"); } } } });
       view = context.create({
         name: "view",
         ui: true,
-        listens: [{ namespace: "cart", event: "added", handler: (_p, c) => { if (count === 1) c.local("relay"); } }],
-        locals: { click: (_p, c) => c.trigger("cart", "add"), relay: (_p, c) => c.trigger("cart", "add") }
+        listens: [{ namespace: "cart", event: "added", handler: (_payload, context) => { if (count === 1) context.local("relay"); } }],
+        locals: { click: (_payload, context) => context.trigger("cart", "add"), relay: (_payload, context) => context.trigger("cart", "add") }
       });
     });
     root.admit(view, "click", {}, { kind: "independent" });
@@ -155,12 +155,12 @@ describe("M5 — D18, I13: the right to command follows the trigger", () => {
     let view!: TComponentHandle;
     const tokens: TCorrelationToken[] = [];
     root.start((context) => {
-      context.create({ name: "cart", channel: { namespace: "cart", events: ["added"], commands: { add: (_p, c) => { count++; c.emit("added"); } } } });
+      context.create({ name: "cart", channel: { namespace: "cart", events: ["added"], commands: { add: (_payload, context) => { count++; context.emit("added"); } } } });
       view = context.create({
         name: "view",
         ui: true,
-        listens: [{ namespace: "cart", event: "added", handler: (_p, c) => { tokens.push(c.correlate()); } }],
-        locals: { click: (_p, c) => { tokens.push(c.correlate()); }, result: (_p, c) => c.trigger("cart", "add") }
+        listens: [{ namespace: "cart", event: "added", handler: (_payload, context) => { tokens.push(context.correlate()); } }],
+        locals: { click: (_payload, context) => { tokens.push(context.correlate()); }, result: (_payload, context) => context.trigger("cart", "add") }
       });
     });
     root.admit(view, "click", {}, { kind: "independent" });
@@ -179,18 +179,18 @@ describe("M5 — closed world (C.4, I8): a simulated occurrence is correlated, n
     let view!: TComponentHandle;
     let part!: TResourceHandle;
     root.start((context) => {
-      context.create({ name: "cart", channel: { namespace: "cart", events: ["added"], commands: { add: (_p, c) => { count++; c.emit("added"); } } } });
+      context.create({ name: "cart", channel: { namespace: "cart", events: ["added"], commands: { add: (_payload, context) => { count++; context.emit("added"); } } } });
       context.create({
         name: "foundation",
-        init: (c) => {
-          const body = c.admitDistributable("#app");
-          view = c.create({
+        init: (foundationContext) => {
+          const body = foundationContext.admitDistributable("#app");
+          view = foundationContext.create({
             name: "view",
             ui: true,
             dom: { click: "click" },
-            init: (v) => { part = v.resolve(v.designation()!); },
-            listens: [{ namespace: "cart", event: "added", handler: (_p, v) => { if (count === 1) v.simulate(part, "click"); } }],
-            locals: { click: (_p, v) => v.trigger("cart", "add"), go: (_p, v) => v.simulate(part, "click") }
+            init: (viewContext) => { part = viewContext.resolve(viewContext.designation()!); },
+            listens: [{ namespace: "cart", event: "added", handler: (_payload, context) => { if (count === 1) context.simulate(part, "click"); } }],
+            locals: { click: (_payload, context) => context.trigger("cart", "add"), go: (_payload, context) => context.simulate(part, "click") }
           }, { part: { resource: body, portion: "view" } });
         }
       });
@@ -199,9 +199,9 @@ describe("M5 — closed world (C.4, I8): a simulated occurrence is correlated, n
     expect(count).toBe(1);
     // the reaction to `added` simulated a click: correlated to an Event reaction → refused
     expect(failures(root)[0]!.code).toBe("NOT_AUTHORIZED");
-    const clicks = root.trace.filter((e) => e.type === "delivered" && e.name === "click").map((e) => e.type === "delivered" && e.context.originKind);
+    const clicks = root.trace.filter((entry) => entry.type === "delivered" && entry.name === "click").map((entry) => entry.type === "delivered" && entry.context.originKind);
     expect(clicks).toEqual(["spontaneous", "spontaneous"]);  // second is a continuation of the first origin, not a new one
-    const second = root.trace.filter((e) => e.type === "delivered" && e.name === "click")[1]!;
+    const second = root.trace.filter((entry) => entry.type === "delivered" && entry.name === "click")[1]!;
     expect(second.type === "delivered" && second.context.parentId).not.toBeNull();
     void view;
   });
@@ -211,7 +211,7 @@ describe("M5 — closed world (C.4, I8): a simulated occurrence is correlated, n
     root.admit(h.inner!, "launder", {}, { kind: "independent" });   // an authorized reaction simulates a click
     expect(count()).toBe(1);                                        // the simulated click commanded
     // the only refusal is the outer View's reaction to `added`
-    expect(root.trace.filter((e) => e.type === "unit-failed").map((e) => e.type === "unit-failed" && e.owner)).toEqual(["outer"]);
+    expect(root.trace.filter((entry) => entry.type === "unit-failed").map((context) => context.type === "unit-failed" && context.owner)).toEqual(["outer"]);
   });
 
   it("cannot tell an uncoordinated script from a user (documented limit, B.2)", () => {
