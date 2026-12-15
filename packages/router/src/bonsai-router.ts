@@ -5,6 +5,10 @@
  * @packageDocumentation
  */
 
-export { RouterFeature, RouteEntity, type TRouterDef } from "./router-feature";
-export { HistoryAdapter, type THistoryAdapterOptions, type THistoryObservation } from "./history-adapter";
-export { parseLocation, serializeRoute, canonicalLocation, type TRoute, type TNavigationMode } from "./location";
+export { RouterFeature } from "./router.feature.class";
+export { RouteEntity } from "./router.route-entity.class";
+export type { TRouterChannel } from "./router.channel.types";
+export { HistoryAdapter } from "./history/router.history-adapter.class";
+export type { THistoryAdapterOptions, THistoryObservation } from "./history/router.history-adapter.types";
+export { parseLocation, serializeRoute, canonicalLocation } from "./router.location";
+export type { TRoute, TNavigationMode } from "./router.location.types";
