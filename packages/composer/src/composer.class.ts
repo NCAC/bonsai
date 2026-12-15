@@ -1,0 +1,135 @@
+import {
+  DESCRIBE,
+  describeComponent,
+  type TComponentSpec,
+  type TUnitContext
+} from "@bonsai/kernel";
+import { BonsaiError } from "@bonsai/error";
+import type {
+  TComposeContext,
+  TComposerContract,
+  TComposerFeatures,
+  TComposition,
+  TViewCatalog
+} from "./composer.contract.types";
+
+type TPresent = {
+  readonly handle: ReturnType<TUnitContext["create"]>;
+  readonly view: string;
+  readonly params: string;
+  /** Label of the effect materializing its part, as the kernel reports it. */
+  readonly materialize: string;
+  /** Message of the unit that created it: its engagement report is a continuation of it. */
+  readonly createdBy: string;
+};
+
+/** One line of an engagement report admitted to its owner (C.3). */
+type TEffectLine = { readonly label: string; readonly outcome: "engaged" | "failed" | "not-attempted" };
+
+const stable = (value: unknown): string => JSON.stringify(value ?? null, (_key, nested: unknown) =>
+  nested !== null && typeof nested === "object" && !Array.isArray(nested)
+    ? Object.fromEntries(Object.entries(nested as Record<string, unknown>).sort(([left], [right]) => (left < right ? -1 : 1)))
+    : nested
+);
+
+export abstract class Composer<TContract extends TComposerContract = TComposerContract> {
+  /** Features it listens to and queries (no `triggers`, D12). */
+  abstract get features(): TContract["features"];
+
+  /** Finite catalogue of the Views it can create. */
+  abstract get views(): TContract["views"];
+
+  /**
+   * The single decision: the ordered composition, computed from Queries only.
+   * Called by the framework, never by application code.
+   */
+  abstract resolve(context: TComposeContext<TContract>): TComposition<TContract>;
+
+  /** @internal Description given to the kernel by the creator (Foundation or View). */
+  [DESCRIBE](): TComponentSpec {
+    const features = this.features as TComposerFeatures;
+    const views = this.views as TViewCatalog;
+    // Views present in the slot, by key — structural bookkeeping, rolled back with the unit (G7).
+    const present = new Map<string, TPresent>();
+
+    const reconcile = (context: TUnitContext): void => {
+      const slot = context.resolve(context.designation()!);
+      const composition = this.resolve({
+        cause: context.cause,
+        query: ((key: string, params: unknown) => {
+          const separatorIndex = key.indexOf(":");
+          return context.query(key.slice(0, separatorIndex), key.slice(separatorIndex + 1), params);
+        }) as TComposeContext<TContract>["query"]
+      });
+
+      const keys = new Set<string>();
+      for (const entry of composition) {
+        if (keys.has(entry.key)) throw new BonsaiError("DUPLICATE_KEY", `duplicate key "${entry.key}" in a composition (T3)`);
+        keys.add(entry.key);
+        if (views[entry.view] === undefined) throw new BonsaiError("UNKNOWN_VIEW", `View "${entry.view}" is not in the catalogue of ${this.constructor.name}`);
+      }
+
+      // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
+      const kept = new Set<string>();
+      for (const [key, current] of [...present]) {
+        const wanted = composition.find((composed) => composed.key === key);
+        if (wanted !== undefined && wanted.view === current.view && stable(wanted.params) === current.params) {
+          kept.add(key);
+          continue;
+        }
+        context.destroy(current.handle);
+        present.delete(key);
+        context.journal(() => { present.set(key, current); });
+      }
+
+      // Create what is new, placing each View before the next one that already stays (explicit order).
+      composition.forEach((entry, index) => {
+        if (kept.has(entry.key)) return;
+        const next = composition.slice(index + 1).find((composed) => kept.has(composed.key));
+        const ViewClass = views[entry.view] as unknown as new () => object;
+        const handle = context.create(describeComponent(new ViewClass()), {
+          params: entry.params,
+          part: { resource: slot, portion: entry.key, ...(next === undefined ? {} : { before: next.key }) }
+        });
+        const created: TPresent = {
+          handle,
+          view: entry.view,
+          params: stable(entry.params),
+          materialize: `materialize ${slot.label}/${entry.key}`,
+          createdBy: context.cause.id
+        };
+        present.set(entry.key, created);
+        context.journal(() => { present.delete(entry.key); });
+      });
+    };
+
+    const listens: NonNullable<TComponentSpec["listens"]>[number][] = [];
+    for (const [namespace, entry] of Object.entries(features)) {
+      for (const event of entry.listens) {
+        listens.push({ namespace, event, handler: (_payload, context) => reconcile(context) });
+      }
+    }
+
+    // C.3, D12: a View whose element was not created is destroyed logically, with its
+    // descendants. Only the instance this report is about: a View recreated since
+    // under the same key belongs to a later unit, hence to a later report.
+    const engaged = (lines: unknown, context: TUnitContext): void => {
+      for (const line of lines as readonly TEffectLine[]) {
+        if (line.outcome === "engaged") continue;
+        for (const [key, current] of [...present]) {
+          if (current.materialize !== line.label || current.createdBy !== context.cause.parentId) continue;
+          context.destroy(current.handle);
+          present.delete(key);
+          context.journal(() => { present.set(key, current); });
+        }
+      }
+    };
+
+    return {
+      name: this.constructor.name,
+      listens,
+      locals: { $effects: engaged },
+      init: (context) => reconcile(context)
+    };
+  }
+}
