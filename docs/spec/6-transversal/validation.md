@@ -154,7 +154,7 @@ contexte causal de l'unité (G8), et signalé sur la console en développement
 > **Livré** : la pipeline définit `__DEV__` et publie un bundle de production
 > où les branches de développement sont éliminées (ADR-06, §3.1).
 >
-> Les assertions vivent dans **`@bonsai/error`** (`packages/error/src/invariant.ts`).
+> Les assertions vivent dans **`@bonsai/error`** (`packages/error/src/error.invariant.ts`).
 > Signature : `(condition, message, invariantId?, component?)` ; `invariantId`
 > (par défaut `"INVARIANT"`) devient le `code` de la `BonsaiError` ; le message est
 > passé tel quel, sans placeholder `%s`.
@@ -162,7 +162,7 @@ contexte causal de l'unité (G8), et signalé sur la console en développement
 ### 3.1 Constante globale `__DEV__`
 
 ```typescript
-// packages/error/src/invariant.ts
+// packages/error/src/error.invariant.ts
 declare const __DEV__: boolean;
 export function isDev(): boolean {
   return typeof __DEV__ === "undefined" || __DEV__;
@@ -187,7 +187,7 @@ export function isDev(): boolean {
 ### 3.2 `invariant()` — assertion fatale, strippable en production
 
 ```typescript
-// Signature reelle — packages/error/src/invariant.ts
+// Signature reelle — packages/error/src/error.invariant.ts
 /**
  * Assertion runtime — throw BonsaiError si la condition est fausse.
  * Strippable en production (elimine quand __DEV__ === false).
@@ -209,7 +209,7 @@ function invariant(
 ### 3.3 `warning()` — avertissement non-fatal, ne throw jamais
 
 ```typescript
-// Signature reelle — packages/error/src/invariant.ts
+// Signature reelle — packages/error/src/error.invariant.ts
 /**
  * Log conditionnel en developpement — ne throw jamais.
  * Strippe en production.
@@ -226,7 +226,7 @@ function warning(condition: unknown, message: string): void {
 ### 3.4 `hardInvariant()` — assertion fatale permanente (rare)
 
 ```typescript
-// Signature reelle — packages/error/src/invariant.ts
+// Signature reelle — packages/error/src/error.invariant.ts
 /**
  * Assertion NON-strippable — reste en production.
  * Reservee aux erreurs structurelles fatales detectees au bootstrap.

@@ -9,8 +9,8 @@
  */
 
 // ── Error hierarchy ─────────────────────────────────────────────
-export { BonsaiError } from "./bonsai-error.class";
-export type { TBonsaiErrorOptions } from "./bonsai-error.class";
+export { BonsaiError } from "./error.class";
+export type { TBonsaiErrorOptions } from "./error.options.types";
 
 // ── Validation functions ────────────────────────────────────────
-export { invariant, hardInvariant, warning, isDev } from "./invariant";
+export { invariant, hardInvariant, warning, isDev } from "./error.invariant";

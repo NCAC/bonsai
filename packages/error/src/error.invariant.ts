@@ -8,7 +8,7 @@
  * @see ADR-06 — validation modes
  */
 
-import { BonsaiError } from "./bonsai-error.class";
+import { BonsaiError } from "./error.class";
 
 /**
  * Compile-time constant replaced by the build (ADR-06): `true` in
