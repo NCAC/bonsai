@@ -10,7 +10,7 @@
 | **Complète** | [FRAMEWORK-STYLE-GUIDE](FRAMEWORK-STYLE-GUIDE.md) (patterns d'API, DOM) et [BUILD-CODING-STYLE](BUILD-CODING-STYLE.md) (pipeline de build) |
 | **Statut** | 🟡 En cours d'adoption (règles décidées, code pas encore migré) |
 | **Créé le** | 2026-11-07 |
-| **Mis à jour** | 2026-11-17 (questions ouvertes tranchées) |
+| **Mis à jour** | 2026-12-15 (variables de type locales, paramètres du contrat Feature) |
 
 ## 1. Objet et portée
 
@@ -54,6 +54,8 @@ Quand le mot entier est ambigu, le nom SHOULD dire le rôle plutôt que la natur
 ### Cas limites de S1
 
 - **Paramètres de type.** Ils suivent la convention `T` + PascalCase et s'écrivent en mots entiers : `TContract`, `TElement`, `TEvents`, `TKey`. Un paramètre ne porte jamais le nom du type qu'il contraint : `TContract extends TViewContract`, pas `TViewContract extends TViewContract`. Une lettre seule est interdite, y compris `T` dans un utilitaire. Les préfixes `T` (type structurel) et `I` (interface) sont des conventions de nommage, pas des abréviations.
+- **Variables de type locales.** La clé d'un mapped type et la variable d'un `infer` sont des identifiants : elles suivent S1 sans préfixe `T`, en PascalCase. On écrit `[Key in keyof TManifest]` et `infer EventName`, pas `[K in keyof M]` ni `infer E`.
+- **Paramètres du contrat Feature (ADR-09).** `TChannelDef` devient `TChannel`, `TSelfNS` devient `TSelfNamespace` : `Feature<TEntity, TChannel, TSelfNamespace>`. Leurs équivalents internes `TDef` et `TNS` deviennent `TChannel` et `TNamespace`. Renommage de paramètres de type seulement : aucun appelant n'est cassé.
 - **`params` et `args`.** Deux exceptions : ils se comprennent immédiatement, et `params` nomme une propriété publique de l'API (`binding.params`, `params` d'une composition, `View.params`).
 - **Acronymes de la plateforme.** Liste fermée d'exceptions : `DOM`, `CSS`, `HTML`, `URL`, `ID`. Ils nomment des standards ; les développer (`DocumentObjectModel`) nuirait à la lecture.
 - **`id` et `ui`.** Deux exceptions de plus, hors liste d'acronymes : `id` est universel, et `ui` est le nom d'une API publique (`getUI`).
