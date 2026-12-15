@@ -23,57 +23,5 @@
  * @packageDocumentation
  */
 
-import {
-  DESCRIBE,
-  describeComponent,
-  type TComponentSpec
-} from "@bonsai/kernel";
-import type { TComposerClass } from "@bonsai/composer";
-
-// ─── Types ───────────────────────────────────────────────────────────────────
-
-/** A slot of the admitted element and the Composer that receives its content. */
-export type TSlotDeclaration = {
-  /** CSS selector matching exactly one element inside the admitted element. */
-  readonly slot: string;
-  readonly composer: TComposerClass;
-};
-
-/** Slots by key. The key names the portion; it must be unique. */
-export type TFoundationSlots = Readonly<Record<string, TSlotDeclaration>>;
-
-/** Options the Application gives when it creates the Foundation. */
-export type TFoundationOptions = {
-  /** CSS selector of the element admitted by the Foundation. Default `body`. */
-  readonly anchor?: string;
-};
-
-// ─── Foundation abstract class ───────────────────────────────────────────────
-
-export abstract class Foundation {
-  /**
-   * Declares the Foundation's slots — Composer §1.3.
-   *
-   * @example
-   *   get composers() {
-   *     return { main: { slot: "[data-slot='main']", composer: MainComposer } } as const;
-   *   }
-   */
-  abstract get composers(): TFoundationSlots;
-
-  /** @internal Description given to the kernel by the Application. */
-  [DESCRIBE](options?: TFoundationOptions): TComponentSpec {
-    return {
-      name: this.constructor.name,
-      init: (context) => {
-        const anchor = context.admitDistributable(options?.anchor ?? "body");
-        for (const [key, { slot, composer }] of Object.entries(this.composers)) {
-          const ComposerClass = composer as unknown as new () => object;
-          context.create(describeComponent(new ComposerClass()), {
-            part: { resource: anchor, portion: key, host: slot }
-          });
-        }
-      }
-    };
-  }
-}
+export { Foundation } from "./foundation.class";
+export type { TSlotDeclaration, TFoundationSlots, TFoundationOptions } from "./foundation.slots.types";
