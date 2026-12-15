@@ -146,7 +146,7 @@
 | --- | --- | --- | --- |
 | `on<Key>EntityUpdated` | Handler Entity par clé, optionnel, sur la Feature : notification différée quand la propriété `<Key>` change. Reçoit `(prev, next, patches, context)` | ✅ (I96) | [entity.md](../3-couche-abstraite/entity.md) |
 | `onAnyEntityUpdated` | Handler Entity catch-all, optionnel, sur la Feature : notification différée après les handlers par clé. Reçoit `(event: TEntityEvent, context)` | ✅ (I96) | [entity.md](../3-couche-abstraite/entity.md) |
-| `populateFromServer(state)` | Méthode **interne framework** sur Entity. Pre-peuple silencieusement le state (aucun Event, aucune notification). Appele en phase 3 si `serverState` fourni (ADR-24 H5) | ⏳ cible — n'existe pas sur `Entity` (`packages/entity/src/bonsai-entity.ts`) | [entity.md](../3-couche-abstraite/entity.md) |
+| `populateFromServer(state)` | Méthode **interne framework** sur Entity. Pre-peuple silencieusement le state (aucun Event, aucune notification). Appele en phase 3 si `serverState` fourni (ADR-24 H5) | ⏳ cible — n'existe pas sur `Entity` (`packages/entity/src/entity.class.ts`) | [entity.md](../3-couche-abstraite/entity.md) |
 
 ## Autres types framework
 

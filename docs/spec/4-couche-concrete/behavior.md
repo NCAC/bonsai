@@ -18,7 +18,7 @@
 >
 > **Aucun mécanisme Behavior n'est livré** : ni package `@bonsai/behavior`, ni agrégation des déclarations et réactions, ni contrôle des collisions de clés, ni état local intégré à la View. L'API cible du §2.0 (`Behavior<TBC>`, `TBehaviorContract`, `TBehaviorCallbacks`, `get behaviors()`, contexte de handler) est **⏳ non livrée** : elle fixe ce que la réalisation doit offrir, pas ce qui existe.
 >
-> [La View livrée](../../../packages/view/src/bonsai-view.ts) est passive : ni hook de cycle de vie, ni orchestration Behavior. Le noyau la crée et la détruit sur décision de son [Composer](../../../packages/composer/src/bonsai-composer.ts), avec ses sources DOM et ses abonnements (lot M6.2) ; un Behavior livré devra s'inscrire dans ce cycle, inclus dans l'unité de sa View.
+> [La View livrée](../../../packages/view/src/view.class.ts) est passive : ni hook de cycle de vie, ni orchestration Behavior. Le noyau la crée et la détruit sur décision de son [Composer](../../../packages/composer/src/composer.class.ts), avec ses sources DOM et ses abonnements (lot M6.2) ; un Behavior livré devra s'inscrire dans ce cycle, inclus dans l'unité de sa View.
 
 ---
 

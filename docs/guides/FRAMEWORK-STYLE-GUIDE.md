@@ -303,7 +303,7 @@ function createFeature(namespace, entity, channels, handlers) { }
 
 ```typescript
 // ✅ BON : types explicites dans l'API publique — forme réelle et complète
-// (packages/entity/src/bonsai-entity.ts) ; `context` est posé par le noyau
+// (packages/entity/src/entity.mutation.types.ts) ; `context` est posé par le noyau
 // (ADR-04), jamais fourni à context.mutate().
 type TEntityEvent<
   TStructure extends TJsonSerializable = TJsonSerializable

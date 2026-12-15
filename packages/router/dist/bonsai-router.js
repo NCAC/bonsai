@@ -1,13 +1,20 @@
 /**
  * @bonsai/router - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-15T16:54:52.283Z
+ * Date: 2026-12-15T16:59:34.481Z
  */
-import { Entity } from '@bonsai/entity';
 import { Feature } from '@bonsai/feature';
 import { BonsaiError } from '@bonsai/error';
+import { Entity } from '@bonsai/entity';
 import { DESCRIBE } from '@bonsai/kernel';
 
+/**
+ * Locations and routes of the navigation (D15).
+ *
+ * A location is the address inside the application, written as the host
+ * writes it: path, query and fragment (`/products/42?tab=2#top`). A route is
+ * its parsed form, kept by the Feature of navigation.
+ */
 const BASE = "http://bonsai.invalid";
 /**
  * Parses a location of the application.
@@ -35,6 +42,13 @@ function canonicalLocation(location) {
     return serializeRoute(parseLocation(location));
 }
 
+/** The navigation state: the parsed address (D15). */
+class RouteEntity extends Entity {
+    defineInitialState() {
+        return { path: "/", query: {}, hash: "" };
+    }
+}
+
 /**
  * RouterFeature — the Feature of navigation provided by the framework (D15).
  *
@@ -53,11 +67,6 @@ function canonicalLocation(location) {
  * traversal here as `navigate` with the mode `"pop"`, when it is established
  * independent (C.4).
  */
-class RouteEntity extends Entity {
-    defineInitialState() {
-        return { path: "/", query: {}, hash: "" };
-    }
-}
 const routerListens = [];
 class RouterFeature extends Feature {
     get listens() {
@@ -94,42 +103,6 @@ RouterFeature.channel = {
     events: ["routeChanged"]
 };
 
-/**
- * HistoryAdapter — the adapter of the address and of the session history
- * (theory annex A.4, B.3; sheet `docs/adaptateurs/historique.md`).
- *
- * A built-in component of the user interface, child of the root, namespace
- * `history`. It is the only component that reads or writes the address. The
- * application reaches it in three ways:
- *
- *   - Commands `history:push|replace|back|forward|refresh`, addressed by
- *     components of the user interface only (A4.b, enforced by the kernel);
- *   - Query `history:location`: the observation integrated at initialisation
- *     or by an admission, never a fresh read of the host (C.5);
- *   - Events `history:navigated|requestResult|refreshed|failed`.
- *
- * It also projects the domain: on `router:routeChanged` it writes the entry
- * the mode asks for, unless the projection is already satisfied (B.5).
- *
- * Closed world (C.4). The operations of the model that can make the host emit
- * `popstate` are `history:back` and `history:forward`, and both go through
- * here. A `popstate` that no engaged traversal could have produced is an
- * independent fact: origin "spontaneous", which grants the right to command
- * (D18) and is relayed to the router as `router:navigate { mode: "pop" }`.
- * With exactly one traversal engaged, it is the result of that traversal: a
- * continuation, which keeps the right of the reaction that requested it (a
- * click on "back" may command, an Event relayed to the adapter may not). With several engaged, nothing tells them apart: it
- * is an observation with an unknown antecedent, no right, no relay.
- *
- * What a subclass may do (B.4): `normalize` a location that is already
- * detached from the host. Nothing else is overridable.
- *
- * Known limits: `popstate` is the only host notification listened to
- * (`hashchange` follows it for a change of fragment); the window during which
- * a traversal is considered engaged is closed by the host notification or by
- * `traversalTimeoutMs` (open point of the sheet, rubric 30); `stop()` of the
- * Application removes the host observers.
- */
 class HistoryAdapter {
     /**
      * The only extension point: puts a location, already detached from the

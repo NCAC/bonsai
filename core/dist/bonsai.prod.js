@@ -14479,32 +14479,7 @@ function hardInvariant(condition, message, invariantId = "INVARIANT", component 
 function warning(condition, message) {
 }
 
-/**
- * @bonsai/entity — Entity base class
- *
- * The Entity describes the domain state of a Feature (theory 11.3, A4.a):
- *   - its initial state (`defineInitialState`)
- *   - its business invariants (`invariants`), verified by the kernel at the
- *     successful end of every validation unit that touched the state
- *   - its read methods (`query`-style getters), which read the current state
- *
- * The state itself is **owned by the kernel** (migration lot M6.1): it lives in
- * the root, is mutated only through the handler context (`context.mutate`), and is
- * journaled so that a failed unit leaves it intact (G7). The Entity holds no
- * mutable state and no `mutate` method: a mutation outside a unit is not
- * expressible (A5.a).
- *
- * `state` is readable only while a handler of the owning Feature is running
- * (the Feature binds the Entity to the kernel's current state for the duration
- * of the handler). Anywhere else it throws: the current state is observed
- * through a Query (G5), never by holding the Entity.
- *
- * Notifications `on<Key>EntityUpdated` / `onAnyEntityUpdated` are not sent by
- * the Entity any more: after a mutation the Feature delivers them to itself as
- * a deferred local message (G5, D8). An Entity never knows its Feature (I6).
- */
-var _Entity_initialState;
-// ─── Internal binding to the kernel state ────────────────────────────────────
+/** Source of the current state of each bound Entity. */
 const stateSources = new WeakMap();
 /**
  * @internal Framework use only (`@bonsai/feature`).
@@ -14523,20 +14498,12 @@ function bindEntityState(entity, source) {
             stateSources.set(entity, previous);
     };
 }
-/**
- * @internal Framework use only (`@bonsai/feature`).
- *
- * What the kernel needs to own the state of an Entity: its name, its initial
- * state and its invariants.
- */
-function describeEntity(entity) {
-    return {
-        name: entity.constructor.name,
-        initial: entity.initialState,
-        invariants: entity.invariants
-    };
+/** Source of the current state of an Entity, when a handler of its Feature is running. */
+function boundStateSource(entity) {
+    return stateSources.get(entity);
 }
-// ─── Abstract Entity class ───────────────────────────────────────────────────
+
+var _Entity_initialState;
 /**
  * Entity — description of the domain state of a Feature (I6, I22, I46).
  *
@@ -14568,7 +14535,7 @@ class Entity {
      * @throws outside a handler: the current state is observed through a Query.
      */
     get state() {
-        const source = stateSources.get(this);
+        const source = boundStateSource(this);
         if (source === undefined) {
             throw new BonsaiError("OUTSIDE_HANDLER", `"${this.constructor.name}".state is readable only inside a handler of its Feature. ` +
                 "Observe the current state through a Query (G5, I6).");
@@ -14583,6 +14550,20 @@ class Entity {
     }
 }
 _Entity_initialState = new WeakMap();
+
+/**
+ * @internal Framework use only (`@bonsai/feature`).
+ *
+ * What the kernel needs to own the state of an Entity: its name, its initial
+ * state and its invariants.
+ */
+function describeEntity(entity) {
+    return {
+        name: entity.constructor.name,
+        initial: entity.initialState,
+        invariants: entity.invariants
+    };
+}
 
 /** Key of the method through which a Feature describes itself to the kernel. */
 const DESCRIBE$1 = Symbol("bonsai.feature.describe");
@@ -14864,6 +14845,13 @@ _a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
     }
 };
 
+/**
+ * Locations and routes of the navigation (D15).
+ *
+ * A location is the address inside the application, written as the host
+ * writes it: path, query and fragment (`/products/42?tab=2#top`). A route is
+ * its parsed form, kept by the Feature of navigation.
+ */
 const BASE = "http://bonsai.invalid";
 /**
  * Parses a location of the application.
@@ -14891,6 +14879,13 @@ function canonicalLocation(location) {
     return serializeRoute(parseLocation(location));
 }
 
+/** The navigation state: the parsed address (D15). */
+class RouteEntity extends Entity {
+    defineInitialState() {
+        return { path: "/", query: {}, hash: "" };
+    }
+}
+
 /**
  * RouterFeature — the Feature of navigation provided by the framework (D15).
  *
@@ -14909,11 +14904,6 @@ function canonicalLocation(location) {
  * traversal here as `navigate` with the mode `"pop"`, when it is established
  * independent (C.4).
  */
-class RouteEntity extends Entity {
-    defineInitialState() {
-        return { path: "/", query: {}, hash: "" };
-    }
-}
 const routerListens = [];
 class RouterFeature extends Feature {
     get listens() {
@@ -16062,42 +16052,6 @@ function describeComponent(instance, options) {
     return describe.call(instance, options);
 }
 
-/**
- * HistoryAdapter — the adapter of the address and of the session history
- * (theory annex A.4, B.3; sheet `docs/adaptateurs/historique.md`).
- *
- * A built-in component of the user interface, child of the root, namespace
- * `history`. It is the only component that reads or writes the address. The
- * application reaches it in three ways:
- *
- *   - Commands `history:push|replace|back|forward|refresh`, addressed by
- *     components of the user interface only (A4.b, enforced by the kernel);
- *   - Query `history:location`: the observation integrated at initialisation
- *     or by an admission, never a fresh read of the host (C.5);
- *   - Events `history:navigated|requestResult|refreshed|failed`.
- *
- * It also projects the domain: on `router:routeChanged` it writes the entry
- * the mode asks for, unless the projection is already satisfied (B.5).
- *
- * Closed world (C.4). The operations of the model that can make the host emit
- * `popstate` are `history:back` and `history:forward`, and both go through
- * here. A `popstate` that no engaged traversal could have produced is an
- * independent fact: origin "spontaneous", which grants the right to command
- * (D18) and is relayed to the router as `router:navigate { mode: "pop" }`.
- * With exactly one traversal engaged, it is the result of that traversal: a
- * continuation, which keeps the right of the reaction that requested it (a
- * click on "back" may command, an Event relayed to the adapter may not). With several engaged, nothing tells them apart: it
- * is an observation with an unknown antecedent, no right, no relay.
- *
- * What a subclass may do (B.4): `normalize` a location that is already
- * detached from the host. Nothing else is overridable.
- *
- * Known limits: `popstate` is the only host notification listened to
- * (`hashchange` follows it for a change of fragment); the window during which
- * a traversal is considered engaged is closed by the host notification or by
- * `traversalTimeoutMs` (open point of the sheet, rubric 30); `stop()` of the
- * Application removes the host observers.
- */
 class HistoryAdapter {
     /**
      * The only extension point: puts a location, already detached from the
@@ -17029,40 +16983,6 @@ function bind() {
     return (binding) => binding;
 }
 
-/**
- * @bonsai/composer — Composer abstract base class (migration lot M6.2)
- *
- * A Composer decides which Views exist in one slot, and in which order. It is
- * a child of a Foundation or of a View; it is the only creator of Views (D11).
- *
- *   - `get features()` — the Channels it listens to and queries (no `triggers`: D12)
- *   - `get views()`    — the finite catalogue of Views it can create
- *   - `resolve(context)`   — one pure decision: the ordered composition, from Queries only
- *
- * `resolve` runs twice at most per cause, only by the framework: during the
- * Composer's initialisation (in its creator's validation unit), then in the
- * unit of each Event declared in `features[NS].listens`. It never receives the
- * triggering Event: the composition is recomputed from the domain's state.
- *
- * Reconciliation (T3): same `key` and same View with equal `params` → the
- * instance is kept; otherwise it is destroyed, then created again; a `key`
- * that disappeared is destroyed with its descendants. The array order is the
- * order in the slot, placed explicitly (no dependence on history).
- *
- * Invariants:
- *   D11  — Views are created and destroyed only by Composers
- *   D12  — no Command, no Channel of its own, no state independent of its Views
- *   I35  — the Composer's structural writes are the attribution of parts
- *   T7   — parts are disjoint
- *
- * The materialization of a View's part is an effect of its Composer (D12):
- * the Composer receives its engagement report (`$effects`, C.3) and destroys
- * logically every View whose element was not created, its materialization
- * failed or not attempted. No retry: the next declared Event runs `resolve`
- * again from the domain's state.
- *
- * @packageDocumentation
- */
 const stable = (value) => JSON.stringify(value ?? null, (_key, nested) => nested !== null && typeof nested === "object" && !Array.isArray(nested)
     ? Object.fromEntries(Object.entries(nested).sort(([left], [right]) => (left < right ? -1 : 1)))
     : nested);
@@ -17154,31 +17074,6 @@ class Composer {
     }
 }
 
-/**
- * @bonsai/foundation — Foundation abstract base class (migration lot M6.2)
- *
- * One Foundation per root (G6). It is a child of the root, which owns its
- * existence. It admits one element of the host as a distributable resource —
- * by default `body` — and attributes the content of its declared slots to
- * Composers. It creates no View (D11) and has no Channel in V1.
- *
- *   - `get composers()` — the slots of the admitted element, each with the
- *     Composer that receives its content. Read once, at startup (I67).
- *
- * A slot is a selector that must match exactly one element inside the admitted
- * element; otherwise its materialisation fails and is reported (Foundation §3).
- *
- * Removed with this lot: the `body` / `html` getters (the Foundation holds no
- * host element: theory D3, Foundation §2) and the `onAttach` / `onDetach`
- * hooks (global DOM listeners are a matter for adapters, D7).
- *
- * Invariants:
- *   I20  — Only Composers create or destroy Views
- *   I67  — Structural stability of the Foundation's first level (ADR-20)
- *
- * @packageDocumentation
- */
-// ─── Foundation abstract class ───────────────────────────────────────────────
 class Foundation {
     /** @internal Description given to the kernel by the Application. */
     [DESCRIBE](options) {
@@ -17197,49 +17092,7 @@ class Foundation {
     }
 }
 
-/**
- * @bonsai/application — Application class
- *
- * Capabilities (ADR-07, ADR-08, ADR-09):
- *   - constructor({ features, components?, causalBound? }) — declares the application manifest
- *   - start() — phased bootstrap on the communication kernel (migration lot M6.1):
- *       Phase 0a: namespace format validation (assertValidNamespace)
- *       Phase 0b: pure instantiation of the Features (inert ctor — I94)
- *       Phase 0c: read instance.listens/queries/dependsOn — cross-reference validation (I70)
- *       Phase 1: kernel startup — one `Root` per Application (G6); the Features
- *                become its children in an order that respects their initial
- *                initial dependencies (`dependsOn`, C.1); each creates its Entity,
- *                registers its handlers and runs `onInit()` inside the startup
- *                unit (§2.5, I56)
- *       Then the Foundation (if any), which creates its Composers, which
- *       create the Views (lot M6.2)
- *
- * Invariants:
- *   I23  — Application is dormant at runtime (no handle/emit/listen/request)
- *   I21  — The manifest guarantees uniqueness at compile time; Application
- *          validates format, reserved names and `channel` consistency at bootstrap
- *   I33  — An Application without a Foundation cannot render anything
- *          (still not enforced: the Foundation stays optional — a headless
- *          Application is legitimate in tests)
- *   I56  — Every Feature's onInit() runs before the Foundation is created
- *   I68  — The namespace is carried by the manifest, not by a static (ADR-08)
- *   I69  — The manifest is the single source of truth for identity (ADR-08)
- *   I70  — Every reference to an external namespace MUST be validated against
- *          the manifest — read from instance.listens/queries (ADR-09)
- *   I71  — `RESERVED_NAMESPACES` is a framework constant (ADR-08)
- *   I94  — The Feature constructor is inert: it creates no Entity and
- *          touches no kernel; everything happens at startup (ADR-09)
- *
- * Not delivered yet:
- *   - stop()
- *   - SSR (serverState)
- *   - DevTools
- *   - ESM BonsaiRegistry
- *
- * @packageDocumentation
- */
 var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_adapterOptions, _Application_stop, _Application_started, _Application_root, _Application_featureInstances, _Application_validateManifest;
-// ─── Application class ───────────────────────────────────────────────────────
 class Application {
     constructor(options) {
         _Application_instances.add(this);
