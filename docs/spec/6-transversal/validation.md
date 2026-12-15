@@ -118,7 +118,7 @@ pendant un handler de la Feature, et l'état n'est modifiable que par
 ### 2.2 Messages d'erreur et diagnostics
 
 Les messages d'erreur sont **explicites**, **contextuels** et **actionnables**.
-Exemples réels (`packages/kernel/src/kernel/root.ts`) :
+Exemples réels (`packages/kernel/src/root/`) :
 
 ```text
 [UNDECLARED_MESSAGE] command "inventory:reserve" not declared

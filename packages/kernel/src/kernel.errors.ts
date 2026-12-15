@@ -10,7 +10,6 @@
  */
 
 import { BonsaiError } from "@bonsai/error";
-import type { TCausalContext } from "./types";
 
 export type TTransportErrorCode =
   | "UNKNOWN_TARGET"        // no such Channel in this root (G6)
@@ -79,14 +78,4 @@ export class ManifestError extends BonsaiError {
   constructor(code: TManifestErrorCode, message: string) {
     super(code, message);
   }
-}
-
-/**
- * Attaches the causal context where a framework error was born (ADR-04). The
- * innermost boundary wins: a context already attached is kept. Errors raised
- * by application code are left untouched — their context is in the trace.
- */
-export function attachContext(error: unknown, context: TCausalContext): void {
-  if (!(error instanceof BonsaiError) || error.context !== undefined) return;
-  Object.defineProperty(error, "context", { value: context, enumerable: true, writable: false, configurable: false });
 }

@@ -13,7 +13,7 @@ import {
   type TCausalContext,
   type TComponentHandle,
   type TUnitContext
-} from "../../../packages/kernel/src/kernel";
+} from "@bonsai/kernel";
 
 /** Starts a root and returns handles created by `build`. */
 function boot<THandles>(build: (context: TUnitContext) => THandles, causalBound = 50): { root: Root; handles: THandles } {

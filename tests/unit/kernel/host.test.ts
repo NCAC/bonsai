@@ -15,7 +15,7 @@ import {
   type TComponentHandle,
   type TComponentSpec,
   type TResourceHandle
-} from "../../../packages/kernel/src/kernel";
+} from "@bonsai/kernel";
 
 const click = { kind: "independent" } as const;
 

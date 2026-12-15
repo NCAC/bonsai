@@ -12,19 +12,17 @@ export type {
   TChannelDefinition,
   TChannelToken,
   TTokenDef
-} from "./channel-types";
+} from "./types/kernel.channel-contract.types";
 
-// ── Execution kernel (migration lot M6) ──────────────────────────────────
-export {
-  Root,
-  capture,
-  reportToConsole,
-  TransportError,
-  StartupError,
-  InvariantError,
-  ManifestError
-} from "./kernel";
-export type { TTransportErrorCode, TManifestErrorCode, TTraceConsole } from "./kernel";
-export type * from "./kernel/types";
-export { DESCRIBE, describeComponent } from "./component";
-export type { TDescribable } from "./component";
+export { Root } from "./root/root.class";
+export type { TRootOptions } from "./root/root.options.types";
+export { capture } from "./kernel.capture";
+export { reportToConsole } from "./kernel.console-report";
+export type { TTraceConsole } from "./kernel.console-report";
+export { TransportError, StartupError, InvariantError, ManifestError } from "./kernel.errors";
+export type { TTransportErrorCode, TManifestErrorCode } from "./kernel.errors";
+export type * from "./types/kernel.component.types";
+export type * from "./types/kernel.contexts.types";
+export type * from "./types/kernel.trace.types";
+export { DESCRIBE, describeComponent } from "./kernel.component-description";
+export type { TDescribable } from "./kernel.component-description";

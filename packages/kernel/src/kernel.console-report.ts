@@ -10,7 +10,7 @@
  * - a message or an admission abandoned at the causal bound (D9).
  */
 
-import type { TTraceEntry } from "./types";
+import type { TTraceEntry } from "./types/kernel.trace.types";
 
 /** Console used by the sink; injected by tests. */
 export type TTraceConsole = Pick<Console, "error" | "warn">;

@@ -17,7 +17,7 @@ import {
   type TComponentSpec,
   type TCorrelationToken,
   type TResourceHandle
-} from "../../../packages/kernel/src/kernel";
+} from "@bonsai/kernel";
 
 beforeEach(() => {
   document.body.innerHTML = `<div id="app"></div>`;

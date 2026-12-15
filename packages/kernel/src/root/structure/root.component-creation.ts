@@ -1,0 +1,138 @@
+/**
+ * Creation of a component within its creator's unit (§2.5), journaled so
+ * that a failing unit never publishes it (G7, C.7).
+ *
+ * @internal
+ */
+
+import { capture } from "../../kernel.capture";
+import { TransportError } from "../../kernel.errors";
+import type { TCausalContext, TComponentHandle, TComponentSpec, TCreateOptions } from "../../types/kernel.component.types";
+import { createUnitContext } from "../contexts/root.unit-context";
+import type { TComponentRecord, TResourceRecord, TSubscriptionRecord, TUnit } from "../root.records.types";
+import { nextId, type TRootState } from "../root.state";
+import { captureInUnit, failUnit } from "../units/root.unit-failure";
+import { preparePartMaterialization } from "./root.part-materialization";
+
+export function createComponent(
+  state: TRootState,
+  parent: TComponentRecord,
+  spec: TComponentSpec,
+  cause: TCausalContext,
+  unit: TUnit,
+  options: TCreateOptions = {}
+): TComponentHandle {
+  const record: TComponentRecord = {
+    handle: Object.freeze({ occurrence: nextId(state, "c"), name: spec.name }),
+    spec,
+    parent,
+    children: [],
+    status: "initializing",
+    channel: null,
+    subscriptions: [],
+    entity: null,
+    resources: [],
+    params: undefined,
+    designation: null
+  };
+  if (spec.entity !== undefined) {
+    // Initial state captured by copy and frozen; checked at the end of the unit (A4.a).
+    record.entity = { definition: spec.entity, state: capture(spec.entity.initial) };
+    unit.touched.add(record);
+  }
+  if (spec.channel !== undefined) {
+    const existing = state.registry.get(spec.channel.namespace);
+    if (existing !== undefined && existing.alive) {
+      failUnit(unit, new TransportError("DUPLICATE_NAMESPACE", `namespace "${spec.channel.namespace}" already used in this root`));
+    }
+    // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
+    // including a subscription made before this Channel exists.
+    if (spec.ui === true) {
+      const foreign = state.subscriptions.find((subscription) => subscription.alive && subscription.namespace === spec.channel!.namespace && subscription.owner.spec.ui !== true);
+      if (foreign !== undefined) {
+        failUnit(unit, new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${spec.channel.namespace}:${foreign.event}" (A4.b)`));
+      }
+    }
+    record.channel = { namespace: spec.channel.namespace, owner: record, alive: true };
+    state.registry.set(spec.channel.namespace, record.channel);
+  }
+  // A4.b (reception): only a component of the user interface subscribes to a Channel of the interface.
+  // Checked before any subscription is registered, so a refusal leaves nothing behind.
+  for (const listen of spec.listens ?? []) {
+    const target = state.registry.get(listen.namespace);
+    if (target !== undefined && target.alive && target.owner.spec.ui === true && spec.ui !== true) {
+      failUnit(unit, new TransportError("NOT_AUTHORIZED", `${spec.name} is not a component of the user interface: it may not receive "${listen.namespace}:${listen.event}" (A4.b)`));
+    }
+  }
+  for (const listen of spec.listens ?? []) {
+    const subscription: TSubscriptionRecord = { owner: record, namespace: listen.namespace, event: listen.event, handler: listen.handler, alive: true };
+    record.subscriptions.push(subscription);
+    state.subscriptions.push(subscription);
+  }
+  record.params = captureInUnit(unit, options.params);
+  if (options.part !== undefined) attributePart(state, record, options.part, cause, unit);
+  parent.children.push(record);
+  state.components.set(record.handle.occurrence, record);
+  unit.undo.push(() => {
+    // An abandoned creation is never published (§2.5, C.7).
+    record.status = "destroyed";
+    if (record.channel !== null) {
+      record.channel.alive = false;
+      if (state.registry.get(record.channel.namespace) === record.channel) state.registry.delete(record.channel.namespace);
+    }
+    for (const subscription of record.subscriptions) {
+      subscription.alive = false;
+      const index = state.subscriptions.indexOf(subscription);
+      if (index >= 0) state.subscriptions.splice(index, 1);
+    }
+    const index = parent.children.indexOf(record);
+    if (index >= 0) parent.children.splice(index, 1);
+    state.components.delete(record.handle.occurrence);
+  });
+  if (spec.init !== undefined) {
+    // The child's initialisation belongs to its creator's unit (§2.5).
+    state.activeComponents.push(record);
+    try {
+      spec.init(createUnitContext(state, record, cause, unit));
+    } finally {
+      state.activeComponents.pop();
+    }
+  }
+  record.status = "ready";
+  return record.handle;
+}
+
+/**
+ * Attribution (6.5): only by the container's owner (A1.b), only to a child
+ * (A2.d), never overlapping (T7).
+ */
+function attributePart(
+  state: TRootState,
+  record: TComponentRecord,
+  placement: NonNullable<TCreateOptions["part"]>,
+  cause: TCausalContext,
+  unit: TUnit
+): void {
+  const parent = record.parent!;
+  const container = state.resources.get(placement.resource.id);
+  if (container === undefined || !container.alive || container.owner !== parent) failUnit(unit, new TransportError("NOT_OWNER", `${parent.handle.name} does not own resource ${placement.resource.label} (A1.b)`));
+  if (container!.portions.has(placement.portion)) failUnit(unit, new TransportError("PORTION_TAKEN", `portion "${placement.portion}" of ${placement.resource.label} is already attributed (T7)`));
+  const part: TResourceRecord = {
+    handle: Object.freeze({ id: nextId(state, "part"), label: `${container!.handle.label}/${placement.portion}` }),
+    owner: record,
+    container: { resource: container!, portion: placement.portion },
+    portions: new Map(),
+    alive: true,
+    element: null
+  };
+  container!.portions.set(placement.portion, part);
+  preparePartMaterialization(state, { record, part, placement, cause, unit });
+  state.resources.set(part.handle.id, part);
+  record.resources.push(part);
+  record.designation = Object.freeze({ resource: container!.handle.id, portion: placement.portion, attribution: part.handle.id });
+  unit.undo.push(() => {
+    part.alive = false;
+    if (container!.portions.get(placement.portion) === part) container!.portions.delete(placement.portion);
+    state.resources.delete(part.handle.id);
+  });
+}

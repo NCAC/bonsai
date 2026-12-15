@@ -31,20 +31,25 @@
 | Effets : préparation, puis engagement après validation | C.3 |
 | Admission des faits de l'hôte et droit de Command | D10, C.4, D18 |
 
-Le détail, fichier par fichier, est dans [`src/kernel/README.md`](src/kernel/README.md).
+Le détail, fichier par fichier, est dans [`src/root/README.md`](src/root/README.md).
 
 ## Structure des fichiers
 
 ```text
 src/
-  bonsai-kernel.ts     ← barrel
-  channel-types.ts     ← types de contrat des Channels
-  component.ts         ← describeComponent
-  kernel/
-    root.ts            ← Root
-    types.ts           ← types du noyau
-    capture.ts         ← capture des valeurs
-    errors.ts          ← erreurs du noyau
+  bonsai-kernel.ts                     ← point d'entrée (ré-exports)
+  kernel.capture.ts                    ← capture des valeurs
+  kernel.component-description.ts      ← describeComponent, DESCRIBE
+  kernel.console-report.ts             ← reportToConsole
+  kernel.errors.ts                     ← erreurs du noyau
+  kernel.error-context.ts              ← attachContext
+  types/                               ← types du noyau et contrat des Channels
+  root/
+    root.class.ts                      ← Root : démarrage et admission
+    root.state.ts                      ← état partagé par les modules de Root
+    units/                             ← unités, livraison, admission, effets
+    contexts/                          ← contexte d'unité, Queries
+    structure/                         ← création, parts, destruction
 ```
 
 ## Dépendances

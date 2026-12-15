@@ -8,7 +8,7 @@
  * Composers, a Composer creates Views).
  */
 
-import type { TComponentSpec } from "./kernel/types";
+import type { TComponentSpec } from "./types/kernel.component.types";
 import { BonsaiError } from "@bonsai/error";
 
 /** Registered symbol: the same in every package that holds a copy of this module. */

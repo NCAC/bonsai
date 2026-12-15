@@ -48,7 +48,7 @@
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
 | `TChannelToken<TChannel, NS>` | Token `{ namespace: NS; events?: string[] }` typé par `TChannel`, porté par `static readonly channel` (ADR-14). `events` déclare au noyau les Events que la Feature peut émettre (D16) | ✅ | [feature.md](../3-couche-abstraite/feature.md), [communication.md](../2-architecture/communication.md) |
-| `TTokenDef<T>` | Extraction du `TChannelDefinition` d'un token (`packages/kernel/src/channel-types.ts`) | ✅ | [communication.md](../2-architecture/communication.md) |
+| `TTokenDef<T>` | Extraction du `TChannelDefinition` d'un token (`packages/kernel/src/types/kernel.channel-contract.types.ts`) | ✅ | [communication.md](../2-architecture/communication.md) |
 | `TCommandCallbacks<TChannel>` / `TQueryCallbacks<TChannel>` / `TListenCallbacks<TListens>` | Composants de `TFeatureCallbacks` (ADR-09) : handlers `on{Cmd}Command`, `on{Name}Query`, `on{Ns}{Event}Event` | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TFeatureCallbacks<TChannel, TListens, TEntity>` | Clause `implements` d'une Feature (ADR-09, I92). Handler manquant → `TS2420` ; signature fautive → `TS2416` | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TStrictFeatureClass<NS, TChannel>` | Contrainte de `StrictManifest<TManifest>` sur chaque entrée du manifest (ADR-09, I95) : constructeur `(namespace: NS) => Feature<…, TChannel, NS>` + `static channel` aligné | ✅ | [feature.md](../3-couche-abstraite/feature.md) |

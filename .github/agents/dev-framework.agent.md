@@ -54,5 +54,5 @@ Je lis le bandeau d'alignement d'un chapitre de spec avant de m'y fier, et la li
 | Décisions et livraison | `docs/adr/` (ligne **Livré**) |
 | Invariants | `docs/invariants/*.yaml` (registre) · `docs/spec/reference/invariants.md` |
 | État des strates | ADR-31 · `CHANGELOG.md` |
-| Code | `packages/<nom>/src/bonsai-<nom>.ts` · `packages/kernel/src/kernel/` · `core/src/bonsai.ts` |
+| Code | `packages/<nom>/src/bonsai-<nom>.ts` · `packages/kernel/src/root/` · `core/src/bonsai.ts` |
 ```

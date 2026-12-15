@@ -14,7 +14,7 @@ import {
   type TComponentHandle,
   type TEntityDefinition,
   type TManifestEntry
-} from "../../../packages/kernel/src/kernel";
+} from "@bonsai/kernel";
 
 type TCart = { lines: number[]; total: number };
 

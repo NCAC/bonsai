@@ -12,7 +12,7 @@
  * refused (A3.d).
  */
 
-import { TransportError } from "./errors";
+import { TransportError } from "./kernel.errors";
 
 function refuse(what: string): never {
   throw new TransportError("NOT_CAPTURABLE", `value cannot be captured by copy: ${what} (A3.d)`);

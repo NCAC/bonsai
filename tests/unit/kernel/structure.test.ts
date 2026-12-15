@@ -14,7 +14,7 @@ import {
   type TCorrelationToken,
   type TDesignation,
   type TResourceHandle
-} from "../../../packages/kernel/src/kernel";
+} from "@bonsai/kernel";
 
 const click = { kind: "independent" } as const;
 
