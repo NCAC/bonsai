@@ -93,11 +93,11 @@
 | I69 | Le manifest est l'unique source de vérité de l'identité d'une Feature. | garde | D14, 16.9 | |
 | I70 | Toute référence à un namespace externe (`listens`, `queries`, `request`) est validée contre le manifest au bootstrap. | garde | D14, D16 | Démarrage justifié : un Manifest assemblé à partir de modules n'est pas vérifiable à la compilation (16.9). |
 | I71 | Les namespaces `local` et `router` sont réservés (`RESERVED_NAMESPACES`). | garde | 9.5, D15 | |
-| I72 | `TSelfNS` est la clé de la Feature dans le manifest. | garde | 16.9 | |
+| I72 | `TSelfNamespace` est la clé de la Feature dans le manifest. | garde | 16.9 | |
 | I73 | Chaque Feature déclare `static readonly channel` — son contrat de communication typé, unique pont entre la classe et son… | garde | D16, A3.b | |
 | I74 | La définition du Channel, le type d'état et la classe Feature sont co-localisés dans le fichier `*.feature.ts` du domain… | contrainte d'implémentation | — | Convention d'organisation des fichiers. |
 | I75 | Aucun `any` ni `unknown` dans les signatures publiques de `Channel`, `Feature` ou `View`. | contrainte d'implémentation | O2 | Qualité des types ; une règle de lint la rendrait statique. |
-| I76 | Les méthodes de `Channel` sont typées par `TDef` — un nom de message est une clé de la voie, jamais une `string` libre. | garde | D16 | |
+| I76 | Les méthodes de `Channel` sont typées par `TChannel` — un nom de message est une clé de la voie, jamais une `string` libre. | garde | D16 | |
 | I77 | `View.trigger()` n'accepte qu'une clé `"ns:cmd"` validée contre le contrat de la View. | garde | D16, A4.b | |
 | I78 | `View.getUI(key)` n'accepte qu'une clé déclarée dans le `TUIContract` de la View. | garde | D16, A3.c | |
 | I79 | `Feature.request()` n'accepte qu'un `TChannelToken` typé, jamais un namespace `string` libre. | garde | D16 | |
@@ -113,7 +113,7 @@
 | I89 | Tout événement déclaré dans `events` appartient à `TEventsFor<TEl>` ; les `CustomEvent` arbitraires sont exclus. | contrainte d'implémentation | D16 | L'exclusion des `CustomEvent` n'a pas de règle : décision candidate (faits de l'hôte admissibles). |
 | I90 | Un nom d'événement apparaît au plus une fois dans `events`. | garde | D16 | |
 | I91 | `TEventsFor<TEl>` est la table officielle entre sous-types d'éléments HTML et événements DOM cohérents. | garde | D16 | |
-| I92 | Toute Feature concrète `implements TFeatureCallbacks<TDef, TListens>` ; un handler absent ou mal signé est une erreur de… | garde | D16 | |
+| I92 | Toute Feature concrète `implements TFeatureCallbacks<TChannel, TListens>` ; un handler absent ou mal signé est une erreur de… | garde | D16 | |
 | I93 | `listens` et `queries` sont des `abstract get` d'instance que toute Feature concrète implémente. | garde | D16 | |
 | I94 | Le constructeur d'une Feature est inerte — aucun side-effect au-delà de la validation et de l'assignation du namespace. | garde | A5.a | |
 | I95 | Chaque entrée du manifest est contrainte par `TStrictFeatureClass<NS>`. | garde | 16.9 | |

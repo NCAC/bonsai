@@ -35,7 +35,7 @@ Garanties **compile-time** via `StrictManifest<M>` :
 - **Unicité** : une clé dupliquée est rejetée par TS1117 (I21).
 - **Format** : `camelCase` plat, lettres uniquement (`CamelCaseNamespace<S>`).
 - **Noms réservés** : `RESERVED_NAMESPACES = ["local", "router"]` résolus en `never` (I57, I71).
-- **Cohérence classe ↔ clé** : le 3ᵉ générique `TSelfNS` de la Feature et `static channel.namespace` doivent égaler la clé (I72, I95 — ADR-09).
+- **Cohérence classe ↔ clé** : le 3ᵉ générique `TSelfNamespace` de la Feature et `static channel.namespace` doivent égaler la clé (I72, I95 — ADR-09).
 
 Le namespace est **injecté au constructeur** (`new CartFeature("cart")`) et
 immuable dès construction. La Feature est anonyme en valeur (aucun littéral
@@ -63,6 +63,6 @@ même vide (I22).
 ## Conséquences
 
 - `Application.register()` n'existe pas : le manifest est la seule forme d'enregistrement.
-- Renommer un domaine = changer la clé du manifest + le `TSelfNS` de la classe ; le compilateur signale tous les sites en cascade.
+- Renommer un domaine = changer la clé du manifest + le `TSelfNamespace` de la classe ; le compilateur signale tous les sites en cascade.
 - L'existence d'un namespace **référencé** (`listens`, `queries`) n'est vérifiable qu'au runtime : le type-manifest a des valeurs `unknown` (I70).
 - Plugins tiers ajoutant une Feature après bootstrap : hors périmètre (voir roadmap, plateforme).

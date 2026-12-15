@@ -34,7 +34,7 @@
   nature: C
   parents: [I69]
   roles: [Feature, Application]
-  enonce: "`TSelfNS` est la clé de la Feature dans le manifest."
+  enonce: "`TSelfNamespace` est la clé de la Feature dans le manifest."
   mode: type
   etat: livre
 

@@ -59,7 +59,7 @@ class Application<M extends TFeaturesManifest> {
 }
 ```
 
-`satisfies StrictManifest<AppManifest>` vérifie à la compilation : clé camelCase plate (I21), non réservée (`local`, `router`, I57, I71), `TSelfNS` accordé à la clé (I72). Le constructeur refuse : une `foundation` ou des `adapters` sans `document` ; deux adaptateurs de même catégorie ; un adaptateur dont la Feature requise (`router`) est absente.
+`satisfies StrictManifest<AppManifest>` vérifie à la compilation : clé camelCase plate (I21), non réservée (`local`, `router`, I57, I71), `TSelfNamespace` accordé à la clé (I72). Le constructeur refuse : une `foundation` ou des `adapters` sans `document` ; deux adaptateurs de même catégorie ; un adaptateur dont la Feature requise (`router`) est absente.
 
 ## 3. `start()` — séquence
 

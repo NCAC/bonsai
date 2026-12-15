@@ -34,7 +34,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 ### P8 — Identités et déclarations par racine
 
 - `E` I69 — Le manifest est l'unique source de vérité de l'identité d'une Feature. ⟨type · ✅ · R T⟩
-- `C` I72 — `TSelfNS` est la clé de la Feature dans le manifest. ⟨type · ✅ · R T⟩
+- `C` I72 — `TSelfNamespace` est la clé de la Feature dans le manifest. ⟨type · ✅ · R T⟩
 - `D` I21 — Toute Feature est enregistrée dans le manifest sous une clé `camelCase` sans chiffre. ⟨type+boot · ✅ · R T⟩
 - `D` I71 — Les namespaces `local` et `router` sont réservés (`RESERVED_NAMESPACES`). ⟨type+boot · ✅ · R T⟩
 - `V` I95 — Chaque entrée du manifest est contrainte par `TStrictFeatureClass<NS>`. ⟨type · ✅ · T⟩

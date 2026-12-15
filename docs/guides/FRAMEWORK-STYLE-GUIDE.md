@@ -17,7 +17,7 @@
 
 > **Patterns courants, en un coup d'œil :**
 >
-> - **Feature** : `class extends Feature<E, TDef, "ns">` avec `static readonly channel: TChannelToken<TDef, "ns">` et `get listens()` / `get queries()` d'instance (ADR-09, I93). Pas de `static namespace` (I68).
+> - **Feature** : `class extends Feature<E, TChannel, "ns">` avec `static readonly channel: TChannelToken<TChannel, "ns">` et `get listens()` / `get queries()` d'instance (ADR-09, I93). Pas de `static namespace` (I68).
 > - **Manifest applicatif** : `new Application({ foundation, features, document }).start()` où `features satisfies StrictManifest<AppManifest>` (ADR-08).
 > - **View** : `extends View<TViewContract<F, U>>` + `implements TViewCallbacks<TContract>` (I88). Trois getters : `features` / `uiEvents` / `uiElements` ; optionnels : `template`, `composers`.
 > - **Helper UI** : `ui<TElement>()(events, options?)` curryfié (I85).
@@ -105,7 +105,7 @@ Bonsai repose sur un pattern universel, applicable à **chaque composant** du fr
 
 | Composant | Contract | Callbacks | État |
 | --- | --- | --- | --- |
-| **Feature** | `TChannelDefinition` + `listens`/`queries` | `TFeatureCallbacks<TDef, Listens, E>` | ✅ |
+| **Feature** | `TChannelDefinition` + `listens`/`queries` | `TFeatureCallbacks<TChannel, Listens, E>` | ✅ |
 | **View** | `TViewContract<F, U, P?>` (P : paramètres de création, ADR-18) | `TViewCallbacks<TContract>` | ✅ |
 | **Composer** | `TComposerContract<F, Views>` | — (un seul point de décision : `resolve(context)`, imposé par la classe abstraite) | ✅ |
 | **Foundation** | — (`get composers()` seulement) | — | ✅ |
@@ -340,7 +340,7 @@ const changedKeys = [...new Set(patches.map(p => String(p.path[0])))];
 **Prérequis** : `"target": "ES2022"` minimum dans `tsconfig.base.json`.
 
 ```typescript
-// ✅ BON : hard private ES natif — Feature<TEntityClass, TChannelDef, TSelfNS>
+// ✅ BON : hard private ES natif — Feature<TEntityClass, TChannel, TSelfNamespace>
 // (3 génériques, ADR-09/ADR-14 — pas Feature<TCartState>, un seul
 // générique appartient à l'ancien pattern, abandonné)
 export class CartFeature extends Feature<CartEntity, TCartDef, "cart"> {

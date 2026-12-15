@@ -161,17 +161,17 @@ class CounterEntity extends Entity<TState> {
   }
 }
 
-type TDef = {
+type TChannel = {
   commands: { inc: { by: number }; noop: null };
   events: {};
   queries: { count: { params: null; result: number } };
 };
-type TCtx = TFeatureContext<TDef, CounterEntity>;
+type TCtx = TFeatureContext<TChannel, CounterEntity>;
 
 const log: string[] = []; // observations made outside the Feature
 
-class CounterFeature extends Feature<CounterEntity, TDef, "counter"> {
-  static readonly channel: TChannelToken<TDef, "counter"> = { namespace: "counter" };
+class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
+  static readonly channel: TChannelToken<TChannel, "counter"> = { namespace: "counter" };
   get listens() { return [] as const; }
   get queries() { return [] as const; }
   protected get Entity() { return CounterEntity; }
@@ -434,7 +434,7 @@ pnpm tsc:check:tests   # = tsc --noEmit -p tsconfig.test.json
 > illustrative, pas une décision actée — à ne pas anticiper dans du code
 > applicatif. Elle a été laissée ici à titre d'inspiration, corrigée sur les
 > points qui ne correspondraient de toute façon à aucune API réelle (ex.
-> `TDef['requests'][K]['result']`, pas `.response`).
+> `TChannel['requests'][K]['result']`, pas `.response`).
 
 ### Idée générale
 

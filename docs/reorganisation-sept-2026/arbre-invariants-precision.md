@@ -130,7 +130,7 @@ Chaque invariant porte ⟨mode · état · tests⟩, repris de la matrice de vé
 
 - `E` I69 — le manifest est l'unique source de vérité de l'identité ⟨type · ✅ · R⟩
 - `C` I68 — pas de `static namespace` sur la classe ⟨type · ✅ · R T⟩
-- `C` I72 — `TSelfNS` = clé du manifest ⟨type · ✅ · R T⟩
+- `C` I72 — `TSelfNamespace` = clé du manifest ⟨type · ✅ · R T⟩
 - `C` I87 — clé de `TFeatureContract` = namespace de la Feature référencée ⟨type · ⚠️ · R T⟩
 - `D` I21 — enregistrement obligatoire, clé `camelCase` sans chiffre ⟨type+boot · ✅ · R T⟩
   - `V` I24 — unicité au compile-time, format et cohérence au bootstrap ⟨— · ∅ · R⟩
@@ -146,7 +146,7 @@ Chaque invariant porte ⟨mode · état · tests⟩, repris de la matrice de vé
 
 - `E` I66 — le bootstrap est la frontière de confiance ⟨boot · ⏳ · ·⟩
 - `C` I75 — aucun `any`/`unknown` dans les signatures publiques ⟨revue · ⚠️ · T⟩
-- `C` I76 — messages de Channel typés par `TDef` ↔ P3 ⟨type · ✅ · T⟩
+- `C` I76 — messages de Channel typés par `TChannel` ↔ P3 ⟨type · ✅ · T⟩
 - `C` I77 — `View.trigger()` n'accepte que `"ns:cmd"` typé ↔ P2 ⟨type · ✅ · T⟩
 - `C` I78 — `getUI()` n'accepte qu'une clé déclarée ↔ P6 ⟨type · ✅ · T⟩
 - `C` I79 — `Feature.request()` n'accepte qu'un token typé ↔ P2 ⟨type · ✅ · R⟩

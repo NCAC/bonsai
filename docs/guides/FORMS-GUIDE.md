@@ -687,7 +687,7 @@ onUsernameInputInput(fact: TFact, context: TFactContext<TRegistrationViewContrac
 | `setTimeout(() => context.query(…))` | Query synchrone dans le handler du fait | A5.a |
 | `onSubmitCommand(payload, metas)` | `onSubmitCommand(payload, context)` ; contexte causal lu par `context.cause` | ADR-04 |
 | État `touched`/`errors` dans l'Entity | `localState` dans la View/Behavior (⏳) | I30, I42, ADR-25 |
-| `static readonly namespace = …` | `static readonly channel: TChannelToken<TDef, NS>` | I68 |
+| `static readonly namespace = …` | `static readonly channel: TChannelToken<TChannel, NS>` | I68 |
 
 ---
 

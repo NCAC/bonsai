@@ -150,7 +150,7 @@ Première étape de l'intégration : le domaine (Features, Entities, Application
 
 **Constats et décisions.**
 
-- **Les Events émis doivent être déclarés à l'exécution** (D16). Le code livré ne les connaissait que par le type. Ils sont déclarés dans le jeton `static readonly channel` (`events: [...]`) ; le typage de ces clés par rapport à `TChannelDef` n'est pas encore vérifié (un `keyof` rend le jeton contravariant : à traiter avec les contrats de M6.2).
+- **Les Events émis doivent être déclarés à l'exécution** (D16). Le code livré ne les connaissait que par le type. Ils sont déclarés dans le jeton `static readonly channel` (`events: [...]`) ; le typage de ces clés par rapport à `TChannel` n'est pas encore vérifié (un `keyof` rend le jeton contravariant : à traiter avec les contrats de M6.2).
 - **Un échec dans un handler de notification n'annule plus la mutation.** Il échoue seul, dans sa propre unité : la mutation était déjà validée. L'isolation par `BroadcastError` n'a plus d'objet.
 - **Une clé inconnue dans `on<Clé>EntityUpdated` échoue avant le démarrage du noyau** (`hardInvariant` I96), pas dans l'unité de démarrage : l'erreur est une `BonsaiError`, pas une `StartupError`.
 - **Les dépendances de démarrage viennent de `queries`, pas de `listens`.** Deux Features qui se déclarent mutuellement dans `queries` forment un cycle refusé (`ManifestError`), même si aucune ne se sert de l'autre à l'initialisation. C'est plus strict que le code livré ; à garder si `queries` doit rester la déclaration des dépendances initiales, sinon à scinder.

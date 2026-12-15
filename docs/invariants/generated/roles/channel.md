@@ -39,7 +39,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 ### P9 — Garantie au plus tôt
 
 - `C` I75 — Aucun `any` ni `unknown` dans les signatures publiques de `Channel`, `Feature` ou `View`. ⟨revue · ⚠️ · T⟩
-- `C` I76 — Les méthodes de `Channel` sont typées par `TDef` — un nom de message est une clé de la voie, jamais une `string` libre. ⟨type · ✅ · T⟩
+- `C` I76 — Les méthodes de `Channel` sont typées par `TChannel` — un nom de message est une clé de la voie, jamais une `string` libre. ⟨type · ✅ · T⟩
 - `D` I103 — Les clés de Commands, d'Events et de Queries d'un `TChannelDefinition` sont en `camelCase` plat, lettres uniquement. ⟨type · ⏳ · ·⟩
 
 ## Règles transversales

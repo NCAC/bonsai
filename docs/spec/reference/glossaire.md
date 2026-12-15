@@ -45,7 +45,7 @@ référencée dans toute la documentation.
 | **Application** | Racine du modèle : `new Application({ foundation, features, document })`, où `features` est le **manifest applicatif typé** (clé = namespace, ADR-08). `start()` valide le Manifest (phases 0a à 0c), puis démarre la racine du noyau dans une unité de démarrage ([application.md](../3-couche-abstraite/application.md), ADR-07). |
 | **Behavior** | ⏳ Strate 2. Code UI réutilisable et **aveugle** (ADR-21), porté par une View : ses clés ui, ses handlers UI, son état local de présentation (I42). Pas un composant : ni existence, ni Channel, ni part propres ; ses traitements sont inclus dans l'unité de sa View. Aucun accès à la View hôte (`this.view`, I44). |
 | **BonsaiRegistry** | ⏳ Singleton du mode ESM modulaire qui collecterait les modules chargés pour **alimenter le manifest applicatif** avant `start()`. Non livré, hors v1 ([ADR-27](../../adr/ADR-27-mode-esm-modulaire.md), [distribution.md §3](../2-architecture/distribution.md#3-mode-esm-modulaire--bonsairegistry)). |
-| **Channel** | Contrat de communication typé d'une Feature (`TChannelDefinition`) : `commands` (un handler), `events` (N abonnés), `queries` (synchrones). Porté par `static readonly channel: TChannelToken<TDef, NS>`. La délivrance est assurée par la racine du noyau. |
+| **Channel** | Contrat de communication typé d'une Feature (`TChannelDefinition`) : `commands` (un handler), `events` (N abonnés), `queries` (synchrones). Porté par `static readonly channel: TChannelToken<TChannel, NS>`. La délivrance est assurée par la racine du noyau. |
 | **Channel Declaration** | Déclaration statique des Channels avec lesquels un composant interagit : `get listens()` / `get queries()` (Feature), `get features()` (View, Composer). Contrat de dépendances de communication (ADR-01). |
 | **Chorégraphie** | Modèle où chaque composant réagit de manière autonome aux Events, sans orchestrateur central (ADR-01). |
 | **Command** | Intention d'action adressée à une Feature : `context.trigger("ns:cmd", payload)` depuis le handler d'un fait du DOM d'une View (D18). Cardinalité 1:1 : un seul handler, `on{Cmd}Command`. Une Command est refusée si son handler échoue (I27). Différée : délivrée après la validation de l'unité qui l'adresse (G5). Une Feature n'adresse jamais de Command (D17). |
@@ -81,11 +81,11 @@ référencée dans toute la documentation.
 | **`TEventPayloadFor<F, K>`** | Extracteur du payload d'une clé `"ns:event"` du contrat (ADR-14), pour les handlers `on{NS}{Event}Event`. |
 | **`TEventsFor<TElement>`** | Mapping sous-type `HTMLElement` → événements DOM autorisés (ADR-15) ; sous-type de `keyof HTMLElementEventMap` (I89). Contraint `events` dans `ui<TElement>()(events)`, sans doublons (I90). |
 | **TFeatureContract** | Module contractuel des interactions **Feature-groupées** (ADR-14) : `{ cart: { feature: CartFeature; listens: [...]; triggers: [...]; queries: [...] } }`. La clé d'objet DOIT être le namespace de la Feature (I87). |
-| **`TFeatureCallbacks<TDef, TListens, TEntity>`** | Clause `implements` d'une Feature ([ADR-09](../../adr/ADR-09-feature-contract.md), I92) : `TCommandCallbacks<TDef> & TQueryCallbacks<TDef> & TListenCallbacks<TListens>`. Handler manquant → `TS2420` ; signature fautive → `TS2416`. |
-| **`TFeatureRef<TDef, NS>`** / **`TFeatureRefForNS<NS>`** | Contrainte structurelle d'une référence Feature (objet exposant `channel: TChannelToken<TDef, NS>`), et sa spécialisation où le namespace est imposé par la clé du contrat (I87). |
+| **`TFeatureCallbacks<TChannel, TListens, TEntity>`** | Clause `implements` d'une Feature ([ADR-09](../../adr/ADR-09-feature-contract.md), I92) : `TCommandCallbacks<TChannel> & TQueryCallbacks<TChannel> & TListenCallbacks<TListens>`. Handler manquant → `TS2420` ; signature fautive → `TS2416`. |
+| **`TFeatureRef<TChannel, NS>`** / **`TFeatureRefForNS<NS>`** | Contrainte structurelle d'une référence Feature (objet exposant `channel: TChannelToken<TChannel, NS>`), et sa spécialisation où le namespace est imposé par la clé du contrat (I87). |
 | **`TFlatListens<F>` / `TFlatTriggers<F>` / `TFlatQueries<F>`** | Aplatissent un `TFeatureContract` en union de clés `"namespace:name"` (ADR-14), pour `context.trigger`, `context.query` et les handlers requis. |
 | **`TQueryParamsFor<F, K>` / `TQueryResultFor<F, K>`** | Extracteurs des params et du résultat d'une clé `"ns:query"` du contrat (ADR-14), pour `context.query`. |
-| **`TStrictFeatureClass<NS, TDef>`** | Contrainte appliquée par `StrictManifest<M>` à chaque entrée du manifest (ADR-09, I95) : constructeur `(namespace: NS) => Feature<…, TDef, NS>` (I72) et `static channel` aligné (I73, I22). |
+| **`TStrictFeatureClass<NS, TChannel>`** | Contrainte appliquée par `StrictManifest<M>` à chaque entrée du manifest (ADR-09, I95) : constructeur `(namespace: NS) => Feature<…, TChannel, NS>` (I72) et `static channel` aligné (I73, I22). |
 | **TProjectionNode** | Projection N1 sur une clé d'interface, renvoyée par `getUI(key)` : `text()`, `attr()`, `toggleClass()`, `visible()`, `style()`. Chaque appel prépare un effet engagé après validation (C.3). Pas d'accès à l'élément (`element()` retiré, I39). |
 | **TProjectionRead** | ⏳ Cible strate 1c : lecture seule d'une clé couverte par un template (N2/N3). |
 | **Tri-lane** | Les trois voies d'un contrat de Channel : `commands`, `events`, `queries` (ADR-14). |
@@ -125,7 +125,7 @@ référencée dans toute la documentation.
 - Format : **`camelCase` plat** — pas de hiérarchie, pas de `/` ni `.`
 - Réservés : `'local'` (I71), `'router'` (I28, Feature fournie par le framework) — interdits par `StrictManifest<M>` (compile-time)
 - Déclaration : **portée par le manifest applicatif typé** (clé d'objet — I68). Aucun `static namespace` sur la classe Feature. Le namespace est passé au constructeur `(namespace) => Feature<...>` lors de la Phase 0b du bootstrap (instanciation pure, ctor inerte — I94)
-- Conformité : `TSelfNS` du paramètre générique de la classe Feature **doit** correspondre à la clé du manifest (I72) — vérifié compile-time par `StrictManifest<AppManifest>`
+- Conformité : `TSelfNamespace` du paramètre générique de la classe Feature **doit** correspondre à la clé du manifest (I72) — vérifié compile-time par `StrictManifest<AppManifest>`
 - Unicité : garantie par la nature d'objet littéral du manifest (TS1117, I21) — collision impossible compile-time
 - Rôle triple : identité du Channel (`TChannelToken.namespace`), clé du store logique d'Entity, préfixe des messages (`namespace:messageName`)
 

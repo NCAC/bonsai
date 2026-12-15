@@ -10,7 +10,7 @@
 
 `mutate(intent, …)` est la seule API à discriminant du framework dont le
 discriminant est une `string` libre, alors que toutes les méthodes du Channel
-sont typées par `keyof TDef` (I76). Une faute de frappe (`"cart:addItm"`)
+sont typées par `keyof TChannel` (I76). Une faute de frappe (`"cart:addItm"`)
 compile. Seul garde-fou : la convention de review « intent `namespace:verbNoun`,
 métier, jamais générique ».
 

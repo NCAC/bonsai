@@ -51,7 +51,7 @@
   nature: C
   parents: [P9, P3]
   roles: [Channel]
-  enonce: Les méthodes de `Channel` sont typées par `TDef` — un nom de message est une clé de la voie, jamais une `string` libre.
+  enonce: Les méthodes de `Channel` sont typées par `TChannel` — un nom de message est une clé de la voie, jamais une `string` libre.
   mode: type
   etat: livre
 
@@ -125,7 +125,7 @@
   nature: D
   parents: [I88]
   roles: [Feature]
-  enonce: Toute Feature concrète `implements TFeatureCallbacks<TDef, TListens>` ; un handler absent ou mal signé est une erreur de compilation.
+  enonce: Toute Feature concrète `implements TFeatureCallbacks<TChannel, TListens>` ; un handler absent ou mal signé est une erreur de compilation.
   pourquoi: >
     `listens` ne porte que des tokens de Channel : aucun filet runtime ne peut détecter un handler
     d'Event manquant, la garantie est donc exclusivement compile-time, asymétrie assumée avec I82 (ADR-09).

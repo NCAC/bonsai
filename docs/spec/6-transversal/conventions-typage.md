@@ -46,8 +46,8 @@ rembourse integralement en DX — et ce pour **chaque composant** :
 |       -> TViewContract<F,U> : composition { features: F; ui: U }  |
 |                                                                   |
 |  2. IMPLEMENTER LA CLASSE                                         |
-|     Feature -> extends Feature<TEntityClass, TChannelDef, TSelfNS>|
-|            -> static channel: TChannelToken<TChannelDef, TSelfNS> |
+|     Feature -> extends Feature<TEntityClass, TChannel, TSelfNamespace>|
+|            -> static channel: TChannelToken<TChannel, TSelfNamespace> |
 |            -> handlers onXxxCommand/Query auto-decouverts (I48)   |
 |     View   -> extends View<TViewContract<F, U>>                   |
 |            -> implements TViewCallbacks<TContract>  (I88, ADR-14)     |
@@ -196,20 +196,20 @@ les signatures de handlers attendues, que `implements` impose. Types **exportés
 et testés** (`packages/feature/src/types.ts`) :
 
 ```typescript
-// Handlers Command REQUIS — un par clé de TDef["commands"] ; reçoivent le contexte de l'unité
-type TCommandCallbacks<TDef extends TChannelDefinition, TEntity extends Entity<TJsonSerializable>> = {
-  [K in keyof TDef["commands"] & string as `on${Capitalize<K>}Command`]: (
-    payload: TDef["commands"][K],
-    context: TFeatureContext<TDef, TEntity>
+// Handlers Command REQUIS — un par clé de TChannel["commands"] ; reçoivent le contexte de l'unité
+type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends Entity<TJsonSerializable>> = {
+  [K in keyof TChannel["commands"] & string as `on${Capitalize<K>}Command`]: (
+    payload: TChannel["commands"][K],
+    context: TFeatureContext<TChannel, TEntity>
   ) => void;
 };
 
-// Handlers Query REQUIS — un par clé de TDef["queries"] ; contexte en lecture seule (A3.g)
-type TQueryCallbacks<TDef extends TChannelDefinition> = {
-  [K in keyof TDef["queries"] & string as `on${Capitalize<K>}Query`]: (
-    params: TDef["queries"][K]["params"],
+// Handlers Query REQUIS — un par clé de TChannel["queries"] ; contexte en lecture seule (A3.g)
+type TQueryCallbacks<TChannel extends TChannelDefinition> = {
+  [K in keyof TChannel["queries"] & string as `on${Capitalize<K>}Query`]: (
+    params: TChannel["queries"][K]["params"],
     context: TFeatureQueryContext
-  ) => TDef["queries"][K]["result"];
+  ) => TChannel["queries"][K]["result"];
 };
 
 // Handlers Event cross-Channel REQUIS — un par (token, event) de `listens`.
@@ -218,7 +218,7 @@ type TQueryCallbacks<TDef extends TChannelDefinition> = {
 // Partial<>) : `listens` ne déclare que les Channels réellement écoutés.
 type TListenCallbacks<
   TListens extends readonly TChannelToken<TChannelDefinition, string>[],
-  TDef extends TChannelDefinition,
+  TChannel extends TChannelDefinition,
   TEntity extends Entity<TJsonSerializable>
 > = UnionToIntersection<
   TListens[number] extends infer Tok
@@ -227,7 +227,7 @@ type TListenCallbacks<
           [E in keyof DEF["events"] &
             string as `on${Capitalize<NS & string>}${Capitalize<E>}Event`]: (
             payload: DEF["events"][E],
-            context: TFeatureContext<TDef, TEntity>
+            context: TFeatureContext<TChannel, TEntity>
           ) => void;
         }
       : never
@@ -235,8 +235,8 @@ type TListenCallbacks<
 >;
 
 // Le contrat complet d'une Feature concrète (ADR-09, I92) :
-type TFeatureCallbacks<TDef, TListens = readonly [], TEntity = Entity<TJsonSerializable>> =
-  TCommandCallbacks<TDef, TEntity> & TQueryCallbacks<TDef> & TListenCallbacks<TListens, TDef, TEntity>;
+type TFeatureCallbacks<TChannel, TListens = readonly [], TEntity = Entity<TJsonSerializable>> =
+  TCommandCallbacks<TChannel, TEntity> & TQueryCallbacks<TChannel> & TListenCallbacks<TListens, TChannel, TEntity>;
 ```
 
 ```typescript
@@ -266,7 +266,7 @@ namespacée `"ns:nom"`. Quatre extracteurs en déduisent le type depuis son
 `TFeatureContract`, en passant par le token de la Feature référencée :
 
 ```typescript
-// Décompose "ns:nom", lit TDef via F[ns]["feature"]["channel"], renvoie le type
+// Décompose "ns:nom", lit TChannel via F[ns]["feature"]["channel"], renvoie le type
 type TCommandPayloadFor<F extends TFeatureContract, K extends string>;  // commands[nom]
 type TEventPayloadFor<F extends TFeatureContract, K extends string>;    // events[nom]
 type TQueryParamsFor<F extends TFeatureContract, K extends string>;     // queries[nom]["params"]

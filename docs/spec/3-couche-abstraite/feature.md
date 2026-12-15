@@ -92,7 +92,7 @@ type TFeatureQueryContext = {
   readonly cause: TCausalContext;            // contexte causal de la délivrance, gelé (ADR-04)
   query<T>(token, name, params): T;          // lecture seule, synchrone (A3.g)
 };
-type TFeatureContext<TDef, TEntity> = TFeatureQueryContext & {
+type TFeatureContext<TChannel, TEntity> = TFeatureQueryContext & {
   emit(event, payload): void;                // sur son propre Channel, délivré après validation (G5)
   mutate(intent, recipe): TEntityEvent | null;          // null si la recette ne change rien
   mutate(intent, { payload? }, recipe): TEntityEvent | null;  // TEntityEvent.context = context.cause
@@ -138,7 +138,7 @@ const features = {
 new Application({ features, document, foundation: AppFoundation, router: true });
 ```
 
-- La **clé** du Manifest est le namespace (I68–I69). Il est camelCase (I21), non réservé (`local`, `router`, I71) et accordé à `TSelfNS` de la classe (I72) ; `StrictManifest<M>` le vérifie à la compilation, `Application` en filet à l'exécution (`BonsaiNamespaceError`).
+- La **clé** du Manifest est le namespace (I68–I69). Il est camelCase (I21), non réservé (`local`, `router`, I71) et accordé à `TSelfNamespace` de la classe (I72) ; `StrictManifest<M>` le vérifie à la compilation, `Application` en filet à l'exécution (`BonsaiNamespaceError`).
 - Chaque référence à un namespace externe est validée contre le Manifest (I70) avant le démarrage.
 - `router` est fourni par le framework, hors Manifest ([router.md](router.md)).
 
