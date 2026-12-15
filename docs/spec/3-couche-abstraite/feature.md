@@ -44,11 +44,11 @@ Chaque handler s'exécute dans une **unité de validation** (G7) : mutations et 
 
 ```typescript
 class CartFeature
-  extends Feature<CartEntity, TCartChannelDef, "cart">
-  implements TFeatureCallbacks<TCartChannelDef, typeof cartListens, CartEntity>
+  extends Feature<CartEntity, TCartChannel, "cart">
+  implements TFeatureCallbacks<TCartChannel, typeof cartListens, CartEntity>
 {
   // Channel propre : namespace et Events que la Feature PEUT émettre (A3.e, D16).
-  static readonly channel: TChannelToken<TCartChannelDef, "cart"> = {
+  static readonly channel: TChannelToken<TCartChannel, "cart"> = {
     namespace: "cart",
     events: ["itemAdded"]
   };
@@ -60,7 +60,7 @@ class CartFeature
 
   protected get Entity() { return CartEntity; }                 // liaison Feature → Entity (ADR-09)
 
-  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannelDef, CartEntity>): void {
+  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
     context.mutate("addItem", (draft) => { draft.items.push(payload); });
     context.emit("itemAdded", { item: payload });
   }
@@ -138,14 +138,14 @@ const features = {
 new Application({ features, document, foundation: AppFoundation, router: true });
 ```
 
-- La **clé** du Manifest est le namespace (I68–I69). Il est camelCase (I21), non réservé (`local`, `router`, I71) et accordé à `TSelfNamespace` de la classe (I72) ; `StrictManifest<M>` le vérifie à la compilation, `Application` en filet à l'exécution (`BonsaiNamespaceError`).
+- La **clé** du Manifest est le namespace (I68–I69). Il est camelCase (I21), non réservé (`local`, `router`, I71) et accordé à `TSelfNamespace` de la classe (I72) ; `StrictManifest<TManifest>` le vérifie à la compilation, `Application` en filet à l'exécution (`BonsaiNamespaceError`).
 - Chaque référence à un namespace externe est validée contre le Manifest (I70) avant le démarrage.
 - `router` est fourni par le framework, hors Manifest ([router.md](router.md)).
 
 ## 7. Contrats typés
 
 ```typescript
-type TCartChannelDef = {
+type TCartChannel = {
   commands: { addItem: TCartItem };
   events:   { itemAdded: { item: TCartItem } };
   queries:  { getItemCount: { params: null; result: number } };

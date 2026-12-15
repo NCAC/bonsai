@@ -36,7 +36,7 @@ export class CartFeature
 }
 ```
 
-1. **Générique principal = classe Entity** (`TEntity`), pas la forme du state : `this.entity` est typé sans cast et la relation 1:1:1 (I22) est encodée au type-level. `TEntityState<E>` extrait la structure.
+1. **Générique principal = classe Entity** (`TEntity`), pas la forme du state : `this.entity` est typé sans cast et la relation 1:1:1 (I22) est encodée au type-level. `TEntityState<TEntity>` extrait la structure.
 2. **Déclarations en `abstract get` d'instance** : `listens`, `queries` (I93) et `Entity` ; `dependsOn` facultatif ordonne le démarrage (C.1). Un oubli est une erreur TS2515.
 3. **`implements TFeatureCallbacks<TChannel, TListens, TEntity>`** obligatoire (I92) : chaque `on{K}Command`, `on{K}Query`, `on{NS}{Event}Event` dérivé du contrat est imposé avec sa signature. Toute paire `T{X}Contract` a son `T{X}Callbacks` (I88, symétrie avec la View).
 4. **Handlers auto-découverts par convention de nommage** (I48), hérités compris, sans décorateurs ni enregistrement manuel. Le suffixe discrimine la voie.

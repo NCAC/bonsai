@@ -265,13 +265,13 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 ```typescript
 // ❌ Anti-pattern : fetch dans le handler de Query — TS2416 (async → Promise<T>)
-async onTotalQuery(_params: null, _ctx: TFeatureQueryContext): Promise<number> {
+async onTotalQuery(_params: null, _context: TFeatureQueryContext): Promise<number> {
   const response = await fetch("/api/cart/total");
   return response.json();
 }
 
 // ✅ Pattern correct : la donnée est déjà dans l'Entity
-onTotalQuery(_params: null, _ctx: TFeatureQueryContext): number {
+onTotalQuery(_params: null, _context: TFeatureQueryContext): number {
   return this.entity.state.total; // lecture synchrone
 }
 ```

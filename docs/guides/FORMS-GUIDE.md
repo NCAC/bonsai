@@ -221,7 +221,7 @@ class NewsletterView
 
   // ── I48 UI — handlers imposés par uiEvents ────────────────────────────
 
-  onEmailInputInput(fact: TFact, _ctx: TFactContext<TNewsletterViewContract>): void {
+  onEmailInputInput(fact: TFact, _context: TFactContext<TNewsletterViewContract>): void {
     const value = fact.value; // ⏳ valeur capturée avec le fait (C.5) : notation de ce guide
     this.updateLocal((draft) => {
       draft.email = value;
@@ -253,7 +253,7 @@ class NewsletterView
   // ── Event écouté — imposé par newsletter.listens: ["subscribed"] ────────
   // Un handler d'Event projette et interroge ; il ne commande pas (D18).
 
-  onNewsletterSubscribedEvent(_payload: { email: string }, _ctx: TEventContext<TNewsletterViewContract>): void {
+  onNewsletterSubscribedEvent(_payload: { email: string }, _context: TEventContext<TNewsletterViewContract>): void {
     this.updateLocal((draft) => { draft.isSubmitted = true; });
   }
 }
@@ -552,7 +552,7 @@ class CheckoutFeature
     context.emit("stepCompleted", { step: 1 });
   }
 
-  onCurrentStepQuery(_params: null, _ctx: TFeatureQueryContext): number {
+  onCurrentStepQuery(_params: null, _context: TFeatureQueryContext): number {
     return this.entity.state.currentStep;
   }
 }
@@ -665,7 +665,7 @@ onUsernameInputInput(fact: TFact, context: TFactContext<TRegistrationViewContrac
 
 ### Points clés
 
-- **`context.query("ns:name", params)`** est typé depuis le contrat `features` (`TFlatQueries<F>`)
+- **`context.query("ns:name", params)`** est typé depuis le contrat `features` (`TFlatQueries<TContract>`)
 - **Une Query qui échoue fait échouer l'unité du fait** : ne pas l'entourer d'un `try/catch` (G7, `UNRECOVERABLE`)
 - **Pas d'état « en attente réseau »** : la réponse est immédiate
 

@@ -32,7 +32,7 @@ Le système de types garantit que les déclarations sont cohérentes avec l'usag
 
 ```typescript
 onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
-  // ✅ "cart:addItem" ∈ TFlatTriggers<F> (I77)
+  // ✅ "cart:addItem" ∈ TFlatTriggers<TContract> (I77)
   context.trigger("cart:addItem", payload);
 
   // ❌ Erreur TS : Command inconnue (typo)

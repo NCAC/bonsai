@@ -19,7 +19,7 @@
 >
 > - **Feature** : `class extends Feature<E, TChannel, "ns">` avec `static readonly channel: TChannelToken<TChannel, "ns">` et `get listens()` / `get queries()` d'instance (ADR-09, I93). Pas de `static namespace` (I68).
 > - **Manifest applicatif** : `new Application({ foundation, features, document }).start()` où `features satisfies StrictManifest<AppManifest>` (ADR-08).
-> - **View** : `extends View<TViewContract<F, U>>` + `implements TViewCallbacks<TContract>` (I88). Trois getters : `features` / `uiEvents` / `uiElements` ; optionnels : `template`, `composers`.
+> - **View** : `extends View<TViewContract<TFeatures, TUI>>` + `implements TViewCallbacks<TContract>` (I88). Trois getters : `features` / `uiEvents` / `uiElements` ; optionnels : `template`, `composers`.
 > - **Helper UI** : `ui<TElement>()(events, options?)` curryfié (I85).
 > - **Query côté Feature** : `context.query(OtherFeature.channel, "name", params)` — token typé explicite (ADR-14).
 > - **Query côté View et Composer** : `context.query("ns:name", params)` — clé plate namespacée (I80).
@@ -66,7 +66,7 @@ Bonsai repose sur un pattern universel, applicable à **chaque composant** du fr
 │       → TUIElements<TUI> : sélecteurs CSS (overridable ADR-21)     │
 │                                                                  │
 │  2. COMPOSER LE CONTRAT DU COMPOSANT (un alias type)            │
-│     View      → type TXxxContract = TViewContract<F, U>         │
+│     View      → type TXxxContract = TViewContract<TFeatures, TUI>         │
 │     Composer  → type TXxxContract = TComposerContract<F, Views> │
 │     Behavior  → ⏳ TBehaviorContract<F, U> (strate 2)           │
 │                                                                  │
@@ -221,7 +221,7 @@ const total = context.query(PricingFeature.channel, "total", { productId });
 // Le contexte causal est créé par le noyau (G8) ; lisible par context.cause (ADR-04).
 // ══════════════════════════════════════════════════════════════
 
-// Clé namespacée plate (I80), validée compile-time contre TFlatTriggers<F>
+// Clé namespacée plate (I80), validée compile-time contre TFlatTriggers<TContract>
 // dérivé de get features().
 context.trigger("cart:addItem", { productId, qty });
 
@@ -348,7 +348,7 @@ export class CartFeature extends Feature<CartEntity, TCartDef, "cart"> {
     return this.entity.state.items.reduce((sum, i) => sum + i.price * i.qty, 0);
   }
 
-  onTotalQuery(_params: null, _ctx: TFeatureQueryContext): number {
+  onTotalQuery(_params: null, _context: TFeatureQueryContext): number {
     return this.#computeTotal();
   }
 }
@@ -672,7 +672,7 @@ class HeaderComposer extends Composer<THeaderComposerContract> {
 
   // Le Composer décide quelles Views occupent son slot, par clé ; il ne
   // désigne aucun élément.
-  resolve(_ctx: TComposeContext<THeaderComposerContract>): TComposition<THeaderComposerContract> {
+  resolve(_context: TComposeContext<THeaderComposerContract>): TComposition<THeaderComposerContract> {
     return [{ view: "header", key: "header" }];
   }
 }

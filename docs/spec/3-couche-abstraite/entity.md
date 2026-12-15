@@ -49,7 +49,7 @@ class CartEntity extends Entity<TCartState> {
 
 - `TStructure extends TJsonSerializable` (I46) : chaînes, nombres, booléens, `null`, tableaux et objets simples. Ni classe, ni fonction, ni `Date`, `Map`, `Set`. Une `interface` est rejetée (pas de signature d'index implicite) : déclarer l'état par `type`.
 - Limites du type : les cycles ne sont pas détectables à la compilation, et les champs `undefined` ou optionnels, supprimés par `JSON.stringify`, sont à éviter par revue.
-- `TEntityState<E>` extrait le type du state d'une classe d'Entity.
+- `TEntityState<TEntity>` extrait le type du state d'une classe d'Entity.
 - `initialState` renvoie la copie de l'état initial prise à la construction (ADR-10).
 
 ## 3. Écrire : `context.mutate`
@@ -57,7 +57,7 @@ class CartEntity extends Entity<TCartState> {
 Seul un handler de la Feature propriétaire écrit, par son contexte ([feature.md §3](feature.md#3-handlers-et-contextes)) :
 
 ```typescript
-onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannelDef, CartEntity>): void {
+onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
   const event = context.mutate("addItem", (draft) => {
     draft.items.push(payload);
     draft.total += payload.price * payload.qty;
@@ -98,7 +98,7 @@ class CartEntity extends Entity<TCartState> {
 }
 
 // dans la Feature
-onGetItemCountQuery(_params: null, _ctx: TFeatureQueryContext): number {
+onGetItemCountQuery(_params: null, _context: TFeatureQueryContext): number {
   return this.entity.query.getItemCount();
 }
 ```

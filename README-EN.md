@@ -71,7 +71,7 @@ class CartFeature
     context.emit("itemAdded", { item: payload });
   }
 
-  onTotalQuery(_params: null, _ctx: TFeatureQueryContext): number {
+  onTotalQuery(_params: null, _context: TFeatureQueryContext): number {
     return this.entity.state.total;
   }
 }

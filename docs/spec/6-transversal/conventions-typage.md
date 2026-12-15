@@ -49,7 +49,7 @@ rembourse integralement en DX — et ce pour **chaque composant** :
 |     Feature -> extends Feature<TEntityClass, TChannel, TSelfNamespace>|
 |            -> static channel: TChannelToken<TChannel, TSelfNamespace> |
 |            -> handlers onXxxCommand/Query auto-decouverts (I48)   |
-|     View   -> extends View<TViewContract<F, U>>                   |
+|     View   -> extends View<TViewContract<TFeatures, TUI>>                   |
 |            -> implements TViewCallbacks<TContract>  (I88, ADR-14)     |
 |                                                                   |
 |  3. RECOMPENSE AUTOMATIQUE                                        |
@@ -93,7 +93,7 @@ rembourse integralement en DX — et ce pour **chaque composant** :
 > contrat que vous manipulez directement ». Un type de plomberie interne n'a
 > pas besoin de ce signal : le developpeur ne l'ecrit jamais lui-même, il en
 > beneficie seulement a travers un type de surface qui le compose (ex.
-> `StrictManifest<M>` n'est jamais tape a la main dans une signature de
+> `StrictManifest<TManifest>` n'est jamais tape a la main dans une signature de
 > Feature — seul `satisfies StrictManifest<AppManifest>` l'invoque une fois,
 > au point du manifest).
 >

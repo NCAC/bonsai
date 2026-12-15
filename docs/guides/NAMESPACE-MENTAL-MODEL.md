@@ -49,7 +49,7 @@ export type AppManifest = {
 export type AppNamespace = keyof AppManifest;
 ```
 
-> `StrictManifest<M>` n'est **pas** redéfini ici — il vient de `@bonsai/feature`
+> `StrictManifest<TManifest>` n'est **pas** redéfini ici — il vient de `@bonsai/feature`
 > (source de vérité unique). Le redéfinir localement perdrait les vérifications
 > camelCase (I21) et namespace réservé (I57, I71) qu'il porte réellement.
 
@@ -164,7 +164,7 @@ signale **immédiatement** (`TStrictFeatureClass<NS>`, I95).
 | --- | --- | --- |
 | Deux Features avec même namespace | TS1117 | Compile-time |
 | Clé non camelCase (`Cart`, `my-cart`) | `CamelCaseNamespace` | Compile-time |
-| Clé réservée (`local`, `router`) | `StrictManifest<M>` → `never` | Compile-time |
+| Clé réservée (`local`, `router`) | `StrictManifest<TManifest>` → `never` | Compile-time |
 | Feature enregistrée sous la mauvaise clé (`TSelfNamespace` ≠ clé) | `TStrictFeatureClass<NS>` (I95) | Compile-time |
 | `static readonly channel` absent ou mal typé | `TStrictFeatureClass<NS>` (I95) | Compile-time |
 | Handler `on{NS}{Event}Event` manquant après un rename | `implements TFeatureCallbacks` (I92) — TS2515 | Compile-time |

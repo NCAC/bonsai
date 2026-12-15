@@ -31,7 +31,7 @@ class MainComposer extends Composer<TMainContract> {
 ```
 
 1. **Seuls Foundation et Composers créent, remplacent ou détruisent** (I20) : la Foundation et la View créent des Composers, le Composer crée des Views ; une View ne compose jamais de View (I36, D11).
-2. **`resolve(context)` est l'unique décision** : calculée à l'initialisation puis à chaque Event déclaré, à partir des seules Queries. Elle rend la composition ordonnée `{ view, key, params? }[]`, jamais l'Event déclencheur. `params` est typé par la View visée, qui le déclare en troisième paramètre de son contrat (`TViewContract<F, U, P>`).
+2. **`resolve(context)` est l'unique décision** : calculée à l'initialisation puis à chaque Event déclaré, à partir des seules Queries. Elle rend la composition ordonnée `{ view, key, params? }[]`, jamais l'Event déclencheur. `params` est typé par la View visée, qui le déclare en troisième paramètre de son contrat (`TViewContract<TFeatures, TUI, TParams>`).
 3. **Aucune présentation** (I35, précisé par D12) : il ne modifie son contenu que pour attribuer ou restituer les parts de ses Views ; il n'adresse aucune Command et n'émet rien.
 4. **Réconciliation par le framework, par clé** : même clé et même View → instance conservée ; sinon création ou destruction ; l'ordre suit la composition. Tout cela appartient à l'unité qui la produit (G7).
 5. **Un seul type de Composer, 0..N Views hétérogènes** (I37) ; détruire une View détruit ses descendants de bas en haut et restitue sa part.

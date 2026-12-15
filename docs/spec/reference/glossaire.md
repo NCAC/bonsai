@@ -82,10 +82,10 @@ référencée dans toute la documentation.
 | **`TEventsFor<TElement>`** | Mapping sous-type `HTMLElement` → événements DOM autorisés (ADR-15) ; sous-type de `keyof HTMLElementEventMap` (I89). Contraint `events` dans `ui<TElement>()(events)`, sans doublons (I90). |
 | **TFeatureContract** | Module contractuel des interactions **Feature-groupées** (ADR-14) : `{ cart: { feature: CartFeature; listens: [...]; triggers: [...]; queries: [...] } }`. La clé d'objet DOIT être le namespace de la Feature (I87). |
 | **`TFeatureCallbacks<TChannel, TListens, TEntity>`** | Clause `implements` d'une Feature ([ADR-09](../../adr/ADR-09-feature-contract.md), I92) : `TCommandCallbacks<TChannel> & TQueryCallbacks<TChannel> & TListenCallbacks<TListens>`. Handler manquant → `TS2420` ; signature fautive → `TS2416`. |
-| **`TFeatureRef<TChannel, NS>`** / **`TFeatureRefForNS<NS>`** | Contrainte structurelle d'une référence Feature (objet exposant `channel: TChannelToken<TChannel, NS>`), et sa spécialisation où le namespace est imposé par la clé du contrat (I87). |
-| **`TFlatListens<F>` / `TFlatTriggers<F>` / `TFlatQueries<F>`** | Aplatissent un `TFeatureContract` en union de clés `"namespace:name"` (ADR-14), pour `context.trigger`, `context.query` et les handlers requis. |
+| **`TFeatureRef<TChannel, TNamespace>`** / **`TFeatureRefForNS<TNamespace>`** | Contrainte structurelle d'une référence Feature (objet exposant `channel: TChannelToken<TChannel, NS>`), et sa spécialisation où le namespace est imposé par la clé du contrat (I87). |
+| **`TFlatListens<TContract>` / `TFlatTriggers<TContract>` / `TFlatQueries<TContract>`** | Aplatissent un `TFeatureContract` en union de clés `"namespace:name"` (ADR-14), pour `context.trigger`, `context.query` et les handlers requis. |
 | **`TQueryParamsFor<F, K>` / `TQueryResultFor<F, K>`** | Extracteurs des params et du résultat d'une clé `"ns:query"` du contrat (ADR-14), pour `context.query`. |
-| **`TStrictFeatureClass<NS, TChannel>`** | Contrainte appliquée par `StrictManifest<M>` à chaque entrée du manifest (ADR-09, I95) : constructeur `(namespace: NS) => Feature<…, TChannel, NS>` (I72) et `static channel` aligné (I73, I22). |
+| **`TStrictFeatureClass<NS, TChannel>`** | Contrainte appliquée par `StrictManifest<TManifest>` à chaque entrée du manifest (ADR-09, I95) : constructeur `(namespace: NS) => Feature<…, TChannel, NS>` (I72) et `static channel` aligné (I73, I22). |
 | **TProjectionNode** | Projection N1 sur une clé d'interface, renvoyée par `getUI(key)` : `text()`, `attr()`, `toggleClass()`, `visible()`, `style()`. Chaque appel prépare un effet engagé après validation (C.3). Pas d'accès à l'élément (`element()` retiré, I39). |
 | **TProjectionRead** | ⏳ Cible strate 1c : lecture seule d'une clé couverte par un template (N2/N3). |
 | **Tri-lane** | Les trois voies d'un contrat de Channel : `commands`, `events`, `queries` (ADR-14). |
@@ -95,7 +95,7 @@ référencée dans toute la documentation.
 | **`TUIEntry<TElement, TEvents>`** | Entrée d'un `TUIContract` : `{ events; cancelDefault?; _el? }`, construite par `ui<TElement>()(events, options?)`. Le phantom `_el?` encode `TElement` (I85) ; `events: []` = entrée non interactive (I86). |
 | **`TViewCallbacks<TContract>`** | Clause `implements` d'une View (ADR-14, I88) : `TEventCallbacks<TContract> & TUICallbacks<TContract["ui"], TContract>`. |
 | **`TViewClass`** | Surface structurelle d'une classe View, indépendante de son contrat : `abstract new (...args: any[]) => View<any>` ; utilisée par le catalogue d'un Composer. |
-| **`TViewContract<F, U, P>`** | Contrat View composé : `{ features: F; ui: U; params: P }` (ADR-14) ; `P`, paramètres de création donnés par le Composer, est facultatif (aucun par défaut, ADR-18). Un seul générique sur `View<TContract>`. |
+| **`TViewContract<TFeatures, TUI, TParams>`** | Contrat View composé : `{ features: F; ui: U; params: P }` (ADR-14) ; `P`, paramètres de création donnés par le Composer, est facultatif (aucun par défaut, ADR-18). Un seul générique sur `View<TContract>`. |
 | **Feature-groupé** | (ADR-14) Forme de déclaration où chaque Feature consommée est une clé d'objet portant ses voies (`{ cart: { listens, triggers, queries } }`). |
 | **Helper `ui<TElement>()(events, options?)`** | (I85) Fabrique curryfiée d'une `TUIEntry<TElement, TEvents>` ; `options.cancelDefault` déclare l'annulation de l'action par défaut (D20). |
 | **Module contractuel** | (ADR-14) Brique réutilisable de contrat : `TFeatureContract`, `TUIContract`, `TUIElements<TUI>`. View = features + ui ; Composer = features + views ; Behavior ⏳ = features + ui. |
@@ -123,7 +123,7 @@ référencée dans toute la documentation.
 ### Namespace Feature (clé d'identité universelle, ADR-08)
 
 - Format : **`camelCase` plat** — pas de hiérarchie, pas de `/` ni `.`
-- Réservés : `'local'` (I71), `'router'` (I28, Feature fournie par le framework) — interdits par `StrictManifest<M>` (compile-time)
+- Réservés : `'local'` (I71), `'router'` (I28, Feature fournie par le framework) — interdits par `StrictManifest<TManifest>` (compile-time)
 - Déclaration : **portée par le manifest applicatif typé** (clé d'objet — I68). Aucun `static namespace` sur la classe Feature. Le namespace est passé au constructeur `(namespace) => Feature<...>` lors de la Phase 0b du bootstrap (instanciation pure, ctor inerte — I94)
 - Conformité : `TSelfNamespace` du paramètre générique de la classe Feature **doit** correspondre à la clé du manifest (I72) — vérifié compile-time par `StrictManifest<AppManifest>`
 - Unicité : garantie par la nature d'objet littéral du manifest (TS1117, I21) — collision impossible compile-time

@@ -30,10 +30,10 @@ const features = {
 } satisfies StrictManifest<AppManifest>;
 ```
 
-Garanties **compile-time** via `StrictManifest<M>` :
+Garanties **compile-time** via `StrictManifest<TManifest>` :
 
 - **Unicité** : une clé dupliquée est rejetée par TS1117 (I21).
-- **Format** : `camelCase` plat, lettres uniquement (`CamelCaseNamespace<S>`).
+- **Format** : `camelCase` plat, lettres uniquement (`CamelCaseNamespace<TName>`).
 - **Noms réservés** : `RESERVED_NAMESPACES = ["local", "router"]` résolus en `never` (I57, I71).
 - **Cohérence classe ↔ clé** : le 3ᵉ générique `TSelfNamespace` de la Feature et `static channel.namespace` doivent égaler la clé (I72, I95 — ADR-09).
 

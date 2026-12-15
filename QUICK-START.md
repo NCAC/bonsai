@@ -76,7 +76,7 @@ class CartEntity extends Entity<TCartState> {
   }
 }
 
-type TCartChannelDef = {
+type TCartChannel = {
   commands: { addItem: TCartItem };
   events: { itemAdded: { item: TCartItem } };
   queries: { getItemCount: { params: null; result: number } };
@@ -85,16 +85,16 @@ type TCartChannelDef = {
 const cartListens = [] as const;
 
 class CartFeature
-  extends Feature<CartEntity, TCartChannelDef, "cart">
-  implements TFeatureCallbacks<TCartChannelDef, typeof cartListens, CartEntity>
+  extends Feature<CartEntity, TCartChannel, "cart">
+  implements TFeatureCallbacks<TCartChannel, typeof cartListens, CartEntity>
 {
-  static readonly channel: TChannelToken<TCartChannelDef, "cart"> = { namespace: "cart", events: ["itemAdded"] };
+  static readonly channel: TChannelToken<TCartChannel, "cart"> = { namespace: "cart", events: ["itemAdded"] };
   get listens() { return cartListens; }
   get queries() { return [] as const; }
   protected get Entity() { return CartEntity; }
 
   // I48 : handler découvert par son nom → Command "addItem"
-  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannelDef, CartEntity>): void {
+  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
     context.mutate("addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price * payload.qty;
@@ -103,7 +103,7 @@ class CartFeature
   }
 
   // I48 : handler découvert par son nom → Query "getItemCount"
-  onGetItemCountQuery(_params: null, _ctx: TFeatureQueryContext): number {
+  onGetItemCountQuery(_params: null, _context: TFeatureQueryContext): number {
     return this.entity.state.items.length;
   }
 }
