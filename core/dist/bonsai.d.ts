@@ -24530,291 +24530,17 @@ declare abstract class Entity<TStructure extends TJsonSerializable> {
     get initialState(): TStructure;
 }
 
+/** Key of the method through which a Feature describes itself to the kernel. */
+declare const DESCRIBE: unique symbol;
 /**
- * @bonsai/feature — Types & runtime helpers
+ * @internal Framework use only (`Application`).
  *
- * Implements:
- *   - ADR-08: authority, uniqueness and conformity of Feature namespaces.
- *   - ADR-14: modular consumer contract — Feature-grouped `TFeatureContract`
- *     + flattening helpers (`TFlatListens`, `TFlatTriggers`, `TFlatQueries`)
- *     + payload extractors (`TEventPayloadFor`, `TCommandPayloadFor`,
- *     `TQueryParamsFor`, `TQueryResultFor`) + `TChannelCallbacks`
- *     (required handlers derived from the contract).
- *
- * This module has three roles:
- *   1. Compile-time types (`CamelCaseNamespace<TName>`, `StrictManifest<TManifest>`,
- *      `ValidatedManifest<TManifest>`) encoding invariants I68–I72.
- *   2. The framework constant `RESERVED_NAMESPACES` (I71) — not configurable
- *      by the application.
- *   3. A runtime safety net (`assertValidNamespace`, `BonsaiNamespaceError`)
- *      for when compile-time checks are bypassed (`as any` cast, plain JS,
- *      dynamic manifest).
- *
- * Invariants covered:
- *   I21          — unique, flat camelCase namespace; Application re-validates
- *                  format + reserved names at bootstrap
- *   I57          — `local` is reserved (ADR-17)
- *   I68          — the namespace is carried by the manifest, not by a `static`
- *   I69          — the manifest is the single source of truth for identity
- *   I70          — every reference to an external namespace MUST be validated
- *   I71          — `RESERVED_NAMESPACES` is a framework constant
- *   I72          — `TSelfNamespace` must match the manifest key
- *   I81 (ADR-14) — `get features()` is the runtime source of truth
- *   I82 (ADR-14) — `implements TViewCallbacks<TContract>` enforces the handlers
- *   I83 (ADR-14) — reusable modular `T{Component}Contract` pattern
- *   I87 (ADR-14) — object key ≡ namespace of the referenced Feature
- *   I88 (ADR-14) — Contract/Callbacks symmetry
- *
- * @packageDocumentation
+ * Builds the description the kernel needs to create the Feature as a child of
+ * the root: its Channel, subscriptions, local message, Entity and initial
+ * Query dependencies (D16, C.1). Creates the Entity (I22).
  */
+declare function describeFeature(feature: Feature<any, any, any>): TManifestEntry;
 
-/**
- * Namespaces reserved by the framework — forbidden to application Features.
- *
- *   - `local`  : localState key in namespaced data (I57, ADR-17)
- *   - `router` : framework navigation Feature, instantiated by Application (I28, ADR-13)
- *
- * Non-configurable framework constant. Any future extension changes this
- * constant and propagates through the derived types (I71).
- */
-declare const RESERVED_NAMESPACES: readonly ["local", "router"];
-/** Union of the reserved namespaces (derived from the constant). */
-type ReservedNamespace = (typeof RESERVED_NAMESPACES)[number];
-/**
- * Local alias of `CamelCase` (ADR-08 — `CamelCaseNamespace<TName>`).
- *
- * The generic type lives in `@bonsai/types` (reusable). This alias makes its
- * role explicit in the "Feature namespace" context, as named by the ADR.
- */
-type CamelCaseNamespace<TName extends string> = CamelCase<TName>;
-/**
- * Manifest filter: drops reserved keys at compile time.
- *
- * `ValidatedManifest<TManifest>` removes the entries whose key is in
- * `RESERVED_NAMESPACES`. Combined with `StrictManifest<TManifest>`, it guarantees no
- * application Feature takes a framework namespace.
- */
-type ValidatedManifest<TManifest> = {
-    [Namespace in keyof TManifest as Namespace extends ReservedNamespace ? never : Namespace]: TManifest[Namespace];
-};
-/**
- * Structural type of the application value-manifest.
- *
- * For each key `Namespace` of the type-manifest `TManifest`:
- *   - `Namespace` must be flat camelCase (otherwise `never` → `satisfies` error)
- *   - `Namespace` must not be reserved (otherwise `never`)
- *   - The value must be a constructor taking `Namespace` as namespace AND producing
- *     a `Feature<any, Namespace>` — this is what forces `TSelfNamespace === Namespace` at compile
- *     time (I72).
- *
- * Application-side usage:
- *
- * ```ts
- * const features = {
- *   cart: CartFeature,        // ✅
- *   user: UserFeature,        // ✅
- *   // local: BadFeature,     // ❌ never (reserved)
- *   // Cart: CartFeature,     // ❌ never (PascalCase)
- *   // user: CartFeature,     // ❌ TSelfNamespace "cart" ≠ "user"
- * } satisfies StrictManifest<AppManifest>;
- * ```
- */
-/**
- * Compile-time constraint on a Feature class that can be registered in a manifest.
- *
- * Requires (ADR-09, I95):
- *   - A `(namespace: TNamespace) => Feature<…, TChannel, TNamespace>` constructor — forces
- *     `TSelfNamespace === TNamespace` (I72).
- *   - A static `channel: TChannelToken<TChannel, TNamespace>` member — presence AND
- *     `channel.namespace === TNamespace` alignment at compile time (I73/I74/I22).
- *
- * **Handler coverage is NOT enforced here** (ADR-09): a type-only manifest
- * with `unknown` values (ADR-08) cannot yield `TChannel` per key, so no handler
- * inference is possible at the manifest. Coverage is guaranteed by I92
- * (`implements TFeatureCallbacks` on each class — same as View, ADR-14),
- * strictly at compile time: unlike View (I82), there is no runtime safety
- * net on the Feature side — see feature.md §3bis.
- *
- * @example
- * ```ts
- * // ✅ CartFeature satisfies TStrictFeatureClass<"cart">
- * // ❌ Class without a static channel → compile error
- * // ❌ channel.namespace ≠ "cart" → compile error
- * ```
- */
-type TStrictFeatureClass<TNamespace extends string, TChannel extends TChannelDefinition = TChannelDefinition> = (new (namespace: TNamespace) => Feature<Entity<TJsonSerializable>, TChannel, TNamespace>) & {
-    readonly channel: TChannelToken<TChannel, TNamespace>;
-};
-type StrictManifest<TManifest> = {
-    [Namespace in keyof TManifest & string]: Namespace extends CamelCaseNamespace<Namespace> ? Namespace extends ReservedNamespace ? never : TStrictFeatureClass<Namespace, TChannelDefinition> : never;
-};
-/**
- * Stable error codes for namespace invariant violations.
- *
- * `NAMESPACE_DUPLICATE` is theoretically impossible with a manifest (TS1117
- * catches it), but the runtime safety net still raises it in case the
- * manifest is built dynamically.
- */
-type TBonsaiNamespaceErrorCode = "NAMESPACE_INVALID_FORMAT" | "NAMESPACE_RESERVED" | "NAMESPACE_DUPLICATE" | "NAMESPACE_UNKNOWN_REFERENCE" | "FEATURE_MISSING_CHANNEL" | "FEATURE_CHANNEL_NAMESPACE_MISMATCH" | "FEATURE_DEPENDENCY_NOT_QUERIED";
-/**
- * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
- *
- * A `BonsaiError` (ADR-05): codes are stable and meant to be matched by consumers.
- */
-declare class BonsaiNamespaceError extends BonsaiError {
-    readonly name: string;
-    readonly code: TBonsaiNamespaceErrorCode;
-    constructor(code: TBonsaiNamespaceErrorCode, message: string);
-}
-/**
- * Minimal structural constraint on any Feature a consumer component
- * (View, Composer, Behavior) can reference.
- *
- * In practice `typeof CartFeature` (a constructor with `static readonly channel`)
- * satisfies it. The Channel stays private — only its token is exposed.
- *
- * I80 — no consumer references `TChannelToken` directly.
- */
-type TFeatureRef<TChannel extends TChannelDefinition = TChannelDefinition, TNamespace extends string = string> = {
-    readonly channel: TChannelToken<TChannel, TNamespace>;
-};
-/**
- * `TFeatureRef` constrained to a given namespace (ADR-14, I87).
- *
- * Used by `TFeatureContract` so that the object key (`cart`, `user`) matches
- * the namespace of the referenced Feature:
- *
- * ```ts
- * const features = {
- *   cart: { feature: UserFeature, ... },  // "cart" ≠ "user"
- * } satisfies TFeatureContract;
- * ```
- *
- * Known gap (ADR-14): TypeScript does not check the index signature per key
- * at the `satisfies`; the mismatch is only rejected at use sites, where the
- * extractors resolve to `never`.
- */
-type TFeatureRefForNS<TNamespace extends string> = TFeatureRef<TChannelDefinition, TNamespace>;
-/**
- * Feature contract module — Feature-grouped (ADR-14).
- *
- * One entry per consumed Feature. The object key MUST match the namespace of
- * the Feature referenced by `feature` (`TFeatureRefForNS<TNamespace>` — I87).
- *
- * For each Feature:
- *   - `feature`  : runtime ref (`typeof XxxFeature`) — channel/events/
- *                  commands/queries are extracted through its token
- *   - `listens`  : event names without namespace prefix (the key IS the namespace)
- *   - `triggers` : command names without namespace prefix
- *   - `queries`  : query names without namespace prefix
- *
- * Known gap (ADR-14): the three lists are typed `readonly string[]`, so a
- * typo is not caught here. In `triggers`/`queries` it surfaces at the call
- * site (payload `never`); in `listens` it compiles and the handler is never
- * called.
- *
- * Usage:
- *
- * ```ts
- * const cartViewFeatures = {
- *   cart: {
- *     feature:  CartFeature,
- *     listens:  ["itemAdded"]  as const,
- *     triggers: ["addItem"]    as const,
- *     queries: []             as const,
- *   },
- *   user: {
- *     feature:  UserFeature,
- *     listens:  ["profileUpdated"] as const,
- *     triggers: []                 as const,
- *     queries: ["getProfile"]     as const,
- *   },
- * } satisfies TFeatureContract;
- * ```
- *
- * I81 — runtime source of truth of the consumer component.
- * I83 — module reused by View / Composer / Behavior.
- * I87 — key ≡ namespace (checked at use sites).
- */
-type TFeatureContract = {
-    readonly [Namespace in string]: {
-        readonly feature: TFeatureRefForNS<Namespace>;
-        readonly listens: readonly string[];
-        readonly triggers: readonly string[];
-        readonly queries: readonly string[];
-    };
-};
-/**
- * Flattens every `listens` of the contract into a union of `"ns:event"` keys.
- *
- * @example
- *   TFlatListens<{ cart: { listens: ["itemAdded"] }; user: { listens: ["profileUpdated"] } }>
- *   → "cart:itemAdded" | "user:profileUpdated"
- */
-type TFlatListens<TContract extends TFeatureContract> = {
-    [Namespace in keyof TContract & string]: TContract[Namespace]["listens"][number] extends infer EventName ? EventName extends string ? `${Namespace}:${EventName}` : never : never;
-}[keyof TContract & string];
-/** Flattens every `triggers` into a union of `"ns:cmd"` keys. */
-type TFlatTriggers<TContract extends TFeatureContract> = {
-    [Namespace in keyof TContract & string]: TContract[Namespace]["triggers"][number] extends infer CommandName ? CommandName extends string ? `${Namespace}:${CommandName}` : never : never;
-}[keyof TContract & string];
-/**
- * Minimal contract needed to ask Queries: a Feature reference and its `queries`.
- * A Composer (no `triggers`, D12) satisfies it as much as a View does.
- */
-type TQueryableContract = {
-    readonly [Namespace in string]: {
-        readonly feature: TFeatureRefForNS<Namespace>;
-        readonly queries: readonly string[];
-    };
-};
-/** Flattens every `queries` into a union of `"ns:req"` keys. */
-type TFlatQueries<TContract extends TQueryableContract> = {
-    [Namespace in keyof TContract & string]: TContract[Namespace]["queries"][number] extends infer QueryName ? QueryName extends string ? `${Namespace}:${QueryName}` : never : never;
-}[keyof TContract & string];
-/**
- * Payload of an event from a `"ns:event"` key and the Feature contract.
- *
- * Resolution:
- *   1. Splits `TKey` into `${Namespace}:${EventName}` with a template literal.
- *   2. Extracts the Channel definition `Definition` through the static token.
- *   3. Reads `Definition["events"][EventName]`.
- */
-type TEventPayloadFor<TContract extends TFeatureContract, TKey extends string> = TKey extends `${infer Namespace}:${infer EventName}` ? Namespace extends keyof TContract ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace> ? EventName extends keyof Definition["events"] ? Definition["events"][EventName] : never : never : never : never;
-/** Payload of a command from a `"ns:cmd"` key. */
-type TCommandPayloadFor<TContract extends TFeatureContract, TKey extends string> = TKey extends `${infer Namespace}:${infer CommandName}` ? Namespace extends keyof TContract ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace> ? CommandName extends keyof Definition["commands"] ? Definition["commands"][CommandName] : never : never : never : never;
-/** Params of a request from a `"ns:req"` key. */
-type TQueryParamsFor<TContract extends TQueryableContract, TKey extends string> = TKey extends `${infer Namespace}:${infer QueryName}` ? Namespace extends keyof TContract ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace> ? QueryName extends keyof Definition["queries"] ? Definition["queries"][QueryName]["params"] : never : never : never : never;
-/** Result of a request from a `"ns:req"` key. */
-type TQueryResultFor<TContract extends TQueryableContract, TKey extends string> = TKey extends `${infer Namespace}:${infer QueryName}` ? Namespace extends keyof TContract ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace> ? QueryName extends keyof Definition["queries"] ? Definition["queries"][QueryName]["result"] : never : never : never : never;
-/**
- * Derives the channel handler name from a namespace + event name.
- * I48 channel convention: `on{Namespace}{EventName}Event` (the `Event` suffix
- * avoids collisions with DOM handlers, ADR-14).
- *
- * @example
- *   TChannelHandlerName<"cart", "itemAdded">  → "onCartItemAddedEvent"
- */
-type TChannelHandlerName<TNamespace extends string, TEventName extends string> = `on${Capitalize<TNamespace>}${Capitalize<TEventName>}Event`;
-/**
- * Channel handlers REQUIRED by a `TFeatureContract` — one per event declared
- * in each Feature's `listens`.
- *
- * Contract/Callbacks symmetry (ADR-14, I88): for every entry of
- * `features[Namespace].listens`, the compiler requires an `on{Namespace}{EventName}Event`
- * method with the exact `(payload) => void` signature.
- *
- * The payload is resolved through `TEventPayloadFor`, typed by the Feature's
- * `TChannelDefinition`.
- *
- * No `metas` parameter yet: a second `metas: TMessageMetas` parameter comes
- * with stratum 1b (ADR-04).
- */
-type TChannelCallbacks<TContract extends TFeatureContract> = UnionToIntersection<{
-    [Namespace in keyof TContract & string]: {
-        [EventName in TContract[Namespace]["listens"][number] as TChannelHandlerName<Namespace, EventName & string>]: (payload: TEventPayloadFor<TContract, `${Namespace}:${EventName & string}`>) => void;
-    };
-}[keyof TContract & string]>;
 /**
  * Read context: what a Query handler receives (A3.g). Read-only and transitive:
  * it can only query. Any other operation is refused by the kernel.
@@ -24841,153 +24567,7 @@ type TFeatureContext<TChannel extends TChannelDefinition = TChannelDefinition, T
     mutate(intent: string, recipe: TEntityRecipe<TEntityState<TEntity>>): TEntityEvent<TEntityState<TEntity>> | null;
     mutate(intent: string, params: TMutationParams, recipe: TEntityRecipe<TEntityState<TEntity>>): TEntityEvent<TEntityState<TEntity>> | null;
 };
-/**
- * Command handlers REQUIRED by a concrete Feature.
- *
- * I48 command convention: `on{Cmd}Command` (`Command` suffix).
- * For each command `CommandName ∈ keyof TChannel["commands"]`, requires the method
- * `on{CommandName}Command(payload: TChannel["commands"][CommandName]): void`.
- *
- * @example
- *   TCommandCallbacks<{ commands: { addItem: { productId: string } }; ... }>
- *   → { onAddItemCommand(payload: { productId: string }): void }
- */
-type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = {
-    [CommandName in keyof TChannel["commands"] & string as `on${Capitalize<CommandName>}Command`]: (payload: TChannel["commands"][CommandName], context: TFeatureContext<TChannel, TEntity>) => void;
-};
-/**
- * Query handlers REQUIRED by a concrete Feature.
- *
- * I48 request convention: `on{Req}Query` (`Query` suffix).
- * For each request `QueryName ∈ keyof TChannel["queries"]`, requires the method
- * `on{QueryName}Query(params: TChannel["queries"][QueryName]["params"]): TChannel["queries"][QueryName]["result"]`.
- */
-type TQueryCallbacks<TChannel extends TChannelDefinition> = {
-    [QueryName in keyof TChannel["queries"] & string as `on${Capitalize<QueryName>}Query`]: (params: TChannel["queries"][QueryName]["params"], context: TFeatureQueryContext) => TChannel["queries"][QueryName]["result"];
-};
-/**
- * Listen handlers REQUIRED for each token of `TListens[number]`.
- *
- * I48 channel convention: `on{Namespace}{EventName}Event` — the namespace prefix
- * tells events of distinct Channels apart (no collision).
- *
- * **`UnionToIntersection` is REQUIRED** (see ADR-09).
- * Without it, the distributive conditional yields a union of objects
- * `{ …cart } | { …wishlist }` that TS rejects as an `implements` target
- * (TS2422). `UnionToIntersection` merges them into an intersection usable
- * as an `implements` target.
- */
-type TListenCallbacks<TListens extends readonly TChannelToken<TChannelDefinition, string>[], TChannel extends TChannelDefinition = TChannelDefinition, TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = UnionToIntersection<TListens[number] extends infer Token ? Token extends TChannelToken<infer Definition, infer Namespace> ? {
-    [EventName in keyof Definition["events"] & string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`]: (payload: Definition["events"][EventName], context: TFeatureContext<TChannel, TEntity>) => void;
-} : never : never>;
-/**
- * Compile-time enforcement type for the handlers of a concrete Feature.
- *
- * Contract/Callbacks symmetry (ADR-09, I88, I92):
- * `implements TFeatureCallbacks<TChannel, TListens>` makes the compiler require
- * the presence and exact signature of ALL derived handlers:
- *   - `onXxxCommand`        for each `CommandName ∈ keyof TChannel["commands"]`
- *   - `onXxxQuery`        for each `QueryName ∈ keyof TChannel["queries"]`
- *   - `on{Namespace}{EventName}Event`    for each `(token, event) ∈ TListens`
- *
- * Missing handler → TS2515; wrong signature → TS2416.
- *
- * @example
- * ```ts
- * class CartFeature
- *   extends Feature<CartEntity, TCartChannel, "cart">
- *   implements TFeatureCallbacks<TCartChannel, typeof cartListens>
- * { … }
- * ```
- */
-type TFeatureCallbacks<TChannel extends TChannelDefinition, TListens extends readonly TChannelToken<TChannelDefinition, string>[] = readonly [], TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = TCommandCallbacks<TChannel, TEntity> & TQueryCallbacks<TChannel> & TListenCallbacks<TListens, TChannel, TEntity>;
-/** Runtime camelCase format check. */
-declare function isCamelCaseNamespace(namespace: string): boolean;
-/** Runtime reserved-name check. */
-declare function isReservedNamespace(namespace: string): namespace is ReservedNamespace;
-/**
- * Safety net — checks format + reservation at runtime.
- *
- * Called by the `Feature` constructor (immutable from construction) and by
- * `Application.start()` (whole-manifest validation). Throws
- * `BonsaiNamespaceError` with a stable code.
- */
-declare function assertValidNamespace(namespace: string, options?: {
-    readonly framework?: boolean;
-}): void;
 
-/**
- * @bonsai/feature — Feature base class
- *
- * The 5 capabilities (ADR-01), realised on the kernel (migration lot M6.1):
- *   C1 — context.emit(event, payload) on its own Channel (typed by TChannel, ADR-14)
- *   C2 — handle(command) through auto-discovered on{Name}Command(payload, context) methods
- *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, context)
- *   C4 — reply(query) through auto-discovered on{Name}Query(params, context) methods
- *   C5 — context.query(token, name, params) to declared Channels (typed by the token, ADR-14)
- *
- * Every handler receives a context as second argument: there is no `this.emit`,
- * `this.request` or `this.entity.mutate` any more. A handler runs inside a
- * validation unit of the kernel (G7): its mutations and emissions are
- * applied together or not at all. A Feature never addresses a Command (D17).
- *
- * Invariants:
- *   I1  — A Feature can only emit() on its own Channel, never on another Feature's
- *   I2  — A Feature can listen to Events of declared external Channels
- *   I3  — A Feature can only reply on its own Channel
- *   I6  — An Entity is only accessible to its owning Feature
- *   I21 — Every Feature MUST be registered in the application manifest under
- *         a unique, flat camelCase namespace key (ADR-08)
- *   I22 — namespace ↔ Feature ↔ Entity is a strict 1:1:1 relation
- *   I48 — Handlers are auto-discovered by naming convention
- *   I68 — The namespace is carried by the application manifest, not by a
- *         `static` on the Feature class (ADR-08)
- *   I72 — `TSelfNamespace` must match exactly the key the Feature is registered
- *         under in the manifest (ADR-08)
- *   I73 — Every concrete Feature MUST expose `static readonly channel:
- *         TChannelToken<TChannel, TSelfNamespace>` — the bridge between the class
- *         and its typed Channel (ADR-14)
- *   I74 — `TChannel` is co-located in the domain's `.feature.ts` file
- *         (no separate `.channel.ts`) (ADR-14)
- *   I75 — No `any`/`unknown` in the public surface of Channel/Feature/View;
- *         internal casts are documented and contained (ADR-14)
- *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
- *         typed by `TChannel` — key = `keyof TChannel[lane]`, never a free `string`
- *         (ADR-14)
- *   I79 — The Feature's `context.query` only accepts a typed `TChannelToken`;
- *         `abstract get listens()`/`abstract get queries()` carry these tokens
- *         as instance declarations (ADR-14, ADR-09 — I93)
- *   I93 — `listens` and `queries` are instance `abstract get` on Feature
- *         (ADR-09 — TS2515 when missing on a concrete class)
- *   I94 — The Feature constructor is inert: assertValidNamespace + #namespace
- *         only. No kernel/Entity side effect.
- *   I96 — Entity handlers `on<Key>EntityUpdated`/`onAnyEntityUpdated` are
- *         auto-discovered on the Feature (same mechanism as I48), dispatched
- *         in alphabetical order of `changedKeys`, then the catch-all. Unknown
- *         key → bootstrap error. The notification is a deferred local message
- *         the Feature sends to itself after the mutation (G5, D8): a throwing
- *         handler fails its own unit, never the one that mutated.
- *
- * @packageDocumentation
- */
-
-/**
- * Concrete constructor of a Feature subclass.
- *
- * The constructor always takes `namespace: TSelfNamespace` (ADR-08), which lets
- * `StrictManifest<TManifest>` check at compile time that the class matches its
- * registration key (I72).
- */
-type TFeatureClass<TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>, TChannel extends TChannelDefinition = TChannelDefinition, TSelfNamespace extends string = string> = new (namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;
-declare const DESCRIBE: unique symbol;
-/**
- * @internal Framework use only (`Application`).
- *
- * Builds the description the kernel needs to create the Feature as a child of
- * the root: its Channel, subscriptions, local message, Entity and initial
- * Query dependencies (D16, C.1). Creates the Entity (I22).
- */
-declare function describeFeature(feature: Feature<any, any, any>): TManifestEntry;
 /**
  * Feature — business unit parameterised by its Entity class, its Channel
  * contract and its namespace.
@@ -25072,6 +24652,344 @@ declare abstract class Feature<TEntity extends Entity<TJsonSerializable> = Entit
     onInit(_context: TFeatureContext<TChannel, TEntity>): void;
     [DESCRIBE](): TManifestEntry;
 }
+
+/**
+ * Namespaces reserved by the framework — forbidden to application Features.
+ *
+ *   - `local`  : localState key in namespaced data (I57, ADR-17)
+ *   - `router` : framework navigation Feature, instantiated by Application (I28, ADR-13)
+ *
+ * Non-configurable framework constant. Any future extension changes this
+ * constant and propagates through the derived types (I71).
+ */
+declare const RESERVED_NAMESPACES: readonly ["local", "router"];
+
+/**
+ * Stable error codes for namespace invariant violations.
+ *
+ * `NAMESPACE_DUPLICATE` is theoretically impossible with a manifest (TS1117
+ * catches it), but the runtime safety net still raises it in case the
+ * manifest is built dynamically.
+ */
+type TBonsaiNamespaceErrorCode = "NAMESPACE_INVALID_FORMAT" | "NAMESPACE_RESERVED" | "NAMESPACE_DUPLICATE" | "NAMESPACE_UNKNOWN_REFERENCE" | "FEATURE_MISSING_CHANNEL" | "FEATURE_CHANNEL_NAMESPACE_MISMATCH" | "FEATURE_DEPENDENCY_NOT_QUERIED";
+/**
+ * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
+ *
+ * A `BonsaiError` (ADR-05): codes are stable and meant to be matched by consumers.
+ */
+declare class BonsaiNamespaceError extends BonsaiError {
+    readonly name: string;
+    readonly code: TBonsaiNamespaceErrorCode;
+    constructor(code: TBonsaiNamespaceErrorCode, message: string);
+}
+
+/** Union of the reserved namespaces (derived from the constant). */
+type ReservedNamespace = (typeof RESERVED_NAMESPACES)[number];
+/**
+ * Local alias of `CamelCase` (ADR-08 — `CamelCaseNamespace<TName>`).
+ *
+ * The generic type lives in `@bonsai/types` (reusable). This alias makes its
+ * role explicit in the "Feature namespace" context, as named by the ADR.
+ */
+type CamelCaseNamespace<TName extends string> = CamelCase<TName>;
+/**
+ * Manifest filter: drops reserved keys at compile time.
+ *
+ * `ValidatedManifest<TManifest>` removes the entries whose key is in
+ * `RESERVED_NAMESPACES`. Combined with `StrictManifest<TManifest>`, it guarantees no
+ * application Feature takes a framework namespace.
+ */
+type ValidatedManifest<TManifest> = {
+    [Namespace in keyof TManifest as Namespace extends ReservedNamespace ? never : Namespace]: TManifest[Namespace];
+};
+/**
+ * Compile-time constraint on a Feature class that can be registered in a manifest.
+ *
+ * Requires (ADR-09, I95):
+ *   - A `(namespace: TNamespace) => Feature<…, TChannel, TNamespace>` constructor — forces
+ *     `TSelfNamespace === TNamespace` (I72).
+ *   - A static `channel: TChannelToken<TChannel, TNamespace>` member — presence AND
+ *     `channel.namespace === TNamespace` alignment at compile time (I73/I74/I22).
+ *
+ * **Handler coverage is NOT enforced here** (ADR-09): a type-only manifest
+ * with `unknown` values (ADR-08) cannot yield `TChannel` per key, so no handler
+ * inference is possible at the manifest. Coverage is guaranteed by I92
+ * (`implements TFeatureCallbacks` on each class — same as View, ADR-14),
+ * strictly at compile time: unlike View (I82), there is no runtime safety
+ * net on the Feature side — see feature.md §3bis.
+ *
+ * @example
+ * ```ts
+ * // ✅ CartFeature satisfies TStrictFeatureClass<"cart">
+ * // ❌ Class without a static channel → compile error
+ * // ❌ channel.namespace ≠ "cart" → compile error
+ * ```
+ */
+type TStrictFeatureClass<TNamespace extends string, TChannel extends TChannelDefinition = TChannelDefinition> = (new (namespace: TNamespace) => Feature<Entity<TJsonSerializable>, TChannel, TNamespace>) & {
+    readonly channel: TChannelToken<TChannel, TNamespace>;
+};
+/**
+ * Structural type of the application value-manifest.
+ *
+ * For each key `Namespace` of the type-manifest `TManifest`:
+ *   - `Namespace` must be flat camelCase (otherwise `never` → `satisfies` error)
+ *   - `Namespace` must not be reserved (otherwise `never`)
+ *   - The value must be a constructor taking `Namespace` as namespace AND producing
+ *     a `Feature<any, Namespace>` — this is what forces `TSelfNamespace === Namespace` at compile
+ *     time (I72).
+ *
+ * Application-side usage:
+ *
+ * ```ts
+ * const features = {
+ *   cart: CartFeature,        // ✅
+ *   user: UserFeature,        // ✅
+ *   // local: BadFeature,     // ❌ never (reserved)
+ *   // Cart: CartFeature,     // ❌ never (PascalCase)
+ *   // user: CartFeature,     // ❌ TSelfNamespace "cart" ≠ "user"
+ * } satisfies StrictManifest<AppManifest>;
+ * ```
+ */
+type StrictManifest<TManifest> = {
+    [Namespace in keyof TManifest & string]: Namespace extends CamelCaseNamespace<Namespace> ? Namespace extends ReservedNamespace ? never : TStrictFeatureClass<Namespace, TChannelDefinition> : never;
+};
+/**
+ * Concrete constructor of a Feature subclass.
+ *
+ * The constructor always takes `namespace: TSelfNamespace` (ADR-08), which lets
+ * `StrictManifest<TManifest>` check at compile time that the class matches its
+ * registration key (I72).
+ */
+type TFeatureClass<TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>, TChannel extends TChannelDefinition = TChannelDefinition, TSelfNamespace extends string = string> = new (namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;
+
+/** Runtime camelCase format check. */
+declare function isCamelCaseNamespace(namespace: string): boolean;
+/** Runtime reserved-name check. */
+declare function isReservedNamespace(namespace: string): namespace is ReservedNamespace;
+/**
+ * Safety net — checks format + reservation at runtime.
+ *
+ * Called by the `Feature` constructor (immutable from construction) and by
+ * `Application.start()` (whole-manifest validation). Throws
+ * `BonsaiNamespaceError` with a stable code.
+ */
+declare function assertValidNamespace(namespace: string, options?: {
+    readonly framework?: boolean;
+}): void;
+
+/**
+ * Command handlers REQUIRED by a concrete Feature.
+ *
+ * I48 command convention: `on{Cmd}Command` (`Command` suffix).
+ * For each command `CommandName ∈ keyof TChannel["commands"]`, requires the method
+ * `on{CommandName}Command(payload: TChannel["commands"][CommandName]): void`.
+ *
+ * @example
+ *   TCommandCallbacks<{ commands: { addItem: { productId: string } }; ... }>
+ *   → { onAddItemCommand(payload: { productId: string }): void }
+ */
+type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = {
+    [CommandName in keyof TChannel["commands"] & string as `on${Capitalize<CommandName>}Command`]: (payload: TChannel["commands"][CommandName], context: TFeatureContext<TChannel, TEntity>) => void;
+};
+/**
+ * Query handlers REQUIRED by a concrete Feature.
+ *
+ * I48 request convention: `on{Req}Query` (`Query` suffix).
+ * For each request `QueryName ∈ keyof TChannel["queries"]`, requires the method
+ * `on{QueryName}Query(params: TChannel["queries"][QueryName]["params"]): TChannel["queries"][QueryName]["result"]`.
+ */
+type TQueryCallbacks<TChannel extends TChannelDefinition> = {
+    [QueryName in keyof TChannel["queries"] & string as `on${Capitalize<QueryName>}Query`]: (params: TChannel["queries"][QueryName]["params"], context: TFeatureQueryContext) => TChannel["queries"][QueryName]["result"];
+};
+/**
+ * Listen handlers REQUIRED for each token of `TListens[number]`.
+ *
+ * I48 channel convention: `on{Namespace}{EventName}Event` — the namespace prefix
+ * tells events of distinct Channels apart (no collision).
+ *
+ * **`UnionToIntersection` is REQUIRED** (see ADR-09).
+ * Without it, the distributive conditional yields a union of objects
+ * `{ …cart } | { …wishlist }` that TS rejects as an `implements` target
+ * (TS2422). `UnionToIntersection` merges them into an intersection usable
+ * as an `implements` target.
+ */
+type TListenCallbacks<TListens extends readonly TChannelToken<TChannelDefinition, string>[], TChannel extends TChannelDefinition = TChannelDefinition, TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = UnionToIntersection<TListens[number] extends infer Token ? Token extends TChannelToken<infer Definition, infer Namespace> ? {
+    [EventName in keyof Definition["events"] & string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`]: (payload: Definition["events"][EventName], context: TFeatureContext<TChannel, TEntity>) => void;
+} : never : never>;
+/**
+ * Compile-time enforcement type for the handlers of a concrete Feature.
+ *
+ * Contract/Callbacks symmetry (ADR-09, I88, I92):
+ * `implements TFeatureCallbacks<TChannel, TListens>` makes the compiler require
+ * the presence and exact signature of ALL derived handlers:
+ *   - `onXxxCommand`        for each `CommandName ∈ keyof TChannel["commands"]`
+ *   - `onXxxQuery`        for each `QueryName ∈ keyof TChannel["queries"]`
+ *   - `on{Namespace}{EventName}Event`    for each `(token, event) ∈ TListens`
+ *
+ * Missing handler → TS2515; wrong signature → TS2416.
+ *
+ * @example
+ * ```ts
+ * class CartFeature
+ *   extends Feature<CartEntity, TCartChannel, "cart">
+ *   implements TFeatureCallbacks<TCartChannel, typeof cartListens>
+ * { … }
+ * ```
+ */
+type TFeatureCallbacks<TChannel extends TChannelDefinition, TListens extends readonly TChannelToken<TChannelDefinition, string>[] = readonly [], TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = TCommandCallbacks<TChannel, TEntity> & TQueryCallbacks<TChannel> & TListenCallbacks<TListens, TChannel, TEntity>;
+
+/**
+ * Minimal structural constraint on any Feature a consumer component
+ * (View, Composer, Behavior) can reference.
+ *
+ * In practice `typeof CartFeature` (a constructor with `static readonly channel`)
+ * satisfies it. The Channel stays private — only its token is exposed.
+ *
+ * I80 — no consumer references `TChannelToken` directly.
+ */
+type TFeatureRef<TChannel extends TChannelDefinition = TChannelDefinition, TNamespace extends string = string> = {
+    readonly channel: TChannelToken<TChannel, TNamespace>;
+};
+/**
+ * `TFeatureRef` constrained to a given namespace (ADR-14, I87).
+ *
+ * Used by `TFeatureContract` so that the object key (`cart`, `user`) matches
+ * the namespace of the referenced Feature:
+ *
+ * ```ts
+ * const features = {
+ *   cart: { feature: UserFeature, ... },  // "cart" ≠ "user"
+ * } satisfies TFeatureContract;
+ * ```
+ *
+ * Known gap (ADR-14): TypeScript does not check the index signature per key
+ * at the `satisfies`; the mismatch is only rejected at use sites, where the
+ * extractors resolve to `never`.
+ */
+type TFeatureRefForNS<TNamespace extends string> = TFeatureRef<TChannelDefinition, TNamespace>;
+/**
+ * Feature contract module — Feature-grouped (ADR-14).
+ *
+ * One entry per consumed Feature. The object key MUST match the namespace of
+ * the Feature referenced by `feature` (`TFeatureRefForNS<TNamespace>` — I87).
+ *
+ * For each Feature:
+ *   - `feature`  : runtime ref (`typeof XxxFeature`) — channel/events/
+ *                  commands/queries are extracted through its token
+ *   - `listens`  : event names without namespace prefix (the key IS the namespace)
+ *   - `triggers` : command names without namespace prefix
+ *   - `queries`  : query names without namespace prefix
+ *
+ * Known gap (ADR-14): the three lists are typed `readonly string[]`, so a
+ * typo is not caught here. In `triggers`/`queries` it surfaces at the call
+ * site (payload `never`); in `listens` it compiles and the handler is never
+ * called.
+ *
+ * Usage:
+ *
+ * ```ts
+ * const cartViewFeatures = {
+ *   cart: {
+ *     feature:  CartFeature,
+ *     listens:  ["itemAdded"]  as const,
+ *     triggers: ["addItem"]    as const,
+ *     queries: []             as const,
+ *   },
+ *   user: {
+ *     feature:  UserFeature,
+ *     listens:  ["profileUpdated"] as const,
+ *     triggers: []                 as const,
+ *     queries: ["getProfile"]     as const,
+ *   },
+ * } satisfies TFeatureContract;
+ * ```
+ *
+ * I81 — runtime source of truth of the consumer component.
+ * I83 — module reused by View / Composer / Behavior.
+ * I87 — key ≡ namespace (checked at use sites).
+ */
+type TFeatureContract = {
+    readonly [Namespace in string]: {
+        readonly feature: TFeatureRefForNS<Namespace>;
+        readonly listens: readonly string[];
+        readonly triggers: readonly string[];
+        readonly queries: readonly string[];
+    };
+};
+/**
+ * Minimal contract needed to ask Queries: a Feature reference and its `queries`.
+ * A Composer (no `triggers`, D12) satisfies it as much as a View does.
+ */
+type TQueryableContract = {
+    readonly [Namespace in string]: {
+        readonly feature: TFeatureRefForNS<Namespace>;
+        readonly queries: readonly string[];
+    };
+};
+
+/**
+ * Flattens every `listens` of the contract into a union of `"ns:event"` keys.
+ *
+ * @example
+ *   TFlatListens<{ cart: { listens: ["itemAdded"] }; user: { listens: ["profileUpdated"] } }>
+ *   → "cart:itemAdded" | "user:profileUpdated"
+ */
+type TFlatListens<TContract extends TFeatureContract> = {
+    [Namespace in keyof TContract & string]: TContract[Namespace]["listens"][number] extends infer EventName ? EventName extends string ? `${Namespace}:${EventName}` : never : never;
+}[keyof TContract & string];
+/** Flattens every `triggers` into a union of `"ns:cmd"` keys. */
+type TFlatTriggers<TContract extends TFeatureContract> = {
+    [Namespace in keyof TContract & string]: TContract[Namespace]["triggers"][number] extends infer CommandName ? CommandName extends string ? `${Namespace}:${CommandName}` : never : never;
+}[keyof TContract & string];
+/** Flattens every `queries` into a union of `"ns:req"` keys. */
+type TFlatQueries<TContract extends TQueryableContract> = {
+    [Namespace in keyof TContract & string]: TContract[Namespace]["queries"][number] extends infer QueryName ? QueryName extends string ? `${Namespace}:${QueryName}` : never : never;
+}[keyof TContract & string];
+
+/**
+ * Payload of an event from a `"ns:event"` key and the Feature contract.
+ *
+ * Resolution:
+ *   1. Splits `TKey` into `${Namespace}:${EventName}` with a template literal.
+ *   2. Extracts the Channel definition `Definition` through the static token.
+ *   3. Reads `Definition["events"][EventName]`.
+ */
+type TEventPayloadFor<TContract extends TFeatureContract, TKey extends string> = TKey extends `${infer Namespace}:${infer EventName}` ? Namespace extends keyof TContract ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace> ? EventName extends keyof Definition["events"] ? Definition["events"][EventName] : never : never : never : never;
+/** Payload of a command from a `"ns:cmd"` key. */
+type TCommandPayloadFor<TContract extends TFeatureContract, TKey extends string> = TKey extends `${infer Namespace}:${infer CommandName}` ? Namespace extends keyof TContract ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace> ? CommandName extends keyof Definition["commands"] ? Definition["commands"][CommandName] : never : never : never : never;
+/** Params of a request from a `"ns:req"` key. */
+type TQueryParamsFor<TContract extends TQueryableContract, TKey extends string> = TKey extends `${infer Namespace}:${infer QueryName}` ? Namespace extends keyof TContract ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace> ? QueryName extends keyof Definition["queries"] ? Definition["queries"][QueryName]["params"] : never : never : never : never;
+/** Result of a request from a `"ns:req"` key. */
+type TQueryResultFor<TContract extends TQueryableContract, TKey extends string> = TKey extends `${infer Namespace}:${infer QueryName}` ? Namespace extends keyof TContract ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace> ? QueryName extends keyof Definition["queries"] ? Definition["queries"][QueryName]["result"] : never : never : never : never;
+
+/**
+ * Derives the channel handler name from a namespace + event name.
+ * I48 channel convention: `on{Namespace}{EventName}Event` (the `Event` suffix
+ * avoids collisions with DOM handlers, ADR-14).
+ *
+ * @example
+ *   TChannelHandlerName<"cart", "itemAdded">  → "onCartItemAddedEvent"
+ */
+type TChannelHandlerName<TNamespace extends string, TEventName extends string> = `on${Capitalize<TNamespace>}${Capitalize<TEventName>}Event`;
+/**
+ * Channel handlers REQUIRED by a `TFeatureContract` — one per event declared
+ * in each Feature's `listens`.
+ *
+ * Contract/Callbacks symmetry (ADR-14, I88): for every entry of
+ * `features[Namespace].listens`, the compiler requires an `on{Namespace}{EventName}Event`
+ * method with the exact `(payload) => void` signature.
+ *
+ * The payload is resolved through `TEventPayloadFor`, typed by the Feature's
+ * `TChannelDefinition`.
+ *
+ * No `metas` parameter yet: a second `metas: TMessageMetas` parameter comes
+ * with stratum 1b (ADR-04).
+ */
+type TChannelCallbacks<TContract extends TFeatureContract> = UnionToIntersection<{
+    [Namespace in keyof TContract & string]: {
+        [EventName in TContract[Namespace]["listens"][number] as TChannelHandlerName<Namespace, EventName & string>]: (payload: TEventPayloadFor<TContract, `${Namespace}:${EventName & string}`>) => void;
+    };
+}[keyof TContract & string]>;
 
 /**
  * Locations and routes of the navigation (D15).
@@ -25985,7 +25903,7 @@ declare abstract class Foundation {
  * Application Features manifest — loose structural type accepted at runtime
  * by `Application`. Strict consistency (camelCase, reserved words,
  * `TSelfNS ↔ key` agreement) is enforced on the caller side by
- * `StrictManifest<TManifest>` through `satisfies` (see ADR-08 and `@bonsai/feature/types`).
+ * `StrictManifest<TManifest>` through `satisfies` (see ADR-08 and `namespace/feature.manifest.types.ts` in `@bonsai/feature`).
  */
 type TFeaturesManifest = Readonly<Record<string, new (namespace: string) => Feature<any, any, any>>>;
 /**

@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-15T14:47:31.558Z
+ * Date: 2026-12-15T16:54:48.696Z
  */
 import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';
@@ -41,44 +41,19 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
     return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
 };
 
+/** Key of the method through which a Feature describes itself to the kernel. */
+const DESCRIBE = Symbol("bonsai.feature.describe");
 /**
- * @bonsai/feature — Types & runtime helpers
+ * @internal Framework use only (`Application`).
  *
- * Implements:
- *   - ADR-08: authority, uniqueness and conformity of Feature namespaces.
- *   - ADR-14: modular consumer contract — Feature-grouped `TFeatureContract`
- *     + flattening helpers (`TFlatListens`, `TFlatTriggers`, `TFlatQueries`)
- *     + payload extractors (`TEventPayloadFor`, `TCommandPayloadFor`,
- *     `TQueryParamsFor`, `TQueryResultFor`) + `TChannelCallbacks`
- *     (required handlers derived from the contract).
- *
- * This module has three roles:
- *   1. Compile-time types (`CamelCaseNamespace<TName>`, `StrictManifest<TManifest>`,
- *      `ValidatedManifest<TManifest>`) encoding invariants I68–I72.
- *   2. The framework constant `RESERVED_NAMESPACES` (I71) — not configurable
- *      by the application.
- *   3. A runtime safety net (`assertValidNamespace`, `BonsaiNamespaceError`)
- *      for when compile-time checks are bypassed (`as any` cast, plain JS,
- *      dynamic manifest).
- *
- * Invariants covered:
- *   I21          — unique, flat camelCase namespace; Application re-validates
- *                  format + reserved names at bootstrap
- *   I57          — `local` is reserved (ADR-17)
- *   I68          — the namespace is carried by the manifest, not by a `static`
- *   I69          — the manifest is the single source of truth for identity
- *   I70          — every reference to an external namespace MUST be validated
- *   I71          — `RESERVED_NAMESPACES` is a framework constant
- *   I72          — `TSelfNamespace` must match the manifest key
- *   I81 (ADR-14) — `get features()` is the runtime source of truth
- *   I82 (ADR-14) — `implements TViewCallbacks<TContract>` enforces the handlers
- *   I83 (ADR-14) — reusable modular `T{Component}Contract` pattern
- *   I87 (ADR-14) — object key ≡ namespace of the referenced Feature
- *   I88 (ADR-14) — Contract/Callbacks symmetry
- *
- * @packageDocumentation
+ * Builds the description the kernel needs to create the Feature as a child of
+ * the root: its Channel, subscriptions, local message, Entity and initial
+ * Query dependencies (D16, C.1). Creates the Entity (I22).
  */
-// ─── Reserved words (I71, ADR-17) ─────────────────────────────────────────
+function describeFeature(feature) {
+    return feature[DESCRIBE]();
+}
+
 /**
  * Namespaces reserved by the framework — forbidden to application Features.
  *
@@ -89,6 +64,7 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
  * constant and propagates through the derived types (I71).
  */
 const RESERVED_NAMESPACES = ["local", "router"];
+
 /**
  * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
  *
@@ -100,9 +76,8 @@ class BonsaiNamespaceError extends BonsaiError {
         this.name = "BonsaiNamespaceError";
     }
 }
-// ─── Runtime safety net ─────────────────────────────────────────────────────
+
 const CAMEL_CASE_REGEX = /^[a-z][a-zA-Z]*$/;
-// ─── Runtime safety net ─────────────────────────────────────────────────────
 /** Runtime camelCase format check. */
 function isCamelCaseNamespace(namespace) {
     return CAMEL_CASE_REGEX.test(namespace);
@@ -130,75 +105,9 @@ function assertValidNamespace(namespace, options) {
     }
 }
 
-/**
- * @bonsai/feature — Feature base class
- *
- * The 5 capabilities (ADR-01), realised on the kernel (migration lot M6.1):
- *   C1 — context.emit(event, payload) on its own Channel (typed by TChannel, ADR-14)
- *   C2 — handle(command) through auto-discovered on{Name}Command(payload, context) methods
- *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, context)
- *   C4 — reply(query) through auto-discovered on{Name}Query(params, context) methods
- *   C5 — context.query(token, name, params) to declared Channels (typed by the token, ADR-14)
- *
- * Every handler receives a context as second argument: there is no `this.emit`,
- * `this.request` or `this.entity.mutate` any more. A handler runs inside a
- * validation unit of the kernel (G7): its mutations and emissions are
- * applied together or not at all. A Feature never addresses a Command (D17).
- *
- * Invariants:
- *   I1  — A Feature can only emit() on its own Channel, never on another Feature's
- *   I2  — A Feature can listen to Events of declared external Channels
- *   I3  — A Feature can only reply on its own Channel
- *   I6  — An Entity is only accessible to its owning Feature
- *   I21 — Every Feature MUST be registered in the application manifest under
- *         a unique, flat camelCase namespace key (ADR-08)
- *   I22 — namespace ↔ Feature ↔ Entity is a strict 1:1:1 relation
- *   I48 — Handlers are auto-discovered by naming convention
- *   I68 — The namespace is carried by the application manifest, not by a
- *         `static` on the Feature class (ADR-08)
- *   I72 — `TSelfNamespace` must match exactly the key the Feature is registered
- *         under in the manifest (ADR-08)
- *   I73 — Every concrete Feature MUST expose `static readonly channel:
- *         TChannelToken<TChannel, TSelfNamespace>` — the bridge between the class
- *         and its typed Channel (ADR-14)
- *   I74 — `TChannel` is co-located in the domain's `.feature.ts` file
- *         (no separate `.channel.ts`) (ADR-14)
- *   I75 — No `any`/`unknown` in the public surface of Channel/Feature/View;
- *         internal casts are documented and contained (ADR-14)
- *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
- *         typed by `TChannel` — key = `keyof TChannel[lane]`, never a free `string`
- *         (ADR-14)
- *   I79 — The Feature's `context.query` only accepts a typed `TChannelToken`;
- *         `abstract get listens()`/`abstract get queries()` carry these tokens
- *         as instance declarations (ADR-14, ADR-09 — I93)
- *   I93 — `listens` and `queries` are instance `abstract get` on Feature
- *         (ADR-09 — TS2515 when missing on a concrete class)
- *   I94 — The Feature constructor is inert: assertValidNamespace + #namespace
- *         only. No kernel/Entity side effect.
- *   I96 — Entity handlers `on<Key>EntityUpdated`/`onAnyEntityUpdated` are
- *         auto-discovered on the Feature (same mechanism as I48), dispatched
- *         in alphabetical order of `changedKeys`, then the catch-all. Unknown
- *         key → bootstrap error. The notification is a deferred local message
- *         the Feature sends to itself after the mutation (G5, D8): a throwing
- *         handler fails its own unit, never the one that mutated.
- *
- * @packageDocumentation
- */
 var _Feature_instances, _a, _Feature_namespace, _Feature_entity, _Feature_methodNames, _Feature_run, _Feature_queryContext, _Feature_featureContext, _Feature_checkEntityHandlers, _Feature_dispatchEntityEvent;
-// ─── Framework description of a Feature ──────────────────────────────────────
-const DESCRIBE = Symbol("bonsai.feature.describe");
 /** Name of the local message a Feature sends itself after a mutation (I96). */
 const ENTITY_UPDATED = "entityUpdated";
-/**
- * @internal Framework use only (`Application`).
- *
- * Builds the description the kernel needs to create the Feature as a child of
- * the root: its Channel, subscriptions, local message, Entity and initial
- * Query dependencies (D16, C.1). Creates the Entity (I22).
- */
-function describeFeature(feature) {
-    return feature[DESCRIBE]();
-}
 const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
 // ─── Feature abstract class ──────────────────────────────────────────────────
 /**
@@ -284,8 +193,8 @@ class Feature {
     [(_Feature_namespace = new WeakMap(), _Feature_entity = new WeakMap(), _Feature_instances = new WeakSet(), DESCRIBE)]() {
         const namespace = __classPrivateFieldGet(this, _Feature_namespace, "f");
         // I22 — 1:1 Entity creation through the Entity getter (ADR-09)
-        const EntityCtor = this.Entity;
-        const entity = new EntityCtor();
+        const EntityClass = this.Entity;
+        const entity = new EntityClass();
         __classPrivateFieldSet(this, _Feature_entity, entity, "f");
         const definition = describeEntity(entity);
         const methods = __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_methodNames).call(this);
@@ -340,8 +249,8 @@ class Feature {
 }
 _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
     const names = new Set();
-    for (let proto = Object.getPrototypeOf(this); proto !== null && proto !== _a.prototype; proto = Object.getPrototypeOf(proto)) {
-        for (const name of Object.getOwnPropertyNames(proto))
+    for (let prototype = Object.getPrototypeOf(this); prototype !== null && prototype !== _a.prototype; prototype = Object.getPrototypeOf(prototype)) {
+        for (const name of Object.getOwnPropertyNames(prototype))
             names.add(name);
     }
     return [...names];

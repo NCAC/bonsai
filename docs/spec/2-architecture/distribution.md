@@ -152,8 +152,8 @@ packages/{name}/
   package.json          → "@bonsai/{name}", dépendances @bonsai/* nécessaires uniquement
   tsconfig.json         → extends tsconfig.base.json (présent sur error, immer, kernel, rxjs, types, valibot seulement)
   src/
-    bonsai-{name}.ts    ← point d'entrée : classe principale et exports publics
-    *.class.ts, types.ts ← découpage optionnel (ex. kernel/kernel/root.ts, feature/types.ts)
+    bonsai-{name}.ts    ← point d'entrée : ré-exports de la surface publique seulement (S5)
+    {name}.{responsabilité}[.catégorie].ts ← un fichier par responsabilité (S3, S4 du guide de style)
   dist/                 → artefact versionné (ADR-30)
 ```
 

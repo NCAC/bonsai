@@ -65,7 +65,7 @@ import { RouterFeature } from "@bonsai/router";
  * Application Features manifest — loose structural type accepted at runtime
  * by `Application`. Strict consistency (camelCase, reserved words,
  * `TSelfNS ↔ key` agreement) is enforced on the caller side by
- * `StrictManifest<TManifest>` through `satisfies` (see ADR-08 and `@bonsai/feature/types`).
+ * `StrictManifest<TManifest>` through `satisfies` (see ADR-08 and `namespace/feature.manifest.types.ts` in `@bonsai/feature`).
  */
 export type TFeaturesManifest = Readonly<
   Record<string, new (namespace: string) => Feature<any, any, any>>

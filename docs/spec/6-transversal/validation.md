@@ -255,8 +255,8 @@ function hardInvariant(
 Les messages d'invariant doivent être **explicites**, **contextuels** et **actionnables** :
 
 ```typescript
-// Exemple reel, livre — Feature#registerEntityHandlers (I96),
-// packages/feature/src/bonsai-feature.ts
+// Exemple reel, livre — Feature#checkEntityHandlers (I96),
+// packages/feature/src/feature.class.ts
 hardInvariant(
   stateKeys.has(key),
   `Feature "${this.#namespace}" declares entity handler "${method}" for unknown key "${key}"`,

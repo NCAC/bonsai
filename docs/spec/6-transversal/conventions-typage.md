@@ -193,7 +193,7 @@ type ExtractEntityKeyHandlerName<TKey extends string> =
 
 Le développeur déclare le `TChannelDefinition` ; des mapped types en dérivent
 les signatures de handlers attendues, que `implements` impose. Types **exportés
-et testés** (`packages/feature/src/types.ts`) :
+et testés** (`packages/feature/src/handlers/feature.callbacks.types.ts`) :
 
 ```typescript
 // Handlers Command REQUIS — un par clé de TChannel["commands"] ; reçoivent le contexte de l'unité
