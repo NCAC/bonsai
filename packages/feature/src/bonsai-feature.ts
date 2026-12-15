@@ -2,7 +2,7 @@
  * @bonsai/feature — Feature base class
  *
  * The 5 capabilities (ADR-01), realised on the kernel (migration lot M6.1):
- *   C1 — context.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
+ *   C1 — context.emit(event, payload) on its own Channel (typed by TChannel, ADR-14)
  *   C2 — handle(command) through auto-discovered on{Name}Command(payload, context) methods
  *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, context)
  *   C4 — reply(query) through auto-discovered on{Name}Query(params, context) methods
@@ -24,17 +24,17 @@
  *   I48 — Handlers are auto-discovered by naming convention
  *   I68 — The namespace is carried by the application manifest, not by a
  *         `static` on the Feature class (ADR-08)
- *   I72 — `TSelfNS` must match exactly the key the Feature is registered
+ *   I72 — `TSelfNamespace` must match exactly the key the Feature is registered
  *         under in the manifest (ADR-08)
  *   I73 — Every concrete Feature MUST expose `static readonly channel:
- *         TChannelToken<TChannelDef, TSelfNS>` — the bridge between the class
+ *         TChannelToken<TChannel, TSelfNamespace>` — the bridge between the class
  *         and its typed Channel (ADR-14)
- *   I74 — `TChannelDef` is co-located in the domain's `.feature.ts` file
+ *   I74 — `TChannel` is co-located in the domain's `.feature.ts` file
  *         (no separate `.channel.ts`) (ADR-14)
  *   I75 — No `any`/`unknown` in the public surface of Channel/Feature/View;
  *         internal casts are documented and contained (ADR-14)
  *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
- *         typed by `TDef` — key = `keyof TDef[lane]`, never a free `string`
+ *         typed by `TChannel` — key = `keyof TChannel[lane]`, never a free `string`
  *         (ADR-14)
  *   I79 — The Feature's `context.query` only accepts a typed `TChannelToken`;
  *         `abstract get listens()`/`abstract get queries()` carry these tokens
@@ -124,15 +124,15 @@ export type {
 /**
  * Concrete constructor of a Feature subclass.
  *
- * The constructor always takes `namespace: TSelfNS` (ADR-08), which lets
- * `StrictManifest<M>` check at compile time that the class matches its
+ * The constructor always takes `namespace: TSelfNamespace` (ADR-08), which lets
+ * `StrictManifest<TManifest>` check at compile time that the class matches its
  * registration key (I72).
  */
 export type TFeatureClass<
   TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>,
-  TChannelDef extends TChannelDefinition = TChannelDefinition,
-  TSelfNS extends string = string
-> = new (namespace: TSelfNS) => Feature<TEntity, TChannelDef, TSelfNS>;
+  TChannel extends TChannelDefinition = TChannelDefinition,
+  TSelfNamespace extends string = string
+> = new (namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;
 
 // ─── Framework description of a Feature ──────────────────────────────────────
 
@@ -166,11 +166,11 @@ const lowerFirst = (text: string): string => text[0]!.toLowerCase() + text.slice
  *
  * Type parameters:
  *   - `TEntity`     : the Entity class (ADR-09 — encodes I22 at type level)
- *   - `TChannelDef` : the contract of its own Channel — command, event and
+ *   - `TChannel` : the contract of its own Channel — command, event and
  *                     request types (ADR-14 — I74, I76). Defaults to
  *                     `TChannelDefinition` (all lanes `Record<string, unknown>`)
  *                     for untyped use.
- *   - `TSelfNS`     : the namespace this Feature expects to be registered
+ *   - `TSelfNamespace`     : the namespace this Feature expects to be registered
  *                     under in the application manifest (ADR-08 — I72).
  *                     Defaults to `string` for unparameterised subclasses.
  *
@@ -178,7 +178,7 @@ const lowerFirst = (text: string): string => text[0]!.toLowerCase() + text.slice
  * ADR-08 — I68). It is:
  *   - injected by the constructor (immutable from construction)
  *   - derived from the application manifest key (source of truth — I69)
- *   - checked at compile time by `StrictManifest<M>` through `satisfies`
+ *   - checked at compile time by `StrictManifest<TManifest>` through `satisfies`
  *   - checked at runtime by `assertValidNamespace()` (safety net — I71)
  *
  * **The Events a Feature may emit are declared on its `static readonly
@@ -187,8 +187,8 @@ const lowerFirst = (text: string): string => text[0]!.toLowerCase() + text.slice
  */
 export abstract class Feature<
   TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>,
-  TChannelDef extends TChannelDefinition = TChannelDefinition,
-  TSelfNS extends string = string
+  TChannel extends TChannelDefinition = TChannelDefinition,
+  TSelfNamespace extends string = string
 > {
   /**
    * Tokens of the external Channels this Feature listens to (C3 — I2, ADR-14,
@@ -219,7 +219,7 @@ export abstract class Feature<
     return [];
   }
 
-  readonly #namespace: TSelfNS;
+  readonly #namespace: TSelfNamespace;
   #entity: TEntity | null = null;
 
   // ─── Constructor ───────────────────────────────────────────────────────
@@ -231,7 +231,7 @@ export abstract class Feature<
    *
    * @throws `BonsaiNamespaceError` when the namespace is invalid or reserved.
    */
-  constructor(namespace: TSelfNS) {
+  constructor(namespace: TSelfNamespace) {
     // A class provided by the framework (static `framework`, e.g. the router) may take a reserved namespace.
     // The Application manifest still refuses a reserved key: only the Application instantiates it (I71).
     assertValidNamespace(namespace, { framework: (new.target as { framework?: boolean }).framework === true });
@@ -254,7 +254,7 @@ export abstract class Feature<
   /**
    * Namespace of this instance — immutable, set by the constructor.
    */
-  get namespace(): TSelfNS {
+  get namespace(): TSelfNamespace {
     return this.#namespace;
   }
 
@@ -279,7 +279,7 @@ export abstract class Feature<
    * Override it in subclasses. It receives the same context as a handler.
    */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  onInit(_ctx: TFeatureContext<TChannelDef, TEntity>): void {
+  onInit(_context: TFeatureContext<TChannel, TEntity>): void {
     // Default no-op — subclasses override
   }
 
@@ -374,7 +374,7 @@ export abstract class Feature<
    * Binds the Entity to the kernel's current state for the duration of a
    * handler, so that its read methods see the state of the running unit.
    */
-  #run<R>(context: TReadContext, action: () => R): R {
+  #run<TResult>(context: TReadContext, action: () => TResult): TResult {
     const entity = this.#entity!;
     const restore = bindEntityState(entity, () => context.state());
     try {
@@ -392,7 +392,7 @@ export abstract class Feature<
     };
   }
 
-  #featureContext(context: TUnitContext): TFeatureContext<TChannelDef, TEntity> {
+  #featureContext(context: TUnitContext): TFeatureContext<TChannel, TEntity> {
     const mutate = (
       intent: string,
       paramsOrRecipe: TMutationParams | TEntityRecipe<any>,
@@ -421,7 +421,7 @@ export abstract class Feature<
     return {
       ...this.#queryContext(context),
       emit: (event, payload) => context.emit(event, payload),
-      mutate: mutate as TFeatureContext<TChannelDef, TEntity>["mutate"]
+      mutate: mutate as TFeatureContext<TChannel, TEntity>["mutate"]
     };
   }
 
@@ -450,7 +450,7 @@ export abstract class Feature<
    */
   #dispatchEntityEvent(
     event: TEntityEvent,
-    context: TFeatureContext<TChannelDef, TEntity>
+    context: TFeatureContext<TChannel, TEntity>
   ): void {
     const self = this as unknown as Record<string, (...args: unknown[]) => void>;
 

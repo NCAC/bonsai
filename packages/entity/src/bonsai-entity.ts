@@ -46,8 +46,8 @@ export type TJsonSerializable =
  * @example
  *   type TCartState = TEntityState<CartEntity>;  // = { items: [...]; total: number }
  */
-export type TEntityState<E extends Entity<TJsonSerializable>> =
-  E extends Entity<infer S> ? S : never;
+export type TEntityState<TEntity extends Entity<TJsonSerializable>> =
+  TEntity extends Entity<infer State> ? State : never;
 
 /**
  * Optional parameters passed to `context.mutate()`. The causal context is not a

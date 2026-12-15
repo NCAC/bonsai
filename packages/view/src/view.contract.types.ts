@@ -20,25 +20,25 @@ export type TViewParams = Readonly<Record<string, unknown>>;
 
 /**
  * Composite View contract — `features` (channel) + `ui` (DOM) + creation
- * `params` (ADR-18). A single generic on the class: `View<TViewContract<F, U, P>>`.
- * `P` defaults to no parameters: the Composer then gives none.
+ * `params` (ADR-18). A single generic on the class: `View<TViewContract<TFeatures, TUI, TParams>>`.
+ * `TParams` defaults to no parameters: the Composer then gives none.
  */
 export type TViewContract<
-  F extends TFeatureContract = TFeatureContract,
-  U extends TUIContract = TUIContract,
+  TFeatures extends TFeatureContract = TFeatureContract,
+  TUI extends TUIContract = TUIContract,
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  P extends TViewParams = {}
+  TParams extends TViewParams = {}
 > = {
-  readonly features: F;
-  readonly ui: U;
-  readonly params: P;
+  readonly features: TFeatures;
+  readonly ui: TUI;
+  readonly params: TParams;
 };
 
 /** Creation parameters declared by the contract of a View class (ADR-18). */
-export type TViewParamsOf<V extends TViewClass> = 0 extends 1 & V
+export type TViewParamsOf<TView extends TViewClass> = 0 extends 1 & TView
   ? TViewParams
-  : InstanceType<V> extends View<infer C>
-    ? C["params"]
+  : InstanceType<TView> extends View<infer Contract>
+    ? Contract["params"]
     : never;
 
 /**

@@ -76,7 +76,7 @@ export class RouterFeature
     context.emit("routeChanged", { route, mode: payload.mode });
   }
 
-  onCurrentRouteQuery(_params: null, _ctx: TFeatureQueryContext): TRoute {
+  onCurrentRouteQuery(_params: null, _context: TFeatureQueryContext): TRoute {
     return this.entity.state;
   }
 }

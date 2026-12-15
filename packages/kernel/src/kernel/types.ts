@@ -29,16 +29,16 @@ export interface TComponentHandle {
  * satisfied; it is verified at the successful end of each validation unit
  * that touched the Entity, and at the end of startup (A4.a).
  */
-export interface TInvariant<S> {
+export interface TInvariant<TState> {
   readonly name: string;
-  readonly check: (state: S) => boolean;
+  readonly check: (state: TState) => boolean;
 }
 
 /** State of the domain owned by a Feature, with its invariants (16.2). */
-export interface TEntityDefinition<S> {
+export interface TEntityDefinition<TState> {
   readonly name: string;
-  readonly initial: S;
-  readonly invariants?: ReadonlyArray<TInvariant<S>>;
+  readonly initial: TState;
+  readonly invariants?: ReadonlyArray<TInvariant<TState>>;
 }
 
 /** Handler of a deferred message (Command, Event, local message). */
@@ -163,9 +163,9 @@ export type TAdmission =
   | { readonly kind: "unknown" };
 
 /** Change made to an Entity state by one `mutate` call. */
-export interface TStateChange<S = unknown> {
-  readonly previous: S;
-  readonly next: S;
+export interface TStateChange<TState = unknown> {
+  readonly previous: TState;
+  readonly next: TState;
   readonly patches: readonly Patch[];
   readonly inversePatches: readonly Patch[];
 }
@@ -174,9 +174,9 @@ export interface TStateChange<S = unknown> {
 export interface TReadContext {
   readonly self: TComponentHandle;
   readonly cause: TCausalContext;
-  query<T = unknown>(namespace: string, name: string, params?: unknown): T;
+  query<TResult = unknown>(namespace: string, name: string, params?: unknown): TResult;
   /** Current state of the component's own Entity, frozen. */
-  state<S = unknown>(): S;
+  state<TState = unknown>(): TState;
 }
 
 /** Context offered during a validation unit (treatment or initialisation). */
@@ -186,7 +186,7 @@ export interface TUnitContext extends TReadContext {
   local(name: string, payload?: unknown): void;
   create(spec: TComponentSpec, options?: TCreateOptions): TComponentHandle;
   /** Creation parameters received from the parent, captured by copy (6.2, A3.d). */
-  params<P = unknown>(): P;
+  params<TParams = unknown>(): TParams;
   /** Designation of the part attributed at creation, if any (8.5). */
   designation(): TDesignation | null;
   /**
@@ -215,7 +215,7 @@ export interface TUnitContext extends TReadContext {
    * Mutates the component's own Entity; journaled for G7 (16.2).
    * Returns the description of the change, or `null` when the recipe changed nothing.
    */
-  mutate<S = unknown>(recipe: (draft: Draft<S>) => void): TStateChange<S> | null;
+  mutate<TState = unknown>(recipe: (draft: Draft<TState>) => void): TStateChange<TState> | null;
   /** Registers how to undo an internal mutation if the unit fails (G7). */
   journal(undo: () => void): void;
   /**

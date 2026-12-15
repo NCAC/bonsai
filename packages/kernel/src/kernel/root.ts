@@ -523,9 +523,9 @@ export class Root {
     return {
       self: self.handle,
       cause,
-      query: <T>(namespace: string, name: string, params?: unknown): T => {
+      query: <TResult>(namespace: string, name: string, params?: unknown): TResult => {
         guard();
-        return this.#query<T>(namespace, name, params, cause, unit);
+        return this.#query<TResult>(namespace, name, params, cause, unit);
       },
       trigger: (namespace, command, payload) => {
         guard();
@@ -566,7 +566,7 @@ export class Root {
         guard();
         return this.#create(self, spec, cause, unit, options);
       },
-      params: <P>(): P => self.params as P,
+      params: <TParams>(): TParams => self.params as TParams,
       designation: () => self.designation,
       admitDistributable: (label) => {
         guard();
@@ -648,16 +648,16 @@ export class Root {
         if (record === undefined || record.parent !== self) fail(new TransportError("NOT_OWNER", `${self.handle.name} is not the parent of ${child.name} (A1.b, T1)`));
         this.#destroy(record!, unit, cause);
       },
-      state: <S>(): S => {
+      state: <TState>(): TState => {
         if (self.entity === null) fail(new TransportError("NOT_OWNER", `${self.handle.name} owns no Entity`));
-        return self.entity!.state as S;
+        return self.entity!.state as TState;
       },
-      mutate: <S>(recipe: (draft: Draft<S>) => void): TStateChange<S> | null => {
+      mutate: <TState>(recipe: (draft: Draft<TState>) => void): TStateChange<TState> | null => {
         guard();
         const entity = self.entity;
         if (entity === null) fail(new TransportError("NOT_OWNER", `${self.handle.name} owns no Entity (16.2)`));
-        const previous = entity!.state as S;
-        const [next, patches, inversePatches] = Immer.produceWithPatches(previous, recipe) as [S, Patch[], Patch[]];
+        const previous = entity!.state as TState;
+        const [next, patches, inversePatches] = Immer.produceWithPatches(previous, recipe) as [TState, Patch[], Patch[]];
         if (next === previous) return null;
         entity!.state = next;
         // Immutable states: restoring the previous reference is an exact undo (G7).
@@ -694,10 +694,10 @@ export class Root {
     return {
       self: self.handle,
       cause,
-      query: <T>(namespace: string, name: string, params?: unknown): T => this.#query<T>(namespace, name, params, cause, unit),
-      state: <S>(): S => {
+      query: <TResult>(namespace: string, name: string, params?: unknown): TResult => this.#query<TResult>(namespace, name, params, cause, unit),
+      state: <TState>(): TState => {
         if (self.entity === null) return forbidden("state without Entity")();
-        return self.entity.state as S;
+        return self.entity.state as TState;
       },
       mutate: forbidden("mutate"),
       params: forbidden("params"),
@@ -719,7 +719,7 @@ export class Root {
     };
   }
 
-  #query<T>(namespace: string, name: string, params: unknown, cause: TCausalContext, unit: Unit): T {
+  #query<TResult>(namespace: string, name: string, params: unknown, cause: TCausalContext, unit: Unit): TResult {
     const fail = (error: TransportError): never => {
       unit.poisoned = unit.poisoned ?? { error };
       throw error;
@@ -737,7 +737,7 @@ export class Root {
     this.#active.push(target);
     try {
       const result = handler(value, this.#readContext(target, context, unit));
-      return this.#capture(result, unit) as T;
+      return this.#capture(result, unit) as TResult;
     } catch (error) {
       // Born while answering the Query: it carries the Query's context (ADR-04).
       attachContext(error, context);
@@ -1013,7 +1013,7 @@ export class Root {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  #capture<T>(value: T, unit: Unit): T {
+  #capture<TValue>(value: TValue, unit: Unit): TValue {
     try {
       return capture(value);
     } catch (error) {

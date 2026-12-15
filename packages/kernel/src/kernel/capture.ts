@@ -62,6 +62,6 @@ function copy(value: unknown, seen: Map<object, unknown>): unknown {
   return Object.freeze(target);
 }
 
-export function capture<T>(value: T): T {
-  return copy(value, new Map()) as T;
+export function capture<TValue>(value: TValue): TValue {
+  return copy(value, new Map()) as TValue;
 }

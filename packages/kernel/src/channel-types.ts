@@ -31,24 +31,24 @@ export type TChannelDefinition = {
  * (compile time). Lets any consumer (View, external Feature) name a typed
  * Channel without holding a reference to a Feature instance (ADR-14).
  *
- * `_def` is an optional phantom field — never assigned at runtime, present
+ * `_definition` is an optional phantom field — never assigned at runtime, present
  * only so TypeScript structurally distinguishes two tokens carrying
- * different `TDef` on the same namespace.
+ * different `TChannel` on the same namespace.
  */
 export type TChannelToken<
-  TDef extends TChannelDefinition,
-  TNS extends string = string
+  TChannel extends TChannelDefinition,
+  TNamespace extends string = string
 > = {
-  readonly namespace: TNS;
+  readonly namespace: TNamespace;
   /**
    * Events the Channel's owner may emit (D16: everything a component can do
    * is declared at its creation). Required of a Feature's own token by the
    * kernel.
    */
   readonly events?: readonly string[];
-  readonly _def?: TDef;
+  readonly _definition?: TChannel;
 };
 
-/** Extracts the `TDef` of a `TChannelToken`. */
-export type TTokenDef<T> =
-  T extends TChannelToken<infer TDef, any> ? TDef : never;
+/** Extracts the channel definition carried by a `TChannelToken`. */
+export type TTokenDef<TToken> =
+  TToken extends TChannelToken<infer Channel, any> ? Channel : never;

@@ -65,7 +65,7 @@ import { RouterFeature } from "@bonsai/router";
  * Application Features manifest — loose structural type accepted at runtime
  * by `Application`. Strict consistency (camelCase, reserved words,
  * `TSelfNS ↔ key` agreement) is enforced on the caller side by
- * `StrictManifest<M>` through `satisfies` (see ADR-08 and `@bonsai/feature/types`).
+ * `StrictManifest<TManifest>` through `satisfies` (see ADR-08 and `@bonsai/feature/types`).
  */
 export type TFeaturesManifest = Readonly<
   Record<string, new (namespace: string) => Feature<any, any, any>>
@@ -99,9 +99,9 @@ export type TFeaturesManifest = Readonly<
  *   production. `null` disables it.
  */
 export type TApplicationOptions<
-  M extends TFeaturesManifest = TFeaturesManifest
+  TManifest extends TFeaturesManifest = TFeaturesManifest
 > = {
-  readonly features?: M;
+  readonly features?: TManifest;
   readonly components?: readonly TManifestEntry[];
   readonly foundation?: new () => Foundation;
   readonly document?: Document;
@@ -122,8 +122,8 @@ export type TAdapterClass = (new () => object) & {
 
 // ─── Application class ───────────────────────────────────────────────────────
 
-export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
-  readonly #manifest: M;
+export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest> {
+  readonly #manifest: TManifest;
   readonly #components: readonly TManifestEntry[];
   readonly #causalBound: number;
   readonly #onTrace: ((entry: TTraceEntry) => void) | null;
@@ -138,8 +138,8 @@ export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
   #root: Root | null = null;
   #featureInstances: Feature<any, any, any>[] = [];
 
-  constructor(options?: TApplicationOptions<M>) {
-    this.#manifest = options?.features ?? ({} as M);
+  constructor(options?: TApplicationOptions<TManifest>) {
+    this.#manifest = options?.features ?? ({} as TManifest);
     this.#components = options?.components ?? [];
     this.#causalBound = options?.causalBound ?? 50;
     this.#onTrace = options?.onTrace === undefined ? (isDev() ? (entry) => reportToConsole(entry) : null) : options.onTrace;
@@ -177,7 +177,7 @@ export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
    * @throws when called twice (no re-bootstrap)
    * @throws `BonsaiNamespaceError` when the manifest breaks the invariants
    *   (runtime safety net — compile time should already have caught it
-   *   through `StrictManifest<M>`).
+   *   through `StrictManifest<TManifest>`).
    * @throws `ManifestError` when the initial Query dependencies are cyclic (C.1).
    * @throws `StartupError` when a Feature fails during startup: the model
    *   under construction is abandoned (§2.5).
@@ -283,7 +283,7 @@ export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
 
   /**
    * Validates the manifest before any side effect. Safety net — most of these
-   * violations are already caught at compile time by `StrictManifest<M>` on
+   * violations are already caught at compile time by `StrictManifest<TManifest>` on
    * the caller side. Still useful for `as any` casts, dynamic manifests and
    * plain JS.
    *
@@ -321,7 +321,7 @@ export class Application<M extends TFeaturesManifest = TFeaturesManifest> {
         throw new BonsaiNamespaceError(
           "FEATURE_MISSING_CHANNEL",
           `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
-            `TChannelToken<TDef, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
+            `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
             `\`static readonly channel = { namespace: "${ownNamespace}" }\` ` +
             `to the class.`
         );

@@ -102,7 +102,7 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
    * I39 — typed projection on a UI key. Every operation is *prepared*: it is
    * engaged after the unit validates (C.3). Only inside a handler.
    */
-  getUI<K extends keyof TContract["ui"] & string>(key: K): TProjectionNode<ExtractEl<TContract["ui"][K]>> {
+  getUI<TKey extends keyof TContract["ui"] & string>(key: TKey): TProjectionNode<ExtractEl<TContract["ui"][TKey]>> {
     const context = this.#unit(`getUI("${key}")`);
     if (this.#templated.has(key) || this.#templated.has("root")) {
       throw new BonsaiError("TEMPLATE_OWNED_KEY", `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`, {
@@ -192,7 +192,7 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
   }
 
   /** Makes the unit context available to `getUI` and `params` while a handler runs. */
-  #run<R>(context: TUnitContext, action: () => R): R {
+  #run<TResult>(context: TUnitContext, action: () => TResult): TResult {
     const previous = this.#current;
     this.#current = context;
     try {

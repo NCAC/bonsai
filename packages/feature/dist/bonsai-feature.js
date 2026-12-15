@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T09:43:24.856Z
+ * Date: 2026-12-15T10:36:13.010Z
  */
 import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';
@@ -53,8 +53,8 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
  *     (required handlers derived from the contract).
  *
  * This module has three roles:
- *   1. Compile-time types (`CamelCaseNamespace<S>`, `StrictManifest<M>`,
- *      `ValidatedManifest<M>`) encoding invariants I68–I72.
+ *   1. Compile-time types (`CamelCaseNamespace<TName>`, `StrictManifest<TManifest>`,
+ *      `ValidatedManifest<TManifest>`) encoding invariants I68–I72.
  *   2. The framework constant `RESERVED_NAMESPACES` (I71) — not configurable
  *      by the application.
  *   3. A runtime safety net (`assertValidNamespace`, `BonsaiNamespaceError`)
@@ -69,7 +69,7 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
  *   I69          — the manifest is the single source of truth for identity
  *   I70          — every reference to an external namespace MUST be validated
  *   I71          — `RESERVED_NAMESPACES` is a framework constant
- *   I72          — `TSelfNS` must match the manifest key
+ *   I72          — `TSelfNamespace` must match the manifest key
  *   I81 (ADR-14) — `get features()` is the runtime source of truth
  *   I82 (ADR-14) — `implements TViewCallbacks<TContract>` enforces the handlers
  *   I83 (ADR-14) — reusable modular `T{Component}Contract` pattern
@@ -134,7 +134,7 @@ function assertValidNamespace(namespace, options) {
  * @bonsai/feature — Feature base class
  *
  * The 5 capabilities (ADR-01), realised on the kernel (migration lot M6.1):
- *   C1 — context.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
+ *   C1 — context.emit(event, payload) on its own Channel (typed by TChannel, ADR-14)
  *   C2 — handle(command) through auto-discovered on{Name}Command(payload, context) methods
  *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, context)
  *   C4 — reply(query) through auto-discovered on{Name}Query(params, context) methods
@@ -156,17 +156,17 @@ function assertValidNamespace(namespace, options) {
  *   I48 — Handlers are auto-discovered by naming convention
  *   I68 — The namespace is carried by the application manifest, not by a
  *         `static` on the Feature class (ADR-08)
- *   I72 — `TSelfNS` must match exactly the key the Feature is registered
+ *   I72 — `TSelfNamespace` must match exactly the key the Feature is registered
  *         under in the manifest (ADR-08)
  *   I73 — Every concrete Feature MUST expose `static readonly channel:
- *         TChannelToken<TChannelDef, TSelfNS>` — the bridge between the class
+ *         TChannelToken<TChannel, TSelfNamespace>` — the bridge between the class
  *         and its typed Channel (ADR-14)
- *   I74 — `TChannelDef` is co-located in the domain's `.feature.ts` file
+ *   I74 — `TChannel` is co-located in the domain's `.feature.ts` file
  *         (no separate `.channel.ts`) (ADR-14)
  *   I75 — No `any`/`unknown` in the public surface of Channel/Feature/View;
  *         internal casts are documented and contained (ADR-14)
  *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
- *         typed by `TDef` — key = `keyof TDef[lane]`, never a free `string`
+ *         typed by `TChannel` — key = `keyof TChannel[lane]`, never a free `string`
  *         (ADR-14)
  *   I79 — The Feature's `context.query` only accepts a typed `TChannelToken`;
  *         `abstract get listens()`/`abstract get queries()` carry these tokens
@@ -207,11 +207,11 @@ const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
  *
  * Type parameters:
  *   - `TEntity`     : the Entity class (ADR-09 — encodes I22 at type level)
- *   - `TChannelDef` : the contract of its own Channel — command, event and
+ *   - `TChannel` : the contract of its own Channel — command, event and
  *                     request types (ADR-14 — I74, I76). Defaults to
  *                     `TChannelDefinition` (all lanes `Record<string, unknown>`)
  *                     for untyped use.
- *   - `TSelfNS`     : the namespace this Feature expects to be registered
+ *   - `TSelfNamespace`     : the namespace this Feature expects to be registered
  *                     under in the application manifest (ADR-08 — I72).
  *                     Defaults to `string` for unparameterised subclasses.
  *
@@ -219,7 +219,7 @@ const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
  * ADR-08 — I68). It is:
  *   - injected by the constructor (immutable from construction)
  *   - derived from the application manifest key (source of truth — I69)
- *   - checked at compile time by `StrictManifest<M>` through `satisfies`
+ *   - checked at compile time by `StrictManifest<TManifest>` through `satisfies`
  *   - checked at runtime by `assertValidNamespace()` (safety net — I71)
  *
  * **The Events a Feature may emit are declared on its `static readonly
@@ -277,7 +277,7 @@ class Feature {
      * Override it in subclasses. It receives the same context as a handler.
      */
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    onInit(_ctx) {
+    onInit(_context) {
         // Default no-op — subclasses override
     }
     // ─── Framework description (internal) ──────────────────────────────────

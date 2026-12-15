@@ -16,15 +16,15 @@ import type { TEventsFor } from "./view.dom-events.types";
  * Forbids duplicates in a readonly tuple. (ADR-15)
  *
  * A duplicate in `events` would add the same listener twice at mount.
- * If `T` contains a duplicate → returns `false` → `ui()()` expects `never`.
+ * If `TItems` contains a duplicate → returns `false` → `ui()()` expects `never`.
  */
 export type HasNoDuplicates<
-  T extends readonly unknown[],
-  Seen extends readonly unknown[] = readonly []
-> = T extends readonly [infer H, ...infer R extends readonly unknown[]]
-  ? H extends Seen[number]
+  TItems extends readonly unknown[],
+  TSeen extends readonly unknown[] = readonly []
+> = TItems extends readonly [infer Head, ...infer Rest extends readonly unknown[]]
+  ? Head extends TSeen[number]
     ? false
-    : HasNoDuplicates<R, readonly [H, ...Seen]>
+    : HasNoDuplicates<Rest, readonly [Head, ...TSeen]>
   : true;
 
 /**
@@ -61,8 +61,8 @@ export type TUIEntry<
  *   as data, not the host event (A3.c).
  * - `data` names the values captured with each fact of the key (ADR-23, C.5).
  */
-export type TUIEntryOptions<TEvt extends string, TData extends string = never> = {
-  readonly cancelDefault?: ReadonlyArray<TEvt>;
+export type TUIEntryOptions<TEvent extends string, TData extends string = never> = {
+  readonly cancelDefault?: ReadonlyArray<TEvent>;
   readonly data?: ReadonlyArray<TData>;
 };
 
@@ -79,7 +79,7 @@ export type TUIContract = Readonly<Record<string, TUIEntry>>;
  * provided for every entry declared in `uiEvents` — missing → compile error.
  */
 export type TUIElements<TUI extends TUIContract> = {
-  readonly [K in keyof TUI]: string;
+  readonly [Key in keyof TUI]: string;
 };
 
 /** Extracts the HTMLElement subtype of a TUIEntry through the phantom. */

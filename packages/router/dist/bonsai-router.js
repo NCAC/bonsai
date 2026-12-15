@@ -1,7 +1,7 @@
 /**
  * @bonsai/router - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T09:43:27.227Z
+ * Date: 2026-12-15T10:36:14.510Z
  */
 import { Entity } from '@bonsai/entity';
 import { Feature } from '@bonsai/feature';
@@ -83,7 +83,7 @@ class RouterFeature extends Feature {
         });
         context.emit("routeChanged", { route, mode: payload.mode });
     }
-    onCurrentRouteQuery(_params, _ctx) {
+    onCurrentRouteQuery(_params, _context) {
         return this.entity.state;
     }
 }

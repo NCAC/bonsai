@@ -30,21 +30,21 @@ export type TProjectionTemplate<TData = unknown, TNodes = unknown> = {
  */
 export type TQueryBinding<
   TContract extends TViewContract,
-  K extends TFlatQueries<TContract["features"]> & string,
-  TData = TQueryResultFor<TContract["features"], K>,
+  TKey extends TFlatQueries<TContract["features"]> & string,
+  TData = TQueryResultFor<TContract["features"], TKey>,
   TOn extends TBindingEvents<TContract> = TBindingEvents<TContract>
 > = {
   readonly template: TProjectionTemplate<TData>;
   /** `"ns:query"` key of a Query declared in `features[ns].queries`. */
-  readonly query: K;
+  readonly query: TKey;
   /** Parameters of the Query: a value, or a function of the View's creation parameters (A3.d). */
   readonly params?:
-    | TQueryParamsFor<TContract["features"], K>
-    | ((viewParams: Readonly<TContract["params"]>) => TQueryParamsFor<TContract["features"], K>);
+    | TQueryParamsFor<TContract["features"], TKey>
+    | ((viewParams: Readonly<TContract["params"]>) => TQueryParamsFor<TContract["features"], TKey>);
   /** Events that re-run the Query: declared in `features[ns].listens`, never empty. */
   readonly on: TOn;
   /** Pure presentation derivation of the result, without business authority (A4.d). */
-  readonly select?: (result: TQueryResultFor<TContract["features"], K>) => TData;
+  readonly select?: (result: TQueryResultFor<TContract["features"], TKey>) => TData;
 };
 
 /** Non-empty list of `"ns:event"` keys a binding is re-run by. */
@@ -64,7 +64,7 @@ export type TStaticBinding = {
 export type TTemplateBinding<TContract extends TViewContract> =
   | TStaticBinding
   | {
-      [K in TFlatQueries<TContract["features"]> & string]: TQueryBinding<TContract, K, unknown>;
+      [Key in TFlatQueries<TContract["features"]> & string]: TQueryBinding<TContract, Key, unknown>;
     }[TFlatQueries<TContract["features"]> & string];
 
 /**
@@ -76,13 +76,13 @@ export type TTemplateBinding<TContract extends TViewContract> =
 export type TViewTemplates<TContract extends TViewContract> =
   | null
   | { readonly root: TTemplateBinding<TContract> }
-  | { readonly [K in keyof TContract["ui"] & string]?: TTemplateBinding<TContract> };
+  | { readonly [Key in keyof TContract["ui"] & string]?: TTemplateBinding<TContract> };
 
 /** Union of the `"ns:event"` keys cited in the `on` of some bindings. */
 export type TTemplateEvents<TTemplates> = TTemplates extends null
   ? never
   : {
-      [K in keyof TTemplates]: TTemplates[K] extends { readonly on: readonly (infer E)[] } ? E & string : never;
+      [Key in keyof TTemplates]: TTemplates[Key] extends { readonly on: readonly (infer EventName)[] } ? EventName & string : never;
     }[keyof TTemplates];
 
 
@@ -92,12 +92,12 @@ export type TTemplateEvents<TTemplates> = TTemplates extends null
  * as is, which must therefore be the data of the template.
  */
 export type TBind<TContract extends TViewContract> = {
-  <K extends TFlatQueries<TContract["features"]> & string, const TOn extends TBindingEvents<TContract>, TData>(
-    binding: TQueryBinding<TContract, K, TData, TOn> & { readonly select: (result: TQueryResultFor<TContract["features"], K>) => TData }
-  ): TQueryBinding<TContract, K, TData, TOn>;
-  <K extends TFlatQueries<TContract["features"]> & string, const TOn extends TBindingEvents<TContract>>(
-    binding: TQueryBinding<TContract, K, TQueryResultFor<TContract["features"], K>, TOn> & { readonly select?: undefined }
-  ): TQueryBinding<TContract, K, TQueryResultFor<TContract["features"], K>, TOn>;
+  <TKey extends TFlatQueries<TContract["features"]> & string, const TOn extends TBindingEvents<TContract>, TData>(
+    binding: TQueryBinding<TContract, TKey, TData, TOn> & { readonly select: (result: TQueryResultFor<TContract["features"], TKey>) => TData }
+  ): TQueryBinding<TContract, TKey, TData, TOn>;
+  <TKey extends TFlatQueries<TContract["features"]> & string, const TOn extends TBindingEvents<TContract>>(
+    binding: TQueryBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn> & { readonly select?: undefined }
+  ): TQueryBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn>;
 };
 
 /**

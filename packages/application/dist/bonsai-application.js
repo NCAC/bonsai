@@ -1,7 +1,7 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-18T09:43:37.097Z
+ * Date: 2026-12-15T10:36:24.189Z
  */
 import { isDev, BonsaiError } from '@bonsai/error';
 import { reportToConsole, Root, describeComponent } from '@bonsai/kernel';
@@ -139,7 +139,7 @@ class Application {
      * @throws when called twice (no re-bootstrap)
      * @throws `BonsaiNamespaceError` when the manifest breaks the invariants
      *   (runtime safety net — compile time should already have caught it
-     *   through `StrictManifest<M>`).
+     *   through `StrictManifest<TManifest>`).
      * @throws `ManifestError` when the initial Query dependencies are cyclic (C.1).
      * @throws `StartupError` when a Feature fails during startup: the model
      *   under construction is abandoned (§2.5).
@@ -233,7 +233,7 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
             typeof token !== "object" ||
             typeof token.namespace !== "string") {
             throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
-                `TChannelToken<TDef, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
+                `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
                 `\`static readonly channel = { namespace: "${ownNamespace}" }\` ` +
                 `to the class.`);
         }

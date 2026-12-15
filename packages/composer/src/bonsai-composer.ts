@@ -56,8 +56,8 @@ import { BonsaiError } from "@bonsai/error";
  * reads. No `triggers` lane: a Composer addresses no Command (D12).
  */
 export type TComposerFeatures = {
-  readonly [NS in string]: {
-    readonly feature: TFeatureRefForNS<NS>;
+  readonly [Namespace in string]: {
+    readonly feature: TFeatureRefForNS<Namespace>;
     readonly listens: readonly string[];
     readonly queries: readonly string[];
   };
@@ -68,51 +68,51 @@ export type TViewCatalog = Readonly<Record<string, TViewClass>>;
 
 /** The whole contract of a Composer: its Features and its Views. */
 export type TComposerContract<
-  F extends TComposerFeatures = TComposerFeatures,
-  V extends TViewCatalog = TViewCatalog
+  TFeatures extends TComposerFeatures = TComposerFeatures,
+  TViews extends TViewCatalog = TViewCatalog
 > = {
-  readonly features: F;
-  readonly views: V;
+  readonly features: TFeatures;
+  readonly views: TViews;
 };
 
 /**
  * What `resolve` can do: read its causal context, ask Queries. Nothing else —
  * no Command, no Event, no state (D12).
  */
-export type TComposeContext<TCC extends TComposerContract> = {
+export type TComposeContext<TContract extends TComposerContract> = {
   /** Causal context of the treatment that recomposes, established by the kernel (G8, ADR-04). Read-only. */
   readonly cause: TCausalContext;
-  query<K extends TFlatQueries<TCC["features"]> & string>(
-    key: K,
-    params: TQueryParamsFor<TCC["features"], K>
-  ): TQueryResultFor<TCC["features"], K>;
+  query<TKey extends TFlatQueries<TContract["features"]> & string>(
+    key: TKey,
+    params: TQueryParamsFor<TContract["features"], TKey>
+  ): TQueryResultFor<TContract["features"], TKey>;
 };
 
 /**
  * `params` of a composition entry, as the contract of the View declares them
  * (ADR-18, A3.d): absent when it declares none, optional when none is required.
  */
-type TComposedParams<P> = [keyof P] extends [never]
+type TComposedParams<TParams> = [keyof TParams] extends [never]
   ? { readonly params?: undefined }
   : // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-    {} extends P
-    ? { readonly params?: Readonly<P> }
-    : { readonly params: Readonly<P> };
+    {} extends TParams
+    ? { readonly params?: Readonly<TParams> }
+    : { readonly params: Readonly<TParams> };
 
 /**
  * One View of the composition: which View of the catalogue, under which
  * `key` (unique in the composition), with the creation `params` its contract
  * declares (values only, A3.d).
  */
-export type TComposed<TCC extends TComposerContract> = {
-  [K in keyof TCC["views"] & string]: {
-    readonly view: K;
+export type TComposed<TContract extends TComposerContract> = {
+  [ViewName in keyof TContract["views"] & string]: {
+    readonly view: ViewName;
     readonly key: string;
-  } & TComposedParams<TViewParamsOf<TCC["views"][K]>>;
-}[keyof TCC["views"] & string];
+  } & TComposedParams<TViewParamsOf<TContract["views"][ViewName]>>;
+}[keyof TContract["views"] & string];
 
 /** Ordered composition: the Views of the slot, in display order. */
-export type TComposition<TCC extends TComposerContract> = ReadonlyArray<TComposed<TCC>>;
+export type TComposition<TContract extends TComposerContract> = ReadonlyArray<TComposed<TContract>>;
 
 /** Structural type of a concrete Composer class, independent of its contract. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -139,18 +139,18 @@ const stable = (value: unknown): string => JSON.stringify(value ?? null, (_key, 
     : nested
 );
 
-export abstract class Composer<TCC extends TComposerContract = TComposerContract> {
+export abstract class Composer<TContract extends TComposerContract = TComposerContract> {
   /** Features it listens to and queries (no `triggers`, D12). */
-  abstract get features(): TCC["features"];
+  abstract get features(): TContract["features"];
 
   /** Finite catalogue of the Views it can create. */
-  abstract get views(): TCC["views"];
+  abstract get views(): TContract["views"];
 
   /**
    * The single decision: the ordered composition, computed from Queries only.
    * Called by the framework, never by application code.
    */
-  abstract resolve(context: TComposeContext<TCC>): TComposition<TCC>;
+  abstract resolve(context: TComposeContext<TContract>): TComposition<TContract>;
 
   /** @internal Description given to the kernel by the creator (Foundation or View). */
   [DESCRIBE](): TComponentSpec {
@@ -166,7 +166,7 @@ export abstract class Composer<TCC extends TComposerContract = TComposerContract
         query: ((key: string, params: unknown) => {
           const separatorIndex = key.indexOf(":");
           return context.query(key.slice(0, separatorIndex), key.slice(separatorIndex + 1), params);
-        }) as TComposeContext<TCC>["query"]
+        }) as TComposeContext<TContract>["query"]
       });
 
       const keys = new Set<string>();
