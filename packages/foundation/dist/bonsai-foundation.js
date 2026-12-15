@@ -1,7 +1,7 @@
 /**
  * @bonsai/foundation - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-15T16:59:43.403Z
+ * Date: 2026-12-15T20:20:44.058Z
  */
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
@@ -24,6 +24,34 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
     var e = new Error(message);
     return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
 };
+
+/**
+ * BonsaiError — root of every error raised by the framework (ADR-05).
+ *
+ * `instanceof BonsaiError` separates a violation detected by Bonsai from an
+ * error of application code, which the framework never wraps nor modifies.
+ *
+ * - `code`: stable identifier to match on — a symbolic code (`NOT_AUTHORIZED`)
+ *   or the id of the violated invariant (`I96`). Renaming one is a breaking change.
+ * - `component`: namespace or name of the component involved, `""` if none.
+ * - `suggestion`: actionable hint, `""` if none.
+ * - `context`: causal context of the validation unit or Query where the error
+ *   was born, attached by the kernel (ADR-04); absent outside any unit.
+ */
+class BonsaiError extends Error {
+    constructor(code, message, options = {}) {
+        const component = options.component ?? "";
+        const suggestion = options.suggestion ?? "";
+        super(`[${code}]${component ? ` ${component}` : ""} — ${message}${suggestion ? `\n  → ${suggestion}` : ""}`);
+        this.name = "BonsaiError";
+        this.code = code;
+        this.component = component;
+        this.suggestion = suggestion;
+        if (options.cause !== undefined) {
+            Object.defineProperty(this, "cause", { value: options.cause, enumerable: false, writable: false, configurable: true });
+        }
+    }
+}
 
 // src/utils/env.ts
 var NOTHING = Symbol.for("immer-nothing");
@@ -1199,59 +1227,11 @@ var immer = new Immer2();
 immer.produce;
 
 /**
- * BonsaiError — root of every error raised by the framework (ADR-05).
+ * The context a treatment receives (A5.a): every operation is checked against
+ * the unit it belongs to, journaled for G7, and its messages and effects are
+ * held back until the unit validates (G5, C.3).
  *
- * `instanceof BonsaiError` separates a violation detected by Bonsai from an
- * error of application code, which the framework never wraps nor modifies.
- *
- * - `code`: stable identifier to match on — a symbolic code (`NOT_AUTHORIZED`)
- *   or the id of the violated invariant (`I96`). Renaming one is a breaking change.
- * - `component`: namespace or name of the component involved, `""` if none.
- * - `suggestion`: actionable hint, `""` if none.
- * - `context`: causal context of the validation unit or Query where the error
- *   was born, attached by the kernel (ADR-04); absent outside any unit.
- */
-class BonsaiError extends Error {
-    constructor(code, message, options = {}) {
-        const component = options.component ?? "";
-        const suggestion = options.suggestion ?? "";
-        super(`[${code}]${component ? ` ${component}` : ""} — ${message}${suggestion ? `\n  → ${suggestion}` : ""}`);
-        this.name = "BonsaiError";
-        this.code = code;
-        this.component = component;
-        this.suggestion = suggestion;
-        if (options.cause !== undefined) {
-            Object.defineProperty(this, "cause", { value: options.cause, enumerable: false, writable: false, configurable: true });
-        }
-    }
-}
-
-/**
- * Execution kernel (migration lots M1–M6) — one Root per model.
- *
- * Realises the guarantees of the communication infrastructure
- * (docs/theorie.md §13 and annex C):
- *
- * - G1  delivery to the Channel owner, to subscription owners, to the author
- *       of a local message; responses to the author only.
- * - G2  values captured by copy at submission, responses at return (C.5).
- * - G3  no delivery to a destroyed Channel, subscription or component;
- *       reservations bound to a determined subscription (C.2, C.6).
- * - G5  deferred messages delivered only after the producing unit validates;
- *       Queries synchronous, refused towards a target not ready or active.
- * - G6  one registry per Root: no message crosses roots.
- * - G7  a failing unit restores what it journaled, drops its creations,
- *       destructions and deferred messages; Query errors poison the unit.
- * - G8  causal contexts created and propagated by the kernel only.
- * - D8  production order; subscription order; rank fixed at emission.
- * - D9  causal depth checked before any submission.
- * - C.3 effects prepared during the unit, engaged in order after it
- *       validates; a synchronous failure closes the resource the effect
- *       aims at (and, for a part, the parts below it), the rest goes on.
- *
- * Later lots added the Entity journal and invariants (M2), structural parts
- * and the host document (M3–M4), closed-world qualification of host sources
- * and D18 (M5).
+ * @internal
  */
 enablePatches();
 

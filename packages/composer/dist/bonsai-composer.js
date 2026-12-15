@@ -1,7 +1,7 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-15T16:59:40.121Z
+ * Date: 2026-12-15T20:20:39.681Z
  */
 import { BonsaiError } from '@bonsai/error';
 
@@ -1201,31 +1201,11 @@ var immer = new Immer2();
 immer.produce;
 
 /**
- * Execution kernel (migration lots M1–M6) — one Root per model.
+ * The context a treatment receives (A5.a): every operation is checked against
+ * the unit it belongs to, journaled for G7, and its messages and effects are
+ * held back until the unit validates (G5, C.3).
  *
- * Realises the guarantees of the communication infrastructure
- * (docs/theorie.md §13 and annex C):
- *
- * - G1  delivery to the Channel owner, to subscription owners, to the author
- *       of a local message; responses to the author only.
- * - G2  values captured by copy at submission, responses at return (C.5).
- * - G3  no delivery to a destroyed Channel, subscription or component;
- *       reservations bound to a determined subscription (C.2, C.6).
- * - G5  deferred messages delivered only after the producing unit validates;
- *       Queries synchronous, refused towards a target not ready or active.
- * - G6  one registry per Root: no message crosses roots.
- * - G7  a failing unit restores what it journaled, drops its creations,
- *       destructions and deferred messages; Query errors poison the unit.
- * - G8  causal contexts created and propagated by the kernel only.
- * - D8  production order; subscription order; rank fixed at emission.
- * - D9  causal depth checked before any submission.
- * - C.3 effects prepared during the unit, engaged in order after it
- *       validates; a synchronous failure closes the resource the effect
- *       aims at (and, for a part, the parts below it), the rest goes on.
- *
- * Later lots added the Entity journal and invariants (M2), structural parts
- * and the host document (M3–M4), closed-world qualification of host sources
- * and D18 (M5).
+ * @internal
  */
 enablePatches();
 

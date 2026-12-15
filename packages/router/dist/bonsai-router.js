@@ -1,7 +1,7 @@
 /**
  * @bonsai/router - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-15T16:59:34.481Z
+ * Date: 2026-12-15T20:20:34.046Z
  */
 import { Feature } from '@bonsai/feature';
 import { BonsaiError } from '@bonsai/error';
