@@ -17,8 +17,8 @@ describe("findArgumentLayoutViolations", () => {
   });
 
   it("accepts three elements or more laid out one per line", () => {
-    const text = "function three(\n  first: number,\n  second: number,\n  third: number\n) {}\n"
-      + "three(\n  1,\n  2,\n  3\n);\n";
+    const text = "function three(\n  first: number,\n  second: number,\n  third: number\n) {}\n" +
+      "three(\n  1,\n  2,\n  3\n);\n";
     expect(violations(text)).toEqual([]);
   });
 

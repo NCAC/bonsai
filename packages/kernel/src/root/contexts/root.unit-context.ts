@@ -156,8 +156,8 @@ export function createUnitContext(
       // D8 / C.6: reservations fixed now, on the subscriptions present now.
       for (const subscription of state.subscriptions) {
         if (
-          subscription.alive && subscription.namespace === channel!.namespace
-          && subscription.event === event
+          subscription.alive && subscription.namespace === channel!.namespace &&
+          subscription.event === event
         ) {
           unit.staged.push({ kind: "event", subscription, name: event, payload: value, context });
         }
@@ -222,11 +222,11 @@ export function createUnitContext(
     resolve: (designation) => {
       guard();
       const part = state.resources.get(designation.attribution);
-      const valid = part !== undefined && part.alive && part.owner === self
-        && part.container !== null
-        && part.container.resource.handle.id === designation.resource
-        && part.container.portion === designation.portion
-        && part.container.resource.portions.get(designation.portion) === part;
+      const valid = part !== undefined && part.alive && part.owner === self &&
+        part.container !== null &&
+        part.container.resource.handle.id === designation.resource &&
+        part.container.portion === designation.portion &&
+        part.container.resource.portions.get(designation.portion) === part;
       if (!valid) {
         failUnit(
           unit,

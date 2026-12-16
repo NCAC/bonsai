@@ -9,11 +9,12 @@
 import minimist from "minimist";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { relative } from "node:path";
+import { relative, resolve } from "node:path";
 import { findArgumentLayoutViolations, fixArgumentLayout } from "./argument-layout.rule";
 
 const argv = minimist(process.argv.slice(2), { boolean: ["check"] });
-const roots: string[] = argv._.map((root) => String(root).replace(/\/$/, ""));
+/** Roots may be absolute (an editor passes the saved file): compare them relative to the repository. */
+const roots: string[] = argv._.map((root) => relative(process.cwd(), resolve(String(root))));
 
 /** The files dprint formats (dprint.json `includes` and `excludes`): both tools share one scope. */
 const listed = execFileSync(

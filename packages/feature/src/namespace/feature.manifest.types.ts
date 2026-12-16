@@ -54,7 +54,7 @@ export type TStrictFeatureClass<
   TNamespace extends string,
   TChannel extends TChannelDefinition = TChannelDefinition
 > =
-  & (new(
+  & (new (
     namespace: TNamespace
   ) => Feature<Entity<TJsonSerializable>, TChannel, TNamespace>)
   & {
@@ -101,4 +101,4 @@ export type TFeatureClass<
   TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>,
   TChannel extends TChannelDefinition = TChannelDefinition,
   TSelfNamespace extends string = string
-> = new(namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;
+> = new (namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;

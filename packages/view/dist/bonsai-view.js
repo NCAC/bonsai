@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T08:46:26.145Z
+ * Date: 2026-12-16T10:35:38.411Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { describeComponent, DESCRIBE } from '@bonsai/kernel';
@@ -361,8 +361,8 @@ function shallowEqual(first, second) {
         return false;
     const firstRecord = first;
     const secondRecord = second;
-    return firstKeys.every((key) => Object.prototype.hasOwnProperty.call(secondRecord, key)
-        && Object.is(firstRecord[key], secondRecord[key]));
+    return firstKeys.every((key) => Object.prototype.hasOwnProperty.call(secondRecord, key) &&
+        Object.is(firstRecord[key], secondRecord[key]));
 }
 /** Identity of a Query asked with its parameters, for one pass; `null` when not comparable. */
 function queryIdentity(query, parameters) {
@@ -480,8 +480,8 @@ function admitDomEvents(parameters) {
         for (const domEvent of entry.events) {
             const handlerName = uiHandlerName(uiKey, domEvent);
             if (!methods.includes(handlerName)) {
-                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. `
-                    + `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`);
+                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. ` +
+                    `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`);
             }
             const keys = domTypes.get(domEvent) ?? {};
             keys[uiKey] = selector;
@@ -527,9 +527,9 @@ function describeView(parameters) {
             const rerun = bindings.filter((binding) => binding.on.includes(`${namespace}:${event}`));
             const handler = typeof receiver[handlerName] === "function" ? receiver[handlerName] : null;
             if (handler === null && rerun.length === 0) {
-                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". `
-                    + `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, `
-                    + `or remove "${event}" from features.${namespace}.listens.`);
+                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
+                    `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, ` +
+                    `or remove "${event}" from features.${namespace}.listens.`);
             }
             listens.push({
                 namespace,

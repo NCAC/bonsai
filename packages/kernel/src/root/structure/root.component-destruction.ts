@@ -39,8 +39,8 @@ export function destroyComponent(
     // Bottom-up: each restitution is imputed to the container's owner, still present here (§2.5, T3).
     for (const resource of node.resources) {
       if (
-        resource.container !== null
-        && resource.container.resource.portions.get(resource.container.portion) === resource
+        resource.container !== null &&
+        resource.container.resource.portions.get(resource.container.portion) === resource
       ) {
         const { resource: container, portion } = resource.container;
         if (!snapshots.has(container)) snapshots.set(container, [...container.portions.entries()]);

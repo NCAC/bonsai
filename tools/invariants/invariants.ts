@@ -205,8 +205,8 @@ function walk(dir: string, collected: string[] = []): string[] {
 }
 /** Test de type : fichier *.test-d.ts ou situé sous un dossier contenant "type". */
 const isTypeTest = (file: string) =>
-  /\.test-d\.tsx?$/.test(file)
-  || /(^|\/)[^/]*types?[^/]*\//.test(relative(ROOT, file));
+  /\.test-d\.tsx?$/.test(file) ||
+  /(^|\/)[^/]*types?[^/]*\//.test(relative(ROOT, file));
 
 const citations = new Map<string, { T: Set<string>; R: Set<string> }>();
 for (const file of TEST_ROOTS.flatMap((testRoot) => walk(join(ROOT, testRoot)))) {
@@ -258,9 +258,9 @@ for (const line of lines) {
     warnings.push(`${line.id} : mode "type" sans test de type`);
   }
   if (
-    (line.mode === "boot" || line.mode === "run")
-    && line.state === "livre"
-    && !citation?.R.size
+    (line.mode === "boot" || line.mode === "run") &&
+    line.state === "livre" &&
+    !citation?.R.size
   ) {
     warnings.push(`${line.id} : mode "${line.mode}" sans test runtime`);
   }
@@ -271,8 +271,8 @@ const children = (id: string) => lines.filter((line) => line.parents[0] === id);
 const tag = (line: TLine) => {
   const citation = citations.get(line.id);
   const citationSummary =
-    [citation?.R.size ? "R" : "", citation?.T.size ? "T" : ""].filter(Boolean).join(" ")
-    || "·";
+    [citation?.R.size ? "R" : "", citation?.T.size ? "T" : ""].filter(Boolean).join(" ") ||
+    "·";
   return `⟨${line.mode ?? "—"} · ${
     line.state ? STATE_ICON[line.state] : "∅"
   } · ${citationSummary}⟩`;
@@ -281,12 +281,12 @@ const render = (id: string, depth: number): string[] =>
   children(id).flatMap((line) => [
     `${"  ".repeat(depth)}- \`${line.nature}\` ${
       [line.id, ...(line.alias ?? [])].join(" = ")
-    } — ${line.enonce}`
-    + line.parents
+    } — ${line.enonce}` +
+    line.parents
       .slice(1)
       .map((parent) => ` ↔ ${parent}`)
-      .join("")
-    + ` ${tag(line)}`,
+      .join("") +
+    ` ${tag(line)}`,
     ...render(line.id, depth + 1)
   ]);
 
@@ -345,8 +345,8 @@ for (const role of ROLES) {
     .filter((line) => line.state === "partiel" || line.state === "cible")
     .sort(
       (left, right) =>
-        STATES.indexOf(left.state!) - STATES.indexOf(right.state!)
-        || num(left.id) - num(right.id)
+        STATES.indexOf(left.state!) - STATES.indexOf(right.state!) ||
+        num(left.id) - num(right.id)
     );
   views.set(
     fileOf(role),

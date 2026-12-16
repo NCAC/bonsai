@@ -76,8 +76,22 @@
     },
 
     "[typescript]": {
-      "editor.defaultFormatter": "esbenp.prettier-vscode"
+      "editor.defaultFormatter": "dprint.dprint",
+      // Run On Save applies S9 then dprint after each save (see below)
+      "editor.formatOnSave": false
     },
+    // S9 (tools/argument-layout) then dprint on the saved file, from the repository root
+    "emeraldwalk.runonsave": {
+      "commands": [
+        {
+          "match": "\\.ts$",
+          "notMatch": "(/node_modules/|/dist/|\\.template\\.ts$)",
+          "cmd": "cd \"$(git -C '${fileDirname}' rev-parse --show-toplevel)\" && node_modules/.bin/tsx tools/argument-layout/cli.ts '${file}' && node_modules/.bin/dprint fmt --allow-no-files '${file}'",
+          "autoShowOutputPanel": "error"
+        }
+      ]
+    },
+    "prettier.enable": false,
 
     "[markdown]": {
       "editor.unicodeHighlight.ambiguousCharacters": false,
@@ -97,7 +111,8 @@
   },
   "extensions": {
     "recommendations": [
-      "esbenp.prettier-vscode",
+      "dprint.dprint",
+      "emeraldwalk.runonsave",
       "jannisx11.batch-rename-extension",
       "zoma.vscode-auto-open-workspace",
       "github.copilot-chat",

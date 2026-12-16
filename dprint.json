@@ -11,7 +11,10 @@
     "parameters.preferHanging": "never",
     "arguments.preferHanging": "never",
     "parameters.preferSingleLine": false,
-    "arguments.preferSingleLine": false
+    "arguments.preferSingleLine": false,
+    "binaryExpression.operatorPosition": "sameLine",
+    "constructorType.spaceAfterNewKeyword": true,
+    "constructSignature.spaceAfterNewKeyword": true
   },
   "includes": [
     "packages/*/src/**/*.ts",

@@ -91,8 +91,8 @@ function isReference(id: ts.Identifier): boolean {
   if (ts.isPropertyAccessExpression(parent) && parent.name === id) return false;
   if (ts.isPropertyAssignment(parent) && parent.name === id) return false;
   if (
-    (ts.isMethodDeclaration(parent) || ts.isGetAccessor(parent) || ts.isSetAccessor(parent))
-    && parent.name === id
+    (ts.isMethodDeclaration(parent) || ts.isGetAccessor(parent) || ts.isSetAccessor(parent)) &&
+    parent.name === id
   ) return false;
   if (ts.isBindingElement(parent) && parent.propertyName === id) return false;
   if (ts.isParameter(parent) || ts.isVariableDeclaration(parent) || ts.isBindingElement(parent)) {
@@ -166,8 +166,8 @@ export function analyzeExpression(source: string): TExpression | null {
       for (const occurrence of occurrences) {
         const renamed = names.get(occurrence.name);
         if (renamed === undefined || renamed === occurrence.name) continue;
-        out += source.slice(cursor, occurrence.start)
-          + (occurrence.shorthand ? `${occurrence.name}: ${renamed}` : renamed);
+        out += source.slice(cursor, occurrence.start) +
+          (occurrence.shorthand ? `${occurrence.name}: ${renamed}` : renamed);
         cursor = occurrence.end;
       }
       return out + source.slice(cursor, trimmedEnd);

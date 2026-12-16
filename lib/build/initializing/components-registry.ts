@@ -349,15 +349,15 @@ export class ComponentsRegistry {
   public static detectUpstreamDependency(packageJson: IPackageJson): string {
     // 1. Custom field "bonsaiUpstream" in package.json (string)
     if (
-      typeof (packageJson as any).bonsaiUpstream === "string"
-      && (packageJson as any).bonsaiUpstream.trim()
+      typeof (packageJson as any).bonsaiUpstream === "string" &&
+      (packageJson as any).bonsaiUpstream.trim()
     ) {
       return (packageJson as any).bonsaiUpstream.trim();
     }
     // 2. First declared dependency in "dependencies"
     if (
-      packageJson.dependencies
-      && Object.keys(packageJson.dependencies).length > 0
+      packageJson.dependencies &&
+      Object.keys(packageJson.dependencies).length > 0
     ) {
       return Object.keys(packageJson.dependencies)[0];
     }
@@ -438,9 +438,9 @@ export class ComponentsRegistry {
         // Look for .ts files that are not .d.ts files
         for (const file of srcFiles) {
           if (
-            file.isFile()
-            && file.name.endsWith(".ts")
-            && !file.name.endsWith(".d.ts")
+            file.isFile() &&
+            file.name.endsWith(".ts") &&
+            !file.name.endsWith(".d.ts")
           ) {
             // Found a regular .ts file, check if it contains actual code
             const filePath = join(srcPath, file.name);

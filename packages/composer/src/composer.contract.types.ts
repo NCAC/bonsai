@@ -71,4 +71,4 @@ export type TComposition<TContract extends TComposerContract> = ReadonlyArray<TC
 
 /** Structural type of a concrete Composer class, independent of its contract. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type TComposerClass = abstract new(...args: any[]) => Composer<any>;
+export type TComposerClass = abstract new (...args: any[]) => Composer<any>;

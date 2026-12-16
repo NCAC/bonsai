@@ -29,8 +29,8 @@ describe("Static content", () => {
   br`);
     const { container, nodes } = mount(template, undefined);
     expect(container.innerHTML).toBe(
-      "<div class=\"Card\" id=\"main\" role=\"note\" data-n=\"3\" hidden=\"\"><h2 class=\"Card-title is\">Hello &amp; welcome</h2>"
-        + "<p>first\nsecond</p><input type=\"checkbox\" checked=\"\"><br></div>"
+      "<div class=\"Card\" id=\"main\" role=\"note\" data-n=\"3\" hidden=\"\"><h2 class=\"Card-title is\">Hello &amp; welcome</h2>" +
+        "<p>first\nsecond</p><input type=\"checkbox\" checked=\"\"><br></div>"
     );
     expect(nodes).toEqual({});
   });
@@ -339,8 +339,8 @@ ul
       currency: "€"
     });
     expect(mounted.container.innerHTML).toBe(
-      "<ul><li data-item-id=\"1\"><span class=\"price\">2.00 €</span><small>1</small></li>"
-        + "<li data-item-id=\"2\"><span class=\"price\">3.50 €</span><small>2</small></li></ul>"
+      "<ul><li data-item-id=\"1\"><span class=\"price\">2.00 €</span><small>1</small></li>" +
+        "<li data-item-id=\"2\"><span class=\"price\">3.50 €</span><small>2</small></li></ul>"
     );
     mounted.project({ items: [{ id: 2, price: 4 }], currency: "$" });
     expect(mounted.container.innerHTML).toBe(

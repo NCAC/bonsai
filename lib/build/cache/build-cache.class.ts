@@ -114,8 +114,8 @@ export class BuildCache {
 
         const depHash = hashFileContent(dep);
         if (
-          !entry.dependenciesHashes[dep]
-          || entry.dependenciesHashes[dep] !== depHash
+          !entry.dependenciesHashes[dep] ||
+          entry.dependenciesHashes[dep] !== depHash
         ) {
           return false;
         }

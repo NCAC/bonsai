@@ -179,10 +179,10 @@ export class CartView extends View<TCartViewContract> implements TViewCallbacks<
   // Contenu initial de la partie attribuée par le Composer.
   get template() {
     return (
-      `<span data-ui="itemCount">0</span>`
-      + `<span data-ui="total">0.00</span>`
-      + `<button data-ui="addButton">Add Item</button>`
-      + `<div data-ui="emptyMessage">Cart is empty</div>`
+      `<span data-ui="itemCount">0</span>` +
+      `<span data-ui="total">0.00</span>` +
+      `<button data-ui="addButton">Add Item</button>` +
+      `<div data-ui="emptyMessage">Cart is empty</div>`
     );
   }
 

@@ -45,7 +45,7 @@ export type TViewParamsOf<TView extends TViewClass> = 0 extends 1 & TView ? TVie
  * creation surface, not on the specific contract.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type TViewClass = abstract new(...args: any[]) => View<any>;
+export type TViewClass = abstract new (...args: any[]) => View<any>;
 
 /** A slot of the View's part and the Composer that receives its content. */
 export type TViewSlotDeclaration = {

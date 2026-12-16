@@ -358,8 +358,8 @@ export function buildIR(
         case "Mixin":
           if (!node.call) {
             if (
-              context.mixins.length > 0 || context.fragment.kind !== "root"
-              || !definitions.has(node.name) || definitions.get(node.name) !== node
+              context.mixins.length > 0 || context.fragment.kind !== "root" ||
+              !definitions.has(node.name) || definitions.get(node.name) !== node
             ) {
               fail(
                 "NESTED_MIXIN",
@@ -885,8 +885,8 @@ function splitArguments(raw: string): string[] | null {
     (file as unknown as { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics;
   const statement = file.statements[0];
   if (
-    diagnostics.length > 0 || file.statements.length !== 1 || statement === undefined
-    || !ts.isExpressionStatement(statement)
+    diagnostics.length > 0 || file.statements.length !== 1 || statement === undefined ||
+    !ts.isExpressionStatement(statement)
   ) return null;
   const call = statement.expression;
   if (!ts.isCallExpression(call)) return null;

@@ -31,8 +31,8 @@ export function orderManifest(entries: readonly TManifestEntry[]): TManifestEntr
   const placed = new Set<TManifestEntry>();
   while (ordered.length < entries.length) {
     const next = entries.find((entry) =>
-      !placed.has(entry)
-      && (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency)!))
+      !placed.has(entry) &&
+      (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency)!))
     );
     if (next === undefined) {
       const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);

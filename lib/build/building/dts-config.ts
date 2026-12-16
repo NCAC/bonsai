@@ -155,8 +155,8 @@ export function postProcessDts(
       while ((pairMatch = pairPattern.exec(body)) !== null) {
         const [, internalName, publicName] = pairMatch;
         if (
-          knownNamespaces.includes(publicName)
-          && internalName !== publicName
+          knownNamespaces.includes(publicName) &&
+          internalName !== publicName
         ) {
           aliasMap.set(internalName, publicName);
         }

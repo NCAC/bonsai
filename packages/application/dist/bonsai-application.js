@@ -1,7 +1,7 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T08:46:39.848Z
+ * Date: 2026-12-16T10:35:47.668Z
  */
 import { isDev, BonsaiError } from '@bonsai/error';
 import { BonsaiNamespaceError, describeFeature, assertValidNamespace } from '@bonsai/feature';
@@ -133,8 +133,8 @@ class Application {
             const references = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((token) => token.namespace);
             for (const reference of references) {
                 if (!known.has(reference)) {
-                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". `
-                        + `Known namespaces: ${[...known].join(", ")}`);
+                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +
+                        `Known namespaces: ${[...known].join(", ")}`);
                 }
             }
         }
@@ -188,20 +188,20 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
     for (const [ownNamespace, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
         const cls = FeatureClass;
         const token = cls.channel;
-        if (token === undefined
-            || token === null
-            || typeof token !== "object"
-            || typeof token.namespace !== "string") {
-            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: `
-                + `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add `
-                + `\`static readonly channel = { namespace: "${ownNamespace}" }\` `
-                + `to the class.`);
+        if (token === undefined ||
+            token === null ||
+            typeof token !== "object" ||
+            typeof token.namespace !== "string") {
+            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
+                `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
+                `\`static readonly channel = { namespace: "${ownNamespace}" }\` ` +
+                `to the class.`);
         }
         if (token.namespace !== ownNamespace) {
-            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares `
-                + `channel.namespace="${token.namespace}" — must match the manifest `
-                + `key (I22, I73). The channel token namespace and the manifest key `
-                + `are the authoritative identity of the Feature.`);
+            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares ` +
+                `channel.namespace="${token.namespace}" — must match the manifest ` +
+                `key (I22, I73). The channel token namespace and the manifest key ` +
+                `are the authoritative identity of the Feature.`);
         }
     }
 };

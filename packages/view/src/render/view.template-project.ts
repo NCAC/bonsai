@@ -25,8 +25,8 @@ function shallowEqual(first: unknown, second: unknown): boolean {
   const firstRecord = first as Record<string, unknown>;
   const secondRecord = second as Record<string, unknown>;
   return firstKeys.every((key) =>
-    Object.prototype.hasOwnProperty.call(secondRecord, key)
-    && Object.is(firstRecord[key], secondRecord[key])
+    Object.prototype.hasOwnProperty.call(secondRecord, key) &&
+    Object.is(firstRecord[key], secondRecord[key])
   );
 }
 

@@ -118,7 +118,7 @@ export abstract class Feature<
    * constructor. The return type is TEntity (the concrete class), so
    * `this.entity` is typed without a cast.
    */
-  protected abstract get Entity(): new() => TEntity;
+  protected abstract get Entity(): new () => TEntity;
 
   // ─── Public API ────────────────────────────────────────────────────────
 

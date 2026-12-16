@@ -19,7 +19,7 @@ export abstract class Foundation {
       init: (context) => {
         const anchor = context.admitDistributable(options?.anchor ?? "body");
         for (const [key, { slot, composer }] of Object.entries(this.composers)) {
-          const ComposerClass = composer as unknown as new() => object;
+          const ComposerClass = composer as unknown as new () => object;
           context.create(describeComponent(new ComposerClass()), {
             part: { resource: anchor, portion: key, host: slot }
           });

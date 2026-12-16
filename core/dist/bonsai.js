@@ -14547,8 +14547,8 @@ class Entity {
     get state() {
         const source = boundStateSource(this);
         if (source === undefined) {
-            throw new BonsaiError("OUTSIDE_HANDLER", `"${this.constructor.name}".state is readable only inside a handler of its Feature. `
-                + "Observe the current state through a Query (G5, I6).");
+            throw new BonsaiError("OUTSIDE_HANDLER", `"${this.constructor.name}".state is readable only inside a handler of its Feature. ` +
+                "Observe the current state through a Query (G5, I6).");
         }
         return source();
     }
@@ -15149,8 +15149,8 @@ function orderManifest(entries) {
     const ordered = [];
     const placed = new Set();
     while (ordered.length < entries.length) {
-        const next = entries.find((entry) => !placed.has(entry)
-            && (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
+        const next = entries.find((entry) => !placed.has(entry) &&
+            (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
         if (next === undefined) {
             const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
             throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
@@ -15330,8 +15330,8 @@ function createComponent(state, parent, spec, cause, unit, options = {}) {
         // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
         // including a subscription made before this Channel exists.
         if (spec.ui === true) {
-            const foreign = state.subscriptions.find((subscription) => subscription.alive && subscription.namespace === spec.channel.namespace
-                && subscription.owner.spec.ui !== true);
+            const foreign = state.subscriptions.find((subscription) => subscription.alive && subscription.namespace === spec.channel.namespace &&
+                subscription.owner.spec.ui !== true);
             if (foreign !== undefined) {
                 failUnit(unit, new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${spec.channel.namespace}:${foreign.event}" (A4.b)`));
             }
@@ -15470,8 +15470,8 @@ function destroyComponent(state, record, unit, cause) {
     for (const node of order) {
         // Bottom-up: each restitution is imputed to the container's owner, still present here (§2.5, T3).
         for (const resource of node.resources) {
-            if (resource.container !== null
-                && resource.container.resource.portions.get(resource.container.portion) === resource) {
+            if (resource.container !== null &&
+                resource.container.resource.portions.get(resource.container.portion) === resource) {
                 const { resource: container, portion } = resource.container;
                 if (!snapshots.has(container))
                     snapshots.set(container, [...container.portions.entries()]);
@@ -15700,8 +15700,8 @@ function createUnitContext(state, self, cause, unit) {
             const value = captureInUnit(unit, payload);
             // D8 / C.6: reservations fixed now, on the subscriptions present now.
             for (const subscription of state.subscriptions) {
-                if (subscription.alive && subscription.namespace === channel.namespace
-                    && subscription.event === event) {
+                if (subscription.alive && subscription.namespace === channel.namespace &&
+                    subscription.event === event) {
                     unit.staged.push({ kind: "event", subscription, name: event, payload: value, context });
                 }
             }
@@ -15755,11 +15755,11 @@ function createUnitContext(state, self, cause, unit) {
         resolve: (designation) => {
             guard();
             const part = state.resources.get(designation.attribution);
-            const valid = part !== undefined && part.alive && part.owner === self
-                && part.container !== null
-                && part.container.resource.handle.id === designation.resource
-                && part.container.portion === designation.portion
-                && part.container.resource.portions.get(designation.portion) === part;
+            const valid = part !== undefined && part.alive && part.owner === self &&
+                part.container !== null &&
+                part.container.resource.handle.id === designation.resource &&
+                part.container.portion === designation.portion &&
+                part.container.resource.portions.get(designation.portion) === part;
             if (!valid) {
                 failUnit(unit, new TransportError("INVALID_DESIGNATION", `designation of portion "${designation.portion}" does not resolve to a living part owned by ${self.handle.name} (8.5, 9.10)`));
             }
@@ -16933,8 +16933,8 @@ function shallowEqual(first, second) {
         return false;
     const firstRecord = first;
     const secondRecord = second;
-    return firstKeys.every((key) => Object.prototype.hasOwnProperty.call(secondRecord, key)
-        && Object.is(firstRecord[key], secondRecord[key]));
+    return firstKeys.every((key) => Object.prototype.hasOwnProperty.call(secondRecord, key) &&
+        Object.is(firstRecord[key], secondRecord[key]));
 }
 /** Identity of a Query asked with its parameters, for one pass; `null` when not comparable. */
 function queryIdentity(query, parameters) {
@@ -17052,8 +17052,8 @@ function admitDomEvents(parameters) {
         for (const domEvent of entry.events) {
             const handlerName = uiHandlerName(uiKey, domEvent);
             if (!methods.includes(handlerName)) {
-                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. `
-                    + `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`);
+                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. ` +
+                    `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`);
             }
             const keys = domTypes.get(domEvent) ?? {};
             keys[uiKey] = selector;
@@ -17099,9 +17099,9 @@ function describeView(parameters) {
             const rerun = bindings.filter((binding) => binding.on.includes(`${namespace}:${event}`));
             const handler = typeof receiver[handlerName] === "function" ? receiver[handlerName] : null;
             if (handler === null && rerun.length === 0) {
-                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". `
-                    + `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, `
-                    + `or remove "${event}" from features.${namespace}.listens.`);
+                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
+                    `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, ` +
+                    `or remove "${event}" from features.${namespace}.listens.`);
             }
             listens.push({
                 namespace,
@@ -17418,8 +17418,8 @@ class Composer {
             const kept = new Set();
             for (const [key, current] of [...present]) {
                 const wanted = composition.find((composed) => composed.key === key);
-                if (wanted !== undefined && wanted.view === current.view
-                    && stable(wanted.params) === current.params) {
+                if (wanted !== undefined && wanted.view === current.view &&
+                    stable(wanted.params) === current.params) {
                     kept.add(key);
                     continue;
                 }
@@ -17598,8 +17598,8 @@ class Application {
             const references = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((token) => token.namespace);
             for (const reference of references) {
                 if (!known.has(reference)) {
-                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". `
-                        + `Known namespaces: ${[...known].join(", ")}`);
+                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +
+                        `Known namespaces: ${[...known].join(", ")}`);
                 }
             }
         }
@@ -17653,20 +17653,20 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
     for (const [ownNamespace, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
         const cls = FeatureClass;
         const token = cls.channel;
-        if (token === undefined
-            || token === null
-            || typeof token !== "object"
-            || typeof token.namespace !== "string") {
-            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: `
-                + `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add `
-                + `\`static readonly channel = { namespace: "${ownNamespace}" }\` `
-                + `to the class.`);
+        if (token === undefined ||
+            token === null ||
+            typeof token !== "object" ||
+            typeof token.namespace !== "string") {
+            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
+                `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
+                `\`static readonly channel = { namespace: "${ownNamespace}" }\` ` +
+                `to the class.`);
         }
         if (token.namespace !== ownNamespace) {
-            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares `
-                + `channel.namespace="${token.namespace}" — must match the manifest `
-                + `key (I22, I73). The channel token namespace and the manifest key `
-                + `are the authoritative identity of the Feature.`);
+            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares ` +
+                `channel.namespace="${token.namespace}" — must match the manifest ` +
+                `key (I22, I73). The channel token namespace and the manifest key ` +
+                `are the authoritative identity of the Feature.`);
         }
     }
 };

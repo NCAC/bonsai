@@ -153,8 +153,8 @@ export class BuildOrchestrator {
       }
     } catch (error) {
       this.logger.warn(
-        "[CACHE] Erreur lors de la sauvegarde du cache library-cache.json : "
-          + error
+        "[CACHE] Erreur lors de la sauvegarde du cache library-cache.json : " +
+          error
       );
     }
 

@@ -99,8 +99,8 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
       for (const [key, current] of [...present]) {
         const wanted = composition.find((composed) => composed.key === key);
         if (
-          wanted !== undefined && wanted.view === current.view
-          && stable(wanted.params) === current.params
+          wanted !== undefined && wanted.view === current.view &&
+          stable(wanted.params) === current.params
         ) {
           kept.add(key);
           continue;
@@ -116,7 +116,7 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
       composition.forEach((entry, index) => {
         if (kept.has(entry.key)) return;
         const next = composition.slice(index + 1).find((composed) => kept.has(composed.key));
-        const ViewClass = views[entry.view] as unknown as new() => object;
+        const ViewClass = views[entry.view] as unknown as new () => object;
         const handle = context.create(describeComponent(new ViewClass()), {
           params: entry.params,
           part: {

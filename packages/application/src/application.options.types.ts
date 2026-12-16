@@ -9,7 +9,7 @@ import type { TManifestEntry, TTraceEntry } from "@bonsai/kernel";
  * `StrictManifest<TManifest>` through `satisfies` (see ADR-08 and `namespace/feature.manifest.types.ts` in `@bonsai/feature`).
  */
 export type TFeaturesManifest = Readonly<
-  Record<string, new(namespace: string) => Feature<any, any, any>>
+  Record<string, new (namespace: string) => Feature<any, any, any>>
 >;
 
 /**
@@ -44,7 +44,7 @@ export type TApplicationOptions<
 > = {
   readonly features?: TManifest;
   readonly components?: readonly TManifestEntry[];
-  readonly foundation?: new() => Foundation;
+  readonly foundation?: new () => Foundation;
   readonly document?: Document;
   readonly anchor?: string;
   readonly router?: boolean;
@@ -56,7 +56,7 @@ export type TApplicationOptions<
 };
 
 /** A built-in adapter class: a category, the namespaces it needs, and its description for the kernel. */
-export type TAdapterClass = (new() => object) & {
+export type TAdapterClass = (new () => object) & {
   readonly category: string;
   readonly requires?: readonly string[];
 };

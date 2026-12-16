@@ -29,10 +29,10 @@ export function define(constants: TDefineOptions): Plugin {
         key: string | null
       ): void => {
         if (node.type === "Identifier" && names.has(node.name as string)) {
-          const isProperty = parent !== null
-            && ((parent.type === "MemberExpression" && key === "property"
-              && parent.computed !== true)
-              || (parent.type === "Property" && key === "key" && parent.computed !== true));
+          const isProperty = parent !== null &&
+            ((parent.type === "MemberExpression" && key === "property" &&
+              parent.computed !== true) ||
+              (parent.type === "Property" && key === "key" && parent.computed !== true));
           if (!isProperty) {
             output.overwrite(
               node.start,

@@ -57,8 +57,8 @@ export function admitDomEvents(parameters: {
       if (!methods.includes(handlerName)) {
         throw new BonsaiError(
           "MISSING_HANDLER",
-          `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. `
-            + `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`
+          `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. ` +
+            `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`
         );
       }
       const keys = domTypes.get(domEvent) ?? {};

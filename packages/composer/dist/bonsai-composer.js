@@ -1,7 +1,7 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T08:46:30.984Z
+ * Date: 2026-12-16T10:35:41.500Z
  */
 import { BonsaiError } from '@bonsai/error';
 
@@ -1268,8 +1268,8 @@ class Composer {
             const kept = new Set();
             for (const [key, current] of [...present]) {
                 const wanted = composition.find((composed) => composed.key === key);
-                if (wanted !== undefined && wanted.view === current.view
-                    && stable(wanted.params) === current.params) {
+                if (wanted !== undefined && wanted.view === current.view &&
+                    stable(wanted.params) === current.params) {
                     kept.add(key);
                     continue;
                 }

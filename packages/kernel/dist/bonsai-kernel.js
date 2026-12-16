@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T08:34:56.091Z
+ * Date: 2026-12-16T10:35:29.104Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -333,8 +333,8 @@ function orderManifest(entries) {
     const ordered = [];
     const placed = new Set();
     while (ordered.length < entries.length) {
-        const next = entries.find((entry) => !placed.has(entry)
-            && (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
+        const next = entries.find((entry) => !placed.has(entry) &&
+            (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
         if (next === undefined) {
             const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
             throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
@@ -514,8 +514,8 @@ function createComponent(state, parent, spec, cause, unit, options = {}) {
         // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
         // including a subscription made before this Channel exists.
         if (spec.ui === true) {
-            const foreign = state.subscriptions.find((subscription) => subscription.alive && subscription.namespace === spec.channel.namespace
-                && subscription.owner.spec.ui !== true);
+            const foreign = state.subscriptions.find((subscription) => subscription.alive && subscription.namespace === spec.channel.namespace &&
+                subscription.owner.spec.ui !== true);
             if (foreign !== undefined) {
                 failUnit(unit, new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${spec.channel.namespace}:${foreign.event}" (A4.b)`));
             }
@@ -654,8 +654,8 @@ function destroyComponent(state, record, unit, cause) {
     for (const node of order) {
         // Bottom-up: each restitution is imputed to the container's owner, still present here (§2.5, T3).
         for (const resource of node.resources) {
-            if (resource.container !== null
-                && resource.container.resource.portions.get(resource.container.portion) === resource) {
+            if (resource.container !== null &&
+                resource.container.resource.portions.get(resource.container.portion) === resource) {
                 const { resource: container, portion } = resource.container;
                 if (!snapshots.has(container))
                     snapshots.set(container, [...container.portions.entries()]);
@@ -884,8 +884,8 @@ function createUnitContext(state, self, cause, unit) {
             const value = captureInUnit(unit, payload);
             // D8 / C.6: reservations fixed now, on the subscriptions present now.
             for (const subscription of state.subscriptions) {
-                if (subscription.alive && subscription.namespace === channel.namespace
-                    && subscription.event === event) {
+                if (subscription.alive && subscription.namespace === channel.namespace &&
+                    subscription.event === event) {
                     unit.staged.push({ kind: "event", subscription, name: event, payload: value, context });
                 }
             }
@@ -939,11 +939,11 @@ function createUnitContext(state, self, cause, unit) {
         resolve: (designation) => {
             guard();
             const part = state.resources.get(designation.attribution);
-            const valid = part !== undefined && part.alive && part.owner === self
-                && part.container !== null
-                && part.container.resource.handle.id === designation.resource
-                && part.container.portion === designation.portion
-                && part.container.resource.portions.get(designation.portion) === part;
+            const valid = part !== undefined && part.alive && part.owner === self &&
+                part.container !== null &&
+                part.container.resource.handle.id === designation.resource &&
+                part.container.portion === designation.portion &&
+                part.container.resource.portions.get(designation.portion) === part;
             if (!valid) {
                 failUnit(unit, new TransportError("INVALID_DESIGNATION", `designation of portion "${designation.portion}" does not resolve to a living part owned by ${self.handle.name} (8.5, 9.10)`));
             }

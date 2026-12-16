@@ -50,8 +50,8 @@ export abstract class Entity<TStructure extends TJsonSerializable> {
     if (source === undefined) {
       throw new BonsaiError(
         "OUTSIDE_HANDLER",
-        `"${this.constructor.name}".state is readable only inside a handler of its Feature. `
-          + "Observe the current state through a Query (G5, I6)."
+        `"${this.constructor.name}".state is readable only inside a handler of its Feature. ` +
+          "Observe the current state through a Query (G5, I6)."
       );
     }
     return source() as TStructure;

@@ -73,9 +73,9 @@ export function describeView(parameters: {
       if (handler === null && rerun.length === 0) {
         throw new BonsaiError(
           "MISSING_HANDLER",
-          `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". `
-            + `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, `
-            + `or remove "${event}" from features.${namespace}.listens.`
+          `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
+            `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, ` +
+            `or remove "${event}" from features.${namespace}.listens.`
         );
       }
       listens.push({
@@ -142,7 +142,7 @@ export function describeView(parameters: {
               `slot key "${key}" collides with a UI key (D13)`
             );
           }
-          const ComposerClass = composer as unknown as new() => object;
+          const ComposerClass = composer as unknown as new () => object;
           context.create(describeComponent(new ComposerClass()), {
             part: { resource: part, portion: key, host: slot }
           });

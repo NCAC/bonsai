@@ -268,9 +268,9 @@ async function main() {
       // Exclure les lignes dans les commentaires JSDoc (exemples @example)
       const trimmed = line.trim();
       if (
-        trimmed.startsWith("*")
-        || trimmed.startsWith("//")
-        || trimmed.startsWith("/*")
+        trimmed.startsWith("*") ||
+        trimmed.startsWith("//") ||
+        trimmed.startsWith("/*")
       ) {
         return false;
       }
@@ -411,9 +411,9 @@ async function main() {
     const anyLines = dtsLines.filter((line) => {
       const trimmed = line.trim();
       if (
-        trimmed.startsWith("//")
-        || trimmed.startsWith("*")
-        || trimmed.startsWith("/*")
+        trimmed.startsWith("//") ||
+        trimmed.startsWith("*") ||
+        trimmed.startsWith("/*")
       ) {
         return false;
       }

@@ -65,8 +65,8 @@ export function createComponent(
     // including a subscription made before this Channel exists.
     if (spec.ui === true) {
       const foreign = state.subscriptions.find((subscription) =>
-        subscription.alive && subscription.namespace === spec.channel!.namespace
-        && subscription.owner.spec.ui !== true
+        subscription.alive && subscription.namespace === spec.channel!.namespace &&
+        subscription.owner.spec.ui !== true
       );
       if (foreign !== undefined) {
         failUnit(
