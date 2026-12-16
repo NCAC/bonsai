@@ -712,3 +712,44 @@ describe("9.10 — an effect aiming at a resource without element fails, the uni
     expect(String(failedLines(root)[1]!.error)).toMatch(/is not materialized/);
   });
 });
+
+describe("C.7 — a component created then destroyed in the same unit leaves nothing behind", () => {
+  it("never materializes its part and does not check the invariants of its destroyed Entity", () => {
+    const root = new Root({ causalBound: 10, document });
+    let composer!: TComponentHandle;
+    root.start((context) => {
+      context.create({
+        name: "foundation",
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          composer = foundationContext.create({
+            name: "composer",
+            locals: {
+              spawnAndDrop: (_payload, composerContext) => {
+                const slot = composerContext.resolve(composerContext.designation()!);
+                const transient = composerContext.create({
+                  name: "transient",
+                  entity: {
+                    name: "transient",
+                    initial: { valid: false },
+                    invariants: [{ name: "never valid", check: () => false }]
+                  }
+                }, { part: { resource: slot, portion: "transient" } });
+                composerContext.destroy(transient);
+              }
+            }
+          }, { part: { resource: app, portion: "main" } });
+        }
+      });
+    });
+    root.admit(
+      composer,
+      "spawnAndDrop",
+      {},
+      click
+    );
+    expect(root.trace.some((entry) => entry.type === "unit-failed")).toBe(false);
+    expect(parts()).toBe("<app><main>");
+    expect(document.querySelector("[data-bonsai-part='transient']")).toBeNull();
+  });
+});

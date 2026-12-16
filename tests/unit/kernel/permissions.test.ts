@@ -275,6 +275,55 @@ describe("M5 — D18, I13: the right to command follows the trigger", () => {
     expect(count).toBe(1);
     expect(failures(root)[0]!.code).toBe("NOT_AUTHORIZED");
   });
+
+  it("grants no right to a result correlated by a token the root never issued", () => {
+    const root = new Root({ causalBound: 20 });
+    let count = 0;
+    let view!: TComponentHandle;
+    let issued!: TCorrelationToken;
+    root.start((context) => {
+      context.create({
+        name: "cart",
+        channel: {
+          namespace: "cart",
+          commands: {
+            add: () => {
+              count++;
+            }
+          }
+        }
+      });
+      view = context.create({
+        name: "view",
+        ui: true,
+        locals: {
+          click: (_payload, context) => {
+            issued = context.correlate();
+          },
+          result: (_payload, context) => context.trigger("cart", "add")
+        }
+      });
+    });
+    root.admit(
+      view,
+      "click",
+      {},
+      { kind: "independent" }
+    );
+    // Same occurrence, but a causal context the root has no right recorded for.
+    const forged: TCorrelationToken = Object.freeze({
+      ...issued,
+      context: Object.freeze({ ...issued.context, id: "forged" })
+    });
+    root.admit(
+      view,
+      "result",
+      {},
+      { kind: "correlated", token: forged }
+    );
+    expect(count).toBe(0);
+    expect(failures(root)[0]!.code).toBe("NOT_AUTHORIZED");
+  });
 });
 
 describe("M5 — closed world (C.4, I8): a simulated occurrence is correlated, never independent", () => {

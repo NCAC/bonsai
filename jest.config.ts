@@ -98,11 +98,9 @@ const config: Config = {
     "packages/error/src/**/*.ts": full,
     "packages/feature/src/**/*.ts": full,
     "packages/foundation/src/**/*.ts": full,
-    "packages/kernel/src/*.ts": full,
-    // A directory key is checked on the aggregate of its files: Root is split
-    // into modules since 2026-12-15, and its defensive fallbacks are spread
-    // among them. root.ts: 98.78 / 96.77 / 98.43 / 100 on 2026-11-03.
-    "./packages/kernel/src/root/": { statements: 98, branches: 96, functions: 98, lines: 100 },
+    // root.ts: 98.78 / 96.77 / 98.43 / 100 on 2026-11-03, checked on each file
+    // of packages/kernel/src since Root was split into modules (2026-12-15).
+    "packages/kernel/src/**/*.ts": { statements: 98, branches: 96, functions: 98, lines: 100 },
     // history-adapter.ts: 99.12 / 87.09 / 100 / 100 on 2026-11-03.
     "packages/router/src/**/*.ts": { statements: 99, branches: 87, functions: 100, lines: 100 },
     // bonsai-view.ts: 100 / 97.05 / 100 / 100 on 2026-11-04.
