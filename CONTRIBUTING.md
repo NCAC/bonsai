@@ -73,12 +73,12 @@ docs(spec): S5 — référence et devtools alignés sur les ADR
 | Hook | Vérifie | Bloquant |
 | --- | --- | --- |
 | `commit-msg` | format Conventional Commits | local |
-| `pre-commit` | `tsc --noEmit` (⚠️ `lib/` seulement), `pnpm test:regression`, puis `lib/check-adr-tested-status.ts` (informatif) | local (`--no-verify` possible) |
+| `pre-commit` | `tsc --noEmit` (⚠️ `lib/` seulement), `pnpm tsc:check:tests`, `pnpm invariants:check`, `pnpm pug:check`, `pnpm format:check` (dprint et S9), `pnpm test:regression`, puis `lib/check-adr-tested-status.ts` (informatif) | local (`--no-verify` possible) |
 | `pre-push` | suite complète `pnpm test` | local |
 
 ### CI
 
-Workflow `.github/workflows/regression.yml` : sur push `feature/**` et `fix/**` et sur PR vers `develop`, `pnpm tsc --noEmit` (⚠️ `lib/` seulement) puis `pnpm test:ci` (couverture). Un échec bloque le merge via la protection de branche.
+Workflow `.github/workflows/regression.yml` : sur push `feature/**` et `fix/**` et sur PR vers `develop`, `pnpm tsc --noEmit` (⚠️ `lib/` seulement), `pnpm tsc:check:tests`, `pnpm test:ci` (couverture), `pnpm invariants:check`, `pnpm pug:check` puis `pnpm format:check` (dprint et S9). Un échec bloque le merge via la protection de branche.
 
 ---
 

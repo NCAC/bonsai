@@ -8,7 +8,7 @@
 | --- | --- |
 | **Périmètre** | Code TypeScript de `packages/*/src`, `core/`, `tools/`, `lib/` et `tests/` |
 | **Complète** | [FRAMEWORK-STYLE-GUIDE](FRAMEWORK-STYLE-GUIDE.md) (patterns d'API, DOM) et [BUILD-CODING-STYLE](BUILD-CODING-STYLE.md) (pipeline de build) |
-| **Statut** | 🟡 En cours d'adoption (règles décidées, code pas encore migré) |
+| **Statut** | 🟢 Adopté : code migré, S8 et S9 vérifiés par `pnpm format:check` en pre-commit et en CI |
 | **Créé le** | 2026-11-07 |
 | **Mis à jour** | 2026-12-16 (mise en forme : dprint, un paramètre par ligne au-delà de deux) |
 
@@ -121,7 +121,7 @@ Pourquoi : Angular recommande d'envisager 400 lignes au plus par fichier (*Consi
 
 ### Exemple
 
-Le paquet `view`, avant et après son découpage (branche `code-style`). Le fichier d'entrée de 1148 lignes devient 116 lignes de ré-exports.
+Le paquet `view`, avant et après son découpage (branche `code-style`). Le fichier d'entrée de 1148 lignes devient 118 lignes de ré-exports.
 
 ```text
 view/src/                        view/src/

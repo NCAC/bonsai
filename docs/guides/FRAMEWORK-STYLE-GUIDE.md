@@ -165,14 +165,24 @@ Les modules contractuels (`TFeatureContract`, `TUIContract`, `TChannelDefinition
 > celui-ci est le **premier argument** (string), suivi d'un **objet de paramètres**.
 
 ```typescript
-// ✅ PATTERN BONSAI : discriminant + params objet
-method("DISCRIMINANT", { param1, param2, ... }, callback?);
+// ✅ PATTERN BONSAI : discriminant + params objet (callback éventuel en dernier)
+method("DISCRIMINANT", { param1, param2, ... });
+method(
+  "DISCRIMINANT",
+  { param1, param2, ... },
+  callback
+); // trois arguments : un par ligne (S9)
 
 // ❌ ANTI-PATTERN : tout dans un objet
 method({ discriminant: "...", param1, param2, ... });
 
 // ❌ ANTI-PATTERN : arguments positionnels multiples
-method("DISCRIMINANT", param1, param2, param3);
+method(
+  "DISCRIMINANT",
+  param1,
+  param2,
+  param3
+);
 ```
 
 #### Pourquoi ce pattern ?
@@ -192,10 +202,14 @@ method("DISCRIMINANT", param1, param2, param3);
 // L'intent est un string libre namespace:verbNoun
 // ══════════════════════════════════════════════════════════════
 
-// Forme complète
-context.mutate("cart:addItem", { payload }, (draft) => {
-  draft.items.push(payload.item);
-});
+// Forme complète (trois arguments : un par ligne, S9)
+context.mutate(
+  "cart:addItem",
+  { payload },
+  (draft) => {
+    draft.items.push(payload.item);
+  }
+);
 
 // Forme simplifiée (sans params)
 context.mutate("cart:clear", (draft) => {
@@ -214,7 +228,11 @@ context.emit("itemAdded", { productId: payload.productId, quantity: payload.quan
 
 // query() — interroge un Channel déclaré dans `get queries()` (ADR-09, I93)
 // Synchrone (G5) : query(token, name, params) → la valeur typée, jamais null de substitution.
-const total = context.query(PricingFeature.channel, "total", { productId });
+const total = context.query(
+  PricingFeature.channel,
+  "total",
+  { productId }
+);
 
 // ══════════════════════════════════════════════════════════════
 // View — context.trigger() sortant, depuis le handler d'un fait du DOM
@@ -252,12 +270,20 @@ onCartItemAddedEvent(payload: TItemAddedPayload, context: TFeatureContext<TPromo
 // ✅ BON : tout passe par le contexte reçu en paramètre
 onAddItemCommand(payload: TAddItemPayload, context: TFeatureContext<TCartDef, CartEntity>): void {
   // Propager aux mutations — intent "namespace:verbNoun" (ADR-10)
-  context.mutate("cart:addItem", { payload }, (draft) => {
-    draft.items.push(payload.item);
-  });
+  context.mutate(
+    "cart:addItem",
+    { payload },
+    (draft) => {
+      draft.items.push(payload.item);
+    }
+  );
 
   // Query synchrone (G5), sans await
-  const total = context.query(PricingFeature.channel, "total", { id: payload.id });
+  const total = context.query(
+    PricingFeature.channel,
+    "total",
+    { id: payload.id }
+  );
 
   // Émission — clé nue (keyof TChannel['events']) + payload
   context.emit("itemAdded", { item: payload.item, total });
@@ -278,11 +304,16 @@ onAddItemCommand(payload: TAddItemPayload, context: TFeatureContext<TCartDef, Ca
 
 > **Règle** : au-delà de **2 arguments**, utiliser un **objet nommé**.
 > Exception : le pattern discriminant + params est toujours OK.
+>
+> Cette règle décide **combien** d'arguments une API expose ; la règle S9 du
+> [guide de style du code](CODE-STYLE-GUIDE.md#4-mise-en-forme) décide de leur
+> **mise en page**. Un appel qui garde trois arguments ou plus (discriminant,
+> params, callback : `context.mutate`, `context.query`) les écrit un par ligne.
 
 ```typescript
 // ✅ BON : 2 arguments (ou discriminant + objet)
-function createEntity(name: string, initialState: State) { }
-function mutate(intent: string, recipe: Recipe) { }
+function createEntity(name: string, initialState: State) {}
+function mutate(intent: string, recipe: Recipe) {}
 
 // ✅ BON : objet pour 3+ paramètres logiques
 function createFeature(config: {
@@ -290,10 +321,15 @@ function createFeature(config: {
   entity: EntityClass;
   channels: ChannelDeclaration;
   handlers?: HandlerMap;
-}) { }
+}) {}
 
 // ❌ MAUVAIS : arguments positionnels multiples
-function createFeature(namespace, entity, channels, handlers) { }
+function createFeature(
+  namespace,
+  entity,
+  channels,
+  handlers
+) {}
 ```
 
 ### 2.5 Types : précision et inférence
@@ -881,7 +917,13 @@ MetaContext.current();
 
 ```typescript
 // NON — 4+ arguments positionnels
-createView(name, element, template, behaviors, options);
+createView(
+  name,
+  element,
+  template,
+  behaviors,
+  options
+);
 
 // OUI — objet de config
 createView({ name, element, template, behaviors, options });
@@ -907,11 +949,19 @@ context.mutate("cart:addItem", (draft) => { });
 this.entity.mutate("cart:addItem", recipe);
 this.emit("itemAdded", payload);
 this.trigger("cart:addItem", payload);
-this.request(PricingFeature.channel, "total", params);
+this.request(
+  PricingFeature.channel,
+  "total",
+  params
+);
 
 // OUI — le contexte de l'unité
 context.mutate("cart:addItem", recipe);
 context.emit("itemAdded", payload);
-context.trigger("cart:addItem", payload);              // View, handler d'un fait seulement (D18)
-context.query(PricingFeature.channel, "total", params); // Feature ; "pricing:total" côté View
+context.trigger("cart:addItem", payload); // View, handler d'un fait seulement (D18)
+context.query(
+  PricingFeature.channel,
+  "total",
+  params
+); // Feature ; "pricing:total" côté View
 ```

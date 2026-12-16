@@ -96,7 +96,13 @@ Le formulaire est-il réutilisé sur plusieurs pages ?
 Le Channel est **minimal** : seule la soumission est une Command. Aucun message pour la saisie en cours. Cette partie s'exécute déjà.
 
 ```typescript
-import { Entity, Feature, type TChannelToken, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/core";
+import {
+  Entity,
+  Feature,
+  type TChannelToken,
+  type TFeatureCallbacks,
+  type TFeatureContext
+} from "@bonsai/core";
 
 // ─── Contrat Channel (ADR-14) ──────────────────────────────────────────────
 
@@ -123,8 +129,7 @@ class NewsletterEntity extends Entity<TNewsletterState> {
 
 const newsletterListens = [] as const;
 
-class NewsletterFeature
-  extends Feature<NewsletterEntity, TNewsletterDef, "newsletter">
+class NewsletterFeature extends Feature<NewsletterEntity, TNewsletterDef, "newsletter">
   implements TFeatureCallbacks<TNewsletterDef, typeof newsletterListens, NewsletterEntity>
 {
   static readonly channel: TChannelToken<TNewsletterDef, "newsletter"> = {
@@ -132,17 +137,30 @@ class NewsletterFeature
     events: ["subscribed"]
   };
 
-  get listens() { return newsletterListens; }
-  get queries() { return [] as const; }
+  get listens() {
+    return newsletterListens;
+  }
+  get queries() {
+    return [] as const;
+  }
 
-  protected get Entity() { return NewsletterEntity; }
+  protected get Entity() {
+    return NewsletterEntity;
+  }
 
-  onSubscribeCommand(payload: { email: string }, context: TFeatureContext<TNewsletterDef, NewsletterEntity>): void {
+  onSubscribeCommand(
+    payload: { email: string },
+    context: TFeatureContext<TNewsletterDef, NewsletterEntity>
+  ): void {
     // Validation métier définitive : une Command dont le handler lève est refusée (I27, G7)
     if (!payload.email.includes("@")) throw new Error("invalid email");
-    context.mutate("newsletter:subscribe", { payload }, (draft) => {
-      draft.subscribers.push({ email: payload.email, subscribedAt: Date.now() });
-    });
+    context.mutate(
+      "newsletter:subscribe",
+      { payload },
+      (draft) => {
+        draft.subscribers.push({ email: payload.email, subscribedAt: Date.now() });
+      }
+    );
     context.emit("subscribed", { email: payload.email });
   }
 }
@@ -524,31 +542,50 @@ type TCheckoutDef = {
   readonly queries: { currentStep: { params: null; result: number } };
 };
 
-class CheckoutFeature
-  extends Feature<CheckoutEntity, TCheckoutDef, "checkout">
+class CheckoutFeature extends Feature<CheckoutEntity, TCheckoutDef, "checkout">
   implements TFeatureCallbacks<TCheckoutDef, readonly [], CheckoutEntity>
 {
   static readonly channel: TChannelToken<TCheckoutDef, "checkout"> = {
     namespace: "checkout",
     events: ["stepCompleted"]
   };
-  get listens() { return [] as const; }
-  get queries() { return [] as const; }
-  protected get Entity() { return CheckoutEntity; }
+  get listens() {
+    return [] as const;
+  }
+  get queries() {
+    return [] as const;
+  }
+  protected get Entity() {
+    return CheckoutEntity;
+  }
 
-  onCompleteShippingCommand(payload: TShipping, context: TFeatureContext<TCheckoutDef, CheckoutEntity>): void {
-    context.mutate("checkout:completeShipping", { payload }, (draft) => {
-      draft.steps.shipping = payload;
-      draft.currentStep = 1;
-    });
+  onCompleteShippingCommand(
+    payload: TShipping,
+    context: TFeatureContext<TCheckoutDef, CheckoutEntity>
+  ): void {
+    context.mutate(
+      "checkout:completeShipping",
+      { payload },
+      (draft) => {
+        draft.steps.shipping = payload;
+        draft.currentStep = 1;
+      }
+    );
     context.emit("stepCompleted", { step: 0 });
   }
 
-  onCompletePaymentCommand(payload: TCheckoutDef["commands"]["completePayment"], context: TFeatureContext<TCheckoutDef, CheckoutEntity>): void {
-    context.mutate("checkout:completePayment", { payload }, (draft) => {
-      draft.steps.payment = payload;
-      draft.currentStep = 2;
-    });
+  onCompletePaymentCommand(
+    payload: TCheckoutDef["commands"]["completePayment"],
+    context: TFeatureContext<TCheckoutDef, CheckoutEntity>
+  ): void {
+    context.mutate(
+      "checkout:completePayment",
+      { payload },
+      (draft) => {
+        draft.steps.payment = payload;
+        draft.currentStep = 2;
+      }
+    );
     context.emit("stepCompleted", { step: 1 });
   }
 
