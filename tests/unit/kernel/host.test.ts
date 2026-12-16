@@ -132,7 +132,7 @@ function setup() {
       }
     });
   });
-  return { root, reports, seenDuringInit, h: handles, reader };
+  return { root, reports, seenDuringInit, handles, reader };
 }
 
 describe("M4 — materialization after validation (C.3, 9.10)", () => {
@@ -150,9 +150,9 @@ describe("M4 — materialization after validation (C.3, 9.10)", () => {
 
 describe("M4 — destruction and cancellation in the host", () => {
   it("removes the element after a validated destruction and keeps the order on replacement", () => {
-    const { root, h } = setup();
+    const { root, handles } = setup();
     root.admit(
-      h.composer!,
+      handles.composer!,
       "swap",
       {},
       click
@@ -161,9 +161,9 @@ describe("M4 — destruction and cancellation in the host", () => {
   });
 
   it("changes nothing in the host when the unit is cancelled", () => {
-    const { root, h } = setup();
+    const { root, handles } = setup();
     root.admit(
-      h.composer!,
+      handles.composer!,
       "swapThenFail",
       {},
       click
@@ -185,9 +185,9 @@ describe("M4 — results of effects (C.3)", () => {
   });
 
   it("does not revoke the validated state when the host refuses an effect", () => {
-    const { root, reports, h, reader } = setup();
+    const { root, reports, handles, reader } = setup();
     root.admit(
-      h.a!,
+      handles.a!,
       "rename",
       "new label",
       click

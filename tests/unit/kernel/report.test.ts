@@ -269,17 +269,17 @@ describe("6.1 — technical sink of the trace (O2)", () => {
       let subscriber!: TComponentHandle;
       root.start((context) => {
         source = context.create({
-          name: "src",
-          channel: { namespace: "src", events: ["e"] },
+          name: "source",
+          channel: { namespace: "source", events: ["signalSent"] },
           init: (srcContext) => {
             subscriber = srcContext.create({
               name: "sub",
-              listens: [{ namespace: "src", event: "e", handler: () => undefined }]
+              listens: [{ namespace: "source", event: "signalSent", handler: () => undefined }]
             });
           },
           locals: {
             go: (_payload, context) => {
-              context.emit("e");
+              context.emit("signalSent");
               context.destroy(subscriber);
             }
           }

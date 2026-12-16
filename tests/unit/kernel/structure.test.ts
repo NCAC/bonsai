@@ -118,7 +118,7 @@ function setup() {
       }
     });
   });
-  return { root, log, designations, tokens, h: handles };
+  return { root, log, designations, tokens, handles };
 }
 
 describe("M3, I37 — parts and attribution (6.5, T7, A1.b)", () => {
@@ -128,16 +128,16 @@ describe("M3, I37 — parts and attribution (6.5, T7, A1.b)", () => {
   });
 
   it("refuses to attribute a portion already attributed (T7)", () => {
-    const { root, log, h } = setup();
+    const { root, log, handles } = setup();
     root.admit(
-      h.composer!,
+      handles.composer!,
       "overlap",
       {},
       click
     );
     expect(failures(root)[0]!.code).toBe("PORTION_TAKEN");
     root.admit(
-      h.composer!,
+      handles.composer!,
       "list",
       {},
       click
@@ -177,9 +177,9 @@ describe("M3, I37 — parts and attribution (6.5, T7, A1.b)", () => {
 
 describe("M3, I31, I58 — designations (8.5, 9.10)", () => {
   it("refuses to resolve another component's designation", () => {
-    const { root, designations, h } = setup();
+    const { root, designations, handles } = setup();
     root.admit(
-      h.a!,
+      handles.a!,
       "steal",
       designations["view-b"],
       click
@@ -188,10 +188,10 @@ describe("M3, I31, I58 — designations (8.5, 9.10)", () => {
   });
 
   it("does not reactivate an old designation when the same portion is attributed again", () => {
-    const { root, log, designations, h } = setup();
+    const { root, log, designations, handles } = setup();
     const old = designations["view-a"]!;
     root.admit(
-      h.composer!,
+      handles.composer!,
       "swap",
       {},
       click
@@ -199,20 +199,20 @@ describe("M3, I31, I58 — designations (8.5, 9.10)", () => {
     expect(log.at(-1)).toBe("view-a2 resolves body/main/a");
     expect(designations["view-a2"]!.attribution).not.toBe(old.attribution);
     root.admit(
-      h.a!,
+      handles.a!,
       "steal",
       old,
       click
-    ); // h.a is now view-a2
+    ); // handles.a is now view-a2
     expect(failures(root)[0]!.code).toBe("INVALID_DESIGNATION");
   });
 });
 
 describe("M3, I20, I58 — cascade and restitutions (T3, §2.5)", () => {
   it("returns portions bottom-up, each imputed to the container's owner still present", () => {
-    const { root, h } = setup();
+    const { root, handles } = setup();
     root.admit(
-      h.foundation!,
+      handles.foundation!,
       "drop",
       {},
       click
@@ -231,10 +231,10 @@ describe("M3, I20, I58 — cascade and restitutions (T3, §2.5)", () => {
 
 describe("M3 — cancellation keeps the same structure (C.2, C.7)", () => {
   it("keeps the same occurrence, part and designation after a cancelled destruction", () => {
-    const { root, log, h } = setup();
-    const before = h.a!;
+    const { root, log, handles } = setup();
+    const before = handles.a!;
     root.admit(
-      h.composer!,
+      handles.composer!,
       "destroyThenFail",
       {},
       click
@@ -248,7 +248,7 @@ describe("M3 — cancellation keeps the same structure (C.2, C.7)", () => {
     ); // same occurrence still alive
     expect(log.at(-1)).toBe("view-a probe body/main/a"); // same part, designation still valid
     root.admit(
-      h.composer!,
+      handles.composer!,
       "list",
       {},
       click
@@ -260,8 +260,8 @@ describe("M3 — cancellation keeps the same structure (C.2, C.7)", () => {
 
 describe("M3 — late callbacks (C.2)", () => {
   it("neither revives a destroyed View nor redirects its result to the new View at the same portion", () => {
-    const { root, log, tokens, h } = setup();
-    const old = h.a!;
+    const { root, log, tokens, handles } = setup();
+    const old = handles.a!;
     root.admit(
       old,
       "arm",
@@ -269,7 +269,7 @@ describe("M3 — late callbacks (C.2)", () => {
       click
     );
     root.admit(
-      h.composer!,
+      handles.composer!,
       "swap",
       {},
       click
@@ -281,7 +281,7 @@ describe("M3 — late callbacks (C.2)", () => {
       { kind: "correlated", token: tokens["view-a"]! }
     );
     root.admit(
-      h.a!,
+      handles.a!,
       "result",
       {},
       { kind: "correlated", token: tokens["view-a"]! }

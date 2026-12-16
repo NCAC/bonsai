@@ -134,7 +134,7 @@ function setup() {
   });
   const element = (portion: string) =>
     document.querySelector(`[data-bonsai-part="${portion}"]`) as HTMLElement;
-  return { root, log, h: handles, tokens, element, count: () => added };
+  return { root, log, handles, tokens, element, count: () => added };
 }
 
 describe("M5 — admission in the innermost part (D10, A5.d)", () => {
@@ -208,9 +208,9 @@ describe("M5 — D18, I13: the right to command follows the trigger", () => {
   });
 
   it("refuses a Command on an observation of unknown antecedent", () => {
-    const { root, h, count } = setup();
+    const { root, handles, count } = setup();
     root.admit(
-      h.inner!,
+      handles.inner!,
       "relay",
       {},
       { kind: "unknown" }
@@ -391,9 +391,9 @@ describe("M5 — closed world (C.4, I8): a simulated occurrence is correlated, n
   });
 
   it("accepts a simulated click inside an authorized reaction, as its continuation", () => {
-    const { root, h, count } = setup();
+    const { root, handles, count } = setup();
     root.admit(
-      h.inner!,
+      handles.inner!,
       "launder",
       {},
       { kind: "independent" }

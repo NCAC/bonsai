@@ -150,24 +150,24 @@ describe("G5 and D8 — deferred delivery in production order", () => {
     const { root, handles } = boot((context) => {
       context.create({
         name: "a",
-        listens: [{ namespace: "src", event: "e", handler: () => log.push("a") }]
+        listens: [{ namespace: "source", event: "signalSent", handler: () => log.push("a") }]
       });
       context.create({
         name: "b",
-        listens: [{ namespace: "src", event: "e", handler: () => log.push("b") }]
+        listens: [{ namespace: "source", event: "signalSent", handler: () => log.push("b") }]
       });
       return context.create({
-        name: "src",
+        name: "source",
         channel: {
-          namespace: "src",
-          events: ["e"],
+          namespace: "source",
+          events: ["signalSent"],
           commands: { first: () => log.push("first"), second: () => log.push("second") }
         },
         locals: {
           go: (_payload, context) => {
-            context.trigger("src", "first");
-            context.emit("e");
-            context.trigger("src", "second");
+            context.trigger("source", "first");
+            context.emit("signalSent");
+            context.trigger("source", "second");
           }
         }
       });
@@ -517,28 +517,32 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
     let subscriber!: TComponentHandle;
     const { root, handles } = boot((context) =>
       context.create({
-        name: "src",
-        channel: { namespace: "src", events: ["e"] },
+        name: "source",
+        channel: { namespace: "source", events: ["signalSent"] },
         init: (srcContext) => {
           subscriber = srcContext.create({
             name: "sub",
-            listens: [{ namespace: "src", event: "e", handler: () => received.push("sub") }]
+            listens: [{
+              namespace: "source",
+              event: "signalSent",
+              handler: () => received.push("sub")
+            }]
           });
         },
         locals: {
           emitThenSpawn: (_payload, context) => {
-            context.emit("e");
+            context.emit("signalSent");
             context.create({
               name: "late",
               listens: [{
-                namespace: "src",
-                event: "e",
+                namespace: "source",
+                event: "signalSent",
                 handler: () => received.push("late")
               }]
             });
           },
           emitThenKill: (_payload, context) => {
-            context.emit("e");
+            context.emit("signalSent");
             context.destroy(subscriber);
           },
           killThenFail: (_payload, context) => {
@@ -547,18 +551,18 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
           },
           failedKillBeforeDelivery: (_payload, context) => {
             context.local("killThenFail");
-            context.emit("e");
+            context.emit("signalSent");
           }
         }
       })
     );
-    return { root, src: handles, received };
+    return { root, source: handles, received };
   }
 
   it("does not deliver an Event to a subscription created after the emission", () => {
-    const { root, src, received } = setup();
+    const { root, source, received } = setup();
     root.admit(
-      src,
+      source,
       "emitThenSpawn",
       {},
       click
@@ -567,9 +571,9 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
   });
 
   it("abandons a reservation whose subscriber was destroyed before delivery", () => {
-    const { root, src, received } = setup();
+    const { root, source, received } = setup();
     root.admit(
-      src,
+      source,
       "emitThenKill",
       {},
       click
@@ -579,9 +583,9 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
   });
 
   it("keeps the reservation when the destruction is cancelled", () => {
-    const { root, src, received } = setup();
+    const { root, source, received } = setup();
     root.admit(
-      src,
+      source,
       "failedKillBeforeDelivery",
       {},
       click
@@ -595,19 +599,23 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
     let twice!: TComponentHandle;
     const { root, handles } = boot((context) =>
       context.create({
-        name: "src",
-        channel: { namespace: "src", events: ["e"] },
+        name: "source",
+        channel: { namespace: "source", events: ["signalSent"] },
         init: (srcContext) => {
           twice = srcContext.create({
             name: "twice",
             listens: [
-              { namespace: "src", event: "e", handler: () => received.push("first") },
-              { namespace: "src", event: "e", handler: () => received.push("second") }
+              { namespace: "source", event: "signalSent", handler: () => received.push("first") },
+              { namespace: "source", event: "signalSent", handler: () => received.push("second") }
             ]
           });
           srcContext.create({
             name: "once",
-            listens: [{ namespace: "src", event: "e", handler: () => received.push("third") }]
+            listens: [{
+              namespace: "source",
+              event: "signalSent",
+              handler: () => received.push("third")
+            }]
           });
         },
         locals: {
@@ -615,7 +623,7 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
             context.destroy(twice);
             throw new Error("cancel");
           },
-          emit: (_payload, context) => context.emit("e")
+          emit: (_payload, context) => context.emit("signalSent")
         }
       })
     );
@@ -664,7 +672,7 @@ describe("G2 — values captured by copy, without mutable alias", () => {
         name: "view",
         listens: [{
           namespace: "cart",
-          event: "e",
+          event: "signalSent",
           handler: (payload) => {
             received = payload as { items: string[] };
           }
@@ -672,11 +680,11 @@ describe("G2 — values captured by copy, without mutable alias", () => {
       });
       return context.create({
         name: "cart",
-        channel: { namespace: "cart", events: ["e"] },
+        channel: { namespace: "cart", events: ["signalSent"] },
         locals: {
           go: (_payload, context) => {
             const value = { items: ["a"] };
-            context.emit("e", value);
+            context.emit("signalSent", value);
             value.items.push("b");
           }
         }
@@ -696,8 +704,8 @@ describe("G2 — values captured by copy, without mutable alias", () => {
     const { root, handles } = boot((context) =>
       context.create({
         name: "cart",
-        channel: { namespace: "cart", events: ["e"] },
-        locals: { go: (_payload, context) => context.emit("e", { callback: () => 0 }) }
+        channel: { namespace: "cart", events: ["signalSent"] },
+        locals: { go: (_payload, context) => context.emit("signalSent", { callback: () => 0 }) }
       })
     );
     root.admit(
@@ -1293,12 +1301,12 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
     const { root, handles } = boot((context) => ({
       bare: context.create({
         name: "bare",
-        locals: { go: (_payload, context) => context.emit("e") }
+        locals: { go: (_payload, context) => context.emit("signalSent") }
       }),
       silent: context.create({
         name: "silent",
         channel: { namespace: "silent" },
-        locals: { go: (_payload, context) => context.emit("e") }
+        locals: { go: (_payload, context) => context.emit("signalSent") }
       })
     }));
     root.admit(
