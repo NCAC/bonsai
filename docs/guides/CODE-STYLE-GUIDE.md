@@ -1,6 +1,6 @@
 # Guide de style du code Bonsai
 
-> **Nommage et organisation des fichiers : règles normatives, avec leur raison**
+> **Nommage, organisation des fichiers et mise en forme : règles normatives, avec leur raison**
 
 ---
 
@@ -10,7 +10,7 @@
 | **Complète** | [FRAMEWORK-STYLE-GUIDE](FRAMEWORK-STYLE-GUIDE.md) (patterns d'API, DOM) et [BUILD-CODING-STYLE](BUILD-CODING-STYLE.md) (pipeline de build) |
 | **Statut** | 🟡 En cours d'adoption (règles décidées, code pas encore migré) |
 | **Créé le** | 2026-11-07 |
-| **Mis à jour** | 2026-12-15 (variables de type locales, paramètres du contrat Feature) |
+| **Mis à jour** | 2026-12-16 (mise en forme : dprint, un paramètre par ligne au-delà de deux) |
 
 ## 1. Objet et portée
 
@@ -154,6 +154,33 @@ view/src/                        view/src/
 ```
 
 Le nom de fichier prime sur le nom de dossier : `render`, `handlers` ou `contract` seuls ne disent pas à quelle unité ils appartiennent.
+
+## 4. Mise en forme
+
+**S8 — Le code MUST être mis en forme par dprint, configuré par `dprint.json` à la racine.** Largeur de ligne 100, indentation de 2 espaces, guillemets doubles, points-virgules, pas de virgule finale. `pnpm format` met en forme ; `pnpm format:check` échoue sur un fichier non conforme, en pre-commit et en CI. Les modules `*.template.ts` générés et le portage Pug (`tools/pug-compiler/src/pug/`) en sont exclus, comme pour S1.
+
+Pourquoi : une mise en forme appliquée par un outil ne se discute plus en relecture. dprint plutôt que Prettier : Prettier recolle sur une ligne des paramètres coupés à la main dès qu'ils tiennent dans la largeur, ce qui rend S9 impossible ; dprint garde les retours à la ligne de l'auteur.
+
+**S9 — Au-delà de deux paramètres ou de deux arguments, chacun MUST être sur sa propre ligne.** La règle vaut pour les déclarations (fonction, méthode, constructeur, fonction fléchée, signature de type) comme pour les appels (`f(…)`, `new C(…)`). `pnpm format:check` vérifie S9 ; `pnpm format` coupe la liste après la parenthèse ouvrante et dprint place un élément par ligne.
+
+```ts
+// ✅
+context.mutate(
+  "cart:addItem",
+  { payload },
+  (draft) => {
+    draft.items.push(payload);
+  }
+);
+emit("itemAdded", { item });
+
+// ❌
+context.mutate("cart:addItem", { payload }, (draft) => {
+  draft.items.push(payload);
+});
+```
+
+Pourquoi : à partir de trois éléments, une liste sur une ligne se lit mal et se compare mal ; un élément par ligne rend chacun visible, et un ajout ou un retrait ne touche qu'une ligne du diff. La largeur seule ne suffit pas : une liste courte de trois éléments tient sur une ligne sans en devenir plus lisible.
 
 ## Sources
 

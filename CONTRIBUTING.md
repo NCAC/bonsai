@@ -92,7 +92,7 @@ Conventions complètes : [FRAMEWORK-STYLE-GUIDE](docs/guides/FRAMEWORK-STYLE-GUI
 - **Langues** : code, JSDoc et commentaires en **anglais** ; documentation et commits en **français** (ADR-34).
 - **Artefacts versionnés** : toute modification de source dans `packages/` ou `core/` s'accompagne de `pnpm run build:no-watch` ([ADR-30](docs/adr/ADR-30-artefacts-versionnes.md)).
 
-> ⚠️ **Configuration TypeScript** : aucun `tsconfig` du dépôt n'active `strict`, et le contrat `Feature<TEntity, …>` ne compile pas sous `strictFunctionTypes` ([ADR-14](docs/adr/ADR-14-contrats-types.md)). Ne pas activer `strict` sans traiter ce point. Il n'y a ni ESLint ni script `lint` : le formatage repose sur Prettier côté éditeur.
+> ⚠️ **Configuration TypeScript** : aucun `tsconfig` du dépôt n'active `strict`, et le contrat `Feature<TEntity, …>` ne compile pas sous `strictFunctionTypes` ([ADR-14](docs/adr/ADR-14-contrats-types.md)). Ne pas activer `strict` sans traiter ce point. Il n'y a ni ESLint ni script `lint` : la mise en forme est appliquée par dprint (`pnpm format`) et vérifiée par `pnpm format:check` en pre-commit et en CI (S8, S9 du [guide de style du code](docs/guides/CODE-STYLE-GUIDE.md#4-mise-en-forme)).
 
 Exemple minimal conforme (extrait de [`tests/fixtures/cart-feature.fixture.ts`](tests/fixtures/cart-feature.fixture.ts)) :
 
