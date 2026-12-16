@@ -41,7 +41,7 @@ class CounterEntity extends Entity<TState> {
 
 type TChannel = {
   commands: {
-    inc: { by: number };
+    increment: { by: number };
     setLabel: { label: string };
     noop: null;
     noopWithPayload: null;
@@ -54,7 +54,7 @@ type TChannel = {
     setBoth: null;
     emitThenFail: null;
   };
-  events: { changed: { count: number } };
+  events: { countChanged: { count: number } };
   queries: {
     state: { params: null; result: TState };
     notifications: { params: null; result: string[] };
@@ -72,7 +72,7 @@ type TContext = TFeatureContext<TChannel, CounterEntity>;
 class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
   static readonly channel: TChannelToken<TChannel, "counter"> = {
     namespace: "counter",
-    events: ["changed"]
+    events: ["countChanged"]
   };
   get listens() {
     return [] as const;
@@ -84,8 +84,8 @@ class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
     return CounterEntity;
   }
 
-  onIncCommand(payload: { by: number }, context: TContext): void {
-    const event = context.mutate("inc", (draft) => {
+  onIncrementCommand(payload: { by: number }, context: TContext): void {
+    const event = context.mutate("increment", (draft) => {
       draft.count += payload.by;
     });
     if (event !== null) events.push(event);
@@ -168,7 +168,7 @@ class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
     context.mutate("x", (draft) => {
       draft.count = 7;
     });
-    context.emit("changed", { count: 7 });
+    context.emit("countChanged", { count: 7 });
     throw new Error("late failure");
   }
 
@@ -232,7 +232,7 @@ describe("Entity on the kernel — lot M6.1", () => {
       const driver = drive(features);
       driver.send(
         "counter",
-        "inc",
+        "increment",
         { by: 3 }
       );
       expect(entity.initialState).toEqual({ count: 0, label: "start", tags: [] });
@@ -255,7 +255,7 @@ describe("Entity on the kernel — lot M6.1", () => {
       const driver = drive(features);
       driver.send(
         "counter",
-        "inc",
+        "increment",
         { by: 2 }
       );
       expect(
@@ -265,14 +265,14 @@ describe("Entity on the kernel — lot M6.1", () => {
           null
         ).count
       ).toBe(2);
-      expect(events[0]!.intent).toBe("inc");
+      expect(events[0]!.intent).toBe("increment");
     });
 
     it("produces a new state reference and keeps the previous one intact", () => {
       const driver = drive(features);
       driver.send(
         "counter",
-        "inc",
+        "increment",
         { by: 1 }
       );
       const [event] = events;
@@ -308,7 +308,7 @@ describe("Entity on the kernel — lot M6.1", () => {
       const driver = drive(features);
       driver.send(
         "counter",
-        "inc",
+        "increment",
         { by: 4 }
       );
       const [event] = events;
@@ -348,7 +348,7 @@ describe("Entity on the kernel — lot M6.1", () => {
       const driver = drive(features);
       driver.send(
         "counter",
-        "inc",
+        "increment",
         { by: 1 }
       );
       driver.send(
@@ -358,7 +358,7 @@ describe("Entity on the kernel — lot M6.1", () => {
       );
       expect(log).toEqual([
         "count 0->1 patches=1",
-        "any inc [count]",
+        "any increment [count]",
         "label start->x",
         "any setLabel [label]"
       ]);
@@ -379,7 +379,7 @@ describe("Entity on the kernel — lot M6.1", () => {
       handlerBehaviour = "throw";
       driver.send(
         "counter",
-        "inc",
+        "increment",
         { by: 2 }
       );
       expect(driver.failures()).toHaveLength(1);
@@ -405,7 +405,7 @@ describe("Entity on the kernel — lot M6.1", () => {
       const driver = drive(features);
       driver.send(
         "counter",
-        "inc",
+        "increment",
         { by: 1 }
       );
       driver.send(
@@ -424,7 +424,7 @@ describe("Entity on the kernel — lot M6.1", () => {
     });
 
     it("an Event emitted in a failed unit is never delivered", () => {
-      const driver = drive(features, { listen: [{ namespace: "counter", event: "changed" }] });
+      const driver = drive(features, { listen: [{ namespace: "counter", event: "countChanged" }] });
       driver.send(
         "counter",
         "emitThenFail",

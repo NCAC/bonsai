@@ -36,15 +36,15 @@ import { drive } from "../../helpers/drive";
 
 // ─── A small domain: a counter ──────────────────────────────────────────────
 
-class CounterEntity extends Entity<{ n: number }> {
+class CounterEntity extends Entity<{ count: number }> {
   protected defineInitialState() {
-    return { n: 0 };
+    return { count: 0 };
   }
 }
 type TCounterChannel = {
-  commands: { inc: null };
-  events: { changed: { n: number } };
-  queries: { get: { params: null; result: number } };
+  commands: { increment: null };
+  events: { countChanged: { count: number } };
+  queries: { count: { params: null; result: number } };
 };
 const counterListens = [] as const;
 class CounterFeature extends Feature<CounterEntity, TCounterChannel, "counter">
@@ -52,7 +52,7 @@ class CounterFeature extends Feature<CounterEntity, TCounterChannel, "counter">
 {
   static readonly channel: TChannelToken<TCounterChannel, "counter"> = {
     namespace: "counter",
-    events: ["changed"]
+    events: ["countChanged"]
   };
   get listens() {
     return counterListens;
@@ -63,23 +63,26 @@ class CounterFeature extends Feature<CounterEntity, TCounterChannel, "counter">
   protected get Entity() {
     return CounterEntity;
   }
-  onIncCommand(_payload: null, context: TFeatureContext<TCounterChannel, CounterEntity>): void {
-    context.mutate("inc", (draft) => {
-      draft.n += 1;
+  onIncrementCommand(
+    _payload: null,
+    context: TFeatureContext<TCounterChannel, CounterEntity>
+  ): void {
+    context.mutate("increment", (draft) => {
+      draft.count += 1;
     });
-    context.emit("changed", { n: this.entity.state.n });
+    context.emit("countChanged", { count: this.entity.state.count });
   }
-  onGetQuery(): number {
-    return this.entity.state.n;
+  onCountQuery(): number {
+    return this.entity.state.count;
   }
 }
 
 const features = {
   counter: {
     feature: CounterFeature,
-    listens: ["changed"] as const,
-    triggers: ["inc"] as const,
-    queries: ["get"] as const
+    listens: ["countChanged"] as const,
+    triggers: ["increment"] as const,
+    queries: ["count"] as const
   }
 } satisfies TFeatureContract;
 const uiEvents = {
@@ -127,17 +130,17 @@ class CounterView extends View<TContract> implements TViewCallbacks<TContract> {
     seen.fact = fact;
     seen.contextKeys = Object.keys(context).sort();
     seen.factCause = context.cause;
-    context.trigger("counter:inc", null);
+    context.trigger("counter:increment", null);
   }
-  onCounterChangedEvent(payload: { n: number }, context: TEventContext<TContract>): void {
+  onCounterCountChangedEvent(payload: { count: number }, context: TEventContext<TContract>): void {
     seen.eventContextKeys = Object.keys(context).sort();
     seen.eventCause = context.cause;
     const label = this.getUI("label");
-    label.text(String(context.query("counter:get", null)));
-    label.attr("title", `n=${payload.n}`);
-    label.toggleClass("big", payload.n > 1);
+    label.text(String(context.query("counter:count", null)));
+    label.attr("title", `count=${payload.count}`);
+    label.toggleClass("big", payload.count > 1);
     label.style("color", "red");
-    this.getUI("button").visible(payload.n < 3);
+    this.getUI("button").visible(payload.count < 3);
   }
 }
 
@@ -210,7 +213,7 @@ describe("View on the kernel", () => {
     expect(seen.contextKeys).toEqual(["cause", "query", "trigger"]);
     expect(driver.ask<number>(
       "counter",
-      "get",
+      "count",
       null
     )).toBe(1);
     expect(document.querySelector("[data-ui='label']")!.textContent).toBe("1");
@@ -231,7 +234,7 @@ describe("View on the kernel", () => {
       null,
       0
     ]);
-    // click → Command inc (depth 1) → Event changed (depth 2)
+    // click → Command increment (depth 1) → Event countChanged (depth 2)
     expect(seen.eventCause!.originId).toBe(seen.factCause!.id);
     expect(seen.eventCause!.depth).toBe(2);
   });
@@ -243,7 +246,7 @@ describe("View on the kernel", () => {
     button.click();
     const label = document.querySelector("[data-ui='label']") as HTMLElement;
     expect(label.textContent).toBe("2");
-    expect(label.getAttribute("title")).toBe("n=2");
+    expect(label.getAttribute("title")).toBe("count=2");
     expect(label.classList.contains("big")).toBe(true);
     expect(label.style.color).toBe("red");
     button.click();
@@ -264,18 +267,18 @@ describe("View on the kernel", () => {
     document.getElementById("stray")!.click();
     expect(driver.ask<number>(
       "counter",
-      "get",
+      "count",
       null
     )).toBe(0);
   });
 
   it("a projection prepared in a unit that fails is never engaged (C.3, G7)", () => {
     class Failing extends CounterView {
-      override onCounterChangedEvent(
-        payload: { n: number },
+      override onCounterCountChangedEvent(
+        payload: { count: number },
         context: TEventContext<TContract>
       ): void {
-        super.onCounterChangedEvent(payload, context);
+        super.onCounterCountChangedEvent(payload, context);
         throw new Error("boom");
       }
     }
@@ -307,9 +310,9 @@ describe("View on the kernel", () => {
         return uiElements;
       }
       onButtonClick(_fact: TFact, context: TFactContext<TContract>): void {
-        (context.trigger as (key: string, payload: unknown) => void)("inc", null);
+        (context.trigger as (key: string, payload: unknown) => void)("increment", null);
       }
-      onCounterChangedEvent(): void {}
+      onCounterCountChangedEvent(): void {}
     }
     class BareComposer extends HostComposer {
       override get views() {
@@ -326,10 +329,10 @@ describe("View on the kernel", () => {
     expect(part.innerHTML).toBe("");
     part.insertAdjacentHTML("beforeend", `<button data-ui="button">+</button>`);
     (part.querySelector("[data-ui='button']") as HTMLElement).click();
-    expect(String(driver.failures()[0]!.error)).toMatch(/Malformed namespaced key "inc"/);
+    expect(String(driver.failures()[0]!.error)).toMatch(/Malformed namespaced key "increment"/);
     expect(driver.ask<number>(
       "counter",
-      "get",
+      "count",
       null
     )).toBe(0);
   });
@@ -410,7 +413,7 @@ describe("View on the kernel", () => {
       startupCause(() =>
         drive({ counter: CounterFeature }, { foundation: TestFoundation, document })
       )
-    ).toMatch(/Missing handler "onCounterChangedEvent"/);
+    ).toMatch(/Missing handler "onCounterCountChangedEvent"/);
   });
 
   it("a UI key declared with events but absent from uiElements is refused", () => {
@@ -466,7 +469,7 @@ describe("View on the kernel", () => {
       expect(seen.fact).toEqual({ type: "click", ui: "button", data: {} });
       expect(driver.ask<number>(
         "counter",
-        "get",
+        "count",
         null
       )).toBe(1);
     });
@@ -508,7 +511,7 @@ describe("View on the kernel", () => {
 
   it("an unknown UI key in getUI is an error", () => {
     class Bad extends CounterView {
-      override onCounterChangedEvent(): void {
+      override onCounterCountChangedEvent(): void {
         (this as unknown as { getUI(key: string): unknown }).getUI("nope");
       }
     }
@@ -538,7 +541,7 @@ describe("View on the kernel", () => {
     expect(driver.failures()).toEqual([]);
     expect(driver.ask<number>(
       "counter",
-      "get",
+      "count",
       null
     )).toBe(1); // the validated state stays (TestComposer.3)
     const lines = driver.root.trace.flatMap((
@@ -590,7 +593,7 @@ describe("View on the kernel", () => {
   it("creation params are readable in handlers", () => {
     const got: unknown[] = [];
     class WithParams extends CounterView {
-      override onCounterChangedEvent(): void {
+      override onCounterCountChangedEvent(): void {
         got.push(this.params);
       }
     }
@@ -619,7 +622,7 @@ describe("View on the kernel", () => {
   it("creation params are an empty object when the Composer gives none", () => {
     const got: unknown[] = [];
     class WithoutParams extends CounterView {
-      override onCounterChangedEvent(): void {
+      override onCounterCountChangedEvent(): void {
         got.push(this.params);
       }
     }
@@ -715,9 +718,12 @@ describe("View on the kernel", () => {
   describe("a View whose element cannot be created is destroyed by its Composer (D12, C.3)", () => {
     class Probing extends CounterView {
       static reactions = 0;
-      onCounterChangedEvent(payload: { n: number }, context: TEventContext<TContract>): void {
+      onCounterCountChangedEvent(
+        payload: { count: number },
+        context: TEventContext<TContract>
+      ): void {
         Probing.reactions++;
-        super.onCounterChangedEvent(payload, context);
+        super.onCounterCountChangedEvent(payload, context);
       }
     }
     const probingViews = { counter: Probing };
@@ -761,9 +767,9 @@ describe("View on the kernel", () => {
         outcome: "not-attempted",
         admitted: true
       });
-      driver.send("counter", "inc");
+      driver.send("counter", "increment");
       expect(Probing.reactions).toBe(1); // only the View of #main is alive
-      driver.send("counter", "inc");
+      driver.send("counter", "increment");
       expect(Probing.reactions).toBe(2); // recomposed, created again, destroyed again: never reacts
       expect(driver.failures()).toEqual([]); // effects failed, no unit did
     });
@@ -795,7 +801,7 @@ describe("View on the kernel", () => {
           "materialize body/main/c:engaged"
         ]));
         expect(document.querySelector("#main [data-ui='label']")!.textContent).toBe("0");
-        driver.send("counter", "inc");
+        driver.send("counter", "increment");
         expect(document.querySelector("#main [data-ui='label']")!.textContent).toBe("1");
         expect(driver.failures()).toEqual([]);
       }
