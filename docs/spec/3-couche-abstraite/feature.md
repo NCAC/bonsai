@@ -61,7 +61,7 @@ class CartFeature
   protected get Entity() { return CartEntity; }                 // liaison Feature → Entity (ADR-09)
 
   onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
-    context.mutate("addItem", (draft) => { draft.items.push(payload); });
+    context.mutate("cart:addItem", (draft) => { draft.items.push(payload); });
     context.emit("itemAdded", { item: payload });
   }
 

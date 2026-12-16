@@ -183,12 +183,12 @@ class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
   }
 
   onIncrementCommand(payload: { by: number }, context: TContext): void {
-    context.mutate("increment", (draft) => {
+    context.mutate("counter:incrementCount", (draft) => {
       draft.count += payload.by;
     });
   }
   onNoopCommand(_payload: null, context: TContext): void {
-    log.push(String(context.mutate("noop", (draft) => {
+    log.push(String(context.mutate("counter:rewriteCount", (draft) => {
       draft.count = draft.count;
     })));
   }
@@ -304,7 +304,7 @@ class CartFeature extends Feature<CartEntity, TCartDef, "cart">
     payload: TCartDef["commands"]["addItem"],
     context: TFeatureContext<TCartDef, CartEntity>
   ): void {
-    context.mutate("addItem", (draft) => {
+    context.mutate("cart:addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price;
     });

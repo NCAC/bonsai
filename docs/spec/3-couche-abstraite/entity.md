@@ -58,7 +58,7 @@ Seul un handler de la Feature propriétaire écrit, par son contexte ([feature.m
 
 ```typescript
 onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
-  const event = context.mutate("addItem", (draft) => {
+  const event = context.mutate("cart:addItem", (draft) => {
     draft.items.push(payload);
     draft.total += payload.price * payload.quantity;
   });

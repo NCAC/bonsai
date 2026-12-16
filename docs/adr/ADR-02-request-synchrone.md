@@ -28,7 +28,7 @@ traitement fondé sur une lecture qui n'a pas eu lieu (G7).
 
 ```ts
 // ❌ handler de Query asynchrone          // ✅ chargement par Command, lecture en mémoire
-async onPriceQuery() { await fetch(…) }    onPricesLoadedCommand(p, context) { context.mutate("load", (d) => { d.prices = p; }); }
+async onPriceQuery() { await fetch(…) }    onPricesLoadedCommand(p, context) { context.mutate("pricing:loadPrices", (d) => { d.prices = p; }); }
                                            onPriceQuery({ id }) { return this.entity.state.prices[id] ?? null; }
 ```
 

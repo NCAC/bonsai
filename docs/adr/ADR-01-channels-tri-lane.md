@@ -44,7 +44,7 @@ déclaration (I14) ; un message hors contrat fait échouer l'unité (I16,
 
 ```ts
 onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartDef, CartEntity>): void {
-  context.mutate("addItem", (draft) => { draft.items.push(payload); });
+  context.mutate("cart:addItem", (draft) => { draft.items.push(payload); });
   context.emit("itemAdded", { item: payload });   // délivré après validation de l'unité (G5)
 }
 ```

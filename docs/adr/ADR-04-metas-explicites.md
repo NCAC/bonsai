@@ -34,7 +34,7 @@ n'accepte de contexte venant de l'application.
 ```ts
 onAddItemCommand(payload: TAddItem, context: TFeatureContext<TCartDef, CartEntity>): void {
   context.cause; // { id, parentId, originId, originKind, depth } — lecture seule
-  context.mutate("addItem", (d) => { d.items.push(payload.item); }); // TEntityEvent.context = context.cause
+  context.mutate("cart:addItem", (d) => { d.items.push(payload.item); }); // TEntityEvent.context = context.cause
   context.emit("itemAdded", { item: payload.item });                // parent : cette délivrance
 }
 ```
