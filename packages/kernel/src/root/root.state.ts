@@ -30,11 +30,7 @@ export type TRootState = {
   /** D18: right to command, by message context (the trigger of a treatment). */
   readonly rights: Map<string, boolean>;
   /** C.4: instrumented simulation in progress, if any. */
-  simulating: {
-    element: Element;
-    type: string;
-    token: TCorrelationToken;
-  } | null;
+  simulating: { element: Element; type: string; token: TCorrelationToken } | null;
   readonly registry: Map<string, TChannelRecord>;
   readonly subscriptions: TSubscriptionRecord[];
   readonly components: Map<string, TComponentRecord>;
@@ -92,10 +88,7 @@ export function createRootState(options: TRootOptions): TRootState {
 }
 
 /** Identifier unique within the Root, never reused. */
-export function nextId(
-  state: Pick<TRootState, "id" | "counter">,
-  prefix: string
-): string {
+export function nextId(state: Pick<TRootState, "id" | "counter">, prefix: string): string {
   return `${state.id}:${prefix}${++state.counter}`;
 }
 

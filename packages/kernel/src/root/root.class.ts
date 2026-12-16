@@ -27,10 +27,7 @@
  */
 
 import { StartupError, TransportError } from "../kernel.errors";
-import type {
-  TComponentHandle,
-  TManifestEntry
-} from "../types/kernel.component.types";
+import type { TComponentHandle, TManifestEntry } from "../types/kernel.component.types";
 import type { TAdmission, TUnitContext } from "../types/kernel.contexts.types";
 import type { TTraceEntry } from "../types/kernel.trace.types";
 import { originContext } from "./root.causal-contexts";
@@ -66,16 +63,11 @@ export class Root {
   start(init: (context: TUnitContext) => void): void {
     const state = this.#state;
     if (state.lifecycle !== "created") {
-      throw new TransportError(
-        "ROOT_ABANDONED",
-        `root cannot start from state "${state.lifecycle}"`
-      );
+      throw new TransportError("ROOT_ABANDONED", `root cannot start from state "${state.lifecycle}"`);
     }
     state.lifecycle = "starting";
     const cause = originContext(state, "startup");
-    const failure = runUnit(state, state.rootRecord, cause, (context) =>
-      init(context)
-    );
+    const failure = runUnit(state, state.rootRecord, cause, (context) => init(context));
     if (failure !== null) {
       state.lifecycle = "abandoned";
       state.registry.clear();
@@ -105,12 +97,7 @@ export class Root {
    * The preamble mutates nothing: it checks the occurrence of life, qualifies
    * the context (C.4), captures the payload and queues a local message.
    */
-  admit(
-    target: TComponentHandle,
-    local: string,
-    payload: unknown,
-    admission: TAdmission
-  ): void {
+  admit(target: TComponentHandle, local: string, payload: unknown, admission: TAdmission): void {
     admit(this.#state, target, local, payload, admission);
   }
 }

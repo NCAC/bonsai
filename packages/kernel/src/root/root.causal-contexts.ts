@@ -5,30 +5,15 @@
  * @internal
  */
 
-import type {
-  TCausalContext,
-  TOriginKind
-} from "../types/kernel.component.types";
+import type { TCausalContext, TOriginKind } from "../types/kernel.component.types";
 import { nextId, type TRootState } from "./root.state";
 
-export function originContext(
-  state: TRootState,
-  kind: TOriginKind
-): TCausalContext {
+export function originContext(state: TRootState, kind: TOriginKind): TCausalContext {
   const id = nextId(state, "m");
-  return Object.freeze({
-    id,
-    parentId: null,
-    originId: id,
-    originKind: kind,
-    depth: 0
-  });
+  return Object.freeze({ id, parentId: null, originId: id, originKind: kind, depth: 0 });
 }
 
-export function childContext(
-  state: TRootState,
-  parent: TCausalContext
-): TCausalContext {
+export function childContext(state: TRootState, parent: TCausalContext): TCausalContext {
   return Object.freeze({
     id: nextId(state, "m"),
     parentId: parent.id,

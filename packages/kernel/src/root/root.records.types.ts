@@ -28,10 +28,7 @@ export type TComponentRecord = {
   status: TComponentStatus;
   channel: TChannelRecord | null;
   readonly subscriptions: TSubscriptionRecord[];
-  entity: {
-    readonly definition: TEntityDefinition<unknown>;
-    state: unknown;
-  } | null;
+  entity: { readonly definition: TEntityDefinition<unknown>; state: unknown } | null;
   /** Distributable resources and parts owned by the component (6.3–6.5). */
   readonly resources: TResourceRecord[];
   params: unknown;
@@ -42,10 +39,7 @@ export type TComponentRecord = {
 export type TResourceRecord = {
   readonly handle: TResourceHandle;
   readonly owner: TComponentRecord;
-  readonly container: {
-    readonly resource: TResourceRecord;
-    readonly portion: string;
-  } | null;
+  readonly container: { readonly resource: TResourceRecord; readonly portion: string } | null;
   /** Portions subtracted from this resource, by the part that occupies them (6.6). */
   readonly portions: Map<string, TResourceRecord>;
   alive: boolean;
@@ -68,27 +62,9 @@ export type TSubscriptionRecord = {
 };
 
 export type TDelivery =
-  | {
-      readonly kind: "command";
-      readonly channel: TChannelRecord;
-      readonly name: string;
-      readonly payload: unknown;
-      readonly context: TCausalContext;
-    }
-  | {
-      readonly kind: "event";
-      readonly subscription: TSubscriptionRecord;
-      readonly name: string;
-      readonly payload: unknown;
-      readonly context: TCausalContext;
-    }
-  | {
-      readonly kind: "local";
-      readonly target: TComponentRecord;
-      readonly name: string;
-      readonly payload: unknown;
-      readonly context: TCausalContext;
-    };
+  | { readonly kind: "command"; readonly channel: TChannelRecord; readonly name: string; readonly payload: unknown; readonly context: TCausalContext }
+  | { readonly kind: "event"; readonly subscription: TSubscriptionRecord; readonly name: string; readonly payload: unknown; readonly context: TCausalContext }
+  | { readonly kind: "local"; readonly target: TComponentRecord; readonly name: string; readonly payload: unknown; readonly context: TCausalContext };
 
 /**
  * What an effect aims at (C.3, 11.8): a part it materializes or writes into,
