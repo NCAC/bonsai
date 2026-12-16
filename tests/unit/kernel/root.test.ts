@@ -99,12 +99,7 @@ describe("G5 and D8 — deferred delivery in production order", () => {
       });
     });
 
-    root.admit(
-      handles,
-      "click",
-      {},
-      click
-    );
+    root.admit(handles, { local: "click", payload: {}, admission: click });
 
     expect(displayed).toEqual([20, 18]);
   });
@@ -135,12 +130,7 @@ describe("G5 and D8 — deferred delivery in production order", () => {
         }
       });
     });
-    root.admit(
-      handles,
-      "click",
-      {},
-      click
-    );
+    root.admit(handles, { local: "click", payload: {}, admission: click });
     expect(seenDuringAuthor).toBe(0);
     expect(total).toBe(1);
   });
@@ -172,12 +162,7 @@ describe("G5 and D8 — deferred delivery in production order", () => {
         }
       });
     });
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(log).toEqual(["first", "a", "b", "second"]);
   });
 });
@@ -217,18 +202,8 @@ describe("G5, I29 — synchronous Queries towards a ready, inactive target", () 
       });
     });
 
-    root.admit(
-      handles,
-      "self",
-      {},
-      click
-    );
-    root.admit(
-      handles,
-      "cycle",
-      {},
-      click
-    );
+    root.admit(handles, { local: "self", payload: {}, admission: click });
+    root.admit(handles, { local: "cycle", payload: {}, admission: click });
 
     expect(counter).toBe(0);
     expect(failures(root).map((error) => (error as TransportError).code)).toEqual([
@@ -262,12 +237,7 @@ describe("G5, I29 — synchronous Queries towards a ready, inactive target", () 
         locals: { go: (_payload, context) => context.query("sneaky", "read") }
       });
     });
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(delivered).toBe(false);
     expect((failures(root)[0] as TransportError).code).toBe("READ_ONLY");
   });
@@ -305,12 +275,7 @@ describe("G7, I55 — a failing unit is rolled back", () => {
         }
       });
     });
-    root.admit(
-      handles,
-      "add",
-      {},
-      click
-    );
+    root.admit(handles, { local: "add", payload: {}, admission: click });
     expect(lines).toBe(0);
     expect(notified).toBe(false);
     const failure = root.trace.find((entry) => entry.type === "unit-failed");
@@ -348,12 +313,7 @@ describe("G7, I55 — a failing unit is rolled back", () => {
         }
       });
     });
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(state).toBe(0);
     const [error] = failures(root) as TransportError[];
     expect(failures(root)).toHaveLength(1);
@@ -400,12 +360,7 @@ describe("G7, I55 — a failing unit is rolled back", () => {
       });
     });
     const before = root.trace.length;
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     const entries = root.trace.slice(before);
     const failure = entries.find((entry) => entry.type === "unit-failed") as Extract<
       (typeof entries)[number],
@@ -493,18 +448,8 @@ describe("G7, I55 — a failing unit is rolled back", () => {
         }
       })
     );
-    root.admit(
-      handles,
-      "spawn",
-      {},
-      click
-    );
-    root.admit(
-      handles,
-      "probe",
-      {},
-      click
-    );
+    root.admit(handles, { local: "spawn", payload: {}, admission: click });
+    root.admit(handles, { local: "probe", payload: {}, admission: click });
     expect((failures(root)[1] as TransportError).code).toBe("UNKNOWN_TARGET");
   });
 });
@@ -561,35 +506,20 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
 
   it("does not deliver an Event to a subscription created after the emission", () => {
     const { root, source, received } = setup();
-    root.admit(
-      source,
-      "emitThenSpawn",
-      {},
-      click
-    );
+    root.admit(source, { local: "emitThenSpawn", payload: {}, admission: click });
     expect(received).toEqual(["sub"]);
   });
 
   it("abandons a reservation whose subscriber was destroyed before delivery", () => {
     const { root, source, received } = setup();
-    root.admit(
-      source,
-      "emitThenKill",
-      {},
-      click
-    );
+    root.admit(source, { local: "emitThenKill", payload: {}, admission: click });
     expect(received).toEqual([]);
     expect(root.trace.some((entry) => entry.type === "delivery-abandoned")).toBe(true);
   });
 
   it("keeps the reservation when the destruction is cancelled", () => {
     const { root, source, received } = setup();
-    root.admit(
-      source,
-      "failedKillBeforeDelivery",
-      {},
-      click
-    );
+    root.admit(source, { local: "failedKillBeforeDelivery", payload: {}, admission: click });
     expect(failures(root)).toHaveLength(1);
     expect(received).toEqual(["sub"]);
   });
@@ -627,18 +557,8 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
         }
       })
     );
-    root.admit(
-      handles,
-      "killThenFail",
-      {},
-      click
-    );
-    root.admit(
-      handles,
-      "emit",
-      {},
-      click
-    );
+    root.admit(handles, { local: "killThenFail", payload: {}, admission: click });
+    root.admit(handles, { local: "emit", payload: {}, admission: click });
     expect(failures(root)).toHaveLength(1);
     expect(received).toEqual(["first", "second", "third"]);
   });
@@ -652,12 +572,7 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
         locals: { kill: (_payload, context) => context.destroy(victim) }
       });
     });
-    root.admit(
-      handles,
-      "kill",
-      {},
-      click
-    );
+    root.admit(handles, { local: "kill", payload: {}, admission: click });
     expect((failures(root)[0] as TransportError).code).toBe("NOT_OWNER");
   });
 });
@@ -690,12 +605,7 @@ describe("G2 — values captured by copy, without mutable alias", () => {
         }
       });
     });
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(received).toEqual({ items: ["a"] });
     expect(Object.isFrozen(received)).toBe(true);
   });
@@ -708,12 +618,7 @@ describe("G2 — values captured by copy, without mutable alias", () => {
         locals: { go: (_payload, context) => context.emit("signalSent", { callback: () => 0 }) }
       })
     );
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect((failures(root)[0] as TransportError).code).toBe("NOT_CAPTURABLE");
   });
 });
@@ -743,12 +648,7 @@ describe("G6 — two roots never exchange messages", () => {
       });
     const one = make("one");
     make("two");
-    one.root.admit(
-      one.handles,
-      "click",
-      {},
-      click
-    );
+    one.root.admit(one.handles, { local: "click", payload: {}, admission: click });
     expect(counts).toEqual({ one: 1, two: 0 });
   });
 });
@@ -827,19 +727,13 @@ describe("G8, I7, I8 — causal contexts created by the kernel", () => {
       return { cart, view };
     });
 
-    root.admit(
-      handles.view,
-      "click",
-      {},
-      click
-    );
+    root.admit(handles.view, { local: "click", payload: {}, admission: click });
     // the network response arrives later: a provoked fact, correlated (G8)
-    root.admit(
-      handles.cart,
-      "confirmed",
-      { ok: true },
-      { kind: "correlated", token }
-    );
+    root.admit(handles.cart, {
+      local: "confirmed",
+      payload: { ok: true },
+      admission: { kind: "correlated", token }
+    });
 
     expect(seen.click!.originKind).toBe("spontaneous");
     expect(seen.click!.depth).toBe(0);
@@ -863,12 +757,11 @@ describe("G8, I7, I8 — causal contexts created by the kernel", () => {
         }
       })
     );
-    root.admit(
-      handles,
-      "resized",
-      { width: 800 },
-      { kind: "unknown" }
-    );
+    root.admit(handles, {
+      local: "resized",
+      payload: { width: 800 },
+      admission: { kind: "unknown" }
+    });
     expect(cause.originKind).toBe("unknown");
     expect(cause.parentId).toBeNull();
   });
@@ -894,18 +787,12 @@ describe("G8, I7, I8 — causal contexts created by the kernel", () => {
         }
       })
     }));
-    root.admit(
-      handles.a,
-      "arm",
-      {},
-      click
-    );
-    root.admit(
-      handles.b,
-      "result",
-      {},
-      { kind: "correlated", token }
-    );
+    root.admit(handles.a, { local: "arm", payload: {}, admission: click });
+    root.admit(handles.b, {
+      local: "result",
+      payload: {},
+      admission: { kind: "correlated", token }
+    });
     expect(reached).toBe(false);
     expect(root.trace.some((entry) => entry.type === "admission-abandoned")).toBe(true);
   });
@@ -940,12 +827,7 @@ describe("D9, I9 — causal depth bound", () => {
       }
       return cart;
     }, 0);
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(reached).toEqual([]);
     expect((failures(root)[0] as TransportError).code).toBe("CAUSAL_BOUND");
   });
@@ -976,12 +858,7 @@ describe("D9, I9 — causal depth bound", () => {
       }
       return cart;
     }, 1);
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(depths).toEqual([1, 1, 1]);
   });
 
@@ -1006,24 +883,14 @@ describe("D9, I9 — causal depth bound", () => {
         }
       }), 3);
 
-    root.admit(
-      handles,
-      "again",
-      {},
-      click
-    );
+    root.admit(handles, { local: "again", payload: {}, admission: click });
 
     expect(depthReached).toBe(3); // depths 0, 1, 2, 3 ran
     expect(validated).toBe(3); // the depth-3 unit was rolled back
     expect((failures(root)[0] as TransportError).code).toBe("CAUSAL_BOUND");
 
     // a correlated result of the depth-3 context would be depth 4: abandoned at the preamble
-    root.admit(
-      handles,
-      "result",
-      {},
-      { kind: "correlated", token }
-    );
+    root.admit(handles, { local: "result", payload: {}, admission: { kind: "correlated", token } });
     expect(root.trace.filter((entry) => entry.type === "admission-abandoned")).toHaveLength(1);
   });
 });
@@ -1099,14 +966,9 @@ describe("Startup — deferred messages wait for its success", () => {
     const { root, handles } = boot((context) =>
       context.create({ name: "a", locals: { go: () => undefined } })
     );
-    expect(() =>
-      root.admit(
-        handles,
-        "missing",
-        {},
-        click
-      )
-    ).toThrow(/local "missing" not declared by a/);
+    expect(() => root.admit(handles, { local: "missing", payload: {}, admission: click })).toThrow(
+      /local "missing" not declared by a/
+    );
   });
 
   it("refuses an initial Query towards a target that is still initialising", () => {
@@ -1143,12 +1005,7 @@ describe("C.3 — effects engaged after validation, in order", () => {
         }
       })
     );
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(written).toBe(false);
   });
 
@@ -1173,12 +1030,7 @@ describe("C.3 — effects engaged after validation, in order", () => {
         }
       })
     );
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(order).toEqual(["treatment end", "e1"]);
     expect(report).toEqual([
       { label: "e1", outcome: "engaged" },
@@ -1220,12 +1072,7 @@ describe("C.3 — effects engaged after validation, in order", () => {
         }
       })
     );
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(order).toEqual(["request 2", "unnamed"]);
     expect(report).toEqual([
       { label: "request 1", outcome: "failed" },
@@ -1253,12 +1100,7 @@ describe("C.3 and D9 — the engagement report is bounded too", () => {
           }
         }
       }), 0);
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(received).toEqual([]);
     expect(root.trace.filter((entry) => entry.type === "admission-abandoned")).toEqual([{
       type: "admission-abandoned",
@@ -1288,12 +1130,7 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
         locals: { go: (_payload, context) => context.trigger("nowhere", "hit") }
       })
     );
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(codes(root)).toEqual(["UNKNOWN_TARGET"]);
   });
 
@@ -1309,18 +1146,8 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
         locals: { go: (_payload, context) => context.emit("signalSent") }
       })
     }));
-    root.admit(
-      handles.bare,
-      "go",
-      {},
-      click
-    );
-    root.admit(
-      handles.silent,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles.bare, { local: "go", payload: {}, admission: click });
+    root.admit(handles.silent, { local: "go", payload: {}, admission: click });
     expect(codes(root)).toEqual(["NOT_OWNER", "UNDECLARED_MESSAGE"]);
   });
 
@@ -1328,12 +1155,7 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
     const { root, handles } = boot((context) =>
       context.create({ name: "a", locals: { go: (_payload, context) => context.local("missing") } })
     );
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(codes(root)).toEqual(["UNDECLARED_MESSAGE"]);
   });
 
@@ -1367,12 +1189,7 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
       return () => child;
     });
     for (const local of ["project", "simulate", "attributed"]) {
-      root.admit(
-        handles(),
-        local,
-        {},
-        click
-      );
+      root.admit(handles(), { local, payload: {}, admission: click });
     }
     expect(codes(root)).toEqual(["NOT_OWNER", "NOT_OWNER", "NOT_OWNER"]);
   });
@@ -1400,24 +1217,9 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
         }
       })
     }));
-    root.admit(
-      handles.bare,
-      "read",
-      {},
-      click
-    );
-    root.admit(
-      handles.bare,
-      "mutate",
-      {},
-      click
-    );
-    root.admit(
-      handles.asker,
-      "ask",
-      {},
-      click
-    );
+    root.admit(handles.bare, { local: "read", payload: {}, admission: click });
+    root.admit(handles.bare, { local: "mutate", payload: {}, admission: click });
+    root.admit(handles.asker, { local: "ask", payload: {}, admission: click });
     expect(codes(root)).toEqual(["NOT_OWNER", "NOT_OWNER", "READ_ONLY"]);
     expect(String(failures(root)[2])).toMatch(/state without Entity/);
   });
@@ -1437,12 +1239,7 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
         channel: { namespace: "answer", queries: { v: () => 1 } }
       })
     }), 0);
-    root.admit(
-      handles.asker,
-      "ask",
-      {},
-      click
-    );
+    root.admit(handles.asker, { local: "ask", payload: {}, admission: click });
     expect(codes(root)).toEqual(["CAUSAL_BOUND"]);
   });
 });
@@ -1461,12 +1258,7 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
         }
       })
     );
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     const error = failures(root)[0] as TransportError;
     expect(error.context).toBe(cause);
     expect(Object.isFrozen(error.context)).toBe(true);
@@ -1489,12 +1281,7 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
         }
       })
     }));
-    root.admit(
-      handles.asker,
-      "ask",
-      {},
-      click
-    );
+    root.admit(handles.asker, { local: "ask", payload: {}, admission: click });
     const error = failures(root)[0] as TransportError;
     expect(error.code).toBe("READ_ONLY");
     expect(error.context!.parentId).toBe(author.id);
@@ -1519,12 +1306,7 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
         }
       })
     }));
-    root.admit(
-      handles.asker,
-      "ask",
-      {},
-      click
-    );
+    root.admit(handles.asker, { local: "ask", payload: {}, admission: click });
     const error = failures(root)[0] as TransportError;
     expect(error.code).toBe("UNRECOVERABLE");
     expect(error.context).toBe(author);
@@ -1543,12 +1325,7 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
         }
       })
     );
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(failures(root)[0]).toBe(thrown);
     expect("context" in thrown).toBe(false);
     const entry = root.trace.find((entry) => entry.type === "unit-failed");
@@ -1559,12 +1336,7 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
     const { root, handles } = boot((context) => context.create({ name: "a" }));
     let error: unknown;
     try {
-      root.admit(
-        handles,
-        "undeclared",
-        {},
-        click
-      );
+      root.admit(handles, { local: "undeclared", payload: {}, admission: click });
     } catch (caught) {
       error = caught;
     }
@@ -1601,12 +1373,7 @@ describe("C.6 — a delivery whose target is gone is abandoned, not run", () => 
         }
       })
     );
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(hits).toBe(0);
     expect(
       root.trace.filter((entry) => entry.type === "delivery-abandoned").map((context) =>
@@ -1642,12 +1409,7 @@ describe("C.6 — a delivery whose target is gone is abandoned, not run", () => 
         }
       })
     );
-    root.admit(
-      child,
-      "go",
-      {},
-      click
-    );
+    root.admit(child, { local: "go", payload: {}, admission: click });
     expect(next).toBe(0);
     expect(
       root.trace.filter((entry) => entry.type === "delivery-abandoned").map((context) =>
@@ -1674,12 +1436,7 @@ describe("A5.a, I66 — no operation outside a validation unit", () => {
         }
       });
     });
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(() => kept.trigger("cart", "add")).toThrow(TransportError);
   });
 
@@ -1695,12 +1452,7 @@ describe("A5.a, I66 — no operation outside a validation unit", () => {
       }
     };
     const { root, handles } = boot((context) => context.create({ name: "owner", locals }));
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(later).toBe(0);
     expect(
       root.trace.filter((entry) => entry.type === "delivery-abandoned").map((context) =>
@@ -1744,12 +1496,7 @@ describe("ADR-35 — synchronous drain, long units reported", () => {
         }
       });
     });
-    root.admit(
-      handles,
-      "go",
-      {},
-      click
-    );
+    root.admit(handles, { local: "go", payload: {}, admission: click });
     expect(log).toEqual(["a", "b", "c"]);
   });
 
@@ -1779,12 +1526,7 @@ describe("ADR-35 — synchronous drain, long units reported", () => {
         }
       });
     });
-    root.admit(
-      view,
-      "render",
-      {},
-      click
-    );
+    root.admit(view, { local: "render", payload: {}, admission: click });
     const longUnits = root.trace.filter((entry) => entry.type === "long-unit");
     const longDrains = root.trace.filter((entry) => entry.type === "long-drain");
     expect(longUnits).toHaveLength(1);

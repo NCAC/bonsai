@@ -106,9 +106,13 @@ export class Root {
    */
   admit(
     target: TComponentHandle,
-    local: string,
-    payload: unknown,
-    admission: TAdmission
+    { local, payload, admission }: {
+      /** The local message of the target that admits the occurrence. */
+      readonly local: string;
+      readonly payload: unknown;
+      /** Qualification of the occurrence (C.4): independent, correlated or unknown. */
+      readonly admission: TAdmission;
+    }
   ): void {
     admit(this.#state, { target, local, payload, admission });
   }

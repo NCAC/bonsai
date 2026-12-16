@@ -1,7 +1,7 @@
 /**
  * @bonsai/router - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T15:03:34.708Z
+ * Date: 2026-12-16T15:11:46.160Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { DESCRIBE } from '@bonsai/kernel';
@@ -69,9 +69,9 @@ class HistoryAdapter {
             sequence: 0
         });
         const traversals = [];
-        const admit = (local, payload, admission) => {
+        const admit = (admitted) => {
             if (handle !== null) {
-                root.admit(handle, local, payload, admission);
+                root.admit(handle, admitted);
             }
         };
         const observe = (context, location, mode) => {
@@ -95,10 +95,18 @@ class HistoryAdapter {
                     }
                 }
                 catch (error) {
-                    admit("result", { operation, ok: false, reason: String(error.message) }, { kind: "correlated", token });
+                    admit({
+                        local: "result",
+                        payload: { operation, ok: false, reason: String(error.message) },
+                        admission: { kind: "correlated", token }
+                    });
                     return;
                 }
-                admit("result", { operation, ok: true, location: readHost() }, { kind: "correlated", token });
+                admit({
+                    local: "result",
+                    payload: { operation, ok: true, location: readHost() },
+                    admission: { kind: "correlated", token }
+                });
             });
         };
         // ── A traversal is engaged until the host notifies it or the window closes ──
@@ -116,7 +124,11 @@ class HistoryAdapter {
                     if (index < 0)
                         return;
                     traversals.splice(index, 1);
-                    admit("result", { operation, ok: false, reason: "no traversal was notified by the host" }, { kind: "correlated", token });
+                    admit({
+                        local: "result",
+                        payload: { operation, ok: false, reason: "no traversal was notified by the host" },
+                        admission: { kind: "correlated", token }
+                    });
                 }, timeout);
                 try {
                     if (operation === "back")
@@ -127,7 +139,11 @@ class HistoryAdapter {
                 catch (error) {
                     host.clearTimeout(entry.timer);
                     traversals.splice(traversals.indexOf(entry), 1);
-                    admit("result", { operation, ok: false, reason: String(error.message) }, { kind: "correlated", token });
+                    admit({
+                        local: "result",
+                        payload: { operation, ok: false, reason: String(error.message) },
+                        admission: { kind: "correlated", token }
+                    });
                 }
             });
         };
@@ -136,16 +152,28 @@ class HistoryAdapter {
             const location = readHost();
             const entry = traversals.shift();
             if (entry === undefined) {
-                admit("popped", { location, classification: "independent" }, { kind: "independent" });
+                admit({
+                    local: "popped",
+                    payload: { location, classification: "independent" },
+                    admission: { kind: "independent" }
+                });
                 return;
             }
             if (entry.timer !== null)
                 host.clearTimeout(entry.timer);
             if (entry.tainted) {
-                admit("popped", { location, classification: "unknown" }, { kind: "unknown" });
+                admit({
+                    local: "popped",
+                    payload: { location, classification: "unknown" },
+                    admission: { kind: "unknown" }
+                });
                 return;
             }
-            admit("popped", { location, classification: "correlated" }, { kind: "correlated", token: entry.token });
+            admit({
+                local: "popped",
+                payload: { location, classification: "correlated" },
+                admission: { kind: "correlated", token: entry.token }
+            });
         };
         return {
             name: this.constructor.name,
@@ -161,7 +189,11 @@ class HistoryAdapter {
                     refresh: (_payload, context) => {
                         const token = context.correlate();
                         context.prepareEffect("history.refresh", () => {
-                            admit("result", { operation: "refresh", ok: true, location: readHost() }, { kind: "correlated", token });
+                            admit({
+                                local: "result",
+                                payload: { operation: "refresh", ok: true, location: readHost() },
+                                admission: { kind: "correlated", token }
+                            });
                         });
                     }
                 },
@@ -240,7 +272,11 @@ class HistoryAdapter {
                     signal?.addEventListener("abort", () => {
                         traversals.splice(0).forEach((entry) => entry.timer !== null && host.clearTimeout(entry.timer));
                     });
-                    admit("initial", { location: observation.location }, { kind: "independent" });
+                    admit({
+                        local: "initial",
+                        payload: { location: observation.location },
+                        admission: { kind: "independent" }
+                    });
                 });
             }
         };

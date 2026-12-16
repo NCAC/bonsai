@@ -122,19 +122,8 @@ function start(log: string[] = []) {
     });
   });
   const send = (command: string, value = 0) =>
-    root.admit(
-      view,
-      "send",
-      [command, value],
-      click
-    );
-  const read = () =>
-    root.admit(
-      view,
-      "read",
-      {},
-      click
-    );
+    root.admit(view, { local: "send", payload: [command, value], admission: click });
+  const read = () => root.admit(view, { local: "read", payload: {}, admission: click });
   return { root, seen, send, read };
 }
 
@@ -181,12 +170,7 @@ describe("M2 — Entity journaled in the validation unit (G7)", () => {
         locals: { go: (_payload, context) => context.query("counter", "peek") }
       });
     });
-    root.admit(
-      view,
-      "go",
-      {},
-      click
-    );
+    root.admit(view, { local: "go", payload: {}, admission: click });
     expect((failures(root)[0] as TransportError).code).toBe("READ_ONLY");
   });
 });
@@ -236,24 +220,9 @@ describe("M2 — business invariants at the end of each unit (A4.a)", () => {
         }
       });
     });
-    root.admit(
-      cart,
-      "add",
-      2,
-      click
-    );
-    root.admit(
-      cart,
-      "add",
-      3,
-      click
-    );
-    root.admit(
-      cart,
-      "read",
-      {},
-      click
-    );
+    root.admit(cart, { local: "add", payload: 2, admission: click });
+    root.admit(cart, { local: "add", payload: 3, admission: click });
+    root.admit(cart, { local: "read", payload: {}, admission: click });
     expect(failures(root).map((error) => (error as Error).message)).toEqual(["check crashed"]);
     expect(total).toBe(2);
   });
@@ -303,12 +272,7 @@ describe("M2 — startup and publication (§2.5, C.1)", () => {
         });
       })
     ).toThrow(StartupError);
-    root.admit(
-      first,
-      "ping",
-      {},
-      click
-    );
+    root.admit(first, { local: "ping", payload: {}, admission: click });
     expect(delivered).toBe(false);
     expect(root.trace.some((entry) => entry.type === "admission-abandoned")).toBe(true);
   });

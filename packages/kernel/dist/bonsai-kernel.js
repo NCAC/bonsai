@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T15:03:25.438Z
+ * Date: 2026-12-16T15:11:39.460Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -1514,7 +1514,7 @@ class Root {
      * The preamble mutates nothing: it checks the occurrence of life, qualifies
      * the context (C.4), captures the payload and queues a local message.
      */
-    admit(target, local, payload, admission) {
+    admit(target, { local, payload, admission }) {
         admit(__classPrivateFieldGet(this, _Root_state, "f"), { target, local, payload, admission });
     }
 }

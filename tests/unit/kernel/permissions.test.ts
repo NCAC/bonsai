@@ -197,24 +197,14 @@ describe("M5 — D18, I13: the right to command follows the trigger", () => {
         }
       });
     });
-    root.admit(
-      view,
-      "click",
-      {},
-      { kind: "independent" }
-    );
+    root.admit(view, { local: "click", payload: {}, admission: { kind: "independent" } });
     expect(count).toBe(1);
     expect(failures(root)[0]!.code).toBe("NOT_AUTHORIZED");
   });
 
   it("refuses a Command on an observation of unknown antecedent", () => {
     const { root, handles, count } = setup();
-    root.admit(
-      handles.inner!,
-      "relay",
-      {},
-      { kind: "unknown" }
-    );
+    root.admit(handles.inner!, { local: "relay", payload: {}, admission: { kind: "unknown" } });
     expect(count()).toBe(0);
     expect(failures(root)[0]!.code).toBe("NOT_AUTHORIZED");
   });
@@ -256,25 +246,18 @@ describe("M5 — D18, I13: the right to command follows the trigger", () => {
         }
       });
     });
-    root.admit(
-      view,
-      "click",
-      {},
-      { kind: "independent" }
-    );
-    root.admit(
-      view,
-      "result",
-      {},
-      { kind: "correlated", token: tokens[0]! }
-    ); // continuation of the click
+    root.admit(view, { local: "click", payload: {}, admission: { kind: "independent" } });
+    root.admit(view, {
+      local: "result",
+      payload: {},
+      admission: { kind: "correlated", token: tokens[0]! }
+    }); // continuation of the click
     expect(count).toBe(1);
-    root.admit(
-      view,
-      "result",
-      {},
-      { kind: "correlated", token: tokens[1]! }
-    ); // armed while reacting to `added`
+    root.admit(view, {
+      local: "result",
+      payload: {},
+      admission: { kind: "correlated", token: tokens[1]! }
+    }); // armed while reacting to `added`
     expect(count).toBe(1);
     expect(failures(root)[0]!.code).toBe("NOT_AUTHORIZED");
   });
@@ -307,23 +290,17 @@ describe("M5 — D18, I13: the right to command follows the trigger", () => {
         }
       });
     });
-    root.admit(
-      view,
-      "click",
-      {},
-      { kind: "independent" }
-    );
+    root.admit(view, { local: "click", payload: {}, admission: { kind: "independent" } });
     // Same occurrence, but a causal context the root has no right recorded for.
     const forged: TCorrelationToken = Object.freeze({
       ...issued,
       context: Object.freeze({ ...issued.context, id: "forged" })
     });
-    root.admit(
-      view,
-      "result",
-      {},
-      { kind: "correlated", token: forged }
-    );
+    root.admit(view, {
+      local: "result",
+      payload: {},
+      admission: { kind: "correlated", token: forged }
+    });
     expect(count).toBe(0);
     expect(failures(root)[0]!.code).toBe("NOT_AUTHORIZED");
   });
@@ -392,12 +369,11 @@ describe("M5 — closed world (C.4, I8): a simulated occurrence is correlated, n
 
   it("accepts a simulated click inside an authorized reaction, as its continuation", () => {
     const { root, handles, count } = setup();
-    root.admit(
-      handles.inner!,
-      "launder",
-      {},
-      { kind: "independent" }
-    ); // an authorized reaction simulates a click
+    root.admit(handles.inner!, {
+      local: "launder",
+      payload: {},
+      admission: { kind: "independent" }
+    }); // an authorized reaction simulates a click
     expect(count()).toBe(1); // the simulated click commanded
     // the only refusal is the outer View's reaction to `added`
     expect(

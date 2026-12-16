@@ -97,18 +97,9 @@ export class HistoryAdapter {
     });
     const traversals: TTraversal[] = [];
 
-    const admit = (
-      local: string,
-      payload: unknown,
-      admission: TAdmission
-    ): void => {
+    const admit = (admitted: { local: string; payload: unknown; admission: TAdmission }): void => {
       if (handle !== null) {
-        root.admit(
-          handle,
-          local,
-          payload,
-          admission
-        );
+        root.admit(handle, admitted);
       }
     };
     const observe = (
@@ -147,18 +138,18 @@ export class HistoryAdapter {
             );
           }
         } catch (error) {
-          admit(
-            "result",
-            { operation, ok: false, reason: String((error as Error).message) },
-            { kind: "correlated", token }
-          );
+          admit({
+            local: "result",
+            payload: { operation, ok: false, reason: String((error as Error).message) },
+            admission: { kind: "correlated", token }
+          });
           return;
         }
-        admit(
-          "result",
-          { operation, ok: true, location: readHost() },
-          { kind: "correlated", token }
-        );
+        admit({
+          local: "result",
+          payload: { operation, ok: true, location: readHost() },
+          admission: { kind: "correlated", token }
+        });
       });
     };
 
@@ -176,11 +167,11 @@ export class HistoryAdapter {
           const index = traversals.indexOf(entry);
           if (index < 0) return;
           traversals.splice(index, 1);
-          admit(
-            "result",
-            { operation, ok: false, reason: "no traversal was notified by the host" },
-            { kind: "correlated", token }
-          );
+          admit({
+            local: "result",
+            payload: { operation, ok: false, reason: "no traversal was notified by the host" },
+            admission: { kind: "correlated", token }
+          });
         }, timeout);
         try {
           if (operation === "back") host.history.back();
@@ -188,11 +179,11 @@ export class HistoryAdapter {
         } catch (error) {
           host.clearTimeout(entry.timer);
           traversals.splice(traversals.indexOf(entry), 1);
-          admit(
-            "result",
-            { operation, ok: false, reason: String((error as Error).message) },
-            { kind: "correlated", token }
-          );
+          admit({
+            local: "result",
+            payload: { operation, ok: false, reason: String((error as Error).message) },
+            admission: { kind: "correlated", token }
+          });
         }
       });
     };
@@ -202,27 +193,27 @@ export class HistoryAdapter {
       const location = readHost();
       const entry = traversals.shift();
       if (entry === undefined) {
-        admit(
-          "popped",
-          { location, classification: "independent" satisfies TClassification },
-          { kind: "independent" }
-        );
+        admit({
+          local: "popped",
+          payload: { location, classification: "independent" satisfies TClassification },
+          admission: { kind: "independent" }
+        });
         return;
       }
       if (entry.timer !== null) host.clearTimeout(entry.timer);
       if (entry.tainted) {
-        admit(
-          "popped",
-          { location, classification: "unknown" satisfies TClassification },
-          { kind: "unknown" }
-        );
+        admit({
+          local: "popped",
+          payload: { location, classification: "unknown" satisfies TClassification },
+          admission: { kind: "unknown" }
+        });
         return;
       }
-      admit(
-        "popped",
-        { location, classification: "correlated" satisfies TClassification },
-        { kind: "correlated", token: entry.token }
-      );
+      admit({
+        local: "popped",
+        payload: { location, classification: "correlated" satisfies TClassification },
+        admission: { kind: "correlated", token: entry.token }
+      });
     };
 
     return {
@@ -249,11 +240,11 @@ export class HistoryAdapter {
           refresh: (_payload, context) => {
             const token = context.correlate();
             context.prepareEffect("history.refresh", () => {
-              admit(
-                "result",
-                { operation: "refresh", ok: true, location: readHost() },
-                { kind: "correlated", token }
-              );
+              admit({
+                local: "result",
+                payload: { operation: "refresh", ok: true, location: readHost() },
+                admission: { kind: "correlated", token }
+              });
             });
           }
         },
@@ -376,11 +367,11 @@ export class HistoryAdapter {
               entry.timer !== null && host.clearTimeout(entry.timer)
             );
           });
-          admit(
-            "initial",
-            { location: observation.location },
-            { kind: "independent" }
-          );
+          admit({
+            local: "initial",
+            payload: { location: observation.location },
+            admission: { kind: "independent" }
+          });
         });
       }
     };

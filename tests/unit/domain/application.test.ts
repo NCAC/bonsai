@@ -292,12 +292,7 @@ describe("Application — technical sink and adapters of the host", () => {
     return {
       app,
       go: () =>
-        app.root!.admit(
-          handle,
-          "go",
-          null,
-          { kind: "independent" }
-        )
+        app.root!.admit(handle, { local: "go", payload: null, admission: { kind: "independent" } })
     };
   }
 

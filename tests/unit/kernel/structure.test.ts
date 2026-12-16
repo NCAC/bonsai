@@ -129,19 +129,9 @@ describe("M3, I37 — parts and attribution (6.5, T7, A1.b)", () => {
 
   it("refuses to attribute a portion already attributed (T7)", () => {
     const { root, log, handles } = setup();
-    root.admit(
-      handles.composer!,
-      "overlap",
-      {},
-      click
-    );
+    root.admit(handles.composer!, { local: "overlap", payload: {}, admission: click });
     expect(failures(root)[0]!.code).toBe("PORTION_TAKEN");
-    root.admit(
-      handles.composer!,
-      "list",
-      {},
-      click
-    );
+    root.admit(handles.composer!, { local: "list", payload: {}, admission: click });
     expect(log.at(-1)).toBe("attributed a,b");
   });
 
@@ -165,12 +155,7 @@ describe("M3, I37 — parts and attribution (6.5, T7, A1.b)", () => {
         }
       });
     });
-    root.admit(
-      thief,
-      "go",
-      {},
-      click
-    );
+    root.admit(thief, { local: "go", payload: {}, admission: click });
     expect(failures(root)[0]!.code).toBe("NOT_OWNER");
   });
 });
@@ -178,32 +163,17 @@ describe("M3, I37 — parts and attribution (6.5, T7, A1.b)", () => {
 describe("M3, I31, I58 — designations (8.5, 9.10)", () => {
   it("refuses to resolve another component's designation", () => {
     const { root, designations, handles } = setup();
-    root.admit(
-      handles.a!,
-      "steal",
-      designations["view-b"],
-      click
-    );
+    root.admit(handles.a!, { local: "steal", payload: designations["view-b"], admission: click });
     expect(failures(root)[0]!.code).toBe("INVALID_DESIGNATION");
   });
 
   it("does not reactivate an old designation when the same portion is attributed again", () => {
     const { root, log, designations, handles } = setup();
     const old = designations["view-a"]!;
-    root.admit(
-      handles.composer!,
-      "swap",
-      {},
-      click
-    );
+    root.admit(handles.composer!, { local: "swap", payload: {}, admission: click });
     expect(log.at(-1)).toBe("view-a2 resolves body/main/a");
     expect(designations["view-a2"]!.attribution).not.toBe(old.attribution);
-    root.admit(
-      handles.a!,
-      "steal",
-      old,
-      click
-    ); // handles.a is now view-a2
+    root.admit(handles.a!, { local: "steal", payload: old, admission: click }); // handles.a is now view-a2
     expect(failures(root)[0]!.code).toBe("INVALID_DESIGNATION");
   });
 });
@@ -211,12 +181,7 @@ describe("M3, I31, I58 — designations (8.5, 9.10)", () => {
 describe("M3, I20, I58 — cascade and restitutions (T3, §2.5)", () => {
   it("returns portions bottom-up, each imputed to the container's owner still present", () => {
     const { root, handles } = setup();
-    root.admit(
-      handles.foundation!,
-      "drop",
-      {},
-      click
-    );
+    root.admit(handles.foundation!, { local: "drop", payload: {}, admission: click });
     const restitutions = root.trace.filter((entry) => entry.type === "restitution").map((entry) =>
       entry.type === "restitution" && `${entry.endedOwner} → ${entry.imputedTo}`
     );
@@ -233,26 +198,11 @@ describe("M3 — cancellation keeps the same structure (C.2, C.7)", () => {
   it("keeps the same occurrence, part and designation after a cancelled destruction", () => {
     const { root, log, handles } = setup();
     const before = handles.a!;
-    root.admit(
-      handles.composer!,
-      "destroyThenFail",
-      {},
-      click
-    );
+    root.admit(handles.composer!, { local: "destroyThenFail", payload: {}, admission: click });
     expect(failures(root)).toHaveLength(1);
-    root.admit(
-      before,
-      "probe",
-      {},
-      click
-    ); // same occurrence still alive
+    root.admit(before, { local: "probe", payload: {}, admission: click }); // same occurrence still alive
     expect(log.at(-1)).toBe("view-a probe body/main/a"); // same part, designation still valid
-    root.admit(
-      handles.composer!,
-      "list",
-      {},
-      click
-    );
+    root.admit(handles.composer!, { local: "list", payload: {}, admission: click });
     expect(log.at(-1)).toBe("attributed a,b");
     expect(root.trace.some((entry) => entry.type === "restitution")).toBe(false); // provisional restitutions never published
   });
@@ -262,30 +212,18 @@ describe("M3 — late callbacks (C.2)", () => {
   it("neither revives a destroyed View nor redirects its result to the new View at the same portion", () => {
     const { root, log, tokens, handles } = setup();
     const old = handles.a!;
-    root.admit(
-      old,
-      "arm",
-      {},
-      click
-    );
-    root.admit(
-      handles.composer!,
-      "swap",
-      {},
-      click
-    );
-    root.admit(
-      old,
-      "result",
-      {},
-      { kind: "correlated", token: tokens["view-a"]! }
-    );
-    root.admit(
-      handles.a!,
-      "result",
-      {},
-      { kind: "correlated", token: tokens["view-a"]! }
-    );
+    root.admit(old, { local: "arm", payload: {}, admission: click });
+    root.admit(handles.composer!, { local: "swap", payload: {}, admission: click });
+    root.admit(old, {
+      local: "result",
+      payload: {},
+      admission: { kind: "correlated", token: tokens["view-a"]! }
+    });
+    root.admit(handles.a!, {
+      local: "result",
+      payload: {},
+      admission: { kind: "correlated", token: tokens["view-a"]! }
+    });
     expect(log.filter((line) => line.endsWith("result"))).toEqual([]);
     expect(
       root.trace.filter((entry) => entry.type === "admission-abandoned").map((entry) =>
@@ -323,12 +261,7 @@ describe("M3 — creation parameters (6.2, A3.d)", () => {
     });
     expect(received).toEqual({ productId: 42 });
     expect(Object.isFrozen(received)).toBe(true);
-    root.admit(
-      parent,
-      "bad",
-      {},
-      click
-    );
+    root.admit(parent, { local: "bad", payload: {}, admission: click });
     expect(failures(root)[0]!.code).toBe("NOT_CAPTURABLE");
   });
 });

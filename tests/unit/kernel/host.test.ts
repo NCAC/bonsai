@@ -151,23 +151,13 @@ describe("M4 — materialization after validation (C.3, 9.10)", () => {
 describe("M4 — destruction and cancellation in the host", () => {
   it("removes the element after a validated destruction and keeps the order on replacement", () => {
     const { root, handles } = setup();
-    root.admit(
-      handles.composer!,
-      "swap",
-      {},
-      click
-    );
+    root.admit(handles.composer!, { local: "swap", payload: {}, admission: click });
     expect(parts()).toBe("<app><main><a:A2><b:B>");
   });
 
   it("changes nothing in the host when the unit is cancelled", () => {
     const { root, handles } = setup();
-    root.admit(
-      handles.composer!,
-      "swapThenFail",
-      {},
-      click
-    );
+    root.admit(handles.composer!, { local: "swapThenFail", payload: {}, admission: click });
     expect(parts()).toBe("<app><main><a:A><b:B>");
   });
 });
@@ -186,20 +176,10 @@ describe("M4 — results of effects (C.3)", () => {
 
   it("does not revoke the validated state when the host refuses an effect", () => {
     const { root, reports, handles, reader } = setup();
-    root.admit(
-      handles.a!,
-      "rename",
-      "new label",
-      click
-    );
+    root.admit(handles.a!, { local: "rename", payload: "new label", admission: click });
     expect(reports.viewA!.at(-1)).toEqual([{ label: "render", outcome: "failed" }]);
     expect(parts()).toBe("<app><main><a:A><b:B>"); // the host still shows the old text
-    root.admit(
-      reader,
-      "read",
-      "viewA",
-      click
-    );
+    root.admit(reader, { local: "read", payload: "viewA", admission: click });
     expect(reports.read).toEqual(["new label"]); // the Entity keeps its validated value
   });
 });
@@ -664,12 +644,7 @@ describe("9.10 — an effect aiming at a resource without element fails, the uni
         }
       });
     });
-    root.admit(
-      app,
-      "press",
-      {},
-      click
-    );
+    root.admit(app, { local: "press", payload: {}, admission: click });
     const failed = failedLines(root);
     expect(failed.map((line) => line.label)).toEqual(["write", "simulate click"]);
     expect(failed.every((line) => String(line.error).includes("is not materialized"))).toBe(true);
@@ -699,12 +674,7 @@ describe("9.10 — an effect aiming at a resource without element fails, the uni
         }
       });
     });
-    root.admit(
-      lost,
-      "spawn",
-      {},
-      click
-    );
+    root.admit(lost, { local: "spawn", payload: {}, admission: click });
     expect(outcomes(root)).toEqual([
       "materialize #app/lost:failed",
       "materialize #app/lost/inner:failed"
@@ -742,12 +712,7 @@ describe("C.7 — a component created then destroyed in the same unit leaves not
         }
       });
     });
-    root.admit(
-      composer,
-      "spawnAndDrop",
-      {},
-      click
-    );
+    root.admit(composer, { local: "spawnAndDrop", payload: {}, admission: click });
     expect(root.trace.some((entry) => entry.type === "unit-failed")).toBe(false);
     expect(parts()).toBe("<app><main>");
     expect(document.querySelector("[data-bonsai-part='transient']")).toBeNull();

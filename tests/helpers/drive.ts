@@ -131,12 +131,11 @@ export function drive(
       command,
       payload
     ) => {
-      root.admit(
-        probe,
-        "send",
-        { namespace, command, payload },
-        { kind: "independent" }
-      );
+      root.admit(probe, {
+        local: "send",
+        payload: { namespace, command, payload },
+        admission: { kind: "independent" }
+      });
     },
     ask: <TResult>(
       namespace: string,
@@ -145,12 +144,11 @@ export function drive(
     ): TResult => {
       answer = { done: false };
       const before = failures().length;
-      root.admit(
-        probe,
-        "ask",
-        { namespace, name, params },
-        { kind: "independent" }
-      );
+      root.admit(probe, {
+        local: "ask",
+        payload: { namespace, name, params },
+        admission: { kind: "independent" }
+      });
       if (!answer.done) {
         const failed = failures().slice(before).at(-1);
         throw failed?.error ?? new Error(`Query ${namespace}:${name} produced no answer`);

@@ -484,12 +484,7 @@ describe("Navigation on the kernel", () => {
       ]
     });
     app.start();
-    app.root!.admit(
-      domain,
-      "go",
-      null,
-      { kind: "independent" }
-    );
+    app.root!.admit(domain, { local: "go", payload: null, admission: { kind: "independent" } });
     const failed = app.root!.trace.filter((entry) => entry.type === "unit-failed");
     expect(String((failed[0] as { error: Error }).error.message)).toMatch(/A4\.b/);
     expect(here()).not.toBe("/forbidden");

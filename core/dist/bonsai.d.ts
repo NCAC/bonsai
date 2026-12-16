@@ -24451,7 +24451,13 @@ declare class Root {
      * The preamble mutates nothing: it checks the occurrence of life, qualifies
      * the context (C.4), captures the payload and queues a local message.
      */
-    admit(target: TComponentHandle, local: string, payload: unknown, admission: TAdmission): void;
+    admit(target: TComponentHandle, { local, payload, admission }: {
+        /** The local message of the target that admits the occurrence. */
+        readonly local: string;
+        readonly payload: unknown;
+        /** Qualification of the occurrence (C.4): independent, correlated or unknown. */
+        readonly admission: TAdmission;
+    }): void;
 }
 
 /**

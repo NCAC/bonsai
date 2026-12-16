@@ -125,12 +125,7 @@ describe("6.2 — one trace entry per engagement list, in the real order of enga
         }
       });
     });
-    root.admit(
-      handle,
-      "go",
-      {},
-      click
-    );
+    root.admit(handle, { local: "go", payload: {}, admission: click });
     expect(received).toEqual([[{ label: "send", outcome: "failed" }]]);
     const report = lists(root)[0]!.report;
     expect(report.map((line) => [line.owner, line.label, line.admitted])).toEqual([
@@ -189,12 +184,7 @@ describe("6.1 — technical sink of the trace (O2)", () => {
           }
         });
       });
-      root.admit(
-        handle,
-        "go",
-        {},
-        click
-      );
+      root.admit(handle, { local: "go", payload: {}, admission: click });
       expect(out.warn).not.toHaveBeenCalled();
     });
 
@@ -212,12 +202,7 @@ describe("6.1 — technical sink of the trace (O2)", () => {
           }
         });
       });
-      root.admit(
-        handle,
-        "go",
-        {},
-        click
-      );
+      root.admit(handle, { local: "go", payload: {}, admission: click });
       expect(out.error).toHaveBeenCalledTimes(1);
       expect(out.error.mock.calls[0]![0]).toBe(
         `[Bonsai] a treatment of "view" failed and was rolled back (G7)`
@@ -251,12 +236,7 @@ describe("6.1 — technical sink of the trace (O2)", () => {
           }
         });
       });
-      root.admit(
-        handle,
-        "go",
-        {},
-        click
-      );
+      root.admit(handle, { local: "go", payload: {}, admission: click });
       expect(out.warn.mock.calls.map((call) => call[0])).toEqual([
         `[Bonsai] effect "send" of "client" failed (C.3)`
       ]);
@@ -285,12 +265,7 @@ describe("6.1 — technical sink of the trace (O2)", () => {
           }
         });
       });
-      root.admit(
-        source,
-        "go",
-        {},
-        click
-      );
+      root.admit(source, { local: "go", payload: {}, admission: click });
       expect(root.trace.some((entry) => entry.type === "delivery-abandoned")).toBe(true);
       expect(out.warn).not.toHaveBeenCalled();
       expect(out.error).not.toHaveBeenCalled();
