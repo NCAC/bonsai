@@ -90,7 +90,7 @@ Les handlers sont **découverts par leur nom** (I48), y compris ceux hérités d
 ```typescript
 type TFeatureQueryContext = {
   readonly cause: TCausalContext;            // contexte causal de la délivrance, gelé (ADR-04)
-  query<T>(token, name, params): T;          // lecture seule, synchrone (A3.g)
+  query<TResult>(token, name, params): TResult; // lecture seule, synchrone (A3.g)
 };
 type TFeatureContext<TChannel, TEntity> = TFeatureQueryContext & {
   emit(event, payload): void;                // sur son propre Channel, délivré après validation (G5)

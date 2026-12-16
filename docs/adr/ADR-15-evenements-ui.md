@@ -22,10 +22,10 @@ chaque événement déclaré à son handler sans table de correspondance manuell
 ```ts
 const uiEvents = {
   total:  ui<HTMLSpanElement>()([]),                 // projection seule
-  addBtn: ui<HTMLButtonElement>()(["click"]),
+  addButton: ui<HTMLButtonElement>()(["click"]),
   qty:    ui<HTMLInputElement>()(["input", "change"]),
 } satisfies TUIContract;
-const uiElements = { total: ".cart-total", addBtn: "#add-btn", qty: "#qty" }
+const uiElements = { total: ".cart-total", addButton: "#add-button", qty: "#qty" }
   satisfies TUIElements<typeof uiEvents>;            // un sélecteur par clé
 ```
 
@@ -40,7 +40,7 @@ const uiElements = { total: ".cart-total", addBtn: "#add-btn", qty: "#qty" }
 5. **Action par défaut** (D20) : `ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] })`
    annule à la capture l'action par défaut de l'hôte pour les événements cités, qui
    doivent être déclarés par la clé (compilation, puis description de la View).
-6. **Auto-discovery** (I48, I84) : `addBtn` + `"click"` → méthode `onAddBtnClick(fact, context)`,
+6. **Auto-discovery** (I48, I84) : `addButton` + `"click"` → méthode `onAddButtonClick(fact, context)`,
    imposée par `TViewCallbacks`, héritée comprise. Le handler reçoit une donnée
    `{ type, ui }`, jamais l'événement natif (A3.c), et un contexte qui peut commander
    (D18). À la description de la View, le noyau pose l'observateur sur sa part et
@@ -54,7 +54,7 @@ périmètre : la communication entre composants passe par les Channels.
 ## Alternatives rejetées
 
 - **Map manuelle `get uiEvents() { return { "click #add": "onAdd" } }`** — mapping redondant avec la déclaration.
-- **Décorateurs `@OnClick('addBtn')`** — dépendance stage 3, magie implicite.
+- **Décorateurs `@OnClick('addButton')`** — dépendance stage 3, magie implicite.
 - **`events: readonly string[]`** — fautes de frappe silencieuses.
 - **`preventDefault()` dans le handler** — exigerait de lui transmettre l'événement de l'hôte (A3.c) ; un handler en échec laisserait l'action s'exécuter (D20).
 - **`keyof HTMLElementEventMap` uniforme** — accepte `"play"` sur un bouton ; `lib.dom` n'offre pas de map par élément.

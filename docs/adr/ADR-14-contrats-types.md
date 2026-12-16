@@ -69,7 +69,7 @@ d'un filet runtime à sa description (handler absent → erreur).
 
 ## Alternatives rejetées
 
-- **Méthodes génériques libres** (`trigger<T>(name: string, p: T)`) — les noms restent des strings, les fautes de frappe passent.
+- **Méthodes génériques libres** (`trigger<TPayload>(name: string, payload: TPayload)`) — les noms restent des strings, les fautes de frappe passent.
 - **Contrat sans jeton** — laisse la Query inter-Features et le `trigger` de la View non typés.
 - **Token directement dans les consommateurs** (`listen: [Cart.channel]`) — expose le Channel, casse l'encapsulation de la Feature.
 - **Contrat groupé par lane** (`{ listen: [...], trigger: [...] }`) — disperse ce qui appartient à une même Feature, multiplie génériques et clauses `implements`.

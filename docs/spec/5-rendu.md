@@ -366,7 +366,7 @@ type TProjectionListOptions<TItem, TItemNodes> = {
   /** Crée l'élément d'un nouvel item ; la liste y pose `keyAttr`. */
   readonly create: (item: TItem) => HTMLElement;
   /** Localise les nœuds dynamiques d'un élément d'item. */
-  readonly setup: (el: HTMLElement) => TItemNodes;
+  readonly setup: (element: HTMLElement) => TItemNodes;
   /**
    * Met à jour les nœuds d'un item, appelé pour chaque item à chaque
    * réconciliation, qu'il ait changé ou non : gardé par nœud
@@ -476,7 +476,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   //   → onIncreaseQtyButtonClick
   //
   // La délégation est automatique : le framework attache UN listener 'click'
-  // sur this.el et dispatche via closest() vers le bon @ui.
+  // sur la part de la View et dispatche via closest() vers le bon @ui.
   // ══════════════════════════════════════════════════════════════════
 
   get templates() {
@@ -537,7 +537,7 @@ ul.Cart-items
 ```typescript
 // ❌ INTERDIT — un listener par item (n'existe pas dans Bonsai)
 items.forEach(item => {
-  item.el.addEventListener('click', () => this.onRemove(item.id));
+  item.element.addEventListener('click', () => this.onRemove(item.id));
 });
 
 // ❌ OBSOLÈTE — mapping manuel nom→handler (abandonné, ADR-15)
@@ -559,7 +559,7 @@ const cartViewUiEvents = {
   removeButton: ui<HTMLButtonElement>()(["click"]),
   //                                      ^^^^^^^
   // Le framework dérive : onRemoveButtonClick(event: MouseEvent)
-  // et attache via délégation sur this.el + closest(@ui.removeButton)
+  // et attache via délégation sur la part de la View + closest(@ui.removeButton)
 } satisfies TUIContract;
 ```
 
@@ -844,13 +844,13 @@ type TProjectionTemplate<TData = unknown, TNodes = unknown> = {
   project(nodes: TNodes, data: TData): void; // mutations gardées par nœud (R5)
 };
 
-type TQueryBinding<TContract, K extends TFlatQueries<TContract["features"]> & string, TData, TOn> = {
+type TQueryBinding<TContract, TKey extends TFlatQueries<TContract["features"]> & string, TData, TOn> = {
   readonly template: TProjectionTemplate<TData>;
-  readonly query: K;
-  readonly params?: TQueryParamsFor<TContract["features"], K>
-    | ((viewParams: Readonly<Record<string, unknown>>) => TQueryParamsFor<TContract["features"], K>);
+  readonly query: TKey;
+  readonly params?: TQueryParamsFor<TContract["features"], TKey>
+    | ((viewParams: Readonly<Record<string, unknown>>) => TQueryParamsFor<TContract["features"], TKey>);
   readonly on: TOn;                          // readonly [TFlatListens, ...TFlatListens[]]
-  readonly select?: (result: TQueryResultFor<TContract["features"], K>) => TData;
+  readonly select?: (result: TQueryResultFor<TContract["features"], TKey>) => TData;
 };
 
 type TStaticBinding = { readonly template: TProjectionTemplate<undefined> };
@@ -858,7 +858,7 @@ type TStaticBinding = { readonly template: TProjectionTemplate<undefined> };
 type TViewTemplates<TContract extends TViewContract> =
   | null                                                   // mode A
   | { readonly root: TTemplateBinding<TContract> }               // mode B
-  | { readonly [K in keyof TContract["ui"] & string]?: TTemplateBinding<TContract> }; // mode C
+  | { readonly [Key in keyof TContract["ui"] & string]?: TTemplateBinding<TContract> }; // mode C
 ```
 
 `bind<TContract>()({ ... })` construit un `TQueryBinding` en inférant `K`, `TOn`
@@ -975,7 +975,7 @@ T1 ─── Bootstrap (setup) ────────────────�
        élément pré-rendu de la part → TROUVÉ → adopté, mode SSR (H1)
        template.setup(container) → localise nœuds dynamiques (H2)
        ProjectionList.setup() → indexe items existants par keyAttr (H3)
-       Résultat : Map<key, { el, nodes }> — zéro création DOM
+       Résultat : Map<key, { element, nodes }> — zéro création DOM
 
 T2 ─── Première projection ─────────────────────────────────────────────
        Feature.onInit(context) → context.query / Entity peuplée → Event délivré après le démarrage
@@ -1207,9 +1207,9 @@ type TReconcileHandlers<TItem, TItemNodes> = {
   update: (nodes: TItemNodes, item: TItem, index: number) => void;
   
   // Callbacks d'animation (optionnels)
-  onInsert?: (el: HTMLElement, item: TItem, index: number) => void;
-  onRemove?: (el: HTMLElement, item: TItem) => void | Promise<void>;  // Promise pour async
-  onMove?: (el: HTMLElement, item: TItem, fromIndex: number, toIndex: number) => void;
+  onInsert?: (element: HTMLElement, item: TItem, index: number) => void;
+  onRemove?: (element: HTMLElement, item: TItem) => void | Promise<void>;  // Promise pour async
+  onMove?: (element: HTMLElement, item: TItem, fromIndex: number, toIndex: number) => void;
 }
 ```
 
@@ -1224,14 +1224,14 @@ class CartView extends View {
         select: (data) => data.cart?.items,
         // Callbacks d'animation passés au reconcile
         reconcileOptions: {
-          onInsert: (el) => {
-            el.dataset.transition = 'entering';
-            void el.offsetHeight;  // Force reflow
-            el.dataset.transition = 'entered';
+          onInsert: (element) => {
+            element.dataset.transition = 'entering';
+            void element.offsetHeight;  // Force reflow
+            element.dataset.transition = 'entered';
           },
-          onRemove: (el) => new Promise((resolve) => {
-            el.dataset.transition = 'leaving';
-            el.addEventListener('transitionend', resolve, { once: true });
+          onRemove: (element) => new Promise((resolve) => {
+            element.dataset.transition = 'leaving';
+            element.addEventListener('transitionend', resolve, { once: true });
             setTimeout(resolve, 300);  // Fallback
           }),
         },
@@ -1250,16 +1250,16 @@ class CartView extends View {
 .Cart-item[data-transition="leaving"]  { opacity: 0; transform: translateX(20px); }
 ```
 
-#### Clarification : `el` = l'item individuel
+#### Clarification : `element` = l'item individuel
 
 ```text
 ┌─────────────────────────────────────────────────────────────┐
 │  ul.Cart-items                   ← Conteneur de la liste   │
 │  ┌─────────────────────────────────────────────────────┐   │
-│  │  li.Cart-item (data-item-id="1")  ← el dans onInsert│   │
+│  │  li.Cart-item (data-item-id="1") ← element, onInsert│   │
 │  └─────────────────────────────────────────────────────┘   │
 │  ┌─────────────────────────────────────────────────────┐   │
-│  │  li.Cart-item (data-item-id="2")  ← el dans onRemove│   │
+│  │  li.Cart-item (data-item-id="2") ← element, onRemove│   │
 │  └─────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -1284,7 +1284,7 @@ each x in data                  //- ✅ OK (peu lisible)
 
 ```typescript
 // Callback — reçoit l'objet data (pas le nom de variable)
-onInsert: (el, item: CartItem) => { /* item = { id, name, qty } */ }
+onInsert: (element, item: CartItem) => { /* item = { id, name, qty } */ }
 ```
 
 **Le contrat est la structure des données (`CartItem`), pas le nommage.**

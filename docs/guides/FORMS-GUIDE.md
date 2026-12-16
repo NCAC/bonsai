@@ -681,13 +681,13 @@ onUsernameInputInput(fact: TFact, context: TFactContext<TRegistrationViewContrac
 | `context.trigger("ns:cmd", …)` sans `ns` dans `get features()` | `ns` référencé dans `get features()` avec `triggers: ["cmd"]` | I77, I87 |
 | `(e.currentTarget as HTMLInputElement).value` | La valeur capturée avec le fait (⏳ C.5) | I39 |
 | `event.preventDefault()` dans le handler | `ui()(["submit"], { cancelDefault: ["submit"] })` | D20 |
-| `this.getUI("btn").prop("disabled", true)` | `this.getUI("btn").attr("disabled", "")` | I41 |
+| `this.getUI("button").prop("disabled", true)` | `this.getUI("button").attr("disabled", "")` | I41 |
 | `toggleClass("is-invalid", …)` | `attr("data-state", "invalid")` | conventions DOM |
 | `document.querySelector(".x")` | `this.getUI("x")` | I39 |
 | `setTimeout(() => context.query(…))` | Query synchrone dans le handler du fait | A5.a |
 | `onSubmitCommand(payload, metas)` | `onSubmitCommand(payload, context)` ; contexte causal lu par `context.cause` | ADR-04 |
 | État `touched`/`errors` dans l'Entity | `localState` dans la View/Behavior (⏳) | I30, I42, ADR-25 |
-| `static readonly namespace = …` | `static readonly channel: TChannelToken<TChannel, NS>` | I68 |
+| `static readonly namespace = …` | `static readonly channel: TChannelToken<TChannel, TNamespace>` | I68 |
 
 ---
 

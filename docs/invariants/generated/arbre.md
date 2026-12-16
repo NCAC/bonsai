@@ -119,7 +119,7 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
   - `C` I68 — Aucune classe Feature ne déclare de `static namespace`. ⟨type · ✅ · R T⟩
   - `C` I72 — `TSelfNamespace` est la clé de la Feature dans le manifest. ⟨type · ✅ · R T⟩
   - `C` I87 — La clé d'un `TFeatureContract` est le namespace de la Feature référencée. ⟨type · ⚠️ · T⟩
-  - `V` I95 — Chaque entrée du manifest est contrainte par `TStrictFeatureClass<NS>`. ⟨type · ✅ · T⟩
+  - `V` I95 — Chaque entrée du manifest est contrainte par `TStrictFeatureClass<TNamespace>`. ⟨type · ✅ · T⟩
 - `D` I21 = I24 — Toute Feature est enregistrée dans le manifest sous une clé `camelCase` sans chiffre. ⟨type+boot · ✅ · R T⟩
 - `D` I71 — Les namespaces `local` et `router` sont réservés (`RESERVED_NAMESPACES`). ⟨type+boot · ✅ · R T⟩
 

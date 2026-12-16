@@ -43,7 +43,7 @@ rembourse integralement en DX — et ce pour **chaque composant** :
 |       -> TFeatureContract : map { ns -> { feature, listens, ... }}|
 |       -> TUIContract      : map { uiKey -> ui<TElement>()(events) }    |
 |       -> TUIElements<TUI> : map { uiKey -> selecteur CSS }        |
-|       -> TViewContract<F,U> : composition { features: F; ui: U }  |
+|       -> TViewContract<TFeatures, TUI> : { features; ui }           |
 |                                                                   |
 |  2. IMPLEMENTER LA CLASSE                                         |
 |     Feature -> extends Feature<TEntityClass, TChannel, TSelfNamespace>|
@@ -187,7 +187,7 @@ type ExtractEntityKeyHandlerName<TKey extends string> =
 ```
 
 > Ces alias nomment la construction ; le code livré l'écrit en ligne dans ses
-> mapped types. Seul `TChannelHandlerName<NS, E>` est exporté par `@bonsai/feature`.
+> mapped types. Seul `TChannelHandlerName<TNamespace, TEventName>` est exporté par `@bonsai/feature`.
 
 ### 5.2 Mapped types — handlers requis dérivés du contrat (ADR-09, ADR-14)
 
@@ -198,18 +198,18 @@ et testés** (`packages/feature/src/handlers/feature.callbacks.types.ts`) :
 ```typescript
 // Handlers Command REQUIS — un par clé de TChannel["commands"] ; reçoivent le contexte de l'unité
 type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends Entity<TJsonSerializable>> = {
-  [K in keyof TChannel["commands"] & string as `on${Capitalize<K>}Command`]: (
-    payload: TChannel["commands"][K],
+  [CommandName in keyof TChannel["commands"] & string as `on${Capitalize<CommandName>}Command`]: (
+    payload: TChannel["commands"][CommandName],
     context: TFeatureContext<TChannel, TEntity>
   ) => void;
 };
 
 // Handlers Query REQUIS — un par clé de TChannel["queries"] ; contexte en lecture seule (A3.g)
 type TQueryCallbacks<TChannel extends TChannelDefinition> = {
-  [K in keyof TChannel["queries"] & string as `on${Capitalize<K>}Query`]: (
-    params: TChannel["queries"][K]["params"],
+  [QueryName in keyof TChannel["queries"] & string as `on${Capitalize<QueryName>}Query`]: (
+    params: TChannel["queries"][QueryName]["params"],
     context: TFeatureQueryContext
-  ) => TChannel["queries"][K]["result"];
+  ) => TChannel["queries"][QueryName]["result"];
 };
 
 // Handlers Event cross-Channel REQUIS — un par (token, event) de `listens`.
@@ -221,12 +221,12 @@ type TListenCallbacks<
   TChannel extends TChannelDefinition,
   TEntity extends Entity<TJsonSerializable>
 > = UnionToIntersection<
-  TListens[number] extends infer Tok
-    ? Tok extends TChannelToken<infer DEF, infer NS>
+  TListens[number] extends infer Token
+    ? Token extends TChannelToken<infer Definition, infer Namespace>
       ? {
-          [E in keyof DEF["events"] &
-            string as `on${Capitalize<NS & string>}${Capitalize<E>}Event`]: (
-            payload: DEF["events"][E],
+          [EventName in keyof Definition["events"] &
+            string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`]: (
+            payload: Definition["events"][EventName],
             context: TFeatureContext<TChannel, TEntity>
           ) => void;
         }
@@ -241,8 +241,8 @@ type TFeatureCallbacks<TChannel, TListens = readonly [], TEntity = Entity<TJsonS
 
 ```typescript
 // Fusion d'une union d'objets en intersection (@bonsai/types)
-type UnionToIntersection<U> =
-  (U extends any ? (k: U) => void : never) extends (k: infer I) => void ? I : never;
+type UnionToIntersection<TUnion> =
+  (TUnion extends unknown ? (member: TUnion) => void : never) extends (member: infer Intersection) => void ? Intersection : never;
 ```
 
 > Le second paramètre est le contexte de l'unité ; il expose le contexte causal en lecture seule, `context.cause` (ADR-04). `TListenCallbacks`
@@ -253,9 +253,9 @@ type UnionToIntersection<U> =
 > pour l'exemple complet et [reference/invariants.md I92](../reference/invariants.md)
 > pour la portée exacte de la garantie (compile-time uniquement).
 >
-> Côté View, le type frère est `TChannelCallbacks<F extends TFeatureContract>`
+> Côté View, le type frère est `TChannelCallbacks<TContract extends TFeatureContract>`
 > (même fichier) — dérive les handlers `on{NS}{Event}Event` requis depuis
-> `features[ns].listens`, en s'appuyant sur `TEventPayloadFor<F, K>` pour
+> `features[namespace].listens`, en s'appuyant sur `TEventPayloadFor<TContract, TKey>` pour
 > typer chaque payload ; `TViewCallbacks<TContract>` (`@bonsai/view`) y ajoute le
 > contexte `TEventContext` et les handlers de faits `(fact, context: TFactContext)`.
 
@@ -266,30 +266,30 @@ namespacée `"ns:nom"`. Quatre extracteurs en déduisent le type depuis son
 `TFeatureContract`, en passant par le token de la Feature référencée :
 
 ```typescript
-// Décompose "ns:nom", lit TChannel via F[ns]["feature"]["channel"], renvoie le type
-type TCommandPayloadFor<F extends TFeatureContract, K extends string>;  // commands[nom]
-type TEventPayloadFor<F extends TFeatureContract, K extends string>;    // events[nom]
-type TQueryParamsFor<F extends TFeatureContract, K extends string>;     // queries[nom]["params"]
-type TQueryResultFor<F extends TFeatureContract, K extends string>;     // queries[nom]["result"]
+// Décompose "ns:nom", lit TChannel via TContract[namespace]["feature"]["channel"], renvoie le type
+type TCommandPayloadFor<TContract extends TFeatureContract, TKey extends string>;  // commands[nom]
+type TEventPayloadFor<TContract extends TFeatureContract, TKey extends string>;    // events[nom]
+type TQueryParamsFor<TContract extends TFeatureContract, TKey extends string>;     // queries[nom]["params"]
+type TQueryResultFor<TContract extends TFeatureContract, TKey extends string>;     // queries[nom]["result"]
 
 // Exemple de mécanique (TCommandPayloadFor)
-type TCommandPayloadFor<F extends TFeatureContract, K extends string> =
-  K extends `${infer NS}:${infer C}`
-    ? NS extends keyof F
-      ? F[NS]["feature"]["channel"] extends TChannelToken<infer D, NS>
-        ? C extends keyof D["commands"] ? D["commands"][C] : never
+type TCommandPayloadFor<TContract extends TFeatureContract, TKey extends string> =
+  TKey extends `${infer Namespace}:${infer CommandName}`
+    ? Namespace extends keyof TContract
+      ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace>
+        ? CommandName extends keyof Definition["commands"] ? Definition["commands"][CommandName] : never
         : never
       : never
     : never;
 ```
 
-Une clé hors contrat donne `never` : l'appel `context.trigger(K, payload)` est alors
+Une clé hors contrat donne `never` : l'appel `context.trigger(key, payload)` est alors
 rejeté à la compilation (I77, I87).
 
 ```typescript
 /** Structure d'état d'une classe Entity concrète (ADR-09). */
-type TEntityState<E extends Entity<TJsonSerializable>> =
-  E extends Entity<infer S> ? S : never;
+type TEntityState<TEntity extends Entity<TJsonSerializable>> =
+  TEntity extends Entity<infer State> ? State : never;
 
 type TCartState = TEntityState<CartEntity>;
 ```

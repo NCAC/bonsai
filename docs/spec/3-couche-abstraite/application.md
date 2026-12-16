@@ -50,8 +50,8 @@ app.start();
 | `causalBound` | Borne des chaînes causales (D9) |
 
 ```typescript
-class Application<M extends TFeaturesManifest> {
-  constructor(options?: TApplicationOptions<M>);  // aucun effet de bord ; valide les combinaisons d'options
+class Application<TManifest extends TFeaturesManifest> {
+  constructor(options?: TApplicationOptions<TManifest>);  // aucun effet de bord ; valide les combinaisons d'options
   start(): void;                                  // une seule fois
   stop(): void;                                   // retire les observateurs de l'hôte (B.2) ; ne détruit pas le modèle
   readonly started: boolean;

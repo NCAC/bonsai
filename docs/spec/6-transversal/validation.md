@@ -65,10 +65,10 @@ this.emit("itemAdded", payload);
 
 | Pattern TypeScript | Usage dans Bonsai | Bénéfice DX |
 | --- | --- | --- |
-| **Template literal types** | `` `on${Capitalize<K>}Command` `` (dans `TCommandCallbacks<TChannel>`) : `"addItem"` → `"onAddItemCommand"` | Autocomplétion des noms de handlers |
+| **Template literal types** | `` `on${Capitalize<CommandName>}Command` `` (dans `TCommandCallbacks<TChannel>`) : `"addItem"` → `"onAddItemCommand"` | Autocomplétion des noms de handlers |
 | **Mapped types** | `TCommandCallbacks<TChannel>` / `TQueryCallbacks<TChannel>` génèrent les signatures obligatoires (ADR-09) | `implements TFeatureCallbacks<…>` : l'IDE liste les méthodes manquantes |
-| **Conditional types + infer** | `TQueryResultFor<F, K>` extrait le type de retour d'une Query depuis un `TFeatureContract` | `context.query` retourne une valeur typée, synchrone (G5) |
-| **Literal string types** | paramètre `NS` de `TChannelToken<TChannel, NS>` | Erreur compile-time si namespace inconnu |
+| **Conditional types + infer** | `TQueryResultFor<TContract, TKey>` extrait le type de retour d'une Query depuis un `TFeatureContract` | `context.query` retourne une valeur typée, synchrone (G5) |
+| **Literal string types** | paramètre `TNamespace` de `TChannelToken<TChannel, TNamespace>` | Erreur compile-time si namespace inconnu |
 | **Constrained generics** | `TStructure extends TJsonSerializable` | Impossible de créer une Entity non sérialisable |
 | **`satisfies`** | `satisfies StrictManifest<AppManifest>` (ADR-08), `satisfies TFeatureContract` / `TUIContract` (ADR-14) | Erreur si un namespace ou un message non déclaré est utilisé |
 | **Contextes distincts** | `TFactContext` (avec `trigger`) / `TEventContext` (sans), `TFeatureContext` / `TFeatureQueryContext` | Le droit de commander et la lecture seule sont des propriétés du type (D18, A3.g) |

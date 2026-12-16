@@ -105,7 +105,7 @@ export class CartFeature extends Feature<CartEntity, TCartDef, "cart"> {
 ```
 
 **Rôle** : `channel.namespace` DOIT être identique au `"cart"` de `TSelfNamespace`
-(§2) — c'est `TStrictFeatureClass<NS>` (I95) qui l'exige au `satisfies` du
+(§2) — c'est `TStrictFeatureClass<TNamespace>` (I95) qui l'exige au `satisfies` du
 value-manifest (§4). C'est aussi la seule information dont dispose un
 consommateur externe (`UserFeature.channel`, `CartFeature.channel`) : ni le
 type-manifest ni `TSelfNamespace` ne sont visibles depuis l'extérieur du fichier.
@@ -152,7 +152,7 @@ new Application({ foundation: AppFoundation, features }).start();
 visite (`TSelfNamespace`, §2) et au badge (`channel.namespace`, §3) de chaque
 Feature. Si une Feature arrive sous la mauvaise clé, ou si son `channel` n'a
 pas le bon namespace, ou si `static readonly channel` est absent, TS le
-signale **immédiatement** (`TStrictFeatureClass<NS>`, I95).
+signale **immédiatement** (`TStrictFeatureClass<TNamespace>`, I95).
 
 **Analogie** : c'est le bureau d'accueil. Il lit l'annuaire, lit la carte de visite, vérifie le badge — ou refuse l'entrée.
 
@@ -165,8 +165,8 @@ signale **immédiatement** (`TStrictFeatureClass<NS>`, I95).
 | Deux Features avec même namespace | TS1117 | Compile-time |
 | Clé non camelCase (`Cart`, `my-cart`) | `CamelCaseNamespace` | Compile-time |
 | Clé réservée (`local`, `router`) | `StrictManifest<TManifest>` → `never` | Compile-time |
-| Feature enregistrée sous la mauvaise clé (`TSelfNamespace` ≠ clé) | `TStrictFeatureClass<NS>` (I95) | Compile-time |
-| `static readonly channel` absent ou mal typé | `TStrictFeatureClass<NS>` (I95) | Compile-time |
+| Feature enregistrée sous la mauvaise clé (`TSelfNamespace` ≠ clé) | `TStrictFeatureClass<TNamespace>` (I95) | Compile-time |
+| `static readonly channel` absent ou mal typé | `TStrictFeatureClass<TNamespace>` (I95) | Compile-time |
 | Handler `on{NS}{Event}Event` manquant après un rename | `implements TFeatureCallbacks` (I92) — TS2515 | Compile-time |
 | `listens`/`queries` référence un namespace inconnu | `Application.start()` (I70) | Runtime (bootstrap, Phase 0c) |
 | Feature s'écoute elle-même via `listens` | ⚠️ **non détecté** — ni compile-time ni runtime | — |
@@ -179,8 +179,8 @@ signale **immédiatement** (`TStrictFeatureClass<NS>`, I95).
 ### Ajouter une Feature
 
 1. J'ouvre **l'annuaire** (`app/manifest.ts`) et j'ajoute `myFeature: unknown`.
-2. Je crée la classe : `class MyFeature extends Feature<MyEntity, TMyDef, "myFeature">` avec `static readonly channel: TChannelToken<TMyDef, "myFeature"> = { namespace: "myFeature" }`.
-3. J'implémente `implements TFeatureCallbacks<TMyDef, typeof myListens, MyEntity>` — le compilateur exige tous les handlers `onXxxCommand`/`onXxxQuery`/`on{NS}{Event}Event`.
+2. Je crée la classe : `class MyFeature extends Feature<MyEntity, TMyChannel, "myFeature">` avec `static readonly channel: TChannelToken<TMyChannel, "myFeature"> = { namespace: "myFeature" }`.
+3. J'implémente `implements TFeatureCallbacks<TMyChannel, typeof myListens, MyEntity>` — le compilateur exige tous les handlers `onXxxCommand`/`onXxxQuery`/`on{NS}{Event}Event`.
 4. J'ouvre **le bureau d'accueil** (`app/main.ts`) et j'ajoute `myFeature: MyFeature` dans l'objet `features`.
 
 Si j'oublie une étape, **TS refuse de compiler** et m'indique laquelle.
@@ -234,8 +234,8 @@ Parce que le token `channel` (§3) est lu par les **consommateurs externes**
 (ils ont besoin d'une valeur runtime), tandis que `TSelfNamespace` (§2) est lu par
 le **manifest applicatif** au `satisfies` (il n'a besoin que d'un type). Les
 deux doivent rester synchronisés — c'est exactement ce que vérifie
-`TStrictFeatureClass<NS>` (I95) : `TSelfNamespace === NS` **et**
-`channel.namespace === NS`. Cf. [ADR-08 paradoxe de l'auto-référence](../adr/ADR-08-namespace-manifest.md).
+`TStrictFeatureClass<TNamespace>` (I95) : `TSelfNamespace === TNamespace` **et**
+`channel.namespace === TNamespace`. Cf. [ADR-08 paradoxe de l'auto-référence](../adr/ADR-08-namespace-manifest.md).
 
 ---
 

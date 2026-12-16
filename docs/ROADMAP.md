@@ -44,7 +44,7 @@ Foundation serait le seul composant à accéder à `document`, `window`,
 `<html>`, `<body>` et `<head>`. Recommandations non actées :
 
 - événements globaux déclarés comme une View (contrat UI pré-rempli, auto-discovery) ;
-- lecture de données serveur initiales : `readServerData<T>(id)` ;
+- lecture de données serveur initiales : `readServerData<TData>(id)` ;
 - hook `onShutdown()` pour les tests et le rechargement à chaud ;
 - extensions : `getMedia()`, `getHead()`/`setTitle()` ; `onIdle` plus tard (un `onError` est écarté par l'ADR-05 : les échecs passent par `onTrace`).
 

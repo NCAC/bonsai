@@ -43,7 +43,7 @@ export class CartFeature
 5. **Capacités par le contexte** : `TFeatureContext` offre `emit` (propre Channel), `mutate` et `query` ; `TFeatureQueryContext`, reçu par une Query, n'offre que `query` (A3.g). Pas de `trigger` (D17). `entity` est `protected` (I6).
 6. **Notifications Entity** auto-découvertes : `on{Key}EntityUpdated(previous, next, patches, context)` par clé racine, puis `onAnyEntityUpdated(event, context)` (I51, I96), chacune dans sa propre unité, après la mutation. Une clé inconnue est refusée avant le démarrage.
 7. **Constructeur inerte** (I94) : seulement `assertValidNamespace` + assignation ; l'Entity et les handlers sont décrits au noyau par `Application.start()`.
-8. **`TStrictFeatureClass<NS>`** (I95) : `static channel` présent et `channel.namespace === NS`, vérifié au `satisfies StrictManifest` (ADR-08).
+8. **`TStrictFeatureClass<TNamespace>`** (I95) : `static channel` présent et `channel.namespace === TNamespace`, vérifié au `satisfies StrictManifest` (ADR-08).
 
 ## Alternatives rejetées
 

@@ -92,6 +92,6 @@
   nature: V
   parents: [I69]
   roles: [Application, Feature]
-  enonce: "Chaque entrée du manifest est contrainte par `TStrictFeatureClass<NS>`."
+  enonce: "Chaque entrée du manifest est contrainte par `TStrictFeatureClass<TNamespace>`."
   mode: type
   etat: livre

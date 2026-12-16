@@ -175,7 +175,7 @@ type TCartViewContract = TViewContract<typeof cartViewFeatures, typeof cartViewU
 type TProductViewContract = TViewContract<typeof productFeatures, typeof productUiEvents, { readonly productId: string }>;
 ```
 
-- **Paramètres de création** : le troisième paramètre `P` de `TViewContract` déclare ce que la View attend de son Composer. `this.params` et la fonction `params` d'un binding de template le reçoivent typé ; le Composer doit le donner exactement : obligatoire si un champ est requis, interdit si la View n'en déclare pas, propriété inconnue ou de mauvais type refusée (`TViewParamsOf<V>`, `TComposition`). Rien n'est vérifié à l'exécution : les params viennent d'un Composer, code typé ; un schéma valibot facultatif est une piste (ROADMAP).
+- **Paramètres de création** : le troisième paramètre `TParams` de `TViewContract` déclare ce que la View attend de son Composer. `this.params` et la fonction `params` d'un binding de template le reçoivent typé ; le Composer doit le donner exactement : obligatoire si un champ est requis, interdit si la View n'en déclare pas, propriété inconnue ou de mauvais type refusée (`TViewParamsOf<TView>`, `TComposition`). Rien n'est vérifié à l'exécution : les params viennent d'un Composer, code typé ; un schéma valibot facultatif est une piste (ROADMAP).
 
 - `TViewCallbacks<TContract>` = `TEventCallbacks<TContract>` & `TUICallbacks<TContract["ui"], TContract>` : les handlers requis, signatures comprises (I88). Un événement non listé dans `TEventsFor<TElement>` est rejeté (I89–I91).
 - `context.trigger` et `context.query` sont typés par `TFlatTriggers`, `TFlatQueries`, `TCommandPayloadFor`, `TQueryParamsFor`, `TQueryResultFor` : une clé non déclarée, un mauvais payload ou un Event pris pour une Command sont des erreurs de compilation (I77).
@@ -217,7 +217,7 @@ Trois modes **mutuellement exclusifs** :
  *   contenu des slots attribués exclu, racine non remplaçable (I32).
  *   Aucune autre clé autorisée.
  *
- * Mode C : { [K in keyof TUI]?: Binding } — fragments (îlots).
+ * Mode C : { [Key in keyof TUI]?: Binding } — fragments (îlots).
  *   Chaque clé est un @ui déclaré dans `uiEvents` (TUIContract, ADR-14).
  *   Le template couvre le contenu INTÉRIEUR autorisé de l'élément @ui,
  *   hors contenu des slots attribués ; aucun transfert d'autorité.
@@ -237,7 +237,7 @@ type TViewTemplateBinding<TData = unknown> = {
 type TViewTemplates<TUI extends TUIContract = TUIContract> =
   | null                                                 // Mode A
   | { root: TViewTemplateBinding }                       // Mode B
-  | { [K in keyof TUI & string]?: TViewTemplateBinding }; // Mode C
+  | { [Key in keyof TUI & string]?: TViewTemplateBinding }; // Mode C
 ```
 
 > **Regle normative** : des qu'une zone est déclarée dans `get templates()`,
@@ -484,11 +484,11 @@ Q2. Ce state doit-il survivre a la destruction de la View ?
 /**
  * Payload passe aux callbacks `onLocal{Key}Updated()` (mecanisme N1).
  */
-type TLocalUpdate<T> = {
+type TLocalUpdate<TValue> = {
   /** Valeur apres mutation */
-  readonly actual: T;
+  readonly actual: TValue;
   /** Valeur avant mutation */
-  readonly previous: T;
+  readonly previous: TValue;
 };
 
 /**
@@ -505,8 +505,8 @@ type TLocalKeyHandlerName<TKey extends string> = `onLocal${Capitalize<TKey>}Upda
  * contrairement a `TViewCallbacks` (I88).
  */
 type TLocalKeyHandlers<TLocal extends TJsonSerializable> = {
-  [K in keyof TLocal & string as TLocalKeyHandlerName<K>]?: (
-    update: TLocalUpdate<TLocal[K]>
+  [Key in keyof TLocal & string as TLocalKeyHandlerName<Key>]?: (
+    update: TLocalUpdate<TLocal[Key]>
   ) => void;
 };
 ```
@@ -528,7 +528,7 @@ Une annulation de destruction conserve l'état antérieur et la même occurrence
 
 | Niveau | Mecanisme | Quand utiliser | Declenchement |
 | --- | --- | --- | --- |
-| **N1** | Callbacks `onLocal{Key}Updated(update: TLocalUpdate<T>)` proposés | Préparation de mutations de présentation | Ordre synchrone historiquement proposé ; écriture physique seulement post-validation |
+| **N1** | Callbacks `onLocal{Key}Updated(update: TLocalUpdate<TValue>)` proposés | Préparation de mutations de présentation | Ordre synchrone historiquement proposé ; écriture physique seulement post-validation |
 | **N2/N3** | ⏳ À concevoir en strate 2a : l'ADR-26 alimente les templates par Query, le state local n'y entre pas | Préparation de re-projection via pipeline PDR | Ne remplace ni la validation ni le contrôle d'occurrence |
 
 Les deux mecanismes **ne s'excluent pas**. Un même `updateLocal()` peut declencher

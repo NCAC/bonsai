@@ -16,9 +16,9 @@ tests : `R` runtime · `T` type · `·` aucun.
 - `C` I75 — Aucun `any` ni `unknown` dans les signatures publiques de `Channel`, `Feature` ou `View`. ⟨revue · ⚠️ · T⟩
   > Tests de type seulement ; aucune configuration ESLint dans le dépôt.
 - `D` I103 — Les clés de Commands, d'Events et de Queries d'un `TChannelDefinition` sont en `camelCase` plat, lettres uniquement. ⟨type · ⏳ · ·⟩
-  > Écart relevé le 30/09 : `CamelCase<S>` ne contraint que les clés du manifest ; une clé
+  > Écart relevé le 30/09 : `CamelCase<TName>` ne contraint que les clés du manifest ; une clé
   > `addItem2` ou `add_item` dans un Channel compile aujourd'hui sans erreur. Mécanisme visé :
-  > appliquer `CamelCase<K>` aux clés de `TChannelDefinition`. La grammaire des noms
+  > appliquer `CamelCase<TName>` aux clés de `TChannelDefinition`. La grammaire des noms
   > (verbNoun, nounVerbed, nominal) reste une convention de style, hors de cette ligne.
 
 ## Invariants par principe

@@ -50,7 +50,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 - `C` I68 — Aucune classe Feature ne déclare de `static namespace`. ⟨type · ✅ · R T⟩
 - `C` I72 — `TSelfNamespace` est la clé de la Feature dans le manifest. ⟨type · ✅ · R T⟩
-- `V` I95 — Chaque entrée du manifest est contrainte par `TStrictFeatureClass<NS>`. ⟨type · ✅ · T⟩
+- `V` I95 — Chaque entrée du manifest est contrainte par `TStrictFeatureClass<TNamespace>`. ⟨type · ✅ · T⟩
 
 ### P9 — Garantie au plus tôt
 

@@ -86,7 +86,7 @@ CartFeature ── emit cart:itemAdded ──► PromoFeature (listens: [cart])
 
 ## 5. Le Channel comme contrat
 
-Le mot **Channel** désigne désormais uniquement le **contrat typé** d'une Feature (`TChannelDefinition` : `commands`, `events`, `queries`) et son jeton (`TChannelToken<TChannel, NS>`, exposé par `static channel`). Ce n'est plus une classe d'exécution : il n'y a ni `Channel.emit()` ni abonnement porté par un objet.
+Le mot **Channel** désigne désormais uniquement le **contrat typé** d'une Feature (`TChannelDefinition` : `commands`, `events`, `queries`) et son jeton (`TChannelToken<TChannel, TNamespace>`, exposé par `static channel`). Ce n'est plus une classe d'exécution : il n'y a ni `Channel.emit()` ni abonnement porté par un objet.
 
 | Concept | Rôle |
 | --- | --- |

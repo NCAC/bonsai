@@ -73,12 +73,12 @@ onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, Cart
 - Le retour est un `TEntityEvent` :
 
 ```typescript
-type TEntityEvent<S> = {
+type TEntityEvent<TStructure> = {
   intent: string; payload?: unknown;
   context: TCausalContext;          // contexte causal de l'unité, posé par le noyau (ADR-04)
   changedKeys: string[];
   patches: Patch[]; inversePatches: Patch[];
-  previousState: S; nextState: S;
+  previousState: TStructure; nextState: TStructure;
   timestamp: number;
 };
 ```

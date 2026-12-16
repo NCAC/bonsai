@@ -17,7 +17,7 @@
 
 > **Patterns courants, en un coup d'œil :**
 >
-> - **Feature** : `class extends Feature<E, TChannel, "ns">` avec `static readonly channel: TChannelToken<TChannel, "ns">` et `get listens()` / `get queries()` d'instance (ADR-09, I93). Pas de `static namespace` (I68).
+> - **Feature** : `class extends Feature<TEntity, TChannel, "ns">` avec `static readonly channel: TChannelToken<TChannel, "ns">` et `get listens()` / `get queries()` d'instance (ADR-09, I93). Pas de `static namespace` (I68).
 > - **Manifest applicatif** : `new Application({ foundation, features, document }).start()` où `features satisfies StrictManifest<AppManifest>` (ADR-08).
 > - **View** : `extends View<TViewContract<TFeatures, TUI>>` + `implements TViewCallbacks<TContract>` (I88). Trois getters : `features` / `uiEvents` / `uiElements` ; optionnels : `template`, `composers`.
 > - **Helper UI** : `ui<TElement>()(events, options?)` curryfié (I85).
@@ -67,8 +67,8 @@ Bonsai repose sur un pattern universel, applicable à **chaque composant** du fr
 │                                                                  │
 │  2. COMPOSER LE CONTRAT DU COMPOSANT (un alias type)            │
 │     View      → type TXxxContract = TViewContract<TFeatures, TUI>         │
-│     Composer  → type TXxxContract = TComposerContract<F, Views> │
-│     Behavior  → ⏳ TBehaviorContract<F, U> (strate 2)           │
+│     Composer  → type TXxxContract = TComposerContract<TFeatures, TViews> │
+│     Behavior  → ⏳ TBehaviorContract<TFeatures, TUI> (strate 2)  │
 │                                                                  │
 │  3. IMPLÉMENTER LA CLASSE — un générique, un implements (C2/C3) │
 │     class XxxView                                               │
@@ -105,11 +105,11 @@ Bonsai repose sur un pattern universel, applicable à **chaque composant** du fr
 
 | Composant | Contract | Callbacks | État |
 | --- | --- | --- | --- |
-| **Feature** | `TChannelDefinition` + `listens`/`queries` | `TFeatureCallbacks<TChannel, Listens, E>` | ✅ |
-| **View** | `TViewContract<F, U, P?>` (P : paramètres de création, ADR-18) | `TViewCallbacks<TContract>` | ✅ |
-| **Composer** | `TComposerContract<F, Views>` | — (un seul point de décision : `resolve(context)`, imposé par la classe abstraite) | ✅ |
+| **Feature** | `TChannelDefinition` + `listens`/`queries` | `TFeatureCallbacks<TChannel, TListens, TEntity>` | ✅ |
+| **View** | `TViewContract<TFeatures, TUI, TParams?>` (`TParams` : paramètres de création, ADR-18) | `TViewCallbacks<TContract>` | ✅ |
+| **Composer** | `TComposerContract<TFeatures, TViews>` | — (un seul point de décision : `resolve(context)`, imposé par la classe abstraite) | ✅ |
 | **Foundation** | — (`get composers()` seulement) | — | ✅ |
-| **Behavior** | `TBehaviorContract<F, U>` | `TBehaviorCallbacks<TBC>` | ⏳ strate 2 |
+| **Behavior** | `TBehaviorContract<TFeatures, TUI>` | `TBehaviorCallbacks<TContract>` | ⏳ strate 2 |
 
 La règle vaut là où le composant a des handlers dérivés de son contrat : Feature, View, et plus tard Behavior. Un Composer n'a qu'un point de décision et une Foundation aucun.
 
@@ -233,7 +233,7 @@ onAddItemCommand(payload: TAddItemPayload, context: TFeatureContext<TCartDef, Ca
   // Handler de Command sur le Channel propre (C2)
 }
 
-// Listener cross-Channel : on{NS}{Event}Event — le préfixe NS désigne la
+// Listener cross-Channel : on{NS}{Event}Event — le préfixe de namespace désigne la
 // Feature source. Une Feature ne s'écoute jamais elle-même (get listens()).
 onCartItemAddedEvent(payload: TItemAddedPayload, context: TFeatureContext<TPromoDef, PromoEntity>): void {
   // Feature (listens) ou View (features[ns].listens, contexte sans trigger)
@@ -850,7 +850,7 @@ get composers() { return { fields: { slot: "#fields-slot", composer: FieldsCompo
 get composers() {
   return Object.fromEntries(
     [...document.querySelectorAll("[data-field-type]")]
-      .map((el) => [el.id, { slot: `#${el.id}`, composer: resolveComposer(el.dataset.fieldType) }])
+      .map((element) => [element.id, { slot: `#${element.id}`, composer: resolveComposer(element.dataset.fieldType) }])
   );
 }
 
