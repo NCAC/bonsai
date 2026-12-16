@@ -119,7 +119,7 @@ class CatalogFeature extends Feature<CatalogEntity, TCatalogChannel, "catalog">
 
 // ─── cart (reads the price in catalog) ──────────────────────────────────────
 
-type TLine = { productId: string; qty: number; price: number };
+type TLine = { productId: string; quantity: number; price: number };
 class CartEntity extends Entity<{ lines: TLine[] }> {
   protected defineInitialState() {
     return { lines: [] };
@@ -158,16 +158,17 @@ class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
     );
     context.mutate("addProduct", (draft) => {
       const line = draft.lines.find((line) => line.productId === payload.productId);
-      if (line === undefined) draft.lines.push({ productId: payload.productId, qty: 1, price });
-      else line.qty++;
+      if (line === undefined) {
+        draft.lines.push({ productId: payload.productId, quantity: 1, price });
+      } else line.quantity++;
     });
     context.emit("productAdded", { productId: payload.productId });
   }
   onCountQuery(_params: null, _context: TFeatureQueryContext): number {
-    return this.entity.state.lines.reduce((total, line) => total + line.qty, 0);
+    return this.entity.state.lines.reduce((total, line) => total + line.quantity, 0);
   }
   onTotalQuery(_params: null, _context: TFeatureQueryContext): number {
-    return this.entity.state.lines.reduce((total, line) => total + line.qty * line.price, 0);
+    return this.entity.state.lines.reduce((total, line) => total + line.quantity * line.price, 0);
   }
 }
 

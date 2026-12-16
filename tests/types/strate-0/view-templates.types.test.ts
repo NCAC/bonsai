@@ -30,7 +30,7 @@ import {
 } from "@bonsai/view";
 import { describe, it } from "@jest/globals";
 
-type TItem = { id: string; qty: number };
+type TItem = { id: string; quantity: number };
 type TCartChannel = {
   readonly commands: { addItem: TItem };
   readonly events: { itemAdded: { id: string }; itemRemoved: { id: string }; cleared: null };

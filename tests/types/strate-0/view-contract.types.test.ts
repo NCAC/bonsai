@@ -61,7 +61,7 @@ import { describe, it } from "@jest/globals";
 // ─── Fixtures : deux Features factices avec leurs TChannel ───────────────
 
 type TCartChannel = {
-  readonly commands: { addItem: { productId: string; qty: number } };
+  readonly commands: { addItem: { productId: string; quantity: number } };
   readonly events: { itemAdded: { productId: string } };
   readonly queries: { getCount: { params: void; result: number } };
 };
@@ -121,7 +121,7 @@ class CartOnlyView extends View<TCartOnlyContract> implements TViewCallbacks<TCa
 
   // ── trigger() — clé namespacée déclarée, payload bien typé ─────────────
   callOK_trigger(context: TFactContext<TCartOnlyContract>): void {
-    context.trigger("cart:addItem", { productId: "abc", qty: 1 }); // ✅
+    context.trigger("cart:addItem", { productId: "abc", quantity: 1 }); // ✅
   }
 
   callKO_triggerUnknownNamespace(context: TFactContext<TCartOnlyContract>): void {
@@ -131,12 +131,12 @@ class CartOnlyView extends View<TCartOnlyContract> implements TViewCallbacks<TCa
 
   callKO_triggerUnknownCommand(context: TFactContext<TCartOnlyContract>): void {
     // @ts-expect-error — "cart:noSuchCommand" n'existe pas dans cart.triggers.
-    context.trigger("cart:noSuchCommand", { productId: "x", qty: 1 });
+    context.trigger("cart:noSuchCommand", { productId: "x", quantity: 1 });
   }
 
   callKO_triggerWrongPayload(context: TFactContext<TCartOnlyContract>): void {
-    // @ts-expect-error — qty doit être un number.
-    context.trigger("cart:addItem", { productId: "x", qty: "1" });
+    // @ts-expect-error — quantity doit être un number.
+    context.trigger("cart:addItem", { productId: "x", quantity: "1" });
   }
 
   callKO_triggerListenAsTrigger(context: TFactContext<TCartOnlyContract>): void {
@@ -204,7 +204,7 @@ class ListenOnlyView extends View<TListenOnlyContract>
 
   callKO_anyTrigger(context: TFactContext<TListenOnlyContract>): void {
     // @ts-expect-error — features.cart.triggers est vide, aucune clé valide.
-    context.trigger("cart:addItem", { productId: "x", qty: 1 });
+    context.trigger("cart:addItem", { productId: "x", quantity: 1 });
   }
 
   onCartItemAddedEvent(

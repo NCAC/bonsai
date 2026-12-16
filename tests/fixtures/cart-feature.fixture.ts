@@ -45,7 +45,7 @@ import {
 
 export type TCartItem = {
   productId: string;
-  qty: number;
+  quantity: number;
   price: number;
 };
 
@@ -114,7 +114,7 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
   onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
     context.mutate("addItem", (draft) => {
       draft.items.push(payload);
-      draft.total += payload.price * payload.qty;
+      draft.total += payload.price * payload.quantity;
     });
     // C1 — emit on own Channel
     context.emit("itemAdded", { item: payload });
@@ -188,7 +188,7 @@ export class CartView extends View<TCartViewContract> implements TViewCallbacks<
 
   // I48 UI — fait de l'hôte admis dans la partie (events: ["click"] sur addButton)
   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
-    context.trigger("cart:addItem", { productId: "prod", qty: 1, price: 9.99 });
+    context.trigger("cart:addItem", { productId: "prod", quantity: 1, price: 9.99 });
   }
 
   // I48 channel — la View projette ce que la Feature a décidé ; elle ne tient pas d'état

@@ -32,7 +32,7 @@ import { drive } from "../../helpers/drive";
 
 // ─── Fixtures ──────────────────────────────────────────────────────────────
 
-type TItem = { productId: string; qty: number; price: number };
+type TItem = { productId: string; quantity: number; price: number };
 type TCartState = { items: TItem[]; total: number };
 
 class CartEntity extends Entity<TCartState> {
@@ -140,7 +140,7 @@ class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
   onAddItemCommand(payload: TItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
     context.mutate("addItem", (draft) => {
       draft.items.push(payload);
-      draft.total += payload.price * payload.qty;
+      draft.total += payload.price * payload.quantity;
     });
     context.emit("itemAdded", { item: payload });
   }
@@ -216,7 +216,7 @@ class ListenerFeature extends Feature<ListenerEntity, TListenerChannel, "listene
 }
 
 const features = { pricing: PricingFeature, cart: CartFeature, listener: ListenerFeature };
-const item = (index: number): TItem => ({ productId: `p${index}`, qty: 1, price: 10 * index });
+const item = (index: number): TItem => ({ productId: `p${index}`, quantity: 1, price: 10 * index });
 
 // ─── Tests ─────────────────────────────────────────────────────────────────
 
@@ -274,13 +274,13 @@ describe("Feature on the kernel — lot M6.1", () => {
       driver.send(
         "cart",
         "addItem",
-        { productId: "abc", qty: 2, price: 5 }
+        { productId: "abc", quantity: 2, price: 5 }
       );
       expect(driver.ask<TItem[]>(
         "cart",
         "getItems",
         null
-      )).toEqual([{ productId: "abc", qty: 2, price: 5 }]);
+      )).toEqual([{ productId: "abc", quantity: 2, price: 5 }]);
       expect(driver.ask<number>(
         "cart",
         "getTotal",

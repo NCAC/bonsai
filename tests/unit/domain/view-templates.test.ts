@@ -44,12 +44,12 @@ import { drive } from "../../helpers/drive";
 
 // ─── A small domain: a list of items with a label ───────────────────────────
 
-type TItem = { id: string; qty: number };
+type TItem = { id: string; quantity: number };
 type TListState = { items: TItem[]; label: string };
 
 class ListEntity extends Entity<TListState> {
   protected defineInitialState(): TListState {
-    return { items: [{ id: "a", qty: 1 }], label: "start" };
+    return { items: [{ id: "a", quantity: 1 }], label: "start" };
   }
 }
 type TListChannel = {
@@ -217,7 +217,7 @@ class ListView extends View<TContract> implements TViewCallbacks<TContract, type
   }
 
   onAddClick(_fact: TFact, context: TFactContext<TContract>): void {
-    context.trigger("list:add", { id: "b", qty: 2 });
+    context.trigger("list:add", { id: "b", quantity: 2 });
   }
   // Optional (cited in an `on`): runs before the pass, may still project on a free key.
   onListAddedEvent(payload: { id: string }, _context: TEventContext<TContract>): void {
@@ -374,7 +374,7 @@ describe("View template bindings (ADR-26)", () => {
     driver.send(
       "list",
       "add",
-      { id: "b", qty: 1 }
+      { id: "b", quantity: 1 }
     );
     expect(driver.failures()).toHaveLength(1);
     expect(text("items")).toBe("a");
@@ -413,7 +413,7 @@ describe("View template bindings (ADR-26)", () => {
     driver.send(
       "list",
       "add",
-      { id: "z", qty: 1 }
+      { id: "z", quantity: 1 }
     );
     expect(document.querySelector("#main [data-bonsai-part]")!.innerHTML).toBe("<ul>a,z</ul>");
     expect(driver.failures()).toEqual([]);
@@ -429,7 +429,7 @@ describe("View template bindings (ADR-26)", () => {
     driver.send(
       "list",
       "add",
-      { id: "b", qty: 1 }
+      { id: "b", quantity: 1 }
     );
     const error = driver.failures()[0]!.error as BonsaiError;
     expect(error).toBeInstanceOf(BonsaiError);
@@ -453,7 +453,7 @@ describe("View template bindings (ADR-26)", () => {
     driver.send(
       "list",
       "add",
-      { id: "b", qty: 1 }
+      { id: "b", quantity: 1 }
     );
     expect((driver.failures()[0]!.error as BonsaiError).code).toBe("TEMPLATE_OWNED_KEY");
   });
@@ -627,7 +627,7 @@ describe("View template bindings (ADR-26)", () => {
     driver.send(
       "list",
       "add",
-      { id: "b", qty: 1 }
+      { id: "b", quantity: 1 }
     );
     expect(calls).toEqual(["handler.added", "items.setup", "items.project:a,b"]);
     expect(text("items")).toBe("a,b");

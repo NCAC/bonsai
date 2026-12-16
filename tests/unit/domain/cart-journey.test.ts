@@ -14,7 +14,7 @@ const item = (
   productId: string,
   quantity: number,
   price: number
-): TCartItem => ({ productId, qty: quantity, price });
+): TCartItem => ({ productId, quantity, price });
 
 describe("Cart journey — domain on the kernel", () => {
   it("adds items: state updated, Events delivered in order, Query reads the result", () => {
@@ -115,7 +115,7 @@ describe("Cart journey — domain on the kernel", () => {
         context: Parameters<CartFeature["onAddItemCommand"]>[1]
       ): void {
         super.onAddItemCommand(payload, context);
-        if (payload.qty < 0) throw new Error("negative quantity");
+        if (payload.quantity < 0) throw new Error("negative quantity");
       }
     }
     const driver = drive({ cart: Strict }, { listen: [{ namespace: "cart", event: "itemAdded" }] });

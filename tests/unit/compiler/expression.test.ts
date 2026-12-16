@@ -24,7 +24,9 @@ describe("analyzeExpression", () => {
   });
 
   it("rewrite renames scope variables, expanding shorthand properties", () => {
-    expect(rewrite("item.name + item.qty", { item: "item$1" })).toBe("item$1.name + item$1.qty");
+    expect(rewrite("item.name + item.quantity", { item: "item$1" })).toBe(
+      "item$1.name + item$1.quantity"
+    );
     expect(rewrite("{ item, n }", { item: "item$1" })).toBe("{ item: item$1, n }");
     expect(rewrite("xs.map((item) => item.id + other)", { item: "item$1", other: "other$2" })).toBe(
       "xs.map((item) => item.id + other$2)"

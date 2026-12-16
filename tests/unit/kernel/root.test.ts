@@ -432,7 +432,7 @@ describe("G7, I55 — a failing unit is rolled back", () => {
           events: ["added"],
           commands: {
             add: (payload, context) => {
-              const quantity = (payload as { qty: number }).qty;
+              const quantity = (payload as { quantity: number }).quantity;
               if (quantity <= 0) throw new Error("refused: quantity must be positive");
               total += quantity;
               context.journal(() => {
@@ -459,12 +459,12 @@ describe("G7, I55 — a failing unit is rolled back", () => {
       context.trigger(
         "cart",
         "add",
-        { qty: 0 }
+        { quantity: 0 }
       );
       context.trigger(
         "cart",
         "add",
-        { qty: 2 }
+        { quantity: 2 }
       );
     });
     expect(total).toBe(2); // the refused Command left nothing

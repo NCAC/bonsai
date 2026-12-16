@@ -12,7 +12,7 @@
  *   2. MainComposer resolves CartView; the kernel creates its part in AppFoundation's slot
  *   3. Click on @ui.addButton, admitted as a fact of the part
  *      → CartView.onAddButtonClick(fact, context)
- *      → context.trigger("cart:addItem", { productId: "prod", qty: 1, price: 9.99 })
+ *      → context.trigger("cart:addItem", { productId: "prod", quantity: 1, price: 9.99 })
  *   4. CartFeature.onAddItemCommand(payload, context), in its own validation unit
  *      → context.mutate("addItem", draft => { draft.items.push(...) })
  *      → context.emit("itemAdded", { item })
