@@ -380,7 +380,7 @@ describe("CartView", () => {
 
     expect(driver.ask<number>(
       "cart",
-      "getItemCount",
+      "itemCount",
       null
     )).toBe(1);
     expect(document.querySelector("[data-ui='itemCount']")!.textContent).toBe("1");

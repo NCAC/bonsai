@@ -91,15 +91,15 @@ type TEntityEvent<TStructure> = {
 class CartEntity extends Entity<TCartState> {
   get query() {
     return {
-      getTotal: () => this.state.total,
-      getItemCount: () => this.state.items.length
+      total: () => this.state.total,
+      itemCount: () => this.state.items.length
     };
   }
 }
 
 // dans la Feature
-onGetItemCountQuery(_params: null, _context: TFeatureQueryContext): number {
-  return this.entity.query.getItemCount();
+onItemCountQuery(_params: null, _context: TFeatureQueryContext): number {
+  return this.entity.query.itemCount();
 }
 ```
 

@@ -87,7 +87,7 @@ onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
 }
 
 onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
-  this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
+  this.getUI("itemCount").text(String(context.query("cart:itemCount", null)));
   // context.trigger : n'existe pas sur TEventContext — erreur de compilation (D18)
 }
 ```
@@ -154,7 +154,7 @@ Trois modules (ADR-14), puis leur composition :
 ```typescript
 // Module 1 — Features (I81, I87 : clé d'objet = namespace)
 const cartViewFeatures = {
-  cart: { feature: CartFeature, listens: ["itemAdded"] as const, triggers: ["addItem"] as const, queries: ["getItemCount"] as const }
+  cart: { feature: CartFeature, listens: ["itemAdded"] as const, triggers: ["addItem"] as const, queries: ["itemCount"] as const }
 } satisfies TFeatureContract;
 
 // Module 2 — UI : événements (ADR-15) et sous-type d'élément ; helper curryfié (I85), `events` toujours présent (I86)

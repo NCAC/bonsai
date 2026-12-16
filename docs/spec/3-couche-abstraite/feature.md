@@ -65,8 +65,8 @@ class CartFeature
     context.emit("itemAdded", { item: payload });
   }
 
-  onGetItemCountQuery(_params: null, context: TFeatureQueryContext): number {
-    return this.entity.query.getItemCount();
+  onItemCountQuery(_params: null, context: TFeatureQueryContext): number {
+    return this.entity.query.itemCount();
   }
 }
 ```
@@ -84,7 +84,7 @@ Les handlers sont **découverts par leur nom** (I48), y compris ceux hérités d
 | --- | --- | --- |
 | Command `ns:addItem` sur son Channel | `onAddItemCommand(payload, context)` | `TFeatureContext` |
 | Event `ns:itemAdded` d'un Channel écouté | `on{Ns}{ItemAdded}Event(payload, context)` | `TFeatureContext` |
-| Query `ns:getCount` | `onGetCountQuery(params, context)` | `TFeatureQueryContext` |
+| Query `ns:count` | `onCountQuery(params, context)` | `TFeatureQueryContext` |
 | Changement de l'Entity | `on{Clé}EntityUpdated`, `onAnyEntityUpdated` (§4) | `TFeatureContext` |
 
 ```typescript
@@ -158,7 +158,7 @@ new Application({ features, document, foundation: AppFoundation, router: true })
 type TCartChannel = {
   commands: { addItem: TCartItem };
   events:   { itemAdded: { item: TCartItem } };
-  queries:  { getItemCount: { params: null; result: number } };
+  queries:  { itemCount: { params: null; result: number } };
 };
 ```
 

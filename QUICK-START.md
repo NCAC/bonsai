@@ -79,7 +79,7 @@ class CartEntity extends Entity<TCartState> {
 type TCartChannel = {
   commands: { addItem: TCartItem };
   events: { itemAdded: { item: TCartItem } };
-  queries: { getItemCount: { params: null; result: number } };
+  queries: { itemCount: { params: null; result: number } };
 };
 
 const cartListens = [] as const;
@@ -102,8 +102,8 @@ class CartFeature
     context.emit("itemAdded", { item: payload });
   }
 
-  // I48 : handler découvert par son nom → Query "getItemCount"
-  onGetItemCountQuery(_params: null, _context: TFeatureQueryContext): number {
+  // I48 : handler découvert par son nom → Query "itemCount"
+  onItemCountQuery(_params: null, _context: TFeatureQueryContext): number {
     return this.entity.state.items.length;
   }
 }
