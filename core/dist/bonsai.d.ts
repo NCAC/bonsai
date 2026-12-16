@@ -24332,6 +24332,15 @@ declare class BonsaiError extends Error {
  * replaced.
  */
 declare function isDev(): boolean;
+/** What an assertion reports when its condition is false. */
+type TInvariantDetails = {
+    /** Descriptive error message, passed as is to `BonsaiError`. */
+    readonly message: string;
+    /** Id of the violated invariant (e.g. "I10"), used as the error `code`. Defaults to "INVARIANT". */
+    readonly invariant?: string;
+    /** Namespace or name of the component involved. */
+    readonly component?: string;
+};
 /**
  * Runtime assertion — throws a `BonsaiError` when the condition is false.
  *
@@ -24342,16 +24351,18 @@ declare function isDev(): boolean;
  * For structural violations that must stay in production → `hardInvariant()`.
  *
  * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant (e.g. "I10"), used as the error `code`
- * @param component - Namespace or name of the component involved (optional)
+ * @param details - The message, the violated invariant and the component involved
  *
  * @example
  * ```typescript
- * invariant(handlers.size === 0, "Duplicate command handler", "I10", "cart");
+ * invariant(handlers.size === 0, {
+ *   message: "Duplicate command handler",
+ *   invariant: "I10",
+ *   component: "cart"
+ * });
  * ```
  */
-declare function invariant(condition: unknown, message: string, invariantId?: string, component?: string): asserts condition;
+declare function invariant(condition: unknown, { message, invariant, component }: TInvariantDetails): asserts condition;
 /**
  * NON-strippable assertion — kept in production.
  *
@@ -24361,11 +24372,9 @@ declare function invariant(condition: unknown, message: string, invariantId?: st
  * MUST throw, even in production.
  *
  * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant, used as the error `code`
- * @param component - Namespace or name of the component involved (optional)
+ * @param details - The message, the violated invariant and the component involved
  */
-declare function hardInvariant(condition: unknown, message: string, invariantId?: string, component?: string): asserts condition;
+declare function hardInvariant(condition: unknown, { message, invariant, component }: TInvariantDetails): asserts condition;
 /**
  * Development-only conditional log — never throws.
  *
@@ -25875,4 +25884,4 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
 }
 
 export { Application, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, Valibot, View, assertValidNamespace, bind, bindEntityState, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractEl, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TApplicationOptions, TBind, TBindingEvents, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityInvariant, TEntityRecipe, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THistoryAdapterOptions, THistoryObservation, TJsonSerializable, TListenCallbacks, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractEl, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TApplicationOptions, TBind, TBindingEvents, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityInvariant, TEntityRecipe, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THistoryAdapterOptions, THistoryObservation, TInvariantDetails, TJsonSerializable, TListenCallbacks, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };

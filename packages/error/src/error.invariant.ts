@@ -29,6 +29,16 @@ export function isDev(): boolean {
   return typeof __DEV__ === "undefined" || __DEV__;
 }
 
+/** What an assertion reports when its condition is false. */
+export type TInvariantDetails = {
+  /** Descriptive error message, passed as is to `BonsaiError`. */
+  readonly message: string;
+  /** Id of the violated invariant (e.g. "I10"), used as the error `code`. Defaults to "INVARIANT". */
+  readonly invariant?: string;
+  /** Namespace or name of the component involved. */
+  readonly component?: string;
+};
+
 /**
  * Runtime assertion — throws a `BonsaiError` when the condition is false.
  *
@@ -39,25 +49,25 @@ export function isDev(): boolean {
  * For structural violations that must stay in production → `hardInvariant()`.
  *
  * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant (e.g. "I10"), used as the error `code`
- * @param component - Namespace or name of the component involved (optional)
+ * @param details - The message, the violated invariant and the component involved
  *
  * @example
  * ```typescript
- * invariant(handlers.size === 0, "Duplicate command handler", "I10", "cart");
+ * invariant(handlers.size === 0, {
+ *   message: "Duplicate command handler",
+ *   invariant: "I10",
+ *   component: "cart"
+ * });
  * ```
  */
 export function invariant(
   condition: unknown,
-  message: string,
-  invariantId: string = "INVARIANT",
-  component: string = ""
+  { message, invariant = "INVARIANT", component = "" }: TInvariantDetails
 ): asserts condition {
   if (isDev()) {
     if (!condition) {
       throw new BonsaiError(
-        invariantId,
+        invariant,
         message,
         { component }
       );
@@ -74,19 +84,15 @@ export function invariant(
  * MUST throw, even in production.
  *
  * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant, used as the error `code`
- * @param component - Namespace or name of the component involved (optional)
+ * @param details - The message, the violated invariant and the component involved
  */
 export function hardInvariant(
   condition: unknown,
-  message: string,
-  invariantId: string = "INVARIANT",
-  component: string = ""
+  { message, invariant = "INVARIANT", component = "" }: TInvariantDetails
 ): asserts condition {
   if (!condition) {
     throw new BonsaiError(
-      invariantId,
+      invariant,
       message,
       { component }
     );

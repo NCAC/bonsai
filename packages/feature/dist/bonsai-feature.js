@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T15:11:44.122Z
+ * Date: 2026-12-16T15:14:45.184Z
  */
 import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';
@@ -305,7 +305,11 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
         if (!match || match[1] === "Any")
             continue;
         const key = lowerFirst(match[1]);
-        hardInvariant(stateKeys.has(key), `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`, "I96", __classPrivateFieldGet(this, _Feature_namespace, "f"));
+        hardInvariant(stateKeys.has(key), {
+            message: `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`,
+            invariant: "I96",
+            component: __classPrivateFieldGet(this, _Feature_namespace, "f")
+        });
     }
 }, _Feature_dispatchEntityEvent = function _Feature_dispatchEntityEvent(event, context) {
     const self = this;

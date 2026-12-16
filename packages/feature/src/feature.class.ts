@@ -324,12 +324,12 @@ export abstract class Feature<
       const match = method.match(/^on([A-Z][a-zA-Z]*)EntityUpdated$/);
       if (!match || match[1] === "Any") continue;
       const key = lowerFirst(match[1]!);
-      hardInvariant(
-        stateKeys.has(key),
-        `Feature "${this.#namespace}" declares entity handler "${method}" for unknown key "${key}"`,
-        "I96",
-        this.#namespace
-      );
+      hardInvariant(stateKeys.has(key), {
+        message:
+          `Feature "${this.#namespace}" declares entity handler "${method}" for unknown key "${key}"`,
+        invariant: "I96",
+        component: this.#namespace
+      });
     }
   }
 

@@ -84,8 +84,8 @@ describe("Validation helpers (ADR-06)", () => {
     scope.__DEV__ = false;
     try {
       expect(isDev()).toBe(false);
-      expect(() => invariant(false, "dev only")).not.toThrow();
-      expect(() => hardInvariant(false, "structural")).toThrow(BonsaiError);
+      expect(() => invariant(false, { message: "dev only" })).not.toThrow();
+      expect(() => hardInvariant(false, { message: "structural" })).toThrow(BonsaiError);
     } finally {
       delete scope.__DEV__;
     }
@@ -93,23 +93,12 @@ describe("Validation helpers (ADR-06)", () => {
   });
 
   it("invariant and hardInvariant throw a BonsaiError only when the condition is false", () => {
-    expect(() => invariant(true, "never")).not.toThrow();
-    expect(() => hardInvariant(1, "never")).not.toThrow();
-    expect(() =>
-      invariant(
-        false,
-        "dev check",
-        "I10",
-        "cart"
-      )
-    ).toThrow("[I10] cart — dev check");
-    expect(() =>
-      hardInvariant(
-        0,
-        "structural",
-        "I21"
-      )
-    ).toThrow(BonsaiError);
+    expect(() => invariant(true, { message: "never" })).not.toThrow();
+    expect(() => hardInvariant(1, { message: "never" })).not.toThrow();
+    expect(() => invariant(false, { message: "dev check", invariant: "I10", component: "cart" }))
+      .toThrow("[I10] cart — dev check");
+    expect(() => hardInvariant(0, { message: "structural", invariant: "I21" }))
+      .toThrow(BonsaiError);
   });
 
   it("warning logs in development and never throws", () => {

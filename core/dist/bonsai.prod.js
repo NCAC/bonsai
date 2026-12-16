@@ -14438,16 +14438,18 @@ function isDev() {
  * For structural violations that must stay in production → `hardInvariant()`.
  *
  * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant (e.g. "I10"), used as the error `code`
- * @param component - Namespace or name of the component involved (optional)
+ * @param details - The message, the violated invariant and the component involved
  *
  * @example
  * ```typescript
- * invariant(handlers.size === 0, "Duplicate command handler", "I10", "cart");
+ * invariant(handlers.size === 0, {
+ *   message: "Duplicate command handler",
+ *   invariant: "I10",
+ *   component: "cart"
+ * });
  * ```
  */
-function invariant(condition, message, invariantId = "INVARIANT", component = "") {
+function invariant(condition, { message, invariant = "INVARIANT", component = "" }) {
 }
 /**
  * NON-strippable assertion — kept in production.
@@ -14458,13 +14460,11 @@ function invariant(condition, message, invariantId = "INVARIANT", component = ""
  * MUST throw, even in production.
  *
  * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant, used as the error `code`
- * @param component - Namespace or name of the component involved (optional)
+ * @param details - The message, the violated invariant and the component involved
  */
-function hardInvariant(condition, message, invariantId = "INVARIANT", component = "") {
+function hardInvariant(condition, { message, invariant = "INVARIANT", component = "" }) {
     if (!condition) {
-        throw new BonsaiError(invariantId, message, { component });
+        throw new BonsaiError(invariant, message, { component });
     }
 }
 /**
@@ -14829,7 +14829,11 @@ _a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
         if (!match || match[1] === "Any")
             continue;
         const key = lowerFirst(match[1]);
-        hardInvariant(stateKeys.has(key), `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`, "I96", __classPrivateFieldGet(this, _Feature_namespace, "f"));
+        hardInvariant(stateKeys.has(key), {
+            message: `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`,
+            invariant: "I96",
+            component: __classPrivateFieldGet(this, _Feature_namespace, "f")
+        });
     }
 }, _Feature_dispatchEntityEvent = function _Feature_dispatchEntityEvent(event, context) {
     const self = this;

@@ -1,7 +1,7 @@
 /**
  * @bonsai/error - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T14:59:03.719Z
+ * Date: 2026-12-16T15:14:39.521Z
  */
 /**
  * BonsaiError — root of every error raised by the framework (ADR-05).
@@ -60,19 +60,21 @@ function isDev() {
  * For structural violations that must stay in production → `hardInvariant()`.
  *
  * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant (e.g. "I10"), used as the error `code`
- * @param component - Namespace or name of the component involved (optional)
+ * @param details - The message, the violated invariant and the component involved
  *
  * @example
  * ```typescript
- * invariant(handlers.size === 0, "Duplicate command handler", "I10", "cart");
+ * invariant(handlers.size === 0, {
+ *   message: "Duplicate command handler",
+ *   invariant: "I10",
+ *   component: "cart"
+ * });
  * ```
  */
-function invariant(condition, message, invariantId = "INVARIANT", component = "") {
+function invariant(condition, { message, invariant = "INVARIANT", component = "" }) {
     if (isDev()) {
         if (!condition) {
-            throw new BonsaiError(invariantId, message, { component });
+            throw new BonsaiError(invariant, message, { component });
         }
     }
 }
@@ -85,13 +87,11 @@ function invariant(condition, message, invariantId = "INVARIANT", component = ""
  * MUST throw, even in production.
  *
  * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant, used as the error `code`
- * @param component - Namespace or name of the component involved (optional)
+ * @param details - The message, the violated invariant and the component involved
  */
-function hardInvariant(condition, message, invariantId = "INVARIANT", component = "") {
+function hardInvariant(condition, { message, invariant = "INVARIANT", component = "" }) {
     if (!condition) {
-        throw new BonsaiError(invariantId, message, { component });
+        throw new BonsaiError(invariant, message, { component });
     }
 }
 /**
