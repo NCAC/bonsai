@@ -61,7 +61,7 @@ Quand le mot entier est ambigu, le nom SHOULD dire le rôle plutôt que la natur
 - **`id` et `ui`.** Deux exceptions de plus, hors liste d'acronymes : `id` est universel, et `ui` est le nom d'une API publique (`getUI`).
 - **Code généré.** Les modules `*.template.ts` et les identifiants préfixés `$` que le compilateur Pug y émet ne se migrent pas : ils sont régénérés par `pnpm pug` et jamais édités à la main. Les noms viennent du générateur (`tools/pug-compiler/src/generate.ts`), qui lui, suit S1. Le code qu'il émet garde des noms courts (`$p0`, `$n`, `v`) : il est régénéré et ne se lit pas à la main.
 - **Code porté d'une bibliothèque tierce.** `tools/pug-compiler/src/pug/` (lexer et parser Pug) garde ses noms d'origine : les conserver permet de comparer le code à l'amont et d'y reporter les corrections.
-- **Options publiques documentées.** Un nom déjà documenté dans la spec et les ADR ne change pas sans décision d'API : `keyAttr` (option de `ProjectionList`, ADR-23) reste tel quel. Le renommer serait un changement cassant, à tracer par un ADR et le CHANGELOG.
+- **Noms publics documentés.** Ils suivent S1 comme le reste, mais un renommage est un changement cassant : il se décide explicitement et se trace dans le CHANGELOG, la spec et les ADR qui le citent (`keyAttr` devenu `keyAttribute`, `TFeatureRef` devenu `TFeatureReference`).
 - **Références de la théorie.** `I39`, `ADR-14`, `D18`, `G7` sont admis en commentaire, jamais dans un identifiant : ce sont des références, pas des noms.
 - **Indices de boucle.** `i` est interdit : on écrit `index`, ou un `for…of`.
 

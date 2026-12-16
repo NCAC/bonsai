@@ -22,7 +22,7 @@ l'hôte ne porte aujourd'hui que `{ type, ui }`.
 ```ts
 setup(container) {
   return new ProjectionList<TItem, TRowNodes>(container.querySelector("ul")!, {
-    keyAttr: "data-item-id",
+    keyAttribute: "data-item-id",
     key: (item) => item.id,
     create: (item) => row(item),               // élément d'un nouvel item
     setup: (element) => ({ quantity: element.querySelector(".quantity")! }),
@@ -33,7 +33,7 @@ project(list, items) { list.reconcile(items); }
 ```
 
 - `reconcile(items)` : O(n) par carte de clés ; crée, déplace (`insertBefore`), supprime ; `update` est appelé pour chaque item, gardé par nœud.
-- À sa construction, la liste **adopte** les enfants qui portent `keyAttr` : ceux que `create()` du template vient de produire, ou ceux du rendu serveur (ADR-24).
+- À sa construction, la liste **adopte** les enfants qui portent `keyAttribute` : ceux que `create()` du template vient de produire, ou ceux du rendu serveur (ADR-24).
 - Elle ne s'exécute qu'à l'engagement, dans `setup()`/`project()` (C.3). Une clé dupliquée est une erreur d'engagement.
 
 **Interaction : délégation existante, item capturé avec le fait.** La part a

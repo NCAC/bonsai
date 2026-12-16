@@ -360,10 +360,10 @@ Le code généré n'importe que `ProjectionList`, `ProjectionSwitch` et `TProjec
 ```typescript
 type TProjectionListOptions<TItem, TItemNodes> = {
   /** Attribut qui porte la clé de chaque élément d'item, ex. "data-item-id". */
-  readonly keyAttr: string;
+  readonly keyAttribute: string;
   /** Clé unique d'un item. */
   readonly key: (item: TItem) => string;
-  /** Crée l'élément d'un nouvel item ; la liste y pose `keyAttr`. */
+  /** Crée l'élément d'un nouvel item ; la liste y pose `keyAttribute`. */
   readonly create: (item: TItem) => HTMLElement;
   /** Localise les nœuds dynamiques d'un élément d'item. */
   readonly setup: (element: HTMLElement) => TItemNodes;
@@ -380,7 +380,7 @@ type TProjectionListOptions<TItem, TItemNodes> = {
 };
 
 class ProjectionList<TItem, TItemNodes> {
-  /** Adopte les enfants du conteneur qui portent `keyAttr` (rendu de `create()` ou serveur). */
+  /** Adopte les enfants du conteneur qui portent `keyAttribute` (rendu de `create()` ou serveur). */
   constructor(container: HTMLElement, options: TProjectionListOptions<TItem, TItemNodes>);
   /** Réconcilie le conteneur avec `items`, dans cet ordre. */
   reconcile(items: readonly TItem[]): void;
@@ -404,7 +404,7 @@ const CartItemsTemplate: TProjectionTemplate<readonly TCartItem[], ProjectionLis
 
 ### 6.2 Algorithme de réconciliation
 
-1. Pour chaque item, dans l'ordre : clé dupliquée → erreur (`DUPLICATE_KEY`) ; item connu → `update`, puis déplacement par `insertBefore` s'il n'est pas à sa place ; item nouveau → `create`, `keyAttr` posé, `setup`, insertion à sa place, `update`.
+1. Pour chaque item, dans l'ordre : clé dupliquée → erreur (`DUPLICATE_KEY`) ; item connu → `update`, puis déplacement par `insertBefore` s'il n'est pas à sa place ; item nouveau → `create`, `keyAttribute` posé, `setup`, insertion à sa place, `update`.
 2. Les éléments dont la clé a disparu sont retirés, avec leurs nœuds.
 
 Seuls les items mal placés reçoivent un `insertBefore` ; les nœuds texte entre
@@ -964,9 +964,9 @@ agit comme un filtre — seules les mutations réellement nécessaires atteignen
 
 | Règle | Nom | Énoncé |
 | --- | --- | --- |
-| **H1** | Détection par nœud | ⏳ À la matérialisation de la part d'une View, le noyau chercherait dans le slot un élément pré-rendu de sa clé (`keyAttr`) → **trouvé** = adopté (mode SSR, `setup()`), **absent** = créé (`<div data-bonsai-part>`, livré). La détection est **par nœud**, pas globale. |
+| **H1** | Détection par nœud | ⏳ À la matérialisation de la part d'une View, le noyau chercherait dans le slot un élément pré-rendu de sa clé (`keyAttribute`) → **trouvé** = adopté (mode SSR, `setup()`), **absent** = créé (`<div data-bonsai-part>`, livré). La détection est **par nœud**, pas globale. |
 | **H2** | `setup()` = hydratation | `setup()` localise les nœuds dynamiques dans un DOM existant. Il n'y a **pas** de procédure d'hydratation séparée — `setup()` EST l'hydratation. Pas de branche `if (SSR)` dans le code applicatif. |
-| **H3** | ProjectionList par `keyAttr` | `ProjectionList.setup()` indexe les items existants par `keyAttr` (`data-item-id` / `data-key`). Les items sont adoptés, jamais recréés. Résultat : `Map<key, { el, nodes }>` — zéro création DOM. |
+| **H3** | ProjectionList par `keyAttribute` | `ProjectionList.setup()` indexe les items existants par `keyAttribute` (`data-item-id` / `data-key`). Les items sont adoptés, jamais recréés. Résultat : `Map<key, { el, nodes }>` — zéro création DOM. |
 | **H4** | Première projection = no-op | Après la création de la View, la première projection passe dans le pipeline L1→L2. Le selector retourne des données identiques au DOM servi → `shallowEqual` → **SKIP**. Zéro mutation DOM après bootstrap. |
 | **H5** | `serverState` unique | `TBootstrapOptions.serverState` est le **seul** mécanisme d'état sérialisé du framework. Le framework ne lit **jamais** le DOM pour extraire du state (esprit I39). Le développeur contrôle l'injection (JSON inline, fetch, localStorage, etc.). |
 
@@ -978,7 +978,7 @@ T0 ─── SSR ─────────────────────
 T1 ─── Bootstrap (setup) ───────────────────────────────────────────────
        élément pré-rendu de la part → TROUVÉ → adopté, mode SSR (H1)
        template.setup(container) → localise nœuds dynamiques (H2)
-       ProjectionList.setup() → indexe items existants par keyAttr (H3)
+       ProjectionList.setup() → indexe items existants par keyAttribute (H3)
        Résultat : Map<key, { element, nodes }> — zéro création DOM
 
 T2 ─── Première projection ─────────────────────────────────────────────
