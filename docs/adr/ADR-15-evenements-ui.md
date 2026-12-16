@@ -23,15 +23,15 @@ chaque événement déclaré à son handler sans table de correspondance manuell
 const uiEvents = {
   total:  ui<HTMLSpanElement>()([]),                 // projection seule
   addButton: ui<HTMLButtonElement>()(["click"]),
-  qty:    ui<HTMLInputElement>()(["input", "change"]),
+  quantity:    ui<HTMLInputElement>()(["input", "change"]),
 } satisfies TUIContract;
-const uiElements = { total: ".cart-total", addButton: "#add-button", qty: "#qty" }
+const uiElements = { total: ".cart-total", addButton: "#add-button", quantity: "#quantity" }
   satisfies TUIElements<typeof uiEvents>;            // un sélecteur par clé
 ```
 
 1. **`ui<TElement>()(events)` est l'unique helper** (I85) : la forme curryfiée fixe
    `TElement` tout en gardant le tuple `events` littéral. `TElement` est un champ fantôme qui
-   contraint les événements admis et les projections de `getUI("qty")`.
+   contraint les événements admis et les projections de `getUI("quantity")`.
 2. **`events` est obligatoire** (I86) ; `[]` déclare explicitement un élément non interactif.
 3. **Noms contraints par `TEventsFor<TElement>`** (I89, I91) ⊆ `keyof HTMLElementEventMap` :
    mapping sémantique élément → catégories (pointeur, focus, clavier, valeur,

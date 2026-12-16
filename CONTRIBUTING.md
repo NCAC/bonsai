@@ -109,7 +109,7 @@ class CartFeature
   onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
     context.mutate("addItem", (draft) => {
       draft.items.push(payload);
-      draft.total += payload.price * payload.qty;
+      draft.total += payload.price * payload.quantity;
     });
     context.emit("itemAdded", { item: payload });
   }

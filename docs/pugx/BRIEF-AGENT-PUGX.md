@@ -145,11 +145,11 @@ ul.Cart-items(@ui="items")
   @each item in data.items
     li.Cart-item(data-item-id=item.id)
       span.CartItem-name @e(item.name)
-      span.CartItem-qty @e(item.quantity)
+      span.CartItem-quantity @e(item.quantity)
 ```
 
 Sortie attendue (forme, pas texte exact) : un module TypeScript exportant un `TProjectionTemplate<Nodes, Data>` dont
-`setup()` indexe les items existants par `data-item-id` et localise `.CartItem-name`/`.CartItem-qty` ; `project()` appelle `list.reconcile(data.items, …)` avec des **guards**
+`setup()` indexe les items existants par `data-item-id` et localise `.CartItem-name`/`.CartItem-quantity` ; `project()` appelle `list.reconcile(data.items, …)` avec des **guards**
 (`if (n.name.textContent !== v) n.name.textContent = v`) ; `create()` construit `<ul class="Cart-items">` et ses items.
 Le type `Data` est celui du fichier TypeScript ; `item` est inféré `TCartItem`.
 

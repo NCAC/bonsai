@@ -25,8 +25,8 @@ setup(container) {
     keyAttr: "data-item-id",
     key: (item) => item.id,
     create: (item) => row(item),               // élément d'un nouvel item
-    setup: (element) => ({ qty: element.querySelector(".qty")! }),
-    update: (nodes, item) => { if (nodes.qty.textContent !== String(item.qty)) nodes.qty.textContent = String(item.qty); }
+    setup: (element) => ({ quantity: element.querySelector(".quantity")! }),
+    update: (nodes, item) => { if (nodes.quantity.textContent !== String(item.quantity)) nodes.quantity.textContent = String(item.quantity); }
   });
 },
 project(list, items) { list.reconcile(items); }

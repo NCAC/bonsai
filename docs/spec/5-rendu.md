@@ -449,16 +449,16 @@ import { View, ui, type TUIContract, type TUIElements } from "@bonsai/view";
 const cartViewUiEvents = {
   items:              ui<HTMLUListElement>()([]),           // Conteneur liste — non-interactif (I86)
   removeButton:       ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onRemoveButtonClick
-  increaseQtyButton:  ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onIncreaseQtyButtonClick
-  decreaseQtyButton:  ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onDecreaseQtyButtonClick
+  increaseQuantityButton:  ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onIncreaseQuantityButtonClick
+  decreaseQuantityButton:  ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onDecreaseQuantityButtonClick
 } satisfies TUIContract;
 
 // ── Module 3 — TUIElements : sélecteurs CSS, 1:1 avec uiEvents ──
 const cartViewUiElements = {
   items:              "[data-ui='items']",
   removeButton:       "[data-ui='removeButton']",
-  increaseQtyButton:  "[data-ui='increaseQtyButton']",
-  decreaseQtyButton:  "[data-ui='decreaseQtyButton']",
+  increaseQuantityButton:  "[data-ui='increaseQuantityButton']",
+  decreaseQuantityButton:  "[data-ui='decreaseQuantityButton']",
 } satisfies TUIElements<typeof cartViewUiEvents>;
 
 class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartViewContract> {
@@ -471,9 +471,9 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   // N'EST PAS la map manuelle nom→handler que ADR-15 supprimait à l'origine.
   // Le framework introspecte `TUIContract` et découvre les handlers par
   // convention :
-  //   clé 'increaseQtyButton' + event 'click'
+  //   clé 'increaseQuantityButton' + event 'click'
   //   → cherche méthode on${Capitalize<key>}${Capitalize<event>}
-  //   → onIncreaseQtyButtonClick
+  //   → onIncreaseQuantityButtonClick
   //
   // La délégation est automatique : le framework attache UN listener 'click'
   // sur la part de la View et dispatche via closest() vers le bon @ui.
@@ -502,16 +502,16 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
     if (itemId !== null) context.trigger('cart:removeItem', { itemId });
   }
 
-  // decreaseQtyButton + click → onDecreaseQtyButtonClick
-  onDecreaseQtyButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
+  // decreaseQuantityButton + click → onDecreaseQuantityButtonClick
+  onDecreaseQuantityButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
     const { itemId } = fact.data; // capturé à l'admission sur l'ancêtre data-item-id (C.5)
-    if (itemId !== null) context.trigger('cart:decreaseQty', { itemId });
+    if (itemId !== null) context.trigger('cart:decreaseQuantity', { itemId });
   }
 
-  // increaseQtyButton + click → onIncreaseQtyButtonClick
-  onIncreaseQtyButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
+  // increaseQuantityButton + click → onIncreaseQuantityButtonClick
+  onIncreaseQuantityButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
     const { itemId } = fact.data; // capturé à l'admission sur l'ancêtre data-item-id (C.5)
-    if (itemId !== null) context.trigger('cart:increaseQty', { itemId });
+    if (itemId !== null) context.trigger('cart:increaseQuantity', { itemId });
   }
 }
 ```
@@ -527,8 +527,8 @@ ul.Cart-items
         h3 #{item.name}
         p.price #{item.price} €
       .actions
-        button.CartItem-decreaseQty -
-        button.CartItem-increaseQty +
+        button.CartItem-decreaseQuantity -
+        button.CartItem-increaseQuantity +
         button.CartItem-remove ×
 ```
 
@@ -832,7 +832,7 @@ ul.Cart-items
   each item in items
     li.Cart-item(data-item-id=item.id)
       span.name #{item.name}
-      span.qty ×#{item.qty}
+      span.quantity ×#{item.quantity}
 ```
 
 ### 7.4 Types TypeScript (`@bonsai/view`)
@@ -1284,7 +1284,7 @@ each x in data                  //- ✅ OK (peu lisible)
 
 ```typescript
 // Callback — reçoit l'objet data (pas le nom de variable)
-onInsert: (element, item: CartItem) => { /* item = { id, name, qty } */ }
+onInsert: (element, item: CartItem) => { /* item = { id, name, quantity } */ }
 ```
 
 **Le contrat est la structure des données (`CartItem`), pas le nommage.**

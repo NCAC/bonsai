@@ -83,7 +83,7 @@ type TFact<TData extends string = never> = {
 };
 
 onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
-  context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });   // livré après validation (G5)
+  context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });   // livré après validation (G5)
 }
 
 onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {

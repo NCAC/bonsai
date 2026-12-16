@@ -66,7 +66,7 @@ class CartFeature
   onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartDef, CartEntity>): void {
     context.mutate("addItem", (draft) => {
       draft.items.push(payload);
-      draft.total += payload.price * payload.qty;
+      draft.total += payload.price * payload.quantity;
     });
     context.emit("itemAdded", { item: payload });
   }
@@ -102,7 +102,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 
   // Required by `events: ["click"]` on addButton (checked at compile time).
   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
-    context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 9.99 });
+    context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 9.99 });
   }
 
   // Required by `listens: ["itemAdded"]`; an Event handler may query, never command.

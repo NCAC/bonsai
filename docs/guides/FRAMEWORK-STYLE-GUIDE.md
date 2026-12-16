@@ -210,7 +210,7 @@ context.mutate("cart:clear", (draft) => {
 // emit() — émet un Event sur le Channel propre de la Feature, délivré après
 // la validation de l'unité (G5). Signature : emit(eventName, payload) ; le
 // contexte causal est rattaché par le noyau, jamais passé en argument (ADR-04).
-context.emit("itemAdded", { productId: payload.productId, qty: payload.qty });
+context.emit("itemAdded", { productId: payload.productId, quantity: payload.quantity });
 
 // query() — interroge un Channel déclaré dans `get queries()` (ADR-09, I93)
 // Synchrone (G5) : query(token, name, params) → la valeur typée, jamais null de substitution.
@@ -223,7 +223,7 @@ const total = context.query(PricingFeature.channel, "total", { productId });
 
 // Clé namespacée plate (I80), validée compile-time contre TFlatTriggers<TContract>
 // dérivé de get features().
-context.trigger("cart:addItem", { productId, qty });
+context.trigger("cart:addItem", { productId, quantity });
 
 // ══════════════════════════════════════════════════════════════
 // Handlers — (payload, context) ; context.cause : contexte causal en lecture seule
@@ -345,7 +345,7 @@ const changedKeys = [...new Set(patches.map(p => String(p.path[0])))];
 // générique appartient à l'ancien pattern, abandonné)
 export class CartFeature extends Feature<CartEntity, TCartDef, "cart"> {
   #computeTotal(): number {
-    return this.entity.state.items.reduce((sum, i) => sum + i.price * i.qty, 0);
+    return this.entity.state.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   }
 
   onTotalQuery(_params: null, _context: TFeatureQueryContext): number {

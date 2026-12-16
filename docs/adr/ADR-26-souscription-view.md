@@ -27,7 +27,7 @@ const templates = {
     query: "cart:items",                         // Query déclarée dans features.cart.queries
     params: null,
     on: ["cart:itemAdded", "cart:itemRemoved"],  // Events déclarés dans features.cart.listens
-    select: (items) => items.filter((i) => i.qty > 0) // dérivation de présentation, pure
+    select: (items) => items.filter((item) => item.quantity > 0) // dérivation de présentation, pure
   }),
   header: { template: OrderHeaderTemplate }      // statique : projeté une fois
 } as const;

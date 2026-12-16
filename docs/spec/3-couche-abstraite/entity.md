@@ -60,7 +60,7 @@ Seul un handler de la Feature propriétaire écrit, par son contexte ([feature.m
 onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
   const event = context.mutate("addItem", (draft) => {
     draft.items.push(payload);
-    draft.total += payload.price * payload.qty;
+    draft.total += payload.price * payload.quantity;
   });
   // event : TEntityEvent | null
 }
