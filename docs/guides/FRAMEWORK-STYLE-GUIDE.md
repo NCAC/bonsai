@@ -432,7 +432,7 @@ export class CartFeature extends Feature<CartEntity, TCartDef, "cart"> {
 | **Classe** | PascalCase | `CartFeature`, `ProductView` |
 | **Type de la surface développeur** (écrit explicitement dans le code applicatif — structurel ou mapped/conditional : `implements TFeatureCallbacks<…>`, `TChannelDefinition`, payloads) | PascalCase, préfixe `T` | `TEntityEvent`, `TChannelDefinition`, `TFeatureCallbacks`, `TCommandCallbacks` |
 | **Type de plomberie interne** (jamais écrit directement par le développeur, uniquement composé par d'autres types exportés) | PascalCase, **sans** préfixe | `StrictManifest`, `CamelCase`, `UnionToIntersection`, `HasNoDuplicates` |
-| **Interface** (si utilisée exceptionnellement) | PascalCase, préfixe `I` | `IProject`, `IConfig` |
+| **Interface** | Jamais dans `packages/` ni `core/` : un `type`, clos, à la place ([conventions-typage §3](../spec/6-transversal/conventions-typage.md#3-type-plutot-que-interface)). Le préfixe `I` ne vaut que pour le code build ([BUILD-CODING-STYLE](BUILD-CODING-STYLE.md)) | — |
 | **Méthode** | camelCase | `resolve()`, `getUI()` |
 | **Handler** | `on` + nom en PascalCase + suffixe | `onAddItemCommand`, `onTotalQuery`, `onCartItemAddedEvent`, `onAddButtonClick` |
 | **Constante** | SCREAMING_SNAKE | `MAX_HOPS`, `DEFAULT_TIMEOUT` |
