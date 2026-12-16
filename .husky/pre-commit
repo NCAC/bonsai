@@ -27,6 +27,13 @@ pnpm pug:check || {
   exit 1
 }
 
+# ── Mise en forme (dprint, S8 et S9) ───────────────────
+echo "🔍 Formatting (pnpm format:check)..."
+pnpm format:check || {
+  echo "❌ Code non mis en forme (lancer pnpm format). Commit annulé."
+  exit 1
+}
+
 # ── Gate de non-régression ────────────────────────────────
 echo "🧪 Running regression tests..."
 pnpm test:regression || {
