@@ -18,10 +18,12 @@ import { drain } from "./root.delivery";
  */
 export function admit(
   state: TRootState,
-  target: TComponentHandle,
-  local: string,
-  payload: unknown,
-  admission: TAdmission
+  { target, local, payload, admission }: {
+    readonly target: TComponentHandle;
+    readonly local: string;
+    readonly payload: unknown;
+    readonly admission: TAdmission;
+  }
 ): void {
   if (state.lifecycle === "abandoned") {
     recordTrace(state, { type: "admission-abandoned", reason: "root abandoned", name: local });

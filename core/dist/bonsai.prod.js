@@ -15146,7 +15146,7 @@ function captureInUnit(unit, value) {
  *
  * @internal
  */
-function registerHostSources(state, record, element) {
+function registerHostSources(state, { record, element }) {
     for (const [type, declaration] of Object.entries(record.declaration.dom ?? {})) {
         const local = typeof declaration === "string" ? declaration : declaration.local;
         const keys = typeof declaration === "string" ? undefined : declaration.keys;
@@ -15188,7 +15188,7 @@ function registerHostSources(state, record, element) {
                 }
                 payload = { type, ui, data };
             }
-            admit(state, record.handle, local, payload, admission);
+            admit(state, { target: record.handle, local, payload, admission });
         });
     }
 }
@@ -15238,7 +15238,7 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
                 host.insertBefore(element, before !== null && before.parentNode === host ? before : null);
             }
             part.element = element;
-            registerHostSources(state, record, element);
+            registerHostSources(state, { record, element });
         }
     });
 }
@@ -15249,7 +15249,7 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
  *
  * @internal
  */
-function createComponent(state, parent, declaration, cause, unit, options = {}) {
+function createComponent(state, { parent, declaration, options = {}, cause, unit }) {
     const record = {
         handle: Object.freeze({ occurrence: nextId(state, "c"), name: declaration.name }),
         declaration,
@@ -15307,7 +15307,7 @@ function createComponent(state, parent, declaration, cause, unit, options = {}) 
     }
     record.params = captureInUnit(unit, options.params);
     if (options.part !== undefined) {
-        attributePart(state, record, options.part, cause, unit);
+        attributePart(state, { record, placement: options.part, cause, unit });
     }
     parent.children.push(record);
     state.components.set(record.handle.occurrence, record);
@@ -15335,7 +15335,7 @@ function createComponent(state, parent, declaration, cause, unit, options = {}) 
         // The child's initialisation belongs to its creator's unit (§2.5).
         state.activeComponents.push(record);
         try {
-            declaration.init(createUnitContext(state, record, cause, unit));
+            declaration.init(createUnitContext(state, { self: record, cause, unit }));
         }
         finally {
             state.activeComponents.pop();
@@ -15348,7 +15348,7 @@ function createComponent(state, parent, declaration, cause, unit, options = {}) 
  * Attribution (6.5): only by the container's owner (A1.b), only to a child
  * (A2.d), never overlapping (T7).
  */
-function attributePart(state, record, placement, cause, unit) {
+function attributePart(state, { record, placement, cause, unit }) {
     const parent = record.parent;
     const container = state.resources.get(placement.resource.id);
     if (container === undefined || !container.alive || container.owner !== parent) {
@@ -15392,7 +15392,7 @@ function attributePart(state, record, placement, cause, unit) {
  *
  * @internal
  */
-function destroyComponent(state, record, unit, cause) {
+function destroyComponent(state, { record, cause, unit }) {
     const order = [];
     const visit = (node) => {
         for (const child of node.children)
@@ -15506,7 +15506,7 @@ function destroyComponent(state, record, unit, cause) {
  * Answers a Query within the author's unit, refused towards a target not
  * ready or active; any failure fails the author's unit (G7).
  */
-function runQuery(state, namespace, name, params, cause, unit) {
+function runQuery(state, { namespace, name, params, cause, unit }) {
     const channel = state.registry.get(namespace);
     if (channel === undefined || !channel.alive) {
         return failUnit(unit, new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
@@ -15529,7 +15529,7 @@ function runQuery(state, namespace, name, params, cause, unit) {
     const value = captureInUnit(unit, params);
     state.activeComponents.push(target);
     try {
-        const result = handler(value, createReadContext(state, target, context, unit));
+        const result = handler(value, createReadContext(state, { self: target, cause: context, unit }));
         return captureInUnit(unit, result);
     }
     catch (error) {
@@ -15542,12 +15542,12 @@ function runQuery(state, namespace, name, params, cause, unit) {
         state.activeComponents.pop();
     }
 }
-function createReadContext(state, self, cause, unit) {
+function createReadContext(state, { self, cause, unit }) {
     const forbidden = (operation) => () => failUnit(unit, new TransportError("READ_ONLY", `${operation} forbidden while answering a Query (A3.g)`));
     return {
         self: self.handle,
         cause,
-        query: (namespace, name, params) => runQuery(state, namespace, name, params, cause, unit),
+        query: (namespace, name, params) => runQuery(state, { namespace, name, params, cause, unit }),
         state: () => {
             if (self.entity === null)
                 return forbidden("state without Entity")();
@@ -15581,7 +15581,7 @@ function createReadContext(state, self, cause, unit) {
  * @internal
  */
 enablePatches();
-function createUnitContext(state, self, cause, unit) {
+function createUnitContext(state, { self, cause, unit }) {
     const guard = () => {
         if (state.currentUnit !== unit || !unit.open) {
             throw new TransportError("NO_UNIT", "context used outside its validation unit (A5.a)");
@@ -15607,7 +15607,7 @@ function createUnitContext(state, self, cause, unit) {
         cause,
         query: (namespace, name, params) => {
             guard();
-            return runQuery(state, namespace, name, params, cause, unit);
+            return runQuery(state, { namespace, name, params, cause, unit });
         },
         trigger: (namespace, command, payload) => {
             guard();
@@ -15669,7 +15669,7 @@ function createUnitContext(state, self, cause, unit) {
         },
         create: (declaration, options) => {
             guard();
-            return createComponent(state, self, declaration, cause, unit, options);
+            return createComponent(state, { parent: self, declaration, options, cause, unit });
         },
         params: () => self.params,
         designation: () => self.designation,
@@ -15772,7 +15772,7 @@ function createUnitContext(state, self, cause, unit) {
             if (record === undefined || record.parent !== self) {
                 failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} is not the parent of ${child.name} (A1.b, T1)`));
             }
-            destroyComponent(state, record, unit, cause);
+            destroyComponent(state, { record: record, cause, unit });
         },
         state: () => {
             if (self.entity === null) {
@@ -15930,7 +15930,7 @@ function engageEffects(state, effects) {
  * @internal
  */
 /** Runs `body` in a new unit owned by `owner`; returns the failure, or `null` once validated. */
-function runUnit(state, owner, cause, body, right = false) {
+function runUnit(state, { owner, cause, body, right = false }) {
     const startedAt = state.now();
     const unit = {
         open: true,
@@ -15946,7 +15946,7 @@ function runUnit(state, owner, cause, body, right = false) {
     state.activeComponents.push(owner);
     let failure = null;
     try {
-        body(createUnitContext(state, owner, cause, unit));
+        body(createUnitContext(state, { self: owner, cause, unit }));
     }
     catch (error) {
         failure = { error };
@@ -15984,14 +15984,19 @@ function runUnit(state, owner, cause, body, right = false) {
             context: cause,
             error: failure.error
         });
-        reportLongRun(state, "long-unit", startedAt, { owner: owner.handle.name, context: cause });
+        reportLongRun(state, {
+            type: "long-unit",
+            startedAt,
+            owner: owner.handle.name,
+            context: cause
+        });
         return failure;
     }
     for (const entry of unit.restitutions)
         recordTrace(state, entry);
     state.queue.push(...unit.staged);
     engageEffects(state, unit.effects);
-    reportLongRun(state, "long-unit", startedAt, { owner: owner.handle.name, context: cause });
+    reportLongRun(state, { type: "long-unit", startedAt, owner: owner.handle.name, context: cause });
     return null;
 }
 /** A4.a: business invariants of every Entity touched by the unit. */
@@ -16014,15 +16019,26 @@ function checkInvariants(unit) {
     }
     return null;
 }
-function reportLongRun(state, type, startedAt, data) {
-    const durationMs = state.now() - startedAt;
+/** Reports a unit or a drain longer than the threshold (ADR-35, O2). */
+function reportLongRun(state, report) {
+    const durationMs = state.now() - report.startedAt;
     if (durationMs <= state.longUnitMs)
         return;
-    if (type === "long-unit") {
-        recordTrace(state, { type, owner: data.owner, context: data.context, durationMs });
+    if (report.type === "long-unit") {
+        recordTrace(state, {
+            type: report.type,
+            owner: report.owner,
+            context: report.context,
+            durationMs
+        });
     }
     else {
-        recordTrace(state, { type, units: data.units, context: data.context, durationMs });
+        recordTrace(state, {
+            type: report.type,
+            units: report.units,
+            context: report.context,
+            durationMs
+        });
     }
 }
 
@@ -16051,7 +16067,7 @@ function drain(state) {
     finally {
         state.draining = false;
         if (context !== undefined) {
-            reportLongRun(state, "long-drain", startedAt, { units, context });
+            reportLongRun(state, { type: "long-drain", startedAt, units, context });
         }
     }
 }
@@ -16061,14 +16077,14 @@ function deliver(state, delivery) {
     switch (delivery.kind) {
         case "command":
             if (!delivery.channel.alive) {
-                return abandon(state, "channel destroyed", delivery);
+                return abandon(state, { reason: "channel destroyed", delivery });
             }
             owner = delivery.channel.owner;
             handler = owner.declaration.channel?.commands?.[delivery.name];
             break;
         case "event":
             if (!delivery.subscription.alive) {
-                return abandon(state, "subscription destroyed", delivery);
+                return abandon(state, { reason: "subscription destroyed", delivery });
             }
             owner = delivery.subscription.owner;
             handler = delivery.subscription.handler;
@@ -16079,10 +16095,10 @@ function deliver(state, delivery) {
             break;
     }
     if (owner.status === "destroyed") {
-        return abandon(state, "recipient destroyed", delivery);
+        return abandon(state, { reason: "recipient destroyed", delivery });
     }
     if (handler === undefined) {
-        return abandon(state, "no declared handler", delivery);
+        return abandon(state, { reason: "no declared handler", delivery });
     }
     recordTrace(state, {
         type: "delivered",
@@ -16096,9 +16112,14 @@ function deliver(state, delivery) {
     if (delivery.kind === "event")
         state.rights.set(delivery.context.id, false);
     const right = state.rights.get(delivery.context.id) ?? false;
-    runUnit(state, owner, delivery.context, (context) => run(delivery.payload, context), right);
+    runUnit(state, {
+        owner,
+        cause: delivery.context,
+        body: (context) => run(delivery.payload, context),
+        right
+    });
 }
-function abandon(state, reason, delivery) {
+function abandon(state, { reason, delivery }) {
     recordTrace(state, {
         type: "delivery-abandoned",
         reason,
@@ -16116,7 +16137,7 @@ function abandon(state, reason, delivery) {
  * The preamble mutates nothing: it checks the occurrence of life, qualifies
  * the context (C.4), captures the payload and queues a local message.
  */
-function admit(state, target, local, payload, admission) {
+function admit(state, { target, local, payload, admission }) {
     if (state.lifecycle === "abandoned") {
         recordTrace(state, { type: "admission-abandoned", reason: "root abandoned", name: local });
         return;
@@ -16222,7 +16243,11 @@ class Root {
         }
         state.lifecycle = "starting";
         const cause = originContext(state, "startup");
-        const failure = runUnit(state, state.rootRecord, cause, (context) => init(context));
+        const failure = runUnit(state, {
+            owner: state.rootRecord,
+            cause,
+            body: (context) => init(context)
+        });
         if (failure !== null) {
             state.lifecycle = "abandoned";
             state.registry.clear();
@@ -16252,7 +16277,7 @@ class Root {
      * the context (C.4), captures the payload and queues a local message.
      */
     admit(target, local, payload, admission) {
-        admit(__classPrivateFieldGet(this, _Root_state, "f"), target, local, payload, admission);
+        admit(__classPrivateFieldGet(this, _Root_state, "f"), { target, local, payload, admission });
     }
 }
 _Root_state = new WeakMap();

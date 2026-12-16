@@ -17,7 +17,7 @@ import type {
   TUnitContext
 } from "../../types/kernel.contexts.types";
 import { childContext } from "../root.causal-contexts";
-import type { TComponentRecord, TResourceRecord, TUnit } from "../root.records.types";
+import type { TComponentRecord, TResourceRecord, TUnitScope } from "../root.records.types";
 import { nextId, type TRootState } from "../root.state";
 import { createComponent } from "../structure/root.component-creation";
 import { destroyComponent } from "../structure/root.component-destruction";
@@ -28,9 +28,7 @@ Immer.enablePatches();
 
 export function createUnitContext(
   state: TRootState,
-  self: TComponentRecord,
-  cause: TCausalContext,
-  unit: TUnit
+  { self, cause, unit }: TUnitScope & { readonly self: TComponentRecord }
 ): TUnitContext {
   const guard = (): void => {
     if (state.currentUnit !== unit || !unit.open) {
@@ -77,14 +75,7 @@ export function createUnitContext(
       params?: unknown
     ): TResult => {
       guard();
-      return runQuery<TResult>(
-        state,
-        namespace,
-        name,
-        params,
-        cause,
-        unit
-      );
+      return runQuery<TResult>(state, { namespace, name, params, cause, unit });
     },
     trigger: (
       namespace,
@@ -179,14 +170,7 @@ export function createUnitContext(
     },
     create: (declaration, options) => {
       guard();
-      return createComponent(
-        state,
-        self,
-        declaration,
-        cause,
-        unit,
-        options
-      );
+      return createComponent(state, { parent: self, declaration, options, cause, unit });
     },
     params: <TParams>(): TParams => self.params as TParams,
     designation: () => self.designation,
@@ -312,12 +296,7 @@ export function createUnitContext(
           )
         );
       }
-      destroyComponent(
-        state,
-        record!,
-        unit,
-        cause
-      );
+      destroyComponent(state, { record: record!, cause, unit });
     },
     state: <TState>(): TState => {
       if (self.entity === null) {

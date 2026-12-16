@@ -27,12 +27,7 @@ export function drain(state: TRootState): void {
   } finally {
     state.draining = false;
     if (context !== undefined) {
-      reportLongRun(
-        state,
-        "long-drain",
-        startedAt,
-        { units, context }
-      );
+      reportLongRun(state, { type: "long-drain", startedAt, units, context });
     }
   }
 }
@@ -43,22 +38,14 @@ function deliver(state: TRootState, delivery: TDelivery): void {
   switch (delivery.kind) {
     case "command":
       if (!delivery.channel.alive) {
-        return abandon(
-          state,
-          "channel destroyed",
-          delivery
-        );
+        return abandon(state, { reason: "channel destroyed", delivery });
       }
       owner = delivery.channel.owner;
       handler = owner.declaration.channel?.commands?.[delivery.name];
       break;
     case "event":
       if (!delivery.subscription.alive) {
-        return abandon(
-          state,
-          "subscription destroyed",
-          delivery
-        );
+        return abandon(state, { reason: "subscription destroyed", delivery });
       }
       owner = delivery.subscription.owner;
       handler = delivery.subscription.handler;
@@ -69,18 +56,10 @@ function deliver(state: TRootState, delivery: TDelivery): void {
       break;
   }
   if (owner.status === "destroyed") {
-    return abandon(
-      state,
-      "recipient destroyed",
-      delivery
-    );
+    return abandon(state, { reason: "recipient destroyed", delivery });
   }
   if (handler === undefined) {
-    return abandon(
-      state,
-      "no declared handler",
-      delivery
-    );
+    return abandon(state, { reason: "no declared handler", delivery });
   }
   recordTrace(state, {
     type: "delivered",
@@ -93,19 +72,17 @@ function deliver(state: TRootState, delivery: TDelivery): void {
   // D18: an Event never grants the right; a Command or a local message carries its producer's.
   if (delivery.kind === "event") state.rights.set(delivery.context.id, false);
   const right = state.rights.get(delivery.context.id) ?? false;
-  runUnit(
-    state,
+  runUnit(state, {
     owner,
-    delivery.context,
-    (context) => run(delivery.payload, context),
+    cause: delivery.context,
+    body: (context) => run(delivery.payload, context),
     right
-  );
+  });
 }
 
 function abandon(
   state: TRootState,
-  reason: string,
-  delivery: TDelivery
+  { reason, delivery }: { readonly reason: string; readonly delivery: TDelivery }
 ): void {
   recordTrace(state, {
     type: "delivery-abandoned",

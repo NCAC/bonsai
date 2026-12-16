@@ -18,10 +18,13 @@ import { engageEffects } from "./root.effects-engagement";
 /** Runs `body` in a new unit owned by `owner`; returns the failure, or `null` once validated. */
 export function runUnit(
   state: TRootState,
-  owner: TComponentRecord,
-  cause: TCausalContext,
-  body: (context: TUnitContext) => void,
-  right = false
+  { owner, cause, body, right = false }: {
+    readonly owner: TComponentRecord;
+    readonly cause: TCausalContext;
+    readonly body: (context: TUnitContext) => void;
+    /** D18: whether the trigger of this unit grants the right to command. */
+    readonly right?: boolean;
+  }
 ): { error: unknown } | null {
   const startedAt = state.now();
   const unit: TUnit = {
@@ -38,12 +41,7 @@ export function runUnit(
   state.activeComponents.push(owner);
   let failure: { error: unknown } | null = null;
   try {
-    body(createUnitContext(
-      state,
-      owner,
-      cause,
-      unit
-    ));
+    body(createUnitContext(state, { self: owner, cause, unit }));
   } catch (error) {
     failure = { error };
   } finally {
@@ -80,23 +78,18 @@ export function runUnit(
       context: cause,
       error: failure.error
     });
-    reportLongRun(
-      state,
-      "long-unit",
+    reportLongRun(state, {
+      type: "long-unit",
       startedAt,
-      { owner: owner.handle.name, context: cause }
-    );
+      owner: owner.handle.name,
+      context: cause
+    });
     return failure;
   }
   for (const entry of unit.restitutions) recordTrace(state, entry);
   state.queue.push(...unit.staged);
   engageEffects(state, unit.effects);
-  reportLongRun(
-    state,
-    "long-unit",
-    startedAt,
-    { owner: owner.handle.name, context: cause }
-  );
+  reportLongRun(state, { type: "long-unit", startedAt, owner: owner.handle.name, context: cause });
   return null;
 }
 
@@ -119,30 +112,38 @@ function checkInvariants(unit: TUnit): { error: unknown } | null {
   return null;
 }
 
+/** A run measured against the threshold of ADR-35: a unit, or a drain of the queue. */
+type TLongRunReport =
+  | {
+    readonly type: "long-unit";
+    readonly startedAt: number;
+    readonly owner: string;
+    readonly context: TCausalContext;
+  }
+  | {
+    readonly type: "long-drain";
+    readonly startedAt: number;
+    readonly units: number;
+    readonly context: TCausalContext;
+  };
+
 /** Reports a unit or a drain longer than the threshold (ADR-35, O2). */
-export function reportLongRun(
-  state: TRootState,
-  type: "long-unit",
-  startedAt: number,
-  data: { owner: string; context: TCausalContext }
-): void;
-export function reportLongRun(
-  state: TRootState,
-  type: "long-drain",
-  startedAt: number,
-  data: { units: number; context: TCausalContext }
-): void;
-export function reportLongRun(
-  state: TRootState,
-  type: "long-unit" | "long-drain",
-  startedAt: number,
-  data: { owner?: string; units?: number; context: TCausalContext }
-): void {
-  const durationMs = state.now() - startedAt;
+export function reportLongRun(state: TRootState, report: TLongRunReport): void {
+  const durationMs = state.now() - report.startedAt;
   if (durationMs <= state.longUnitMs) return;
-  if (type === "long-unit") {
-    recordTrace(state, { type, owner: data.owner!, context: data.context, durationMs });
+  if (report.type === "long-unit") {
+    recordTrace(state, {
+      type: report.type,
+      owner: report.owner,
+      context: report.context,
+      durationMs
+    });
   } else {
-    recordTrace(state, { type, units: data.units!, context: data.context, durationMs });
+    recordTrace(state, {
+      type: report.type,
+      units: report.units,
+      context: report.context,
+      durationMs
+    });
   }
 }

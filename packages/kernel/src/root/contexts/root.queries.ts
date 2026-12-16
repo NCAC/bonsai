@@ -6,10 +6,9 @@
 
 import { attachContext } from "../../kernel.error-context";
 import { TransportError } from "../../kernel.errors";
-import type { TCausalContext } from "../../types/kernel.component.types";
 import type { TReadContext, TUnitContext } from "../../types/kernel.contexts.types";
 import { childContext } from "../root.causal-contexts";
-import type { TComponentRecord, TUnit } from "../root.records.types";
+import type { TComponentRecord, TUnitScope } from "../root.records.types";
 import type { TRootState } from "../root.state";
 import { captureInUnit, failUnit } from "../units/root.unit-failure";
 
@@ -19,11 +18,11 @@ import { captureInUnit, failUnit } from "../units/root.unit-failure";
  */
 export function runQuery<TResult>(
   state: TRootState,
-  namespace: string,
-  name: string,
-  params: unknown,
-  cause: TCausalContext,
-  unit: TUnit
+  { namespace, name, params, cause, unit }: TUnitScope & {
+    readonly namespace: string;
+    readonly name: string;
+    readonly params: unknown;
+  }
 ): TResult {
   const channel = state.registry.get(namespace);
   if (channel === undefined || !channel.alive) {
@@ -67,12 +66,7 @@ export function runQuery<TResult>(
   try {
     const result = handler(
       value,
-      createReadContext(
-        state,
-        target,
-        context,
-        unit
-      )
+      createReadContext(state, { self: target, cause: context, unit })
     );
     return captureInUnit(unit, result) as TResult;
   } catch (error) {
@@ -87,9 +81,7 @@ export function runQuery<TResult>(
 
 function createReadContext(
   state: TRootState,
-  self: TComponentRecord,
-  cause: TCausalContext,
-  unit: TUnit
+  { self, cause, unit }: TUnitScope & { readonly self: TComponentRecord }
 ): TReadContext & TUnitContext {
   const forbidden = (operation: string) => (): never =>
     failUnit(
@@ -103,15 +95,7 @@ function createReadContext(
       namespace: string,
       name: string,
       params?: unknown
-    ): TResult =>
-      runQuery<TResult>(
-        state,
-        namespace,
-        name,
-        params,
-        cause,
-        unit
-      ),
+    ): TResult => runQuery<TResult>(state, { namespace, name, params, cause, unit }),
     state: <TState>(): TState => {
       if (self.entity === null) return forbidden("state without Entity")();
       return self.entity.state as TState;

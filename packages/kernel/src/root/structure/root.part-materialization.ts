@@ -65,11 +65,7 @@ export function preparePartMaterialization(
         host.insertBefore(element, before !== null && before.parentNode === host ? before : null);
       }
       part.element = element;
-      registerHostSources(
-        state,
-        record,
-        element
-      );
+      registerHostSources(state, { record, element });
     }
   });
 }

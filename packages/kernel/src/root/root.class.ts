@@ -70,12 +70,11 @@ export class Root {
     }
     state.lifecycle = "starting";
     const cause = originContext(state, "startup");
-    const failure = runUnit(
-      state,
-      state.rootRecord,
+    const failure = runUnit(state, {
+      owner: state.rootRecord,
       cause,
-      (context) => init(context)
-    );
+      body: (context) => init(context)
+    });
     if (failure !== null) {
       state.lifecycle = "abandoned";
       state.registry.clear();
@@ -111,12 +110,6 @@ export class Root {
     payload: unknown,
     admission: TAdmission
   ): void {
-    admit(
-      this.#state,
-      target,
-      local,
-      payload,
-      admission
-    );
+    admit(this.#state, { target, local, payload, admission });
   }
 }

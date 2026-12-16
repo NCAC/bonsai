@@ -8,7 +8,6 @@
 import { capture } from "../../kernel.capture";
 import { TransportError } from "../../kernel.errors";
 import type {
-  TCausalContext,
   TComponentDeclaration,
   TComponentHandle,
   TCreateOptions
@@ -18,7 +17,7 @@ import type {
   TComponentRecord,
   TResourceRecord,
   TSubscriptionRecord,
-  TUnit
+  TUnitScope
 } from "../root.records.types";
 import { nextId, type TRootState } from "../root.state";
 import { captureInUnit, failUnit } from "../units/root.unit-failure";
@@ -26,11 +25,11 @@ import { preparePartMaterialization } from "./root.part-materialization";
 
 export function createComponent(
   state: TRootState,
-  parent: TComponentRecord,
-  declaration: TComponentDeclaration,
-  cause: TCausalContext,
-  unit: TUnit,
-  options: TCreateOptions = {}
+  { parent, declaration, options = {}, cause, unit }: TUnitScope & {
+    readonly parent: TComponentRecord;
+    readonly declaration: TComponentDeclaration;
+    readonly options?: TCreateOptions;
+  }
 ): TComponentHandle {
   const record: TComponentRecord = {
     handle: Object.freeze({ occurrence: nextId(state, "c"), name: declaration.name }),
@@ -111,13 +110,7 @@ export function createComponent(
   }
   record.params = captureInUnit(unit, options.params);
   if (options.part !== undefined) {
-    attributePart(
-      state,
-      record,
-      options.part,
-      cause,
-      unit
-    );
+    attributePart(state, { record, placement: options.part, cause, unit });
   }
   parent.children.push(record);
   state.components.set(record.handle.occurrence, record);
@@ -143,12 +136,7 @@ export function createComponent(
     // The child's initialisation belongs to its creator's unit (§2.5).
     state.activeComponents.push(record);
     try {
-      declaration.init(createUnitContext(
-        state,
-        record,
-        cause,
-        unit
-      ));
+      declaration.init(createUnitContext(state, { self: record, cause, unit }));
     } finally {
       state.activeComponents.pop();
     }
@@ -163,10 +151,10 @@ export function createComponent(
  */
 function attributePart(
   state: TRootState,
-  record: TComponentRecord,
-  placement: NonNullable<TCreateOptions["part"]>,
-  cause: TCausalContext,
-  unit: TUnit
+  { record, placement, cause, unit }: TUnitScope & {
+    readonly record: TComponentRecord;
+    readonly placement: NonNullable<TCreateOptions["part"]>;
+  }
 ): void {
   const parent = record.parent!;
   const container = state.resources.get(placement.resource.id);

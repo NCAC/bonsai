@@ -5,15 +5,12 @@
  * @internal
  */
 
-import type { TCausalContext } from "../../types/kernel.component.types";
-import type { TComponentRecord, TResourceRecord, TUnit } from "../root.records.types";
+import type { TComponentRecord, TResourceRecord, TUnitScope } from "../root.records.types";
 import type { TRootState } from "../root.state";
 
 export function destroyComponent(
   state: TRootState,
-  record: TComponentRecord,
-  unit: TUnit,
-  cause: TCausalContext
+  { record, cause, unit }: TUnitScope & { readonly record: TComponentRecord }
 ): void {
   const order: TComponentRecord[] = [];
   const visit = (node: TComponentRecord): void => {

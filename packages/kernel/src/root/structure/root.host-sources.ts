@@ -12,8 +12,7 @@ import { admit } from "../units/root.admission";
 
 export function registerHostSources(
   state: TRootState,
-  record: TComponentRecord,
-  element: Element
+  { record, element }: { readonly record: TComponentRecord; readonly element: Element }
 ): void {
   for (const [type, declaration] of Object.entries(record.declaration.dom ?? {})) {
     const local = typeof declaration === "string" ? declaration : declaration.local;
@@ -57,13 +56,7 @@ export function registerHostSources(
         }
         payload = { type, ui, data };
       }
-      admit(
-        state,
-        record.handle,
-        local,
-        payload,
-        admission
-      );
+      admit(state, { target: record.handle, local, payload, admission });
     });
   }
 }

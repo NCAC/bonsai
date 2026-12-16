@@ -114,3 +114,12 @@ export type TUnit = {
   readonly right: boolean;
   poisoned: { error: unknown } | null;
 };
+
+/**
+ * What a treatment carries into every kernel operation it performs: the
+ * causal context it runs under and the unit it belongs to.
+ */
+export type TUnitScope = {
+  readonly cause: TCausalContext;
+  readonly unit: TUnit;
+};
