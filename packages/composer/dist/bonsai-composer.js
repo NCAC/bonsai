@@ -1,7 +1,7 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T10:35:41.500Z
+ * Date: 2026-12-16T14:51:10.241Z
  */
 import { BonsaiError } from '@bonsai/error';
 
@@ -9,7 +9,7 @@ import { BonsaiError } from '@bonsai/error';
  * Describing a component to the kernel (migration lot M6.2).
  *
  * Feature, Foundation, Composer and View are classes written by developers;
- * the kernel works on component descriptions (`TComponentSpec`). Each class
+ * the kernel works on component descriptions (`TComponentDeclaration`). Each class
  * knows how to describe itself through the shared `DESCRIBE` symbol, so that
  * the packages need not import one another at run time (a View declares
  * Composers, a Composer creates Views).

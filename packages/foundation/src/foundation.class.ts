@@ -1,4 +1,4 @@
-import { DESCRIBE, describeComponent, type TComponentSpec } from "@bonsai/kernel";
+import { DESCRIBE, describeComponent, type TComponentDeclaration } from "@bonsai/kernel";
 import type { TFoundationOptions, TFoundationSlots } from "./foundation.slots.types";
 
 export abstract class Foundation {
@@ -13,7 +13,7 @@ export abstract class Foundation {
   abstract get composers(): TFoundationSlots;
 
   /** @internal Description given to the kernel by the Application. */
-  [DESCRIBE](options?: TFoundationOptions): TComponentSpec {
+  [DESCRIBE](options?: TFoundationOptions): TComponentDeclaration {
     return {
       name: this.constructor.name,
       init: (context) => {

@@ -1,8 +1,8 @@
 import type { TCausalContext } from "@bonsai/types";
 import type { Draft, Patch } from "immer";
 import type {
+  TComponentDeclaration,
   TComponentHandle,
-  TComponentSpec,
   TCreateOptions,
   TDesignation,
   TResourceHandle
@@ -51,7 +51,7 @@ export interface TUnitContext extends TReadContext {
   ): void;
   emit(event: string, payload?: unknown): void;
   local(name: string, payload?: unknown): void;
-  create(spec: TComponentSpec, options?: TCreateOptions): TComponentHandle;
+  create(declaration: TComponentDeclaration, options?: TCreateOptions): TComponentHandle;
   /** Creation parameters received from the parent, captured by copy (6.2, A3.d). */
   params<TParams = unknown>(): TParams;
   /** Designation of the part attributed at creation, if any (8.5). */

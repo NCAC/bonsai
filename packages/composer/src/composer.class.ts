@@ -2,7 +2,7 @@ import { BonsaiError } from "@bonsai/error";
 import {
   DESCRIBE,
   describeComponent,
-  type TComponentSpec,
+  type TComponentDeclaration,
   type TUnitContext
 } from "@bonsai/kernel";
 import type {
@@ -57,7 +57,7 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
   abstract resolve(context: TComposeContext<TContract>): TComposition<TContract>;
 
   /** @internal Description given to the kernel by the creator (Foundation or View). */
-  [DESCRIBE](): TComponentSpec {
+  [DESCRIBE](): TComponentDeclaration {
     const features = this.features as TComposerFeatures;
     const views = this.views as TViewCatalog;
     // Views present in the slot, by key — structural bookkeeping, rolled back with the unit (G7).
@@ -139,7 +139,7 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
       });
     };
 
-    const listens: NonNullable<TComponentSpec["listens"]>[number][] = [];
+    const listens: NonNullable<TComponentDeclaration["listens"]>[number][] = [];
     for (const [namespace, entry] of Object.entries(features)) {
       for (const event of entry.listens) {
         listens.push({ namespace, event, handler: (_payload, context) => reconcile(context) });

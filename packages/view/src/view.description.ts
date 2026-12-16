@@ -2,7 +2,7 @@ import { BonsaiError } from "@bonsai/error";
 import type { TFeatureContract } from "@bonsai/feature";
 import {
   describeComponent,
-  type TComponentSpec,
+  type TComponentDeclaration,
   type TResourceHandle,
   type TUnitContext
 } from "@bonsai/kernel";
@@ -41,7 +41,7 @@ export function describeView(parameters: {
     creation: boolean,
     part?: TResourceHandle
   ) => void;
-}): TComponentSpec {
+}): TComponentDeclaration {
   const {
     component,
     features,
@@ -64,7 +64,7 @@ export function describeView(parameters: {
   // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
   // on the bindings it re-runs (ADR-26). The handler is optional for an
   // Event cited in an `on` (I82 amended).
-  const listens: NonNullable<TComponentSpec["listens"]>[number][] = [];
+  const listens: NonNullable<TComponentDeclaration["listens"]>[number][] = [];
   for (const [namespace, entry] of Object.entries(features)) {
     for (const event of entry.listens) {
       const handlerName = channelHandlerName(namespace, event);

@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T10:35:29.104Z
+ * Date: 2026-12-16T14:50:56.391Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -124,7 +124,7 @@ function capture(value) {
  * Describing a component to the kernel (migration lot M6.2).
  *
  * Feature, Foundation, Composer and View are classes written by developers;
- * the kernel works on component descriptions (`TComponentSpec`). Each class
+ * the kernel works on component descriptions (`TComponentDeclaration`). Each class
  * knows how to describe itself through the shared `DESCRIBE` symbol, so that
  * the packages need not import one another at run time (a View declares
  * Composers, a Composer creates Views).
@@ -258,7 +258,7 @@ function createRootState(options) {
     // The root's existence is provided by the host, not admitted (A0.d, 7.4).
     const rootRecord = {
         handle: Object.freeze({ occurrence: nextId(state, "c"), name: "root" }),
-        spec: { name: "root" },
+        declaration: { name: "root" },
         parent: null,
         children: [],
         status: "ready",
@@ -385,7 +385,7 @@ function captureInUnit(unit, value) {
  * @internal
  */
 function registerHostSources(state, record, element) {
-    for (const [type, declaration] of Object.entries(record.spec.dom ?? {})) {
+    for (const [type, declaration] of Object.entries(record.declaration.dom ?? {})) {
         const local = typeof declaration === "string" ? declaration : declaration.local;
         const keys = typeof declaration === "string" ? undefined : declaration.keys;
         const cancelDefault = typeof declaration === "string" ? undefined : declaration.cancelDefault;
@@ -487,10 +487,10 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
  *
  * @internal
  */
-function createComponent(state, parent, spec, cause, unit, options = {}) {
+function createComponent(state, parent, declaration, cause, unit, options = {}) {
     const record = {
-        handle: Object.freeze({ occurrence: nextId(state, "c"), name: spec.name }),
-        spec,
+        handle: Object.freeze({ occurrence: nextId(state, "c"), name: declaration.name }),
+        declaration,
         parent,
         children: [],
         status: "initializing",
@@ -501,37 +501,38 @@ function createComponent(state, parent, spec, cause, unit, options = {}) {
         params: undefined,
         designation: null
     };
-    if (spec.entity !== undefined) {
+    if (declaration.entity !== undefined) {
         // Initial state captured by copy and frozen; checked at the end of the unit (A4.a).
-        record.entity = { definition: spec.entity, state: capture(spec.entity.initial) };
+        record.entity = { definition: declaration.entity, state: capture(declaration.entity.initial) };
         unit.touched.add(record);
     }
-    if (spec.channel !== undefined) {
-        const existing = state.registry.get(spec.channel.namespace);
+    if (declaration.channel !== undefined) {
+        const existing = state.registry.get(declaration.channel.namespace);
         if (existing !== undefined && existing.alive) {
-            failUnit(unit, new TransportError("DUPLICATE_NAMESPACE", `namespace "${spec.channel.namespace}" already used in this root`));
+            failUnit(unit, new TransportError("DUPLICATE_NAMESPACE", `namespace "${declaration.channel.namespace}" already used in this root`));
         }
         // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
         // including a subscription made before this Channel exists.
-        if (spec.ui === true) {
-            const foreign = state.subscriptions.find((subscription) => subscription.alive && subscription.namespace === spec.channel.namespace &&
-                subscription.owner.spec.ui !== true);
+        if (declaration.ui === true) {
+            const foreign = state.subscriptions.find((subscription) => subscription.alive && subscription.namespace === declaration.channel.namespace &&
+                subscription.owner.declaration.ui !== true);
             if (foreign !== undefined) {
-                failUnit(unit, new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${spec.channel.namespace}:${foreign.event}" (A4.b)`));
+                failUnit(unit, new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${declaration.channel.namespace}:${foreign.event}" (A4.b)`));
             }
         }
-        record.channel = { namespace: spec.channel.namespace, owner: record, alive: true };
-        state.registry.set(spec.channel.namespace, record.channel);
+        record.channel = { namespace: declaration.channel.namespace, owner: record, alive: true };
+        state.registry.set(declaration.channel.namespace, record.channel);
     }
     // A4.b (reception): only a component of the user interface subscribes to a Channel of the interface.
     // Checked before any subscription is registered, so a refusal leaves nothing behind.
-    for (const listen of spec.listens ?? []) {
+    for (const listen of declaration.listens ?? []) {
         const target = state.registry.get(listen.namespace);
-        if (target !== undefined && target.alive && target.owner.spec.ui === true && spec.ui !== true) {
-            failUnit(unit, new TransportError("NOT_AUTHORIZED", `${spec.name} is not a component of the user interface: it may not receive "${listen.namespace}:${listen.event}" (A4.b)`));
+        if (target !== undefined && target.alive && target.owner.declaration.ui === true &&
+            declaration.ui !== true) {
+            failUnit(unit, new TransportError("NOT_AUTHORIZED", `${declaration.name} is not a component of the user interface: it may not receive "${listen.namespace}:${listen.event}" (A4.b)`));
         }
     }
-    for (const listen of spec.listens ?? []) {
+    for (const listen of declaration.listens ?? []) {
         const subscription = {
             owner: record,
             namespace: listen.namespace,
@@ -568,11 +569,11 @@ function createComponent(state, parent, spec, cause, unit, options = {}) {
             parent.children.splice(index, 1);
         state.components.delete(record.handle.occurrence);
     });
-    if (spec.init !== undefined) {
+    if (declaration.init !== undefined) {
         // The child's initialisation belongs to its creator's unit (§2.5).
         state.activeComponents.push(record);
         try {
-            spec.init(createUnitContext(state, record, cause, unit));
+            declaration.init(createUnitContext(state, record, cause, unit));
         }
         finally {
             state.activeComponents.pop();
@@ -749,7 +750,7 @@ function runQuery(state, namespace, name, params, cause, unit) {
         return failUnit(unit, new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
     }
     const target = channel.owner;
-    const handler = target.spec.channel?.queries?.[name];
+    const handler = target.declaration.channel?.queries?.[name];
     if (handler === undefined) {
         return failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `query "${namespace}:${name}" not declared`));
     }
@@ -852,14 +853,14 @@ function createUnitContext(state, self, cause, unit) {
             if (channel === undefined || !channel.alive) {
                 failUnit(unit, new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
             }
-            if (channel.owner.spec.channel?.commands?.[command] === undefined) {
+            if (channel.owner.declaration.channel?.commands?.[command] === undefined) {
                 failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `command "${namespace}:${command}" not declared`));
             }
             // A4.b: only a component of the user interface addresses a Command to an adapter of the interface.
-            if (channel.owner.spec.ui === true && self.spec.ui !== true) {
+            if (channel.owner.declaration.ui === true && self.declaration.ui !== true) {
                 failUnit(unit, new TransportError("NOT_AUTHORIZED", `${self.handle.name} is not a component of the user interface: it may not address "${namespace}:${command}" (A4.b)`));
             }
-            if (self.spec.ui === true && !unit.right) {
+            if (self.declaration.ui === true && !unit.right) {
                 failUnit(unit, new TransportError("NOT_AUTHORIZED", `${self.handle.name} may not command: the trigger of this reaction grants no right (D18)`));
             }
             const context = submit();
@@ -877,7 +878,7 @@ function createUnitContext(state, self, cause, unit) {
             if (channel === null || !channel.alive) {
                 failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} owns no Channel to emit on (A3.e)`));
             }
-            if (!(self.spec.channel?.events ?? []).includes(event)) {
+            if (!(self.declaration.channel?.events ?? []).includes(event)) {
                 failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `event "${event}" not declared by ${self.handle.name}`));
             }
             const context = submit();
@@ -892,7 +893,7 @@ function createUnitContext(state, self, cause, unit) {
         },
         local: (name, payload) => {
             guard();
-            if (self.spec.locals?.[name] === undefined) {
+            if (self.declaration.locals?.[name] === undefined) {
                 failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `local "${name}" not declared`));
             }
             const context = submit();
@@ -904,9 +905,9 @@ function createUnitContext(state, self, cause, unit) {
                 context
             });
         },
-        create: (spec, options) => {
+        create: (declaration, options) => {
             guard();
-            return createComponent(state, self, spec, cause, unit, options);
+            return createComponent(state, self, declaration, cause, unit, options);
         },
         params: () => self.params,
         designation: () => self.designation,
@@ -1125,8 +1126,9 @@ function engageEffects(state, effects) {
     const admitted = new Set();
     const abandoned = [];
     for (const owner of owners) {
-        if (owner.status === "destroyed" || owner.spec.locals?.["$effects"] === undefined)
+        if (owner.status === "destroyed" || owner.declaration.locals?.["$effects"] === undefined) {
             continue;
+        }
         const own = lines.filter((line) => line.effect.owner === owner);
         const child = childContext(state, own[0].effect.context);
         if (child.depth > state.causalBound) {
@@ -1300,7 +1302,7 @@ function deliver(state, delivery) {
                 return abandon(state, "channel destroyed", delivery);
             }
             owner = delivery.channel.owner;
-            handler = owner.spec.channel?.commands?.[delivery.name];
+            handler = owner.declaration.channel?.commands?.[delivery.name];
             break;
         case "event":
             if (!delivery.subscription.alive) {
@@ -1311,7 +1313,7 @@ function deliver(state, delivery) {
             break;
         case "local":
             owner = delivery.target;
-            handler = owner.spec.locals?.[delivery.name];
+            handler = owner.declaration.locals?.[delivery.name];
             break;
     }
     if (owner.status === "destroyed") {
@@ -1366,7 +1368,7 @@ function admit(state, target, local, payload, admission) {
         });
         return;
     }
-    if (record.spec.locals?.[local] === undefined) {
+    if (record.declaration.locals?.[local] === undefined) {
         throw new TransportError("UNDECLARED_MESSAGE", `local "${local}" not declared by ${record.handle.name}`);
     }
     let context;

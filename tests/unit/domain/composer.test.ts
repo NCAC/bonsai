@@ -430,7 +430,7 @@ describe("Composer on the kernel", () => {
     });
     it("G7 — a report unit failing midway restores the bookkeeping it changed", () => {
       // White box: a unit context that fails the second destruction, as a kernel refusing it would.
-      const spec = new ListComposer()[DESCRIBE]();
+      const declaration = new ListComposer()[DESCRIBE]();
       const rollback: Array<() => void> = [];
       const destroyed: string[] = [];
       let refuse = "";
@@ -440,7 +440,8 @@ describe("Composer on the kernel", () => {
           designation: () => ({}),
           resolve: () => ({ id: "slot", label: "body/main" }),
           query: () => [{ id: "a", variant: "x" }, { id: "b", variant: "x" }],
-          create: (_spec: unknown, options: { part: { portion: string } }) => options.part.portion,
+          create: (_declaration: unknown, options: { part: { portion: string } }) =>
+            options.part.portion,
           destroy: (handle: string) => {
             if (handle === refuse) throw new Error(`cannot destroy ${handle}`);
             destroyed.push(handle);
@@ -449,18 +450,20 @@ describe("Composer on the kernel", () => {
             rollback.push(undo);
           }
         }) as unknown as TUnitContext;
-      spec.init!(unit("u1", null));
+      declaration.init!(unit("u1", null));
       const report = [
         { label: "materialize body/main/a", outcome: "failed" },
         { label: "materialize body/main/b", outcome: "not-attempted" }
       ];
       rollback.length = 0;
       refuse = "b";
-      expect(() => spec.locals!["$effects"]!(report, unit("r1", "u1"))).toThrow("cannot destroy b");
+      expect(() => declaration.locals!["$effects"]!(report, unit("r1", "u1"))).toThrow(
+        "cannot destroy b"
+      );
       for (const undo of rollback.reverse()) undo(); // the kernel rolls the unit back (G7)
       destroyed.length = 0;
       refuse = "";
-      spec.locals!["$effects"]!(report, unit("r2", "u1"));
+      declaration.locals!["$effects"]!(report, unit("r2", "u1"));
       expect(destroyed).toEqual(["a", "b"]); // a was known again: the bookkeeping was restored
     });
   });

@@ -51,7 +51,7 @@ export type TQueryHandler = (params: unknown, context: TReadContext) => unknown;
  * Declared contract of a component (D16). Everything a component handles is
  * declared at its creation; nothing is registered later.
  */
-export interface TComponentSpec {
+export interface TComponentDeclaration {
   readonly name: string;
   /** Own Channel, distinguished by a namespace (A3.b). */
   readonly channel?: {
@@ -110,7 +110,7 @@ export interface TDomAdmission {
 }
 
 /** Entry of a Manifest: a child of the root and its initial Query dependencies (C.1). */
-export interface TManifestEntry extends TComponentSpec {
+export interface TManifestEntry extends TComponentDeclaration {
   /** Namespaces this child queries during its initialisation. */
   readonly dependsOn?: readonly string[];
 }

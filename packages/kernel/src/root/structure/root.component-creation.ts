@@ -9,8 +9,8 @@ import { capture } from "../../kernel.capture";
 import { TransportError } from "../../kernel.errors";
 import type {
   TCausalContext,
+  TComponentDeclaration,
   TComponentHandle,
-  TComponentSpec,
   TCreateOptions
 } from "../../types/kernel.component.types";
 import { createUnitContext } from "../contexts/root.unit-context";
@@ -27,14 +27,14 @@ import { preparePartMaterialization } from "./root.part-materialization";
 export function createComponent(
   state: TRootState,
   parent: TComponentRecord,
-  spec: TComponentSpec,
+  declaration: TComponentDeclaration,
   cause: TCausalContext,
   unit: TUnit,
   options: TCreateOptions = {}
 ): TComponentHandle {
   const record: TComponentRecord = {
-    handle: Object.freeze({ occurrence: nextId(state, "c"), name: spec.name }),
-    spec,
+    handle: Object.freeze({ occurrence: nextId(state, "c"), name: declaration.name }),
+    declaration,
     parent,
     children: [],
     status: "initializing",
@@ -45,57 +45,60 @@ export function createComponent(
     params: undefined,
     designation: null
   };
-  if (spec.entity !== undefined) {
+  if (declaration.entity !== undefined) {
     // Initial state captured by copy and frozen; checked at the end of the unit (A4.a).
-    record.entity = { definition: spec.entity, state: capture(spec.entity.initial) };
+    record.entity = { definition: declaration.entity, state: capture(declaration.entity.initial) };
     unit.touched.add(record);
   }
-  if (spec.channel !== undefined) {
-    const existing = state.registry.get(spec.channel.namespace);
+  if (declaration.channel !== undefined) {
+    const existing = state.registry.get(declaration.channel.namespace);
     if (existing !== undefined && existing.alive) {
       failUnit(
         unit,
         new TransportError(
           "DUPLICATE_NAMESPACE",
-          `namespace "${spec.channel.namespace}" already used in this root`
+          `namespace "${declaration.channel.namespace}" already used in this root`
         )
       );
     }
     // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
     // including a subscription made before this Channel exists.
-    if (spec.ui === true) {
+    if (declaration.ui === true) {
       const foreign = state.subscriptions.find((subscription) =>
-        subscription.alive && subscription.namespace === spec.channel!.namespace &&
-        subscription.owner.spec.ui !== true
+        subscription.alive && subscription.namespace === declaration.channel!.namespace &&
+        subscription.owner.declaration.ui !== true
       );
       if (foreign !== undefined) {
         failUnit(
           unit,
           new TransportError(
             "NOT_AUTHORIZED",
-            `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${spec.channel.namespace}:${foreign.event}" (A4.b)`
+            `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${declaration.channel.namespace}:${foreign.event}" (A4.b)`
           )
         );
       }
     }
-    record.channel = { namespace: spec.channel.namespace, owner: record, alive: true };
-    state.registry.set(spec.channel.namespace, record.channel);
+    record.channel = { namespace: declaration.channel.namespace, owner: record, alive: true };
+    state.registry.set(declaration.channel.namespace, record.channel);
   }
   // A4.b (reception): only a component of the user interface subscribes to a Channel of the interface.
   // Checked before any subscription is registered, so a refusal leaves nothing behind.
-  for (const listen of spec.listens ?? []) {
+  for (const listen of declaration.listens ?? []) {
     const target = state.registry.get(listen.namespace);
-    if (target !== undefined && target.alive && target.owner.spec.ui === true && spec.ui !== true) {
+    if (
+      target !== undefined && target.alive && target.owner.declaration.ui === true &&
+      declaration.ui !== true
+    ) {
       failUnit(
         unit,
         new TransportError(
           "NOT_AUTHORIZED",
-          `${spec.name} is not a component of the user interface: it may not receive "${listen.namespace}:${listen.event}" (A4.b)`
+          `${declaration.name} is not a component of the user interface: it may not receive "${listen.namespace}:${listen.event}" (A4.b)`
         )
       );
     }
   }
-  for (const listen of spec.listens ?? []) {
+  for (const listen of declaration.listens ?? []) {
     const subscription: TSubscriptionRecord = {
       owner: record,
       namespace: listen.namespace,
@@ -136,11 +139,11 @@ export function createComponent(
     if (index >= 0) parent.children.splice(index, 1);
     state.components.delete(record.handle.occurrence);
   });
-  if (spec.init !== undefined) {
+  if (declaration.init !== undefined) {
     // The child's initialisation belongs to its creator's unit (§2.5).
     state.activeComponents.push(record);
     try {
-      spec.init(createUnitContext(
+      declaration.init(createUnitContext(
         state,
         record,
         cause,

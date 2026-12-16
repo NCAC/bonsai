@@ -3,7 +3,7 @@
  *
  * Exports:
  * - `Root` and the kernel types: the execution kernel (theory §13, annex C)
- * - Channel contract types: `TChannelDefinition`, `TChannelToken`, `TTokenDef`
+ * - Channel contract types: `TChannelDefinition`, `TChannelToken`, `TTokenChannel`
  *
  * @packageDocumentation
  */
@@ -11,7 +11,7 @@
 export type {
   TChannelDefinition,
   TChannelToken,
-  TTokenDef
+  TTokenChannel
 } from "./types/kernel.channel-contract.types";
 
 export { capture } from "./kernel.capture";

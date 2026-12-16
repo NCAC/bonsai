@@ -9,8 +9,8 @@
 
 import type {
   TCausalContext,
+  TComponentDeclaration,
   TComponentHandle,
-  TComponentSpec,
   TDeferredHandler,
   TDesignation,
   TEntityDefinition,
@@ -22,7 +22,7 @@ export type TComponentStatus = "initializing" | "ready" | "destroyed";
 
 export type TComponentRecord = {
   readonly handle: TComponentHandle;
-  readonly spec: TComponentSpec;
+  readonly declaration: TComponentDeclaration;
   readonly parent: TComponentRecord | null;
   readonly children: TComponentRecord[];
   status: TComponentStatus;

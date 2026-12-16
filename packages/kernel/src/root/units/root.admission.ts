@@ -36,7 +36,7 @@ export function admit(
     });
     return;
   }
-  if (record.spec.locals?.[local] === undefined) {
+  if (record.declaration.locals?.[local] === undefined) {
     throw new TransportError(
       "UNDECLARED_MESSAGE",
       `local "${local}" not declared by ${record.handle.name}`

@@ -2,7 +2,7 @@ import { BonsaiError } from "@bonsai/error";
 import type { TFeatureContract } from "@bonsai/feature";
 import {
   DESCRIBE,
-  type TComponentSpec,
+  type TComponentDeclaration,
   type TResourceHandle,
   type TUnitContext
 } from "@bonsai/kernel";
@@ -169,7 +169,7 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
   // ─── Kernel description (internal) ─────────────────────────────────
 
   /** @internal Description given to the kernel by the Composer that creates the View. */
-  [DESCRIBE](): TComponentSpec {
+  [DESCRIBE](): TComponentDeclaration {
     const features = this.features as TFeatureContract;
     const uiEvents = this.uiEvents as TUIContract;
     const selectors = this.uiElements as Readonly<Record<string, string>>;

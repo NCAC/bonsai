@@ -1,7 +1,7 @@
 /**
  * @bonsai/foundation - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T10:35:44.554Z
+ * Date: 2026-12-16T14:51:13.554Z
  */
 /**
  * BonsaiError — root of every error raised by the framework (ADR-05).
@@ -35,7 +35,7 @@ class BonsaiError extends Error {
  * Describing a component to the kernel (migration lot M6.2).
  *
  * Feature, Foundation, Composer and View are classes written by developers;
- * the kernel works on component descriptions (`TComponentSpec`). Each class
+ * the kernel works on component descriptions (`TComponentDeclaration`). Each class
  * knows how to describe itself through the shared `DESCRIBE` symbol, so that
  * the packages need not import one another at run time (a View declares
  * Composers, a Composer creates Views).

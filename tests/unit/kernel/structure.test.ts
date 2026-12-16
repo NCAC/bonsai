@@ -7,8 +7,8 @@
 
 import {
   Root,
+  type TComponentDeclaration,
   type TComponentHandle,
-  type TComponentSpec,
   type TCorrelationToken,
   type TDesignation,
   TransportError,
@@ -41,7 +41,7 @@ function setup() {
   } = {};
   let slot!: TResourceHandle;
 
-  const view = (name: string, withSubComposer = false): TComponentSpec => ({
+  const view = (name: string, withSubComposer = false): TComponentDeclaration => ({
     name,
     init: (viewContext) => {
       designations[name] = viewContext.designation()!;
@@ -72,7 +72,7 @@ function setup() {
     }
   });
 
-  const composer: TComponentSpec = {
+  const composer: TComponentDeclaration = {
     name: "composer",
     init: (composerContext) => {
       slot = composerContext.resolve(composerContext.designation()!);

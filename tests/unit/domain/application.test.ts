@@ -22,8 +22,8 @@ import {
   StartupError,
   type TChannelDefinition,
   type TChannelToken,
-  type TComponentHandle,
-  type TComponentSpec
+  type TComponentDeclaration,
+  type TComponentHandle
 } from "@bonsai/kernel";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
@@ -327,7 +327,7 @@ describe("Application — technical sink and adapters of the host", () => {
     const received: Record<string, unknown>[] = [];
     class Clock {
       static readonly category = "clock";
-      [DESCRIBE](options: Record<string, unknown>): TComponentSpec {
+      [DESCRIBE](options: Record<string, unknown>): TComponentDeclaration {
         received.push(options);
         return { name: "Clock" };
       }

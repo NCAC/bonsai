@@ -50,7 +50,7 @@ function deliver(state: TRootState, delivery: TDelivery): void {
         );
       }
       owner = delivery.channel.owner;
-      handler = owner.spec.channel?.commands?.[delivery.name];
+      handler = owner.declaration.channel?.commands?.[delivery.name];
       break;
     case "event":
       if (!delivery.subscription.alive) {
@@ -65,7 +65,7 @@ function deliver(state: TRootState, delivery: TDelivery): void {
       break;
     case "local":
       owner = delivery.target;
-      handler = owner.spec.locals?.[delivery.name];
+      handler = owner.declaration.locals?.[delivery.name];
       break;
   }
   if (owner.status === "destroyed") {

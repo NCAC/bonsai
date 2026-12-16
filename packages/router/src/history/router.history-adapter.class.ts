@@ -2,8 +2,8 @@ import { BonsaiError } from "@bonsai/error";
 import {
   DESCRIBE,
   type TAdmission,
+  type TComponentDeclaration,
   type TComponentHandle,
-  type TComponentSpec,
   type TCorrelationToken,
   type TUnitContext
 } from "@bonsai/kernel";
@@ -74,7 +74,7 @@ export class HistoryAdapter {
   }
 
   /** @internal Description given to the kernel by the Application. */
-  [DESCRIBE](options: THistoryAdapterOptions): TComponentSpec {
+  [DESCRIBE](options: THistoryAdapterOptions): TComponentDeclaration {
     const { root, document: doc, signal } = options;
     const timeout = options.traversalTimeoutMs ?? 2000;
     const view = doc.defaultView;

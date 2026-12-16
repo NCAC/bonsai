@@ -23984,7 +23984,7 @@ type TChannelToken<TChannel extends TChannelDefinition, TNamespace extends strin
     readonly _definition?: TChannel;
 };
 /** Extracts the channel definition carried by a `TChannelToken`. */
-type TTokenDef<TToken> = TToken extends TChannelToken<infer Channel, any> ? Channel : never;
+type TTokenChannel<TToken> = TToken extends TChannelToken<infer Channel, any> ? Channel : never;
 
 /** Correlation of a provoked fact with the treatment that caused it (G8). */
 interface TCorrelationToken {
@@ -24021,7 +24021,7 @@ interface TUnitContext extends TReadContext {
     trigger(namespace: string, command: string, payload?: unknown): void;
     emit(event: string, payload?: unknown): void;
     local(name: string, payload?: unknown): void;
-    create(spec: TComponentSpec, options?: TCreateOptions): TComponentHandle;
+    create(declaration: TComponentDeclaration, options?: TCreateOptions): TComponentHandle;
     /** Creation parameters received from the parent, captured by copy (6.2, A3.d). */
     params<TParams = unknown>(): TParams;
     /** Designation of the part attributed at creation, if any (8.5). */
@@ -24106,7 +24106,7 @@ type TQueryHandler = (params: unknown, context: TReadContext) => unknown;
  * Declared contract of a component (D16). Everything a component handles is
  * declared at its creation; nothing is registered later.
  */
-interface TComponentSpec {
+interface TComponentDeclaration {
     readonly name: string;
     /** Own Channel, distinguished by a namespace (A3.b). */
     readonly channel?: {
@@ -24163,7 +24163,7 @@ interface TDomAdmission {
     readonly data?: Readonly<Record<string, readonly string[]>>;
 }
 /** Entry of a Manifest: a child of the root and its initial Query dependencies (C.1). */
-interface TManifestEntry extends TComponentSpec {
+interface TManifestEntry extends TComponentDeclaration {
     /** Namespaces this child queries during its initialisation. */
     readonly dependsOn?: readonly string[];
 }
@@ -24203,7 +24203,7 @@ interface TCreateOptions {
  * Describing a component to the kernel (migration lot M6.2).
  *
  * Feature, Foundation, Composer and View are classes written by developers;
- * the kernel works on component descriptions (`TComponentSpec`). Each class
+ * the kernel works on component descriptions (`TComponentDeclaration`). Each class
  * knows how to describe itself through the shared `DESCRIBE` symbol, so that
  * the packages need not import one another at run time (a View declares
  * Composers, a Composer creates Views).
@@ -24876,11 +24876,11 @@ type TFeatureCallbacks<TChannel extends TChannelDefinition, TListens extends rea
  *
  * I80 — no consumer references `TChannelToken` directly.
  */
-type TFeatureRef<TChannel extends TChannelDefinition = TChannelDefinition, TNamespace extends string = string> = {
+type TFeatureReference<TChannel extends TChannelDefinition = TChannelDefinition, TNamespace extends string = string> = {
     readonly channel: TChannelToken<TChannel, TNamespace>;
 };
 /**
- * `TFeatureRef` constrained to a given namespace (ADR-14, I87).
+ * `TFeatureReference` constrained to a given namespace (ADR-14, I87).
  *
  * Used by `TFeatureContract` so that the object key (`cart`, `user`) matches
  * the namespace of the referenced Feature:
@@ -24895,12 +24895,12 @@ type TFeatureRef<TChannel extends TChannelDefinition = TChannelDefinition, TName
  * at the `satisfies`; the mismatch is only rejected at use sites, where the
  * extractors resolve to `never`.
  */
-type TFeatureRefForNS<TNamespace extends string> = TFeatureRef<TChannelDefinition, TNamespace>;
+type TFeatureReferenceForNamespace<TNamespace extends string> = TFeatureReference<TChannelDefinition, TNamespace>;
 /**
  * Feature contract module — Feature-grouped (ADR-14).
  *
  * One entry per consumed Feature. The object key MUST match the namespace of
- * the Feature referenced by `feature` (`TFeatureRefForNS<TNamespace>` — I87).
+ * the Feature referenced by `feature` (`TFeatureReferenceForNamespace<TNamespace>` — I87).
  *
  * For each Feature:
  *   - `feature`  : runtime ref (`typeof XxxFeature`) — channel/events/
@@ -24939,7 +24939,7 @@ type TFeatureRefForNS<TNamespace extends string> = TFeatureRef<TChannelDefinitio
  */
 type TFeatureContract = {
     readonly [Namespace in string]: {
-        readonly feature: TFeatureRefForNS<Namespace>;
+        readonly feature: TFeatureReferenceForNamespace<Namespace>;
         readonly listens: readonly string[];
         readonly triggers: readonly string[];
         readonly queries: readonly string[];
@@ -24951,7 +24951,7 @@ type TFeatureContract = {
  */
 type TQueryableContract = {
     readonly [Namespace in string]: {
-        readonly feature: TFeatureRefForNS<Namespace>;
+        readonly feature: TFeatureReferenceForNamespace<Namespace>;
         readonly queries: readonly string[];
     };
 };
@@ -25062,7 +25062,7 @@ declare class HistoryAdapter {
      */
     protected normalize(location: string): string;
     /** @internal Description given to the kernel by the Application. */
-    [DESCRIBE$1](options: THistoryAdapterOptions): TComponentSpec;
+    [DESCRIBE$1](options: THistoryAdapterOptions): TComponentDeclaration;
 }
 
 /** Contract of the Channel of the Feature of navigation (B.5). */
@@ -25392,7 +25392,7 @@ type ExtractData<TEntry extends TUIEntry> = TEntry extends {
  */
 type TComposerFeatures = {
     readonly [Namespace in string]: {
-        readonly feature: TFeatureRefForNS<Namespace>;
+        readonly feature: TFeatureReferenceForNamespace<Namespace>;
         readonly listens: readonly string[];
         readonly queries: readonly string[];
     };
@@ -25451,7 +25451,7 @@ declare abstract class Composer<TContract extends TComposerContract = TComposerC
      */
     abstract resolve(context: TComposeContext<TContract>): TComposition<TContract>;
     /** @internal Description given to the kernel by the creator (Foundation or View). */
-    [DESCRIBE$1](): TComponentSpec;
+    [DESCRIBE$1](): TComponentDeclaration;
 }
 
 /**
@@ -25714,7 +25714,7 @@ declare abstract class View<TContract extends TViewContract = TViewContract> {
      */
     getUI<TKey extends keyof TContract["ui"] & string>(key: TKey): TProjectionNode<ExtractEl<TContract["ui"][TKey]>>;
     /** @internal Description given to the kernel by the Composer that creates the View. */
-    [DESCRIBE$1](): TComponentSpec;
+    [DESCRIBE$1](): TComponentDeclaration;
 }
 
 /**
@@ -25786,7 +25786,7 @@ declare abstract class Foundation {
      */
     abstract get composers(): TFoundationSlots;
     /** @internal Description given to the kernel by the Application. */
-    [DESCRIBE$1](options?: TFoundationOptions): TComponentSpec;
+    [DESCRIBE$1](options?: TFoundationOptions): TComponentDeclaration;
 }
 
 /**
@@ -25869,4 +25869,4 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
 }
 
 export { Application, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, Valibot, View, assertValidNamespace, bind, bindEntityState, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractEl, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TApplicationOptions, TBind, TBindingEvents, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityInvariant, TEntityRecipe, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureRef, TFeatureRefForNS, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THistoryAdapterOptions, THistoryObservation, TJsonSerializable, TListenCallbacks, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenDef, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractEl, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TApplicationOptions, TBind, TBindingEvents, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityInvariant, TEntityRecipe, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THistoryAdapterOptions, THistoryObservation, TJsonSerializable, TListenCallbacks, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };

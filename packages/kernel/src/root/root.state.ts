@@ -73,7 +73,7 @@ export function createRootState(options: TRootOptions): TRootState {
   // The root's existence is provided by the host, not admitted (A0.d, 7.4).
   const rootRecord: TComponentRecord = {
     handle: Object.freeze({ occurrence: nextId(state, "c"), name: "root" }),
-    spec: { name: "root" },
+    declaration: { name: "root" },
     parent: null,
     children: [],
     status: "ready",

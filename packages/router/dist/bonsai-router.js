@@ -1,7 +1,7 @@
 /**
  * @bonsai/router - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T12:03:41.562Z
+ * Date: 2026-12-16T14:51:04.912Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { DESCRIBE } from '@bonsai/kernel';

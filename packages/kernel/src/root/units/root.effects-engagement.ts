@@ -73,7 +73,9 @@ export function engageEffects(state: TRootState, effects: readonly TPreparedEffe
   const admitted = new Set<TComponentRecord>();
   const abandoned: TTraceEntry[] = [];
   for (const owner of owners) {
-    if (owner.status === "destroyed" || owner.spec.locals?.["$effects"] === undefined) continue;
+    if (owner.status === "destroyed" || owner.declaration.locals?.["$effects"] === undefined) {
+      continue;
+    }
     const own = lines.filter((line) => line.effect.owner === owner);
     const child = childContext(state, own[0]!.effect.context);
     if (child.depth > state.causalBound) {

@@ -104,6 +104,6 @@ export type {
 } from "./contract/feature.contract-payloads.types";
 export type {
   TFeatureContract,
-  TFeatureRef,
-  TFeatureRefForNS
+  TFeatureReference,
+  TFeatureReferenceForNamespace
 } from "./contract/feature.contract.types";

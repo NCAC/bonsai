@@ -15,7 +15,7 @@ export function registerHostSources(
   record: TComponentRecord,
   element: Element
 ): void {
-  for (const [type, declaration] of Object.entries(record.spec.dom ?? {})) {
+  for (const [type, declaration] of Object.entries(record.declaration.dom ?? {})) {
     const local = typeof declaration === "string" ? declaration : declaration.local;
     const keys = typeof declaration === "string" ? undefined : declaration.keys;
     const cancelDefault = typeof declaration === "string" ? undefined : declaration.cancelDefault;

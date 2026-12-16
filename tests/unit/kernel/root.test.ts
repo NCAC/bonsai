@@ -1675,7 +1675,7 @@ describe("A5.a, I66 — no operation outside a validation unit", () => {
     expect(() => kept.trigger("cart", "add")).toThrow(TransportError);
   });
 
-  it("a local message whose handler left the spec after its admission", () => {
+  it("a local message whose handler left the declaration after its admission", () => {
     let later = 0;
     const locals: Record<string, (payload: unknown, context: TUnitContext) => void> = {
       go: (_payload, context) => {

@@ -99,14 +99,14 @@ export function createUnitContext(
           new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`)
         );
       }
-      if (channel!.owner.spec.channel?.commands?.[command] === undefined) {
+      if (channel!.owner.declaration.channel?.commands?.[command] === undefined) {
         failUnit(
           unit,
           new TransportError("UNDECLARED_MESSAGE", `command "${namespace}:${command}" not declared`)
         );
       }
       // A4.b: only a component of the user interface addresses a Command to an adapter of the interface.
-      if (channel!.owner.spec.ui === true && self.spec.ui !== true) {
+      if (channel!.owner.declaration.ui === true && self.declaration.ui !== true) {
         failUnit(
           unit,
           new TransportError(
@@ -115,7 +115,7 @@ export function createUnitContext(
           )
         );
       }
-      if (self.spec.ui === true && !unit.right) {
+      if (self.declaration.ui === true && !unit.right) {
         failUnit(
           unit,
           new TransportError(
@@ -142,7 +142,7 @@ export function createUnitContext(
           new TransportError("NOT_OWNER", `${self.handle.name} owns no Channel to emit on (A3.e)`)
         );
       }
-      if (!(self.spec.channel?.events ?? []).includes(event)) {
+      if (!(self.declaration.channel?.events ?? []).includes(event)) {
         failUnit(
           unit,
           new TransportError(
@@ -165,7 +165,7 @@ export function createUnitContext(
     },
     local: (name, payload) => {
       guard();
-      if (self.spec.locals?.[name] === undefined) {
+      if (self.declaration.locals?.[name] === undefined) {
         failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `local "${name}" not declared`));
       }
       const context = submit();
@@ -177,12 +177,12 @@ export function createUnitContext(
         context
       });
     },
-    create: (spec, options) => {
+    create: (declaration, options) => {
       guard();
       return createComponent(
         state,
         self,
-        spec,
+        declaration,
         cause,
         unit,
         options

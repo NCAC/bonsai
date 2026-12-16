@@ -11,8 +11,8 @@
 import {
   Root,
   StartupError,
+  type TComponentDeclaration,
   type TComponentHandle,
-  type TComponentSpec,
   type TResourceHandle
 } from "@bonsai/kernel";
 import { beforeEach, describe, expect, it } from "@jest/globals";
@@ -44,7 +44,7 @@ function setup() {
     name: string,
     text: string,
     failing = false
-  ): TComponentSpec => ({
+  ): TComponentDeclaration => ({
     name,
     entity: { name, initial: { label: text } },
     channel: {

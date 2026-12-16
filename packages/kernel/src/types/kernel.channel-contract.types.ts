@@ -50,4 +50,5 @@ export type TChannelToken<
 };
 
 /** Extracts the channel definition carried by a `TChannelToken`. */
-export type TTokenDef<TToken> = TToken extends TChannelToken<infer Channel, any> ? Channel : never;
+export type TTokenChannel<TToken> = TToken extends TChannelToken<infer Channel, any> ? Channel
+  : never;

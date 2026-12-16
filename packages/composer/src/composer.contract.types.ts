@@ -1,5 +1,5 @@
 import type {
-  TFeatureRefForNS,
+  TFeatureReferenceForNamespace,
   TFlatQueries,
   TQueryParamsFor,
   TQueryResultFor
@@ -14,7 +14,7 @@ import type { Composer } from "./composer.class";
  */
 export type TComposerFeatures = {
   readonly [Namespace in string]: {
-    readonly feature: TFeatureRefForNS<Namespace>;
+    readonly feature: TFeatureReferenceForNamespace<Namespace>;
     readonly listens: readonly string[];
     readonly queries: readonly string[];
   };

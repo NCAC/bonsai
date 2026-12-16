@@ -9,13 +9,13 @@ import type { TChannelDefinition, TChannelToken } from "@bonsai/kernel";
  *
  * I80 — no consumer references `TChannelToken` directly.
  */
-export type TFeatureRef<
+export type TFeatureReference<
   TChannel extends TChannelDefinition = TChannelDefinition,
   TNamespace extends string = string
 > = { readonly channel: TChannelToken<TChannel, TNamespace> };
 
 /**
- * `TFeatureRef` constrained to a given namespace (ADR-14, I87).
+ * `TFeatureReference` constrained to a given namespace (ADR-14, I87).
  *
  * Used by `TFeatureContract` so that the object key (`cart`, `user`) matches
  * the namespace of the referenced Feature:
@@ -30,7 +30,7 @@ export type TFeatureRef<
  * at the `satisfies`; the mismatch is only rejected at use sites, where the
  * extractors resolve to `never`.
  */
-export type TFeatureRefForNS<TNamespace extends string> = TFeatureRef<
+export type TFeatureReferenceForNamespace<TNamespace extends string> = TFeatureReference<
   TChannelDefinition,
   TNamespace
 >;
@@ -39,7 +39,7 @@ export type TFeatureRefForNS<TNamespace extends string> = TFeatureRef<
  * Feature contract module — Feature-grouped (ADR-14).
  *
  * One entry per consumed Feature. The object key MUST match the namespace of
- * the Feature referenced by `feature` (`TFeatureRefForNS<TNamespace>` — I87).
+ * the Feature referenced by `feature` (`TFeatureReferenceForNamespace<TNamespace>` — I87).
  *
  * For each Feature:
  *   - `feature`  : runtime ref (`typeof XxxFeature`) — channel/events/
@@ -78,7 +78,7 @@ export type TFeatureRefForNS<TNamespace extends string> = TFeatureRef<
  */
 export type TFeatureContract = {
   readonly [Namespace in string]: {
-    readonly feature: TFeatureRefForNS<Namespace>;
+    readonly feature: TFeatureReferenceForNamespace<Namespace>;
     readonly listens: readonly string[];
     readonly triggers: readonly string[];
     readonly queries: readonly string[];
@@ -91,7 +91,7 @@ export type TFeatureContract = {
  */
 export type TQueryableContract = {
   readonly [Namespace in string]: {
-    readonly feature: TFeatureRefForNS<Namespace>;
+    readonly feature: TFeatureReferenceForNamespace<Namespace>;
     readonly queries: readonly string[];
   };
 };

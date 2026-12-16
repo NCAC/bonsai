@@ -11,8 +11,8 @@
 import {
   Root,
   StartupError,
+  type TComponentDeclaration,
   type TComponentHandle,
-  type TComponentSpec,
   type TCorrelationToken,
   TransportError,
   type TResourceHandle
@@ -41,7 +41,10 @@ function setup() {
   const handles: Record<string, TComponentHandle> = {};
   const parts: Record<string, TResourceHandle> = {};
 
-  const view = (name: string, extra: Partial<TComponentSpec> = {}): TComponentSpec => ({
+  const view = (
+    name: string,
+    extra: Partial<TComponentDeclaration> = {}
+  ): TComponentDeclaration => ({
     name,
     ui: true,
     dom: { click: "click" },
@@ -412,7 +415,7 @@ describe("M5 — closed world (C.4, I8): a simulated occurrence is correlated, n
 });
 
 describe("A4.b — the domain neither addresses nor receives a Channel of the user interface", () => {
-  const uiAdapter: TComponentSpec = {
+  const uiAdapter: TComponentDeclaration = {
     name: "adapter",
     ui: true,
     channel: { namespace: "ui", events: ["changed"] }

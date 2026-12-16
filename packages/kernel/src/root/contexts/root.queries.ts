@@ -33,7 +33,7 @@ export function runQuery<TResult>(
     );
   }
   const target = channel.owner;
-  const handler = target.spec.channel?.queries?.[name];
+  const handler = target.declaration.channel?.queries?.[name];
   if (handler === undefined) {
     return failUnit(
       unit,
