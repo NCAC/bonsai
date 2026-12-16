@@ -139,11 +139,13 @@ export class HistoryAdapter {
               "",
               target
             );
-          } else {host.history.replaceState(
+          } else {
+            host.history.replaceState(
               null,
               "",
               target
-            );}
+            );
+          }
         } catch (error) {
           admit(
             "result",

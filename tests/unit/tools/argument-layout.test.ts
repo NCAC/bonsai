@@ -51,6 +51,16 @@ describe("findArgumentLayoutViolations", () => {
   it("reports an element that follows a multi-line element on its last line", () => {
     expect(violations("call(\n  1,\n  () => {\n  }, 3\n);\n")).toHaveLength(1);
   });
+
+  it("reports a multi-line block opened or closed on the line of its statements", () => {
+    expect(violations("if (ready) {\n  go();\n} else {call(\n  1,\n  2,\n  3\n);}\n")).toEqual([
+      { line: 3, column: 8, kind: "block", count: 1 }
+    ]);
+  });
+
+  it("accepts a block on a single line", () => {
+    expect(violations("if (ready) { go(); }\n")).toEqual([]);
+  });
 });
 
 describe("fixArgumentLayout", () => {
@@ -61,6 +71,22 @@ describe("fixArgumentLayout", () => {
 
   it("fixes nested lists in one pass", () => {
     const fixed = fixArgumentLayout("sample.ts", "outer(1, inner(2, 3, 4), 5);\n");
+    expect(findArgumentLayoutViolations("sample.ts", fixed)).toEqual([]);
+  });
+
+  it("braces a bare else body whose call it breaks, each brace on its own line", () => {
+    expect(fixArgumentLayout("sample.ts", "if (ready) {\n  go();\n} else call(1, 2, 3);\n"))
+      .toBe("if (ready) {\n  go();\n} else {\ncall(\n1,\n2,\n3);\n}\n");
+  });
+
+  it("leaves a bare body alone when its call does not need breaking", () => {
+    const text = "if (ready) call(1, 2);\n";
+    expect(fixArgumentLayout("sample.ts", text)).toBe(text);
+  });
+
+  it("repairs a multi-line block opened and closed inline", () => {
+    const fixed = fixArgumentLayout("sample.ts", "if (ready) {call(\n  1,\n  2,\n  3\n);}\n");
+    expect(fixed).toBe("if (ready) {\ncall(\n  1,\n  2,\n  3\n);\n}\n");
     expect(findArgumentLayoutViolations("sample.ts", fixed)).toEqual([]);
   });
 

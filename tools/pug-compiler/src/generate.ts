@@ -218,11 +218,13 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
           "value" in element.text ? q(element.text.value) : `$v.${element.text.slot}`
         };`
       );
-    } else {createNodes(
+    } else {
+      createNodes(
         fragment,
         element.children,
         variable
-      );}
+      );
+    }
     return variable;
   };
   for (const fragment of ir.fragments) {
@@ -353,12 +355,14 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
     );
   const returnRefs = (): void => {
     if (references.length === 0) writer.line("return {};");
-    else {writer.line(
+    else {
+      writer.line(
         `return { ${
           references.map(([key, variable]) => (key === variable ? key : `${key}: ${variable}`))
             .join(", ")
         } };`
-      );}
+      );
+    }
   };
 
   // Branch setup dispatchers, one per switch.

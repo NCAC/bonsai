@@ -1,10 +1,12 @@
 /**
- * pnpm format:layout [--check] [file.ts | dir]...
+ * tsx tools/argument-layout/cli.ts [--check] [file.ts | dir]...
  *
  * Applies rule S9 (one parameter or argument per line beyond two) to the
- * TypeScript files dprint formats. Without `--check`, breaks the offending lists
- * in place (run dprint afterwards: `pnpm format` does both). With `--check`,
- * writes nothing and fails, listing every offending list.
+ * TypeScript files dprint formats, or to the given files and directories.
+ * Without `--check`, breaks the offending lists in place (run dprint
+ * afterwards: `pnpm format` does both, the editor does both on save). With
+ * `--check`, writes nothing and fails, listing every offending list
+ * (`pnpm format:check`).
  */
 import minimist from "minimist";
 import { execFileSync } from "node:child_process";
@@ -37,9 +39,10 @@ for (const file of files) {
   if (argv.check) {
     for (const violation of findArgumentLayoutViolations(file, text)) {
       offending++;
-      console.error(
-        `${file}:${violation.line}:${violation.column} ${violation.count} ${violation.kind} on one line (S9)`
-      );
+      const message = violation.kind === "block"
+        ? "multi-line block opened or closed inline"
+        : `${violation.count} ${violation.kind} on one line`;
+      console.error(`${file}:${violation.line}:${violation.column} ${message} (S9)`);
     }
   } else {
     const fixed = fixArgumentLayout(file, text);
