@@ -63,7 +63,7 @@ import { describe, it } from "@jest/globals";
 type TCartChannel = {
   readonly commands: { addItem: { productId: string; quantity: number } };
   readonly events: { itemAdded: { productId: string } };
-  readonly queries: { getCount: { params: void; result: number } };
+  readonly queries: { count: { params: void; result: number } };
 };
 
 type TUserChannel = {
@@ -91,7 +91,7 @@ const cartOnlyFeatures = {
     feature: CartFeature,
     listens: ["itemAdded"] as const,
     triggers: ["addItem"] as const,
-    queries: ["getCount"] as const
+    queries: ["count"] as const
   }
 } satisfies TFeatureContract;
 
@@ -146,7 +146,7 @@ class CartOnlyView extends View<TCartOnlyContract> implements TViewCallbacks<TCa
 
   // ── request() — clé namespacée déclarée, params + result typés ─────────
   callOK_request(context: TFactContext<TCartOnlyContract>): number {
-    return context.query("cart:getCount", undefined); // ✅
+    return context.query("cart:count", undefined); // ✅
   }
 
   callKO_requestUnknownNamespace(context: TFactContext<TCartOnlyContract>): void {

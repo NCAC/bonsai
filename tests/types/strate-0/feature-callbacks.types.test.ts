@@ -27,7 +27,7 @@ import { describe, it } from "@jest/globals";
 type TCartChannel = {
   commands: { addItem: { id: string } };
   events: { itemAdded: { id: string }; itemRemoved: { id: string } };
-  queries: { getTotal: { params: null; result: number } };
+  queries: { total: { params: null; result: number } };
 };
 
 type TWishlistChannel = {
@@ -75,7 +75,7 @@ describe("TFeatureCallbacks — I92 (ADR-09)", () => {
   it("TQueryCallbacks dérive les handlers Request (repliers)", () => {
     type TCartRequests = TQueryCallbacks<TCartChannel>;
     type _1 = AssertTrue<
-      "onGetTotalQuery" extends keyof TCartRequests ? true : false
+      "onTotalQuery" extends keyof TCartRequests ? true : false
     >;
     void (null as unknown as _1);
   });
@@ -84,7 +84,7 @@ describe("TFeatureCallbacks — I92 (ADR-09)", () => {
     type TFull = TFeatureCallbacks<TCartChannel, TCartListenerListens>;
     type Keys = keyof TFull;
     type _1 = AssertTrue<"onAddItemCommand" extends Keys ? true : false>;
-    type _2 = AssertTrue<"onGetTotalQuery" extends Keys ? true : false>;
+    type _2 = AssertTrue<"onTotalQuery" extends Keys ? true : false>;
     type _3 = AssertTrue<"onCartItemAddedEvent" extends Keys ? true : false>;
     type _4 = AssertTrue<"onCartItemRemovedEvent" extends Keys ? true : false>;
     type _5 = AssertTrue<
@@ -121,7 +121,7 @@ describe("TFeatureCallbacks — I92 (ADR-09)", () => {
     type TFull = TFeatureCallbacks<TCartChannel, TCartListenerListens>;
     // @ts-expect-error TS2420 — manque onAddItemCommand
     class MissingCommandFeature implements TFull {
-      onGetTotalQuery(_params: null): number {
+      onTotalQuery(_params: null): number {
         return 0;
       }
       onCartItemAddedEvent(_payload: { id: string }): void {}

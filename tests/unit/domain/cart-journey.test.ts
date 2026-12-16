@@ -59,7 +59,7 @@ describe("Cart journey — domain on the kernel", () => {
     ]);
     expect(driver.ask<number>(
       "cart",
-      "getItemCount",
+      "itemCount",
       null
     )).toBe(2);
     expect(driver.failures()).toEqual([]);
@@ -103,7 +103,7 @@ describe("Cart journey — domain on the kernel", () => {
     expect(driver.failures()).toHaveLength(1);
     expect(driver.ask<number>(
       "cart",
-      "getItemCount",
+      "itemCount",
       null
     )).toBe(0);
   });
@@ -132,7 +132,7 @@ describe("Cart journey — domain on the kernel", () => {
     expect(driver.received).toEqual([]); // no Event from a failed unit
     expect(driver.ask<number>(
       "cart",
-      "getItemCount",
+      "itemCount",
       null
     )).toBe(0); // no trace of the mutation
     driver.send(
@@ -146,7 +146,7 @@ describe("Cart journey — domain on the kernel", () => {
     );
     expect(driver.ask<number>(
       "cart",
-      "getItemCount",
+      "itemCount",
       null
     )).toBe(1); // the model keeps working
   });

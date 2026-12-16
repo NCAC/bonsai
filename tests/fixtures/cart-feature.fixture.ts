@@ -63,8 +63,8 @@ export class CartEntity extends Entity<TCartState> {
 
   get query() {
     return {
-      getTotal: () => this.state.total,
-      getItemCount: () => this.state.items.length
+      total: () => this.state.total,
+      itemCount: () => this.state.items.length
     };
   }
 }
@@ -79,8 +79,8 @@ export type TCartChannel = {
     itemAdded: { item: TCartItem };
   };
   queries: {
-    getItemCount: { params: null; result: number };
-    getTotal: { params: null; result: number };
+    itemCount: { params: null; result: number };
+    total: { params: null; result: number };
   };
 };
 
@@ -121,12 +121,12 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
   }
 
   // C4 — Reply auto-discovered
-  onGetItemCountQuery(_params: null, _context: TFeatureQueryContext): number {
-    return this.entity.query.getItemCount();
+  onItemCountQuery(_params: null, _context: TFeatureQueryContext): number {
+    return this.entity.query.itemCount();
   }
 
-  onGetTotalQuery(_params: null, _context: TFeatureQueryContext): number {
-    return this.entity.query.getTotal();
+  onTotalQuery(_params: null, _context: TFeatureQueryContext): number {
+    return this.entity.query.total();
   }
 }
 
@@ -138,7 +138,7 @@ const cartViewFeatures = {
     feature: CartFeature,
     listens: ["itemAdded"] as const,
     triggers: ["addItem"] as const,
-    queries: ["getItemCount", "getTotal"] as const
+    queries: ["itemCount", "total"] as const
   }
 } satisfies TFeatureContract;
 
@@ -196,8 +196,8 @@ export class CartView extends View<TCartViewContract> implements TViewCallbacks<
     _payload: { item: TCartItem },
     context: TEventContext<TCartViewContract>
   ): void {
-    this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
-    this.getUI("total").text(context.query("cart:getTotal", null).toFixed(2));
+    this.getUI("itemCount").text(String(context.query("cart:itemCount", null)));
+    this.getUI("total").text(context.query("cart:total", null).toFixed(2));
     this.getUI("emptyMessage").visible(false);
   }
 }

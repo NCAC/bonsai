@@ -41,7 +41,7 @@ class CartEntity extends Entity<TCartState> {
   }
   get query() {
     return {
-      getTotal: () => this.state.total,
+      total: () => this.state.total,
       getItems: () => this.state.items
     };
   }
@@ -66,7 +66,7 @@ type TCartChannel = {
   };
   events: { itemAdded: { item: TItem }; priced: { price: number | null } };
   queries: {
-    getTotal: { params: null; result: number };
+    total: { params: null; result: number };
     getItems: { params: null; result: TItem[] };
   };
 };
@@ -166,8 +166,8 @@ class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
     });
   }
 
-  onGetTotalQuery(_params: null, _context: TFeatureQueryContext): number {
-    return this.entity.query.getTotal();
+  onTotalQuery(_params: null, _context: TFeatureQueryContext): number {
+    return this.entity.query.total();
   }
   onGetItemsQuery(_params: null, _context: TFeatureQueryContext): TItem[] {
     return this.entity.query.getItems();
@@ -253,7 +253,7 @@ describe("Feature on the kernel — lot M6.1", () => {
       );
       expect(driver.ask<number>(
         "cart",
-        "getTotal",
+        "total",
         null
       )).toBe(20);
     });
@@ -283,7 +283,7 @@ describe("Feature on the kernel — lot M6.1", () => {
       )).toEqual([{ productId: "abc", quantity: 2, price: 5 }]);
       expect(driver.ask<number>(
         "cart",
-        "getTotal",
+        "total",
         null
       )).toBe(10);
     });
@@ -362,7 +362,7 @@ describe("Feature on the kernel — lot M6.1", () => {
   describe("I48 — handlers inherited from an ancestor class", () => {
     it("a subclass overriding one handler keeps the handlers it inherits", () => {
       class Derived extends CartFeature {
-        override onGetTotalQuery(): number {
+        override onTotalQuery(): number {
           return -1;
         } // most derived wins
       }
@@ -379,7 +379,7 @@ describe("Feature on the kernel — lot M6.1", () => {
       )).toHaveLength(1); // inherited Query
       expect(driver.ask<number>(
         "cart",
-        "getTotal",
+        "total",
         null
       )).toBe(-1); // overridden Query
     });
@@ -395,7 +395,7 @@ describe("Feature on the kernel — lot M6.1", () => {
       );
       expect(driver.ask<number>(
         "cart",
-        "getTotal",
+        "total",
         null
       )).toBe(30);
     });
