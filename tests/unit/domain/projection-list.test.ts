@@ -59,11 +59,11 @@ describe("ProjectionList (ADR-23)", () => {
   it("adopts the children carrying keyAttribute, without recreating them (ADR-24 H3)", () => {
     listValue.innerHTML =
       `<li data-item-id="a"><span class="label">A</span></li>\n  <li data-item-id="b"><span class="label">B</span></li>`;
-    const [a, b] = Array.from(listValue.children);
+    const [first, second] = Array.from(listValue.children);
     const list = new ProjectionList(listValue, options);
     list.reconcile(rows("a", "b"));
     expect(log).toEqual(["update:a@0", "update:b@1"]);
-    expect(Array.from(listValue.children)).toEqual([a, b]);
+    expect(Array.from(listValue.children)).toEqual([first, second]);
   });
 
   it("keeps the elements of known items: reorder, insert, remove", () => {
@@ -74,7 +74,7 @@ describe("ProjectionList (ADR-23)", () => {
       "c",
       "d"
     ));
-    const [a, b, , d] = Array.from(listValue.children);
+    const [first, second, , fourth] = Array.from(listValue.children);
     log.length = 0;
     list.reconcile(rows(
       "d",
@@ -84,7 +84,7 @@ describe("ProjectionList (ADR-23)", () => {
     ));
     expect(keys(listValue)).toEqual(["d", "a", "e", "b"]);
     const after = Array.from(listValue.children);
-    expect([after[0], after[1], after[3]]).toEqual([d, a, b]);
+    expect([after[0], after[1], after[3]]).toEqual([fourth, first, second]);
     expect(log.filter((line) => line.startsWith("create"))).toEqual(["create:e"]);
     expect(list.nodes("c")).toBeUndefined(); // removed with its nodes
   });

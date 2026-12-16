@@ -35,7 +35,7 @@ export function load<TData = any>(
     "require",
     transpiled
   )(exports, require);
-  const template = Object.entries(exports).find(([k]) => k.endsWith("Template"));
+  const template = Object.entries(exports).find(([name]) => name.endsWith("Template"));
   if (template === undefined) throw new Error("no template exported");
   return template[1] as TProjectionTemplate<TData, any>;
 }

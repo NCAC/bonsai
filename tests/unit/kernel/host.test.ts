@@ -37,7 +37,7 @@ beforeEach(() => {
 function setup() {
   const reports: Record<string, unknown[]> = {};
   const seenDuringInit: number[] = [];
-  const handles: { composer?: TComponentHandle; a?: TComponentHandle } = {};
+  const handles: { composer?: TComponentHandle; viewA?: TComponentHandle } = {};
   let slot!: TResourceHandle;
 
   const view = (
@@ -94,7 +94,7 @@ function setup() {
           name: "composer",
           init: (composerContext) => {
             slot = composerContext.resolve(composerContext.designation()!);
-            handles.a = composerContext.create(
+            handles.viewA = composerContext.create(
               view(
                 "viewA",
                 "A",
@@ -106,13 +106,13 @@ function setup() {
           },
           locals: {
             swap: (_payload, context) => {
-              context.destroy(handles.a!);
-              handles.a = context.create(view("viewA2", "A2"), {
+              context.destroy(handles.viewA!);
+              handles.viewA = context.create(view("viewA2", "A2"), {
                 part: { resource: slot, portion: "a", before: "b" }
               });
             },
             swapThenFail: (_payload, context) => {
-              context.destroy(handles.a!);
+              context.destroy(handles.viewA!);
               context.create(view("viewX", "X"), { part: { resource: slot, portion: "x" } });
               throw new Error("cancel");
             },
@@ -176,7 +176,7 @@ describe("M4 — results of effects (C.3)", () => {
 
   it("does not revoke the validated state when the host refuses an effect", () => {
     const { root, reports, handles, reader } = setup();
-    root.admit(handles.a!, { local: "rename", payload: "new label", admission: click });
+    root.admit(handles.viewA!, { local: "rename", payload: "new label", admission: click });
     expect(reports.viewA!.at(-1)).toEqual([{ label: "render", outcome: "failed" }]);
     expect(parts()).toBe("<app><main><a:A><b:B>"); // the host still shows the old text
     root.admit(reader, { local: "read", payload: "viewA", admission: click });

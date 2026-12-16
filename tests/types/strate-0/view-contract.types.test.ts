@@ -290,10 +290,10 @@ class CartHandlerMissing extends View<THandlerContract>
 
 const uiHandlerFeatures = {} as const satisfies TFeatureContract;
 const uiHandlerUiEvents = {
-  saveBtn: ui<HTMLButtonElement>()(["click"])
+  saveButton: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
 const uiHandlerUiElements = {
-  saveBtn: "#save"
+  saveButton: "#save"
 } satisfies TUIElements<typeof uiHandlerUiEvents>;
 
 type TUIHandlerContract = TViewContract<
@@ -313,11 +313,11 @@ class UIHandlerOK extends View<TUIHandlerContract> implements TViewCallbacks<TUI
     return uiHandlerUiElements;
   }
 
-  onSaveBtnClick(_fact: TFact, _context: TFactContext<TUIHandlerContract>): void {}
+  onSaveButtonClick(_fact: TFact, _context: TFactContext<TUIHandlerContract>): void {}
 }
 
 // Régression : handler DOM manquant alors que events: ["click"] déclaré → rejet compile (I84/I88).
-// @ts-expect-error — onSaveBtnClick absent alors qu'il est requis par TUICallbacks (events: ["click"]).
+// @ts-expect-error — onSaveButtonClick absent alors qu'il est requis par TUICallbacks (events: ["click"]).
 class UIHandlerMissing extends View<TUIHandlerContract>
   implements TViewCallbacks<TUIHandlerContract>
 {
@@ -330,7 +330,7 @@ class UIHandlerMissing extends View<TUIHandlerContract>
   get uiElements() {
     return uiHandlerUiElements;
   }
-  // onSaveBtnClick intentionnellement absent
+  // onSaveButtonClick intentionnellement absent
 }
 
 // ─── I87 — Validation stricte clé/namespace au site d'usage ─────────────────
@@ -347,7 +347,7 @@ class UIHandlerMissing extends View<TUIHandlerContract>
 // Le test `callKO_triggerListenAsTrigger` ci-dessus illustre ce mécanisme :
 // "cart:itemAdded" est dans listens (pas triggers) → never → erreur compile.
 
-const _key_ns_loose = {
+const _key_namespace_loose = {
   cart: {
     feature: CartFeature,
     listens: [] as const,
@@ -369,7 +369,7 @@ const _duplicates_ok = ui<HTMLFormElement>()(["submit", "reset"]);
 
 // ✅ Cas positifs — events cohérents avec le sous-type déclaré.
 // La vérification est que ces lignes compilent sans erreur.
-const _semantic_btn_ok = ui<HTMLButtonElement>()([
+const _semantic_button_ok = ui<HTMLButtonElement>()([
   "click",
   "mouseenter",
   "keydown"
@@ -417,7 +417,7 @@ describe("View contract — compile-time enforcement (ADR-14)", () => {
     void CartHandlerMissing;
     void UIHandlerOK;
     void UIHandlerMissing;
-    void _key_ns_loose;
+    void _key_namespace_loose;
   });
 
   it("ADR-15 : HasNoDuplicates — doublons dans events[] → erreur compile (I90)", () => {
@@ -434,7 +434,7 @@ describe("View contract — compile-time enforcement (ADR-14)", () => {
   });
 
   it("ADR-15 : TEventsFor<TElement> — restriction sémantique par sous-type (I89/I91)", () => {
-    void _semantic_btn_ok;
+    void _semantic_button_ok;
     void _semantic_input_ok;
     void _semantic_video_ok;
     void _semantic_div_ok;
@@ -456,7 +456,7 @@ export type _Pin =
   | typeof UIHandlerMissing
   | typeof _duplicates_ko
   | typeof _duplicates_ok
-  | typeof _semantic_btn_ok
+  | typeof _semantic_button_ok
   | typeof _semantic_input_ok
   | typeof _semantic_video_ok
   | typeof _semantic_div_ok

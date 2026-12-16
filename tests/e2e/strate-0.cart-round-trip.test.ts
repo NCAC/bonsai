@@ -73,14 +73,14 @@ describe("🚪 GATE Strate 0 — Cart round-trip E2E [ADR-31]", () => {
     const addButton = document.querySelector("[data-ui='addButton']") as HTMLElement;
     const itemCount = document.querySelector("[data-ui='itemCount']")!;
     const total = document.querySelector("[data-ui='total']")!;
-    const emptyMsg = document.querySelector("[data-ui='emptyMessage']") as HTMLElement;
+    const emptyMessage = document.querySelector("[data-ui='emptyMessage']") as HTMLElement;
     expect(itemCount.textContent).toBe("0");
 
     // ── 3. Premier click : fait → trigger → Command → mutate → Event → projection
     addButton.click();
     expect(itemCount.textContent).toBe("1");
     expect(total.textContent).toBe("9.99");
-    expect(emptyMsg.style.display).toBe("none");
+    expect(emptyMessage.style.display).toBe("none");
 
     // ── 4. Deuxième click : l'état est celui de la Feature, pas de la View
     addButton.click();

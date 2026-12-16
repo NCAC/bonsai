@@ -464,8 +464,8 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
       context.create({
         name: "source",
         channel: { namespace: "source", events: ["signalSent"] },
-        init: (srcContext) => {
-          subscriber = srcContext.create({
+        init: (sourceContext) => {
+          subscriber = sourceContext.create({
             name: "sub",
             listens: [{
               namespace: "source",
@@ -531,15 +531,15 @@ describe("G3 and C.6 — reservations bound to a determined subscription", () =>
       context.create({
         name: "source",
         channel: { namespace: "source", events: ["signalSent"] },
-        init: (srcContext) => {
-          twice = srcContext.create({
+        init: (sourceContext) => {
+          twice = sourceContext.create({
             name: "twice",
             listens: [
               { namespace: "source", event: "signalSent", handler: () => received.push("first") },
               { namespace: "source", event: "signalSent", handler: () => received.push("second") }
             ]
           });
-          srcContext.create({
+          sourceContext.create({
             name: "once",
             listens: [{
               namespace: "source",

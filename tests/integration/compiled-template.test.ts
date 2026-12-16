@@ -212,10 +212,10 @@ describe("A View rendered by a compiled Pug template", () => {
 
   it("an Event re-projects: the zone of the item switches, the other rows keep their nodes", () => {
     const driver = mount();
-    const [t1, t2, t3] = ["t1", "t2", "t3"].map(row);
+    const [firstRow, secondRow, thirdRow] = ["t1", "t2", "t3"].map(row);
     (row("t1").querySelector(".title") as HTMLElement).click();
     expect(rows()).toEqual(["t1:done:~one", "t2:done:~two", "t3:open:three"]);
-    expect([row("t1"), row("t2"), row("t3")]).toEqual([t1, t2, t3]);
+    expect([row("t1"), row("t2"), row("t3")]).toEqual([firstRow, secondRow, thirdRow]);
     expect(driver.failures()).toEqual([]);
   });
 

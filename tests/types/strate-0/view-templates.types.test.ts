@@ -85,7 +85,7 @@ const _ok_identity = bind<TSlotContract>()({
   on: ["cart:itemAdded"]
 });
 
-const _ok_params_fn = bind<TSlotContract>()({
+const _ok_params_function = bind<TSlotContract>()({
   template: PriceTemplate,
   query: "cart:price",
   params: (viewParams) => ({ id: String(viewParams["id"]) }),
@@ -138,7 +138,7 @@ const _ko_no_select = bind<TSlotContract>()({
 
 // ─── TViewTemplates ─────────────────────────────────────────────────────────
 
-const _keys_ok: TViewTemplates<TSlotContract> = { list: _ok_select, price: _ok_params_fn };
+const _keys_ok: TViewTemplates<TSlotContract> = { list: _ok_select, price: _ok_params_function };
 const _root_ok: TViewTemplates<TSlotContract> = { root: _ok_identity };
 // @ts-expect-error — a key that is not a UI key
 const _keys_ko: TViewTemplates<TSlotContract> = { header: _ok_identity };
@@ -228,7 +228,7 @@ describe("View template bindings — compile-time (ADR-26)", () => {
     void [
       _ok_select,
       _ok_identity,
-      _ok_params_fn,
+      _ok_params_function,
       _ko_query,
       _ko_on,
       _ko_on_empty,

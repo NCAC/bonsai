@@ -40,7 +40,7 @@ const cartListens = [
 ] as const;
 
 const saveUi = {
-  saveBtn: ui<HTMLButtonElement>()(["click"])
+  saveButton: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
 
 type TSaveViewContract = TViewContract<Record<never, never>, typeof saveUi>;
@@ -75,10 +75,10 @@ describe("Contract/Callbacks symmetry — I88", () => {
   });
 
   it("View: callbacks require the DOM handlers derived from the contract", () => {
-    // @ts-expect-error — onSaveBtnClick (derived from `saveBtn: ["click"]`) is missing
+    // @ts-expect-error — onSaveButtonClick (derived from `saveButton: ["click"]`) is missing
     const _missing: TViewCallbacks<TSaveViewContract> = {};
     const _complete: TViewCallbacks<TSaveViewContract> = {
-      onSaveBtnClick: (_fact: TFact, _context: TFactContext<TSaveViewContract>) => {}
+      onSaveButtonClick: (_fact: TFact, _context: TFactContext<TSaveViewContract>) => {}
     };
     void _missing;
     void _complete;

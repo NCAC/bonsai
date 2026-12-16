@@ -141,12 +141,12 @@ ul.list
 
   it("reorders, inserts and removes while keeping the elements of kept items", () => {
     const mounted = mount(load(source), data("abc"));
-    const [a, , c] = listItems(mounted.container);
+    const [first, , third] = listItems(mounted.container);
     mounted.project(data("cxa"));
     const after = listItems(mounted.container);
     expect(after.map((item) => item.getAttribute("data-item-id"))).toEqual(["c", "x", "a"]);
-    expect(after[0]).toBe(c);
-    expect(after[2]).toBe(a);
+    expect(after[0]).toBe(third);
+    expect(after[2]).toBe(first);
     expect(after.map((item) => item.getAttribute("data-pos"))).toEqual(["0", "1", "2"]);
     expect(after[1]!.textContent).toBe("X€");
   });

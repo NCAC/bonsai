@@ -36,8 +36,8 @@ function setup() {
   const handles: {
     foundation?: TComponentHandle;
     composer?: TComponentHandle;
-    a?: TComponentHandle;
-    b?: TComponentHandle;
+    viewA?: TComponentHandle;
+    viewB?: TComponentHandle;
   } = {};
   let slot!: TResourceHandle;
 
@@ -76,10 +76,10 @@ function setup() {
     name: "composer",
     init: (composerContext) => {
       slot = composerContext.resolve(composerContext.designation()!);
-      handles.a = composerContext.create(view("view-a"), {
+      handles.viewA = composerContext.create(view("view-a"), {
         part: { resource: slot, portion: "a" }
       });
-      handles.b = composerContext.create(view("view-b", true), {
+      handles.viewB = composerContext.create(view("view-b", true), {
         part: { resource: slot, portion: "b" }
       });
     },
@@ -88,11 +88,11 @@ function setup() {
         context.create(view("intruder"), { part: { resource: slot, portion: "a" } });
       },
       swap: (_payload, context) => {
-        context.destroy(handles.a!);
-        handles.a = context.create(view("view-a2"), { part: { resource: slot, portion: "a" } });
+        context.destroy(handles.viewA!);
+        handles.viewA = context.create(view("view-a2"), { part: { resource: slot, portion: "a" } });
       },
       destroyThenFail: (_payload, context) => {
-        context.destroy(handles.a!);
+        context.destroy(handles.viewA!);
         throw new Error("cancel");
       },
       list: (_payload, context) => {
@@ -163,7 +163,11 @@ describe("M3, I37 — parts and attribution (6.5, T7, A1.b)", () => {
 describe("M3, I31, I58 — designations (8.5, 9.10)", () => {
   it("refuses to resolve another component's designation", () => {
     const { root, designations, handles } = setup();
-    root.admit(handles.a!, { local: "steal", payload: designations["view-b"], admission: click });
+    root.admit(handles.viewA!, {
+      local: "steal",
+      payload: designations["view-b"],
+      admission: click
+    });
     expect(failures(root)[0]!.code).toBe("INVALID_DESIGNATION");
   });
 
@@ -173,7 +177,7 @@ describe("M3, I31, I58 — designations (8.5, 9.10)", () => {
     root.admit(handles.composer!, { local: "swap", payload: {}, admission: click });
     expect(log.at(-1)).toBe("view-a2 resolves body/main/a");
     expect(designations["view-a2"]!.attribution).not.toBe(old.attribution);
-    root.admit(handles.a!, { local: "steal", payload: old, admission: click }); // handles.a is now view-a2
+    root.admit(handles.viewA!, { local: "steal", payload: old, admission: click }); // handles.a is now view-a2
     expect(failures(root)[0]!.code).toBe("INVALID_DESIGNATION");
   });
 });
@@ -197,7 +201,7 @@ describe("M3, I20, I58 — cascade and restitutions (T3, §2.5)", () => {
 describe("M3 — cancellation keeps the same structure (C.2, C.7)", () => {
   it("keeps the same occurrence, part and designation after a cancelled destruction", () => {
     const { root, log, handles } = setup();
-    const before = handles.a!;
+    const before = handles.viewA!;
     root.admit(handles.composer!, { local: "destroyThenFail", payload: {}, admission: click });
     expect(failures(root)).toHaveLength(1);
     root.admit(before, { local: "probe", payload: {}, admission: click }); // same occurrence still alive
@@ -211,7 +215,7 @@ describe("M3 — cancellation keeps the same structure (C.2, C.7)", () => {
 describe("M3 — late callbacks (C.2)", () => {
   it("neither revives a destroyed View nor redirects its result to the new View at the same portion", () => {
     const { root, log, tokens, handles } = setup();
-    const old = handles.a!;
+    const old = handles.viewA!;
     root.admit(old, { local: "arm", payload: {}, admission: click });
     root.admit(handles.composer!, { local: "swap", payload: {}, admission: click });
     root.admit(old, {
@@ -219,7 +223,7 @@ describe("M3 — late callbacks (C.2)", () => {
       payload: {},
       admission: { kind: "correlated", token: tokens["view-a"]! }
     });
-    root.admit(handles.a!, {
+    root.admit(handles.viewA!, {
       local: "result",
       payload: {},
       admission: { kind: "correlated", token: tokens["view-a"]! }

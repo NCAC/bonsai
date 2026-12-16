@@ -251,8 +251,8 @@ describe("6.1 — technical sink of the trace (O2)", () => {
         source = context.create({
           name: "source",
           channel: { namespace: "source", events: ["signalSent"] },
-          init: (srcContext) => {
-            subscriber = srcContext.create({
+          init: (sourceContext) => {
+            subscriber = sourceContext.create({
               name: "sub",
               listens: [{ namespace: "source", event: "signalSent", handler: () => undefined }]
             });

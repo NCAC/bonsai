@@ -176,7 +176,7 @@ class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
 
 class StockEntity extends Entity<{ levels: Record<string, number> }> {
   protected defineInitialState() {
-    return { levels: { p1: 3, p2: 5, p3: 1 } };
+    return { levels: { firstCard: 3, p2: 5, thirdCard: 1 } };
   }
 }
 type TStockChannel = {
@@ -481,7 +481,7 @@ describe("🚪 GATE Strate 1 — catalog / cart / stock, causal context [ADR-31]
 
   it("discontinuing a product destroys its card and its nested View, and only those", () => {
     const driver = mount();
-    const [p1, p3] = [card("p1"), card("p3")];
+    const [firstCard, thirdCard] = [card("p1"), card("p3")];
     driver.send(
       "catalog",
       "discontinue",
@@ -489,8 +489,8 @@ describe("🚪 GATE Strate 1 — catalog / cart / stock, causal context [ADR-31]
     );
 
     expect(cards()).toEqual(["p1", "p3"]);
-    expect(card("p1")).toBe(p1); // untouched cards keep their nodes
-    expect(card("p3")).toBe(p3);
+    expect(card("p1")).toBe(firstCard); // untouched cards keep their nodes
+    expect(card("p3")).toBe(thirdCard);
     expect(badges()).toHaveLength(2); // the nested View went with its parent (cascade)
     expect(document.querySelectorAll("[data-product-id='p2']")).toHaveLength(0);
 

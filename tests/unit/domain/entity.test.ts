@@ -174,19 +174,19 @@ class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
 
   // I96 — notifications
   onCountEntityUpdated(
-    prev: number,
+    previous: number,
     next: number,
     patches: unknown[],
     _context: TContext
   ): void {
-    log.push(`count ${prev}->${next} patches=${patches.length}`);
+    log.push(`count ${previous}->${next} patches=${patches.length}`);
     if (handlerBehaviour === "throw") throw new Error("handler failed");
   }
-  onLabelEntityUpdated(prev: string, next: string): void {
-    log.push(`label ${prev}->${next}`);
+  onLabelEntityUpdated(previous: string, next: string): void {
+    log.push(`label ${previous}->${next}`);
   }
-  onTagsEntityUpdated(prev: string[], next: string[]): void {
-    log.push(`tags ${prev.length}->${next.length}`);
+  onTagsEntityUpdated(previous: string[], next: string[]): void {
+    log.push(`tags ${previous.length}->${next.length}`);
   }
   onAnyEntityUpdated(event: TEntityEvent<TState>, context: TContext): void {
     log.push(`any ${event.intent} [${event.changedKeys.join(",")}]`);

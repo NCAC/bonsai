@@ -185,14 +185,14 @@ describe("Composer on the kernel", () => {
 
   it("keeps the instance of a View whose key, View and params are unchanged", () => {
     const driver = setup();
-    const [a, b] = parts();
+    const [firstPart, secondPart] = parts();
     driver.send(
       "list",
       "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
     );
-    expect(parts()[0]).toBe(a);
-    expect(parts()[1]).toBe(b);
+    expect(parts()[0]).toBe(firstPart);
+    expect(parts()[1]).toBe(secondPart);
   });
 
   it("places a new View in the middle where the composition says (explicit order)", () => {
@@ -218,27 +218,27 @@ describe("Composer on the kernel", () => {
 
   it("destroys then creates again when the params change", () => {
     const driver = setup();
-    const [a, b] = parts();
+    const [firstPart, secondPart] = parts();
     driver.send(
       "list",
       "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "y" }]
     );
-    expect(parts()[0]).toBe(a);
-    expect(parts()[1]).not.toBe(b);
+    expect(parts()[0]).toBe(firstPart);
+    expect(parts()[1]).not.toBe(secondPart);
     expect(keys()).toEqual(["a", "b"]);
   });
 
   it("destroys then creates again when the View of a key changes", () => {
     const driver = setup();
-    const [, b] = parts();
+    const [, secondPart] = parts();
     viewOf = (row) => (row.id === "b" ? "other" : "row");
     driver.send(
       "list",
       "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "x" }]
     );
-    expect(parts()[1]).not.toBe(b);
+    expect(parts()[1]).not.toBe(secondPart);
     expect(parts()[1]!.textContent).toBe("other");
   });
 
@@ -297,7 +297,7 @@ describe("Composer on the kernel", () => {
 
   it("a unit failing after it destroyed and created Views restores the bookkeeping (G7)", () => {
     const driver = setup();
-    const [a, b] = parts();
+    const [firstPart, secondPart] = parts();
     failOther = true;
     viewOf = (row) => (row.id === "c" ? "other" : "row");
     // b changes variant (destroyed, then created again), n is new, c fails to render: the unit fails.
@@ -311,7 +311,7 @@ describe("Composer on the kernel", () => {
     );
     const failed = driver.failures().length;
     expect(failed).toBeGreaterThan(0);
-    expect(parts()).toEqual([a, b]);
+    expect(parts()).toEqual([firstPart, secondPart]);
     // Reconciled against what really exists: a and b unchanged are kept, n and c are created for real.
     failOther = false;
     driver.send(
@@ -324,8 +324,8 @@ describe("Composer on the kernel", () => {
     );
     expect(driver.failures()).toHaveLength(failed);
     expect(keys()).toEqual(["a", "b", "n", "c"]);
-    expect(parts()[0]).toBe(a);
-    expect(parts()[1]).toBe(b);
+    expect(parts()[0]).toBe(firstPart);
+    expect(parts()[1]).toBe(secondPart);
     // And b changing variant now is a plain replacement.
     driver.send(
       "list",
@@ -337,7 +337,7 @@ describe("Composer on the kernel", () => {
     );
     expect(driver.failures()).toHaveLength(failed);
     expect(keys()).toEqual(["a", "b", "n", "c"]);
-    expect(parts()[1]).not.toBe(b);
+    expect(parts()[1]).not.toBe(secondPart);
   });
 
   it("compares params by value: the same params with keys in another order keep the View", () => {
@@ -346,15 +346,15 @@ describe("Composer on the kernel", () => {
       row
     ) => (flip ? { variant: row.variant, id: row.id } : { id: row.id, variant: row.variant });
     const driver = setup();
-    const [a, b] = parts();
+    const [firstPart, secondPart] = parts();
     flip = true;
     driver.send(
       "list",
       "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "x" }]
     );
-    expect(parts()[0]).toBe(a);
-    expect(parts()[1]).toBe(b);
+    expect(parts()[0]).toBe(firstPart);
+    expect(parts()[1]).toBe(secondPart);
     expect(driver.failures()).toEqual([]);
   });
 

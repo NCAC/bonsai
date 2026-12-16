@@ -36,7 +36,7 @@ function failures(root: Root): unknown[] {
 }
 
 /** A cart Feature whose commands exercise the Entity. */
-function cartSpec(log: string[] = []): TManifestEntry {
+function cartDeclaration(log: string[] = []): TManifestEntry {
   return {
     name: "cart",
     entity: cartEntity,
@@ -96,7 +96,7 @@ function start(log: string[] = []) {
   let view!: TComponentHandle;
   root.start((context) => {
     context.create({ name: "tax", channel: { namespace: "tax", queries: { rate: () => 20 } } });
-    context.create(cartSpec(log));
+    context.create(cartDeclaration(log));
     view = context.create({
       name: "cartView",
       listens: [{
