@@ -27,8 +27,7 @@ lib/build/
 ├── cache/                           PackageCache (hash des sources), LibraryCache (version) — CACHE.md
 ├── plugins/                         rollup-plugin-define (__DEV__, ADR-06), rollup-plugin-postprocess
 ├── monitoring/                      Logger
-├── utils/                           clean-dist
-└── __poc__/                         PoC d'ADR-29, historique : ne passe plus
+└── utils/                           clean-dist
 ```
 
 - **Liste des packages** : `bonsai-components.yaml` (bibliothèques tierces `rxjs`, `immer`, `valibot` en parallèle, puis packages internes dans l'ordre topologique).

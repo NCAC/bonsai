@@ -26,9 +26,8 @@ lib/build/
 ├── cache/                   # PackageCache, LibraryCache
 ├── plugins/                 # rollup-plugin-postprocess
 ├── utils/
-├── monitoring/              # Monitoring tools
-│   └── logger.class.ts          # Logging system
-└── __poc__/                 # ADR-29 PoC (historical, no longer passes)
+└── monitoring/              # Monitoring tools
+    └── logger.class.ts          # Logging system
 ```
 
 ## Configuration
