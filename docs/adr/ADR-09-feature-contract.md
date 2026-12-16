@@ -32,7 +32,12 @@ export class CartFeature
   onAddItemCommand(payload: TAddItem, context: TFeatureContext<TCartDef, CartEntity>): void { … }
   onTotalQuery(_params: null, context: TFeatureQueryContext): number { … }
   onInventoryStockUpdatedEvent(payload: TStock, context: TFeatureContext<TCartDef, CartEntity>): void { … }
-  onItemsEntityUpdated(previous, next, patches, context): void { … }
+  onItemsEntityUpdated(
+    previous,
+    next,
+    patches,
+    context
+  ): void { … }
 }
 ```
 

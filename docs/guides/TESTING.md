@@ -143,10 +143,10 @@ ne change que par `context.mutate(intent, recipe)` dans un handler de sa Feature
 `tests/unit/domain/entity.test.ts` :
 
 ```typescript
-import { describe, it, expect } from "@jest/globals";
-import { Feature, type TFeatureContext } from "@bonsai/feature";
 import { Entity } from "@bonsai/entity";
+import { Feature, type TFeatureContext } from "@bonsai/feature";
 import type { TChannelToken } from "@bonsai/kernel";
+import { describe, expect, it } from "@jest/globals";
 import { drive } from "../../helpers/drive";
 
 type TState = { count: number };
@@ -172,15 +172,25 @@ const log: string[] = []; // observations made outside the Feature
 
 class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
   static readonly channel: TChannelToken<TChannel, "counter"> = { namespace: "counter" };
-  get listens() { return [] as const; }
-  get queries() { return [] as const; }
-  protected get Entity() { return CounterEntity; }
+  get listens() {
+    return [] as const;
+  }
+  get queries() {
+    return [] as const;
+  }
+  protected get Entity() {
+    return CounterEntity;
+  }
 
   onIncrementCommand(payload: { by: number }, context: TContext): void {
-    context.mutate("increment", (draft) => { draft.count += payload.by; });
+    context.mutate("increment", (draft) => {
+      draft.count += payload.by;
+    });
   }
   onNoopCommand(_payload: null, context: TContext): void {
-    log.push(String(context.mutate("noop", (draft) => { draft.count = draft.count; })));
+    log.push(String(context.mutate("noop", (draft) => {
+      draft.count = draft.count;
+    })));
   }
   onCountQuery(): number {
     return this.entity.state.count;
@@ -190,21 +200,41 @@ class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
 describe("CounterEntity", () => {
   it("context.mutate applique la recette de façon immuable", () => {
     const driver = drive({ counter: CounterFeature });
-    driver.send("counter", "increment", { by: 2 });
-    expect(driver.ask<number>("counter", "count", null)).toBe(2);
+    driver.send(
+      "counter",
+      "increment",
+      { by: 2 }
+    );
+    expect(driver.ask<number>(
+      "counter",
+      "count",
+      null
+    )).toBe(2);
   });
 
   it("une recette sans effet renvoie null", () => {
     const driver = drive({ counter: CounterFeature });
-    driver.send("counter", "noop", null);
+    driver.send(
+      "counter",
+      "noop",
+      null
+    );
     expect(log).toEqual(["null"]);
   });
 
   it("un invariant violé fait échouer l'unité, et l'état est restauré (G7)", () => {
     const driver = drive({ counter: CounterFeature });
-    driver.send("counter", "increment", { by: -1 });
+    driver.send(
+      "counter",
+      "increment",
+      { by: -1 }
+    );
     expect(driver.failures()).toHaveLength(1);
-    expect(driver.ask<number>("counter", "count", null)).toBe(0);
+    expect(driver.ask<number>(
+      "counter",
+      "count",
+      null
+    )).toBe(0);
   });
 });
 ```
@@ -231,10 +261,10 @@ ferait un clic (faits indépendants, A5.b). Chaque appel à `drive()` crée sa
 propre racine : rien ne fuit d'un test à l'autre.
 
 ```typescript
-import { describe, it, expect } from "@jest/globals";
-import { Feature, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/feature";
 import { Entity } from "@bonsai/entity";
+import { Feature, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/feature";
 import type { TChannelToken } from "@bonsai/kernel";
+import { describe, expect, it } from "@jest/globals";
 import { drive } from "../../helpers/drive";
 
 type TCartState = { items: { productId: string; price: number }[]; total: number };
@@ -253,16 +283,27 @@ type TCartDef = {
 
 const cartListens = [] as const;
 
-class CartFeature
-  extends Feature<CartEntity, TCartDef, "cart">
+class CartFeature extends Feature<CartEntity, TCartDef, "cart">
   implements TFeatureCallbacks<TCartDef, typeof cartListens, CartEntity>
 {
-  static readonly channel: TChannelToken<TCartDef, "cart"> = { namespace: "cart", events: ["itemAdded"] };
-  get listens() { return cartListens; }
-  get queries() { return [] as const; }
-  protected get Entity() { return CartEntity; }
+  static readonly channel: TChannelToken<TCartDef, "cart"> = {
+    namespace: "cart",
+    events: ["itemAdded"]
+  };
+  get listens() {
+    return cartListens;
+  }
+  get queries() {
+    return [] as const;
+  }
+  protected get Entity() {
+    return CartEntity;
+  }
 
-  onAddItemCommand(payload: TCartDef["commands"]["addItem"], context: TFeatureContext<TCartDef, CartEntity>): void {
+  onAddItemCommand(
+    payload: TCartDef["commands"]["addItem"],
+    context: TFeatureContext<TCartDef, CartEntity>
+  ): void {
     context.mutate("addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price;
@@ -277,12 +318,26 @@ class CartFeature
 
 describe("CartFeature", () => {
   it("émet itemAdded quand addItem est traité", () => {
-    const driver = drive({ cart: CartFeature }, { listen: [{ namespace: "cart", event: "itemAdded" }] });
+    const driver = drive({ cart: CartFeature }, {
+      listen: [{ namespace: "cart", event: "itemAdded" }]
+    });
 
-    driver.send("cart", "addItem", { productId: "1", price: 10 });
+    driver.send(
+      "cart",
+      "addItem",
+      { productId: "1", price: 10 }
+    );
 
-    expect(driver.received).toEqual([{ namespace: "cart", event: "itemAdded", payload: { productId: "1" } }]);
-    expect(driver.ask<number>("cart", "total", null)).toBe(10);
+    expect(driver.received).toEqual([{
+      namespace: "cart",
+      event: "itemAdded",
+      payload: { productId: "1" }
+    }]);
+    expect(driver.ask<number>(
+      "cart",
+      "total",
+      null
+    )).toBe(10);
     expect(driver.failures()).toEqual([]);
   });
 });
@@ -307,10 +362,10 @@ et observe le domaine par des Queries :
 /**
  * @jest-environment jsdom
  */
-import { describe, it, expect, beforeEach } from "@jest/globals";
-import { drive } from "../../helpers/drive";
+import { beforeEach, describe, expect, it } from "@jest/globals";
+import { AppFoundation, CartFeature } from "../../fixtures/cart-feature.fixture";
 import { resetDOM } from "../../helpers/dom-setup";
-import { CartFeature, AppFoundation } from "../../fixtures/cart-feature.fixture";
+import { drive } from "../../helpers/drive";
 
 describe("CartView", () => {
   beforeEach(() => {
@@ -323,7 +378,11 @@ describe("CartView", () => {
 
     (document.querySelector("[data-ui='addButton']") as HTMLButtonElement).click();
 
-    expect(driver.ask<number>("cart", "getItemCount", null)).toBe(1);
+    expect(driver.ask<number>(
+      "cart",
+      "getItemCount",
+      null
+    )).toBe(1);
     expect(document.querySelector("[data-ui='itemCount']")!.textContent).toBe("1");
     expect(driver.failures()).toEqual([]);
   });

@@ -372,7 +372,11 @@ type TProjectionListOptions<TItem, TItemNodes> = {
    * réconciliation, qu'il ait changé ou non : gardé par nœud
    * (`if (node.textContent !== value)`), ne crée ni ne supprime de nœud (R5).
    */
-  readonly update: (nodes: TItemNodes, item: TItem, index: number) => void;
+  readonly update: (
+    nodes: TItemNodes,
+    item: TItem,
+    index: number
+  ) => void;
 };
 
 class ProjectionList<TItem, TItemNodes> {
@@ -994,15 +998,23 @@ T3 ─── Interaction utilisateur (ex: tri) ───────────
 
 ```typescript
 // INTERNE FRAMEWORK — pendant le traitement d'un Event délivré à la View (ADR-26)
-function refreshTemplates(view: View, event: string, context: TUnitContext): void {
-  const results = new Map<string, unknown>();               // une Query par couple query/params dans la passe
+function refreshTemplates(
+  view: View,
+  event: string,
+  context: TUnitContext
+): void {
+  const results = new Map<string, unknown>(); // une Query par couple query/params dans la passe
   for (const [uiKey, binding] of view.bindingsListening(event)) {
     const params = view.paramsOf(binding);
     const id = `${binding.query} ${stableKey(params)}`;
     if (!results.has(id)) results.set(id, context.query(binding.query, params));
     const data = (binding.select ?? identity)(results.get(id));
-    if (shallowEqual(view.lastProjected(uiKey), data)) continue;   // L2
-    view.rememberProjected(uiKey, data, context);                       // journalisé : défait avec l'unité (G7)
+    if (shallowEqual(view.lastProjected(uiKey), data)) continue; // L2
+    view.rememberProjected(
+      uiKey,
+      data,
+      context
+    ); // journalisé : défait avec l'unité (G7)
     context.prepareEffect(view.part, () => binding.template.project(view.nodes[uiKey], data)); // engagé après validation (C.3)
   }
 }
@@ -1204,13 +1216,26 @@ de `TReconcileHandlers`, combinés avec des transitions CSS natives.
 ```typescript
 type TReconcileHandlers<TItem, TItemNodes> = {
   key: (item: TItem) => string;
-  update: (nodes: TItemNodes, item: TItem, index: number) => void;
-  
+  update: (
+    nodes: TItemNodes,
+    item: TItem,
+    index: number
+  ) => void;
+
   // Callbacks d'animation (optionnels)
-  onInsert?: (element: HTMLElement, item: TItem, index: number) => void;
-  onRemove?: (element: HTMLElement, item: TItem) => void | Promise<void>;  // Promise pour async
-  onMove?: (element: HTMLElement, item: TItem, fromIndex: number, toIndex: number) => void;
-}
+  onInsert?: (
+    element: HTMLElement,
+    item: TItem,
+    index: number
+  ) => void;
+  onRemove?: (element: HTMLElement, item: TItem) => void | Promise<void>; // Promise pour async
+  onMove?: (
+    element: HTMLElement,
+    item: TItem,
+    fromIndex: number,
+    toIndex: number
+  ) => void;
+};
 ```
 
 #### Exemple d'utilisation
@@ -1225,17 +1250,22 @@ class CartView extends View {
         // Callbacks d'animation passés au reconcile
         reconcileOptions: {
           onInsert: (element) => {
-            element.dataset.transition = 'entering';
-            void element.offsetHeight;  // Force reflow
-            element.dataset.transition = 'entered';
+            element.dataset.transition = "entering";
+            void element.offsetHeight; // Force reflow
+            element.dataset.transition = "entered";
           },
-          onRemove: (element) => new Promise((resolve) => {
-            element.dataset.transition = 'leaving';
-            element.addEventListener('transitionend', resolve, { once: true });
-            setTimeout(resolve, 300);  // Fallback
-          }),
-        },
-      },
+          onRemove: (element) =>
+            new Promise((resolve) => {
+              element.dataset.transition = "leaving";
+              element.addEventListener(
+                "transitionend",
+                resolve,
+                { once: true }
+              );
+              setTimeout(resolve, 300); // Fallback
+            })
+        }
+      }
     };
   }
 }
