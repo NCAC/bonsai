@@ -16662,7 +16662,7 @@ class RouterFeature extends Feature {
      */
     onNavigateCommand(payload, context) {
         const route = parseLocation(payload.location);
-        context.mutate("navigate", (draft) => {
+        context.mutate("router:setRoute", (draft) => {
             draft.path = route.path;
             draft.query = route.query;
             draft.hash = route.hash;

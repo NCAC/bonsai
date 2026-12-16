@@ -61,7 +61,7 @@ export class RouterFeature extends Feature<RouteEntity, TRouterChannel, "router"
     context: TFeatureContext<TRouterChannel, RouteEntity>
   ): void {
     const route = parseLocation(payload.location);
-    context.mutate("navigate", (draft) => {
+    context.mutate("router:setRoute", (draft) => {
       draft.path = route.path;
       draft.query = route.query;
       draft.hash = route.hash;

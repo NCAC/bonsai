@@ -1,7 +1,7 @@
 /**
  * @bonsai/router - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T15:14:47.840Z
+ * Date: 2026-12-16T15:17:39.554Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { DESCRIBE } from '@bonsai/kernel';
@@ -330,7 +330,7 @@ class RouterFeature extends Feature {
      */
     onNavigateCommand(payload, context) {
         const route = parseLocation(payload.location);
-        context.mutate("navigate", (draft) => {
+        context.mutate("router:setRoute", (draft) => {
             draft.path = route.path;
             draft.query = route.query;
             draft.hash = route.hash;
