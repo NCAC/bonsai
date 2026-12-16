@@ -283,14 +283,15 @@ n'appelle jamais `project()`.
 
 ```text
 .template.pug ──▶ lexer + parser ──▶ AST Pug ──▶ IR (fragments) ──▶ .template.ts
-                  src/pug/ (fork)                 src/ir.ts           src/generate.ts
+                  src/pug/ (fork)       pug-compiler.representation   pug-compiler.generate
 ```
 
 - `src/pug/` — lexer et parser forkés de Pug (TypeScript), erreurs `PugError` avec code `PUG:*`, position et extrait du source.
-- `src/expression.ts` — analyse des expressions JavaScript avec le parser de TypeScript : identifiants libres et renommage.
-- `src/ir.ts` — AST → représentation intermédiaire, et toutes les vérifications du §10.1.
-- `src/generate.ts` — IR → module TypeScript.
-- `cli.ts` — `pnpm pug [chemins]` écrit `x.template.ts` à côté de chaque `x.template.pug` ; `pnpm pug:check` échoue si un module généré est périmé (pre-commit et CI).
+- `src/pug-compiler.expression.ts` — analyse des expressions JavaScript avec le parser de TypeScript : identifiants libres et renommage.
+- `src/pug-compiler.representation.ts` — AST → représentation intermédiaire, et toutes les vérifications du §10.1 ; ses types dans `pug-compiler.representation.types.ts`.
+- `src/pug-compiler.generate.ts` — IR → module TypeScript.
+- `src/pug-compiler.compile.ts` — `compilePug` : enchaîne les étapes ; point d'entrée du compilateur.
+- `pug-compiler.cli.ts` — `pnpm pug [chemins]` écrit `x.template.ts` à côté de chaque `x.template.pug` ; `pnpm pug:check` échoue si un module généré est périmé (pre-commit et CI).
 
 Le module généré est versionné à côté de son template et vérifié par `tsc` comme le reste du code : les expressions du template sont typées contre le type déclaré par `//- @data` (§8).
 
