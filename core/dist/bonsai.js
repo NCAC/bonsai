@@ -17176,7 +17176,7 @@ var _View_instances, _View_current, _View_selectors, _View_templated, _View_proj
  *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
  *   }
  *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
- *     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
+ *     this.getUI("itemCount").text(String(context.query("cart:itemCount", null)));
  *   }
  * }
  * ```

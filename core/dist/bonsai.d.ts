@@ -25678,7 +25678,7 @@ type TViewCallbacks<TContract extends TViewContract, TTemplates = null> = TEvent
  *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
  *   }
  *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
- *     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
+ *     this.getUI("itemCount").text(String(context.query("cart:itemCount", null)));
  *   }
  * }
  * ```
