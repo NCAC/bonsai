@@ -22,6 +22,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 - Paramètres de type de la Feature : `TChannelDef` devient `TChannel`, `TSelfNS` devient `TSelfNamespace` (S1) — `Feature<TEntity, TChannel, TSelfNamespace>`. Renommage des paramètres de type seulement : aucun appelant n'est cassé
 - `@bonsai/router` : `TRouterDef` devient `TRouterChannel` (S1). Le type n'était cité dans aucune documentation
 - Types exportés renommés en mots entiers (S1) : `TFeatureRef` devient `TFeatureReference`, `TFeatureRefForNS` devient `TFeatureReferenceForNamespace` (`@bonsai/feature`), `TTokenDef` devient `TTokenChannel`, `TComponentSpec` devient `TComponentDeclaration` (`@bonsai/kernel`)
+- `@bonsai/kernel` et `@bonsai/types` : les 15 `interface` exportées (`TUnitContext`, `TReadContext`, `TComponentDeclaration`, `TCausalContext`…) deviennent des `type`, clos ([conventions-typage §3](docs/spec/6-transversal/conventions-typage.md)) : on ne peut plus les étendre par fusion de déclarations
 - `bind<TVC>()` : sans `select`, le résultat de la Query doit être le type des données du template
 - `ProjectionList` : `create(item, index)` reçoit l'index de l'item
 - Composer : une View dont l'élément n'a pas pu être créé (matérialisation en échec ou non tentée) est détruite par son Composer, qui reçoit le bilan de ses effets de composition (`$effects`, C.3) ; elle restait vivante

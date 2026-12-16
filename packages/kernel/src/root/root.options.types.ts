@@ -1,6 +1,6 @@
 import type { TTraceEntry } from "../types/kernel.trace.types";
 
-export interface TRootOptions {
+export type TRootOptions = {
   /** Causal bound fixed by the Manifest (D9). */
   readonly causalBound: number;
   /** Threshold above which a unit or a drain is reported (ADR-35). Default: 50 ms. */
@@ -16,4 +16,4 @@ export interface TRootOptions {
    * sink of an Application in development.
    */
   readonly onTrace?: (entry: TTraceEntry) => void;
-}
+};

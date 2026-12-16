@@ -12,7 +12,7 @@ export type TOriginKind = "startup" | "spontaneous" | "unknown";
  * Causal context carried by every message (10.5, G8).
  * One triggering parent per message outside an origin.
  */
-export interface TCausalContext {
+export type TCausalContext = {
   /** Identifier of this message (or of this Query). */
   readonly id: string;
   /** Triggering parent; `null` for an origin. */
@@ -23,4 +23,4 @@ export interface TCausalContext {
   readonly originKind: TOriginKind;
   /** Number of continuations since the origin (D9). Origin = 0. */
   readonly depth: number;
-}
+};

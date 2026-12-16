@@ -9,11 +9,11 @@ import type {
 } from "./kernel.component.types";
 
 /** Correlation of a provoked fact with the treatment that caused it (G8). */
-export interface TCorrelationToken {
+export type TCorrelationToken = {
   readonly kind: "correlation";
   readonly occurrence: string;
   readonly context: TCausalContext;
-}
+};
 
 /** Qualification of an admitted occurrence (C.4). */
 export type TAdmission =
@@ -22,15 +22,15 @@ export type TAdmission =
   | { readonly kind: "unknown" };
 
 /** Change made to an Entity state by one `mutate` call. */
-export interface TStateChange<TState = unknown> {
+export type TStateChange<TState = unknown> = {
   readonly previous: TState;
   readonly next: TState;
   readonly patches: readonly Patch[];
   readonly inversePatches: readonly Patch[];
-}
+};
 
 /** Context offered to a Query handler: read-only, transitive (A3.g). */
-export interface TReadContext {
+export type TReadContext = {
   readonly self: TComponentHandle;
   readonly cause: TCausalContext;
   query<TResult = unknown>(
@@ -40,10 +40,10 @@ export interface TReadContext {
   ): TResult;
   /** Current state of the component's own Entity, frozen. */
   state<TState = unknown>(): TState;
-}
+};
 
 /** Context offered during a validation unit (treatment or initialisation). */
-export interface TUnitContext extends TReadContext {
+export type TUnitContext = TReadContext & {
   trigger(
     namespace: string,
     command: string,
@@ -111,4 +111,4 @@ export interface TUnitContext extends TReadContext {
   ): void;
   /** Captures the current causal context for a later provoked fact (G8). */
   correlate(): TCorrelationToken;
-}
+};

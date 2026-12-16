@@ -119,7 +119,7 @@ type TOriginKind = "startup" | "spontaneous" | "unknown";
  * Causal context carried by every message (10.5, G8).
  * One triggering parent per message outside an origin.
  */
-interface TCausalContext {
+type TCausalContext = {
   /** Identifier of this message (or of this Query). */
   readonly id: string;
   /** Triggering parent; `null` for an origin. */
@@ -130,7 +130,7 @@ interface TCausalContext {
   readonly originKind: TOriginKind;
   /** Number of continuations since the origin (D9). Origin = 0. */
   readonly depth: number;
-}
+};
 
 /**
  * Represents a disposable resource, such as the execution of an Observable. A
@@ -23987,11 +23987,11 @@ type TChannelToken<TChannel extends TChannelDefinition, TNamespace extends strin
 type TTokenChannel<TToken> = TToken extends TChannelToken<infer Channel, any> ? Channel : never;
 
 /** Correlation of a provoked fact with the treatment that caused it (G8). */
-interface TCorrelationToken {
+type TCorrelationToken = {
     readonly kind: "correlation";
     readonly occurrence: string;
     readonly context: TCausalContext;
-}
+};
 /** Qualification of an admitted occurrence (C.4). */
 type TAdmission = {
     readonly kind: "correlated";
@@ -24002,22 +24002,22 @@ type TAdmission = {
     readonly kind: "unknown";
 };
 /** Change made to an Entity state by one `mutate` call. */
-interface TStateChange<TState = unknown> {
+type TStateChange<TState = unknown> = {
     readonly previous: TState;
     readonly next: TState;
     readonly patches: readonly Patch[];
     readonly inversePatches: readonly Patch[];
-}
+};
 /** Context offered to a Query handler: read-only, transitive (A3.g). */
-interface TReadContext {
+type TReadContext = {
     readonly self: TComponentHandle;
     readonly cause: TCausalContext;
     query<TResult = unknown>(namespace: string, name: string, params?: unknown): TResult;
     /** Current state of the component's own Entity, frozen. */
     state<TState = unknown>(): TState;
-}
+};
 /** Context offered during a validation unit (treatment or initialisation). */
-interface TUnitContext extends TReadContext {
+type TUnitContext = TReadContext & {
     trigger(namespace: string, command: string, payload?: unknown): void;
     emit(event: string, payload?: unknown): void;
     local(name: string, payload?: unknown): void;
@@ -24075,29 +24075,29 @@ interface TUnitContext extends TReadContext {
     }): void;
     /** Captures the current causal context for a later provoked fact (G8). */
     correlate(): TCorrelationToken;
-}
+};
 
 /** Opaque handle on a living component occurrence (C.2). */
-interface TComponentHandle {
+type TComponentHandle = {
     /** Non-reusable occurrence identifier. */
     readonly occurrence: string;
     readonly name: string;
-}
+};
 /**
  * A business invariant on an Entity state (11.3). `check` returns `true` when
  * satisfied; it is verified at the successful end of each validation unit
  * that touched the Entity, and at the end of startup (A4.a).
  */
-interface TInvariant<TState> {
+type TInvariant<TState> = {
     readonly name: string;
     readonly check: (state: TState) => boolean;
-}
+};
 /** State of the domain owned by a Feature, with its invariants (16.2). */
-interface TEntityDefinition<TState> {
+type TEntityDefinition<TState> = {
     readonly name: string;
     readonly initial: TState;
     readonly invariants?: ReadonlyArray<TInvariant<TState>>;
-}
+};
 /** Handler of a deferred message (Command, Event, local message). */
 type TDeferredHandler = (payload: unknown, context: TUnitContext) => void;
 /** Handler of a Query: read-only context (A3.g). */
@@ -24106,7 +24106,7 @@ type TQueryHandler = (params: unknown, context: TReadContext) => unknown;
  * Declared contract of a component (D16). Everything a component handles is
  * declared at its creation; nothing is registered later.
  */
-interface TComponentDeclaration {
+type TComponentDeclaration = {
     readonly name: string;
     /** Own Channel, distinguished by a namespace (A3.b). */
     readonly channel?: {
@@ -24139,14 +24139,14 @@ interface TComponentDeclaration {
     readonly dom?: Readonly<Record<string, string | TDomAdmission>>;
     /** Entity owned by the component (D4: exactly one for a Feature). */
     readonly entity?: TEntityDefinition<any>;
-}
+};
 /**
  * Admission of a host event type with the UI keys it can be attributed to: the
  * payload is `{ type, ui }` (plus `data`, see below); `ui` is the first key, in declaration order, whose selector matches
  * the target or an ancestor inside the part; without `keys`, it is the target's
  * `data-ui` attribute.
  */
-interface TDomAdmission {
+type TDomAdmission = {
     readonly local: string;
     readonly keys?: Readonly<Record<string, string>>;
     /**
@@ -24161,28 +24161,28 @@ interface TDomAdmission {
      * present, the payload carries `data` (empty for a key without names).
      */
     readonly data?: Readonly<Record<string, readonly string[]>>;
-}
+};
 /** Entry of a Manifest: a child of the root and its initial Query dependencies (C.1). */
-interface TManifestEntry extends TComponentDeclaration {
+type TManifestEntry = TComponentDeclaration & {
     /** Namespaces this child queries during its initialisation. */
     readonly dependsOn?: readonly string[];
-}
+};
 /** Handle on a distributable resource or on a part (6.3–6.5). */
-interface TResourceHandle {
+type TResourceHandle = {
     readonly id: string;
     readonly label: string;
-}
+};
 /**
  * Designation of a part (8.5): information to resolve under ownership
  * control, valid only for one attribution; never an access by itself.
  */
-interface TDesignation {
+type TDesignation = {
     readonly resource: string;
     readonly portion: string;
     readonly attribution: string;
-}
+};
 /** Options of a creation: creation parameters (6.2) and attributed part (6.5). */
-interface TCreateOptions {
+type TCreateOptions = {
     readonly params?: unknown;
     /** Portion of a distributable resource owned by the creator, attributed to the child. */
     readonly part?: {
@@ -24197,7 +24197,7 @@ interface TCreateOptions {
          */
         readonly host?: string;
     };
-}
+};
 
 /**
  * Describing a component to the kernel (migration lot M6.2).
@@ -24377,7 +24377,7 @@ declare function hardInvariant(condition: unknown, message: string, invariantId?
  */
 declare function warning(condition: unknown, message: string): void;
 
-interface TRootOptions {
+type TRootOptions = {
     /** Causal bound fixed by the Manifest (D9). */
     readonly causalBound: number;
     /** Threshold above which a unit or a drain is reported (ADR-35). Default: 50 ms. */
@@ -24393,7 +24393,7 @@ interface TRootOptions {
      * sink of an Application in development.
      */
     readonly onTrace?: (entry: TTraceEntry) => void;
-}
+};
 
 /**
  * Execution kernel (migration lots M1–M6) — one Root per model.

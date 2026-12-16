@@ -18,28 +18,28 @@ import type { TReadContext, TUnitContext } from "./kernel.contexts.types";
 export type { TCausalContext, TOriginKind };
 
 /** Opaque handle on a living component occurrence (C.2). */
-export interface TComponentHandle {
+export type TComponentHandle = {
   /** Non-reusable occurrence identifier. */
   readonly occurrence: string;
   readonly name: string;
-}
+};
 
 /**
  * A business invariant on an Entity state (11.3). `check` returns `true` when
  * satisfied; it is verified at the successful end of each validation unit
  * that touched the Entity, and at the end of startup (A4.a).
  */
-export interface TInvariant<TState> {
+export type TInvariant<TState> = {
   readonly name: string;
   readonly check: (state: TState) => boolean;
-}
+};
 
 /** State of the domain owned by a Feature, with its invariants (16.2). */
-export interface TEntityDefinition<TState> {
+export type TEntityDefinition<TState> = {
   readonly name: string;
   readonly initial: TState;
   readonly invariants?: ReadonlyArray<TInvariant<TState>>;
-}
+};
 
 /** Handler of a deferred message (Command, Event, local message). */
 export type TDeferredHandler = (payload: unknown, context: TUnitContext) => void;
@@ -51,7 +51,7 @@ export type TQueryHandler = (params: unknown, context: TReadContext) => unknown;
  * Declared contract of a component (D16). Everything a component handles is
  * declared at its creation; nothing is registered later.
  */
-export interface TComponentDeclaration {
+export type TComponentDeclaration = {
   readonly name: string;
   /** Own Channel, distinguished by a namespace (A3.b). */
   readonly channel?: {
@@ -84,7 +84,7 @@ export interface TComponentDeclaration {
   readonly dom?: Readonly<Record<string, string | TDomAdmission>>;
   /** Entity owned by the component (D4: exactly one for a Feature). */
   readonly entity?: TEntityDefinition<any>;
-}
+};
 
 /**
  * Admission of a host event type with the UI keys it can be attributed to: the
@@ -92,7 +92,7 @@ export interface TComponentDeclaration {
  * the target or an ancestor inside the part; without `keys`, it is the target's
  * `data-ui` attribute.
  */
-export interface TDomAdmission {
+export type TDomAdmission = {
   readonly local: string;
   readonly keys?: Readonly<Record<string, string>>;
   /**
@@ -107,32 +107,32 @@ export interface TDomAdmission {
    * present, the payload carries `data` (empty for a key without names).
    */
   readonly data?: Readonly<Record<string, readonly string[]>>;
-}
+};
 
 /** Entry of a Manifest: a child of the root and its initial Query dependencies (C.1). */
-export interface TManifestEntry extends TComponentDeclaration {
+export type TManifestEntry = TComponentDeclaration & {
   /** Namespaces this child queries during its initialisation. */
   readonly dependsOn?: readonly string[];
-}
+};
 
 /** Handle on a distributable resource or on a part (6.3–6.5). */
-export interface TResourceHandle {
+export type TResourceHandle = {
   readonly id: string;
   readonly label: string;
-}
+};
 
 /**
  * Designation of a part (8.5): information to resolve under ownership
  * control, valid only for one attribution; never an access by itself.
  */
-export interface TDesignation {
+export type TDesignation = {
   readonly resource: string;
   readonly portion: string;
   readonly attribution: string;
-}
+};
 
 /** Options of a creation: creation parameters (6.2) and attributed part (6.5). */
-export interface TCreateOptions {
+export type TCreateOptions = {
   readonly params?: unknown;
   /** Portion of a distributable resource owned by the creator, attributed to the child. */
   readonly part?: {
@@ -147,4 +147,4 @@ export interface TCreateOptions {
      */
     readonly host?: string;
   };
-}
+};
