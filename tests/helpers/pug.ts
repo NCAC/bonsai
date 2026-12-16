@@ -8,7 +8,7 @@
  */
 import * as view from "@bonsai/view";
 import type { TProjectionTemplate } from "@bonsai/view";
-import { compilePug } from "@tools/pug-compiler/src/bonsai-pug";
+import { compilePug } from "@tools/pug-compiler/src/pug-compiler.compile";
 import ts from "typescript";
 
 /** Compiles `src` and returns the generated TypeScript. */

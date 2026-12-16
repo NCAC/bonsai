@@ -1,8 +1,8 @@
 /**
  * @packageDocumentation
  */
-export type { CamelCase } from "./src/camel-case";
-export type { UnionToIntersection } from "./src/union-to-intersection";
-export type { TCausalContext, TOriginKind } from "./src/causal";
+export type { CamelCase } from "./src/types.camel-case";
+export type { UnionToIntersection } from "./src/types.union-to-intersection";
+export type { TCausalContext, TOriginKind } from "./src/types.causal";
 
 export {};

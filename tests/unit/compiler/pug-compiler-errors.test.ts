@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "@jest/globals";
-import { PugError } from "@tools/pug-compiler/src/bonsai-pug";
+import { PugError } from "@tools/pug-compiler/src/pug-compiler.compile";
 import { compile } from "../../helpers/pug";
 
 const refused = (source: string): PugError => {

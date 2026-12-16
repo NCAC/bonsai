@@ -32,12 +32,12 @@
     "test:strate-0:regression": "npx jest tests/unit/strate-0/strate-0.regression.test.ts --no-coverage",
     "tsc:check": "tsc --noEmit",
     "tsc:check:tests": "tsc --noEmit -p tsconfig.test.json",
-    "invariants": "tsx tools/invariants/invariants.ts",
-    "invariants:check": "tsx tools/invariants/invariants.ts --check",
-    "pug": "tsx tools/pug-compiler/cli.ts",
-    "pug:check": "tsx tools/pug-compiler/cli.ts --check",
-    "format": "tsx tools/argument-layout/cli.ts && dprint fmt",
-    "format:check": "dprint check && tsx tools/argument-layout/cli.ts --check"
+    "invariants": "tsx tools/invariants/invariants.cli.ts",
+    "invariants:check": "tsx tools/invariants/invariants.cli.ts --check",
+    "pug": "tsx tools/pug-compiler/pug-compiler.cli.ts",
+    "pug:check": "tsx tools/pug-compiler/pug-compiler.cli.ts --check",
+    "format": "tsx tools/argument-layout/argument-layout.cli.ts && dprint fmt",
+    "format:check": "dprint check && tsx tools/argument-layout/argument-layout.cli.ts --check"
   },
   "license": "MIT",
   "workspaces": [

@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "@jest/globals";
-import { analyzeExpression, staticValue } from "@tools/pug-compiler/src/expression";
+import { analyzeExpression, staticValue } from "@tools/pug-compiler/src/pug-compiler.expression";
 
 const free = (source: string): string[] => [...analyzeExpression(source)!.free].sort();
 const rewrite = (source: string, names: Record<string, string>): string =>

@@ -86,7 +86,7 @@
         {
           "match": "\\.ts$",
           "notMatch": "(/node_modules/|/dist/|\\.template\\.ts$)",
-          "cmd": "cd \"$(git -C '${fileDirname}' rev-parse --show-toplevel)\" && node_modules/.bin/tsx tools/argument-layout/cli.ts '${file}' && node_modules/.bin/dprint fmt --allow-no-files '${file}'",
+          "cmd": "cd \"$(git -C '${fileDirname}' rev-parse --show-toplevel)\" && node_modules/.bin/tsx tools/argument-layout/argument-layout.cli.ts '${file}' && node_modules/.bin/dprint fmt --allow-no-files '${file}'",
           "autoShowOutputPanel": "error"
         }
       ]

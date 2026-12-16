@@ -296,7 +296,7 @@ const secondary = (id: string) =>
 
 const migrated = new Set(branches.map((branchFile) => branchFile.replace(".yaml", "")));
 const markdown = [
-  "<!-- Fichier généré par tools/invariants/invariants.ts — ne pas modifier à la main. -->",
+  "<!-- Fichier généré par tools/invariants/invariants.cli.ts — ne pas modifier à la main. -->",
   "",
   "# Arbre des invariants",
   "",
@@ -321,7 +321,7 @@ const markdown = [
 
 // ---------- vues par rôle ----------
 const GENERATED =
-  "<!-- Fichier généré par tools/invariants/invariants.ts — ne pas modifier à la main. -->";
+  "<!-- Fichier généré par tools/invariants/invariants.cli.ts — ne pas modifier à la main. -->";
 const byId = new Map(lines.map((line) => [line.id, line]));
 /** Principle reached by following the principal parent. */
 const principeOf = (line: TLine): string => {

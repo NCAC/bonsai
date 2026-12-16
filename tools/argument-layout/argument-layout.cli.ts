@@ -1,5 +1,5 @@
 /**
- * tsx tools/argument-layout/cli.ts [--check] [file.ts | dir]...
+ * tsx tools/argument-layout/argument-layout.cli.ts [--check] [file.ts | dir]...
  *
  * Applies rule S9 (one parameter or argument per line beyond two) to the
  * TypeScript files dprint formats, or to the given files and directories.

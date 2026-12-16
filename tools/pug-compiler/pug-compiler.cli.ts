@@ -9,7 +9,7 @@ import minimist from "minimist";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { compilePug, outputPath, PugError } from "./src/bonsai-pug";
+import { compilePug, outputPath, PugError } from "./src/pug-compiler.compile";
 
 const argv = minimist(process.argv.slice(2), { boolean: ["check"], string: ["runtime"] });
 const roots: string[] = argv._.length > 0 ? argv._.map(String) : ["."];

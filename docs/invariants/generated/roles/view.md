@@ -1,4 +1,4 @@
-<!-- Fichier généré par tools/invariants/invariants.ts — ne pas modifier à la main. -->
+<!-- Fichier généré par tools/invariants/invariants.cli.ts — ne pas modifier à la main. -->
 
 # View — invariants
 

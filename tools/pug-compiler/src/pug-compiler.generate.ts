@@ -17,8 +17,8 @@ import type {
   TLocal,
   TNode,
   TSwitch,
-  TTemplateRepresentation as TTemplateRepresentation
-} from "./ir";
+  TTemplateRepresentation
+} from "./pug-compiler.representation.types";
 
 export type TGenerateOptions = {
   /** Exported name of the template, e.g. `CartItemsTemplate`. */
@@ -57,7 +57,6 @@ export function generate(
   { name, source, runtime }: TGenerateOptions
 ): string {
   const writer = new Writer();
-  const fragmentAt = (index: number): TFragment => representation.fragments[index]!;
   let counter = 0;
   const fresh = (prefix: string): string => `${prefix}${counter++}`;
 
