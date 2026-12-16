@@ -60,12 +60,7 @@ root.start((context) => {
     }
   });
 });
-root.admit(
-  view,
-  "click",
-  {},
-  { kind: "independent" }
-);
+root.admit(view, { local: "click", payload: {}, admission: { kind: "independent" } });
 ```
 
 Tests: `tests/unit/kernel/root.test.ts` (M1), `tests/unit/kernel/entity.test.ts` (M2), `tests/unit/kernel/structure.test.ts` (M3), `tests/unit/kernel/host.test.ts` (M4, jsdom), `tests/unit/kernel/permissions.test.ts` (M5, jsdom). Findings and next steps:
