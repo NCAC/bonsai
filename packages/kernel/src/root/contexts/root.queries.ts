@@ -7,7 +7,10 @@
 import { attachContext } from "../../kernel.error-context";
 import { TransportError } from "../../kernel.errors";
 import type { TCausalContext } from "../../types/kernel.component.types";
-import type { TReadContext, TUnitContext } from "../../types/kernel.contexts.types";
+import type {
+  TReadContext,
+  TUnitContext
+} from "../../types/kernel.contexts.types";
 import { childContext } from "../root.causal-contexts";
 import type { TComponentRecord, TUnit } from "../root.records.types";
 import type { TRootState } from "../root.state";
@@ -17,20 +20,69 @@ import { captureInUnit, failUnit } from "../units/root.unit-failure";
  * Answers a Query within the author's unit, refused towards a target not
  * ready or active; any failure fails the author's unit (G7).
  */
-export function runQuery<TResult>(state: TRootState, namespace: string, name: string, params: unknown, cause: TCausalContext, unit: TUnit): TResult {
+export function runQuery<TResult>(
+  state: TRootState,
+  namespace: string,
+  name: string,
+  params: unknown,
+  cause: TCausalContext,
+  unit: TUnit
+): TResult {
   const channel = state.registry.get(namespace);
-  if (channel === undefined || !channel.alive) return failUnit(unit, new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
+  if (channel === undefined || !channel.alive) {
+    return failUnit(
+      unit,
+      new TransportError(
+        "UNKNOWN_TARGET",
+        `no Channel "${namespace}" in this root`
+      )
+    );
+  }
   const target = channel.owner;
   const handler = target.spec.channel?.queries?.[name];
-  if (handler === undefined) return failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `query "${namespace}:${name}" not declared`));
-  if (target.status !== "ready") return failUnit(unit, new TransportError("TARGET_NOT_READY", `${target.handle.name} is not ready (C.1)`));
-  if (state.activeComponents.includes(target)) return failUnit(unit, new TransportError("TARGET_ACTIVE", `${target.handle.name} has an execution in progress (G5)`));
+  if (handler === undefined) {
+    return failUnit(
+      unit,
+      new TransportError(
+        "UNDECLARED_MESSAGE",
+        `query "${namespace}:${name}" not declared`
+      )
+    );
+  }
+  if (target.status !== "ready") {
+    return failUnit(
+      unit,
+      new TransportError(
+        "TARGET_NOT_READY",
+        `${target.handle.name} is not ready (C.1)`
+      )
+    );
+  }
+  if (state.activeComponents.includes(target)) {
+    return failUnit(
+      unit,
+      new TransportError(
+        "TARGET_ACTIVE",
+        `${target.handle.name} has an execution in progress (G5)`
+      )
+    );
+  }
   const context = childContext(state, cause);
-  if (context.depth > state.causalBound) return failUnit(unit, new TransportError("CAUSAL_BOUND", `depth ${context.depth} exceeds bound ${state.causalBound}`));
+  if (context.depth > state.causalBound)
+    return failUnit(
+      unit,
+      new TransportError(
+        "CAUSAL_BOUND",
+        `depth ${context.depth} exceeds bound ${state.causalBound}`
+      )
+    );
   const value = captureInUnit(unit, params);
   state.activeComponents.push(target);
   try {
-    const result = handler(value, createReadContext(state, target, context, unit));
+    const result = handler(
+      value,
+      createReadContext(state, target, context, unit)
+    );
     return captureInUnit(unit, result) as TResult;
   } catch (error) {
     // Born while answering the Query: it carries the Query's context (ADR-04).
@@ -42,13 +94,29 @@ export function runQuery<TResult>(state: TRootState, namespace: string, name: st
   }
 }
 
-function createReadContext(state: TRootState, self: TComponentRecord, cause: TCausalContext, unit: TUnit): TReadContext & TUnitContext {
+function createReadContext(
+  state: TRootState,
+  self: TComponentRecord,
+  cause: TCausalContext,
+  unit: TUnit
+): TReadContext & TUnitContext {
   const forbidden = (operation: string) => (): never =>
-    failUnit(unit, new TransportError("READ_ONLY", `${operation} forbidden while answering a Query (A3.g)`));
+    failUnit(
+      unit,
+      new TransportError(
+        "READ_ONLY",
+        `${operation} forbidden while answering a Query (A3.g)`
+      )
+    );
   return {
     self: self.handle,
     cause,
-    query: <TResult>(namespace: string, name: string, params?: unknown): TResult => runQuery<TResult>(state, namespace, name, params, cause, unit),
+    query: <TResult>(
+      namespace: string,
+      name: string,
+      params?: unknown
+    ): TResult =>
+      runQuery<TResult>(state, namespace, name, params, cause, unit),
     state: <TState>(): TState => {
       if (self.entity === null) return forbidden("state without Entity")();
       return self.entity.state as TState;

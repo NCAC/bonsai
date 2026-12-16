@@ -6,8 +6,15 @@
  */
 
 import { BonsaiError } from "@bonsai/error";
-import type { TCausalContext, TCreateOptions } from "../../types/kernel.component.types";
-import type { TComponentRecord, TResourceRecord, TUnit } from "../root.records.types";
+import type {
+  TCausalContext,
+  TCreateOptions
+} from "../../types/kernel.component.types";
+import type {
+  TComponentRecord,
+  TResourceRecord,
+  TUnit
+} from "../root.records.types";
 import type { TRootState } from "../root.state";
 import { registerHostSources } from "./root.host-sources";
 
@@ -21,7 +28,10 @@ export type TPartMaterialization = {
 };
 
 /** Prepares the effect; without a host document there is nothing to materialize. */
-export function preparePartMaterialization(state: TRootState, { record, part, placement, cause, unit }: TPartMaterialization): void {
+export function preparePartMaterialization(
+  state: TRootState,
+  { record, part, placement, cause, unit }: TPartMaterialization
+): void {
   if (state.document === null) return;
   const document = state.document;
   const container = part.container!.resource;
@@ -34,20 +44,34 @@ export function preparePartMaterialization(state: TRootState, { record, part, pl
     run: () => {
       if (!part.alive) return;
       const host = container.element;
-      if (host === null) throw new BonsaiError("NOT_MATERIALIZED", `${container.handle.label} is not materialized (9.10)`);
+      if (host === null)
+        throw new BonsaiError(
+          "NOT_MATERIALIZED",
+          `${container.handle.label} is not materialized (9.10)`
+        );
       let element: Element;
       if (placement.host !== undefined) {
         // A declared slot: exactly one existing element of the container (Foundation §3).
         const matches = host.querySelectorAll(placement.host);
-        if (matches.length !== 1) throw new BonsaiError("SLOT_NOT_UNIQUE", `slot "${placement.host}" matches ${matches.length} elements of ${container.handle.label}, expected exactly one`);
+        if (matches.length !== 1)
+          throw new BonsaiError(
+            "SLOT_NOT_UNIQUE",
+            `slot "${placement.host}" matches ${matches.length} elements of ${container.handle.label}, expected exactly one`
+          );
         element = matches[0]!;
         element.setAttribute("data-bonsai-part", portion);
       } else {
         element = document.createElement("div");
         element.setAttribute("data-bonsai-part", portion);
         // Order is explicit: before the part named by `before`, otherwise at the end (Composer §1.3).
-        const before = placement.before === undefined ? null : container.portions.get(placement.before)?.element ?? null;
-        host.insertBefore(element, before !== null && before.parentNode === host ? before : null);
+        const before =
+          placement.before === undefined
+            ? null
+            : (container.portions.get(placement.before)?.element ?? null);
+        host.insertBefore(
+          element,
+          before !== null && before.parentNode === host ? before : null
+        );
       }
       part.element = element;
       registerHostSources(state, record, element);
