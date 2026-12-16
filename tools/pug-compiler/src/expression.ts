@@ -5,7 +5,7 @@
  * (loop item, index, mixin parameter: renamed to a unique name), an
  * ECMAScript global, or a field of the template data (`TData`).
  */
-import ts from "typescript";
+import typescript from "typescript";
 
 /** Standard globals an expression may read without them being data fields. */
 const GLOBALS = new Set([
@@ -58,51 +58,60 @@ export type TExpression = {
 };
 
 /** Whether `src` parses as one expression; `null` when it does not. */
-function parseExpression(expressionSource: string): ts.Expression | null {
-  const file = ts.createSourceFile(
+function parseExpression(expressionSource: string): typescript.Expression | null {
+  const file = typescript.createSourceFile(
     "expr.ts",
     `(${expressionSource}\n);`,
-    ts.ScriptTarget.Latest,
+    typescript.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TS
+    typescript.ScriptKind.TS
   );
   const diagnostics =
-    (file as unknown as { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics;
+    (file as unknown as { parseDiagnostics: readonly typescript.Diagnostic[] }).parseDiagnostics;
   if (diagnostics.length > 0 || file.statements.length !== 1) return null;
   const statement = file.statements[0];
-  if (!ts.isExpressionStatement(statement)) return null;
-  return (statement.expression as ts.ParenthesizedExpression).expression;
+  if (!typescript.isExpressionStatement(statement)) return null;
+  return (statement.expression as typescript.ParenthesizedExpression).expression;
 }
 
 /** Names bound by a binding pattern or identifier. */
-function boundNames(name: ts.BindingName, into: Set<string>): void {
-  if (ts.isIdentifier(name)) {
+function boundNames(name: typescript.BindingName, into: Set<string>): void {
+  if (typescript.isIdentifier(name)) {
     into.add(name.text);
     return;
   }
   for (const element of name.elements) {
-    if (ts.isBindingElement(element)) boundNames(element.name, into);
+    if (typescript.isBindingElement(element)) boundNames(element.name, into);
   }
 }
 
 /** Whether this identifier is a reference to a variable (not a property name, label, …). */
-function isReference(id: ts.Identifier): boolean {
+function isReference(id: typescript.Identifier): boolean {
   const parent = id.parent;
-  if (ts.isPropertyAccessExpression(parent) && parent.name === id) return false;
-  if (ts.isPropertyAssignment(parent) && parent.name === id) return false;
+  if (typescript.isPropertyAccessExpression(parent) && parent.name === id) return false;
+  if (typescript.isPropertyAssignment(parent) && parent.name === id) return false;
   if (
-    (ts.isMethodDeclaration(parent) || ts.isGetAccessor(parent) || ts.isSetAccessor(parent)) &&
+    (typescript.isMethodDeclaration(parent) || typescript.isGetAccessor(parent) ||
+      typescript.isSetAccessor(parent)) &&
     parent.name === id
   ) return false;
-  if (ts.isBindingElement(parent) && parent.propertyName === id) return false;
-  if (ts.isParameter(parent) || ts.isVariableDeclaration(parent) || ts.isBindingElement(parent)) {
+  if (typescript.isBindingElement(parent) && parent.propertyName === id) return false;
+  if (
+    typescript.isParameter(parent) || typescript.isVariableDeclaration(parent) ||
+    typescript.isBindingElement(parent)
+  ) {
     return false;
   }
-  if ((ts.isFunctionExpression(parent) || ts.isClassExpression(parent)) && parent.name === id) {
+  if (
+    (typescript.isFunctionExpression(parent) || typescript.isClassExpression(parent)) &&
+    parent.name === id
+  ) {
     return false;
   }
-  if (ts.isLabeledStatement(parent) || ts.isBreakOrContinueStatement(parent)) return false;
-  if (ts.isQualifiedName(parent) || ts.isTypeReferenceNode(parent)) return false;
+  if (typescript.isLabeledStatement(parent) || typescript.isBreakOrContinueStatement(parent)) {
+    return false;
+  }
+  if (typescript.isQualifiedName(parent) || typescript.isTypeReferenceNode(parent)) return false;
   return true;
 }
 
@@ -116,41 +125,42 @@ export function analyzeExpression(source: string): TExpression | null {
   const offset = 1; // the leading "(" of the parsed text
   const occurrences: TOccurrence[] = [];
 
-  const visit = (node: ts.Node, declared: ReadonlySet<string>): void => {
-    if (ts.isTypeNode(node)) return;
-    if (ts.isFunctionLike(node)) {
+  const visit = (node: typescript.Node, declared: ReadonlySet<string>): void => {
+    if (typescript.isTypeNode(node)) return;
+    if (typescript.isFunctionLike(node)) {
       const inner = new Set(declared);
       if (
-        (ts.isFunctionExpression(node) || ts.isClassExpression(node)) && node.name !== undefined
+        (typescript.isFunctionExpression(node) || typescript.isClassExpression(node)) &&
+        node.name !== undefined
       ) inner.add(node.name.text);
       for (const parameter of node.parameters) boundNames(parameter.name, inner);
-      ts.forEachChild(node, (child) => visit(child, inner));
+      typescript.forEachChild(node, (child) => visit(child, inner));
       return;
     }
-    if (ts.isBlock(node)) {
+    if (typescript.isBlock(node)) {
       const inner = new Set(declared);
       for (const statement of node.statements) {
-        if (ts.isVariableStatement(statement)) {
+        if (typescript.isVariableStatement(statement)) {
           for (const declaration of statement.declarationList.declarations) {
             boundNames(declaration.name, inner);
           }
         }
       }
-      ts.forEachChild(node, (child) => visit(child, inner));
+      typescript.forEachChild(node, (child) => visit(child, inner));
       return;
     }
-    if (ts.isIdentifier(node)) {
+    if (typescript.isIdentifier(node)) {
       if (isReference(node) && !declared.has(node.text) && !GLOBALS.has(node.text)) {
         occurrences.push({
           name: node.text,
           start: node.getStart() - offset,
           end: node.getEnd() - offset,
-          shorthand: ts.isShorthandPropertyAssignment(node.parent)
+          shorthand: typescript.isShorthandPropertyAssignment(node.parent)
         });
       }
       return;
     }
-    ts.forEachChild(node, (child) => visit(child, declared));
+    typescript.forEachChild(node, (child) => visit(child, declared));
   };
   visit(expression, new Set());
 
@@ -180,11 +190,13 @@ export function staticValue(source: string | boolean): string | boolean | undefi
   if (typeof source === "boolean") return source;
   const expression = parseExpression(source);
   if (expression === null) return undefined;
-  if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) {
+  if (
+    typescript.isStringLiteral(expression) || typescript.isNoSubstitutionTemplateLiteral(expression)
+  ) {
     return expression.text;
   }
-  if (ts.isNumericLiteral(expression)) return String(Number(expression.text));
-  if (expression.kind === ts.SyntaxKind.TrueKeyword) return true;
-  if (expression.kind === ts.SyntaxKind.FalseKeyword) return false;
+  if (typescript.isNumericLiteral(expression)) return String(Number(expression.text));
+  if (expression.kind === typescript.SyntaxKind.TrueKeyword) return true;
+  if (expression.kind === typescript.SyntaxKind.FalseKeyword) return false;
   return undefined;
 }

@@ -8,7 +8,7 @@
  * Mixins are inlined: their parameters become locals of the fragment where
  * they are called, under unique names.
  */
-import ts from "typescript";
+import typescript from "typescript";
 import { analyzeExpression, staticValue, type TExpression } from "./expression";
 import { error } from "./pug/error";
 import type {
@@ -20,7 +20,7 @@ import type {
 } from "./pug/pug.types";
 
 /** Variable of the template scope, under its unique generated name. */
-export type TVar = { readonly id: string; readonly type: string };
+export type TVariable = { readonly id: string; readonly type: string };
 
 /** Mixin parameter, computed by the evaluator of the fragment where the mixin is called. */
 export type TLocal = {
@@ -33,23 +33,23 @@ export type TLocal = {
 /** Dynamic value of a fragment, `s<n>` in the result of its evaluator. */
 export type TSlot = { readonly id: string; readonly code: string };
 
-export type TAttr = { readonly name: string; readonly value: string | true };
-export type TDynAttr = { readonly name: string; readonly slot: string };
+export type TAttribute = { readonly name: string; readonly value: string | true };
+export type TDynamicAttribute = { readonly name: string; readonly slot: string };
 
 export type TElement = {
   readonly kind: "element";
   readonly tag: string;
-  readonly attrs: TAttr[];
-  readonly dyn: TDynAttr[];
+  readonly attributes: TAttribute[];
+  readonly dynamicAttributes: TDynamicAttribute[];
   /** Attribute carrying the key of an item root: set at creation, never projected. */
-  key: TDynAttr | null;
+  key: TDynamicAttribute | null;
   /** Content made of text only: projected as `textContent`. */
   text: { readonly value: string } | { readonly slot: string } | null;
   readonly children: TNode[];
   readonly line: number;
 };
 export type TText = { readonly kind: "text"; readonly value: string };
-export type TDynText = { readonly kind: "dyntext"; readonly slot: string };
+export type TDynamicText = { readonly kind: "dyntext"; readonly slot: string };
 export type TSwitch = {
   readonly kind: "switch";
   readonly id: string;
@@ -64,7 +64,7 @@ export type TList = {
   readonly line: number;
   readonly column: number;
 };
-export type TNode = TElement | TText | TDynText | TSwitch | TList;
+export type TNode = TElement | TText | TDynamicText | TSwitch | TList;
 
 export type TKey = {
   readonly attr: string;
@@ -77,7 +77,7 @@ export type TFragment = {
   readonly index: number;
   readonly kind: "root" | "item" | "branch";
   /** Variables received from the enclosing fragment (plus item and index for an item). */
-  readonly params: TVar[];
+  readonly params: TVariable[];
   readonly locals: TLocal[];
   readonly slots: TSlot[];
   readonly fields: Set<string>;
@@ -86,7 +86,7 @@ export type TFragment = {
   key: TKey | null;
 };
 
-export type TTemplateIR = {
+export type TTemplateRepresentation = {
   /** TypeScript type of the template data, from `//- @data <type>`; `null` when absent. */
   readonly dataType: string | null;
   readonly root: TFragment;
@@ -112,31 +112,31 @@ const ENTITIES: Readonly<Record<string, string>> = {
 };
 
 /** Where a source name resolves: a scope variable (renamed) of the current lexical environment. */
-type TEnv = ReadonlyMap<string, string>;
+type TEnvironment = ReadonlyMap<string, string>;
 
 type TCallerBlock = {
   readonly block: TPugBlockNode | null;
-  readonly environment: TEnv;
+  readonly environment: TEnvironment;
   readonly outer: TCallerBlock | null;
 };
 
-type TPending = { parts: ({ text: string } | { expr: string })[] };
+type TPending = { parts: ({ text: string } | { expression: string })[] };
 
 type TContext = {
   readonly fragment: TFragment;
-  readonly environment: TEnv;
+  readonly environment: TEnvironment;
   /** Variables available at this point, in order: what a child fragment receives. */
-  readonly available: TVar[];
+  readonly available: TVariable[];
   readonly mixins: readonly string[];
   readonly caller: TCallerBlock | null;
 };
 
 type TPugLoc = { line: number; column?: number | null };
 
-export function buildIR(
-  ast: TPugBlockNode,
+export function buildRepresentation(
+  syntaxTree: TPugBlockNode,
   { filename, src: templateSource }: TBuildOptions
-): TTemplateIR {
+): TTemplateRepresentation {
   const fail = (
     code: string,
     message: string,
@@ -157,7 +157,7 @@ export function buildIR(
   let usesList = false;
   let firstField: { name: string; at: TPugLoc } | null = null;
 
-  const newFragment = (kind: TFragment["kind"], params: TVar[]): TFragment => {
+  const newFragment = (kind: TFragment["kind"], params: TVariable[]): TFragment => {
     const fragment: TFragment = {
       index: fragments.length,
       kind,
@@ -175,7 +175,7 @@ export function buildIR(
   // ── Top level: @data type and mixin definitions ──────────────────────
   let dataType: string | null = null;
   const definitions = new Map<string, TPugMixinNode>();
-  for (const node of ast.nodes) {
+  for (const node of syntaxTree.nodes) {
     if ((node.type === "Comment" || node.type === "BlockComment") && !node.buffer) {
       const body = node.type === "BlockComment"
         ? [node.val, ...node.block.nodes.map((child) => (child.type === "Text" ? child.val : ""))]
@@ -239,7 +239,7 @@ export function buildIR(
     return { code: expression.rewrite(context.environment), references, fields };
   };
   /** Scope variables and data fields read by each slot. */
-  const slotInfo = new Map<
+  const slotDescriptions = new Map<
     string,
     { references: ReadonlySet<string>; fields: ReadonlySet<string> }
   >();
@@ -248,7 +248,10 @@ export function buildIR(
     compiled: { code: string; references?: ReadonlySet<string>; fields: ReadonlySet<string> }
   ): string => {
     const id = `s${slotCounter++}`;
-    slotInfo.set(id, { references: compiled.references ?? new Set(), fields: compiled.fields });
+    slotDescriptions.set(id, {
+      references: compiled.references ?? new Set(),
+      fields: compiled.fields
+    });
     context.fragment.slots.push({ id, code: compiled.code });
     for (const field of compiled.fields) context.fragment.fields.add(field);
     return id;
@@ -289,7 +292,7 @@ export function buildIR(
     }
     const code = parts.map((
       part
-    ) => ("text" in part ? JSON.stringify(part.text) : `$text(${part.expr})`)).join(" + ");
+    ) => ("text" in part ? JSON.stringify(part.text) : `$text(${part.expression})`)).join(" + ");
     out.push({ kind: "dyntext", slot: addSlot(context, { code, fields: new Set() }) });
   };
 
@@ -326,7 +329,7 @@ export function buildIR(
             node
           );
           for (const field of compiled.fields) context.fragment.fields.add(field);
-          pending.parts.push({ expr: compiled.code });
+          pending.parts.push({ expression: compiled.code });
           break;
         }
         case "Tag":
@@ -454,8 +457,8 @@ export function buildIR(
     const elementNode: TElement = {
       kind: "element",
       tag: node.name,
-      attrs: [],
-      dyn: [],
+      attributes: [],
+      dynamicAttributes: [],
       key: null,
       text: null,
       children: [],
@@ -497,12 +500,17 @@ export function buildIR(
           context,
           attribute
         );
-        elementNode.dyn.push({ name: attribute.name, slot: addSlot(context, compiled) });
+        elementNode.dynamicAttributes.push({
+          name: attribute.name,
+          slot: addSlot(context, compiled)
+        });
       } else if (value !== false) {
-        elementNode.attrs.push({ name: attribute.name, value: value === true ? true : value });
+        elementNode.attributes.push({ name: attribute.name, value: value === true ? true : value });
       }
     }
-    if (classes.length > 0) elementNode.attrs.unshift({ name: "class", value: classes.join(" ") });
+    if (classes.length > 0) {
+      elementNode.attributes.unshift({ name: "class", value: classes.join(" ") });
+    }
 
     const children: TNode[] = [];
     const pending: TPending = { parts: [] };
@@ -597,11 +605,11 @@ export function buildIR(
       node
     );
     const slot = addSlot(context, source);
-    const item: TVar = {
+    const item: TVariable = {
       id: unique(node.val),
       type: `$Item<ReturnType<typeof $e${context.fragment.index}>["${slot}"]>`
     };
-    const index: TVar = { id: unique(node.key ?? "index"), type: "number" };
+    const index: TVariable = { id: unique(node.key ?? "index"), type: "number" };
     const names: [string, string][] = [[node.val, item.id]];
     if (node.key !== null) names.push([node.key, index.id]);
     const body = fragmentOf(
@@ -627,7 +635,7 @@ export function buildIR(
     kind: "item" | "branch",
     nodes: readonly TPugAnyNode[],
     context: TContext,
-    extra: TVar[],
+    extra: TVariable[],
     at: TPugLoc,
     names: [string, string][] = []
   ): TFragment => {
@@ -691,10 +699,10 @@ export function buildIR(
     at: TPugLoc
   ): TKey => {
     const keyAttribute = KEY_ATTRS.find((name) =>
-      root.dyn.some((dynamic) => dynamic.name === name)
+      root.dynamicAttributes.some((dynamic) => dynamic.name === name)
     );
     if (keyAttribute === undefined) {
-      const fixed = root.attrs.some((attribute) =>
+      const fixed = root.attributes.some((attribute) =>
         (KEY_ATTRS as readonly string[]).includes(attribute.name)
       );
       fail(
@@ -705,12 +713,12 @@ export function buildIR(
         { line: root.line, column: at.column }
       );
     }
-    const dyn = root.dyn.find((dynamic) => dynamic.name === keyAttribute)!;
-    root.dyn.splice(root.dyn.indexOf(dyn), 1);
-    root.key = dyn;
-    const code = fragment.slots.find((slot) => slot.id === dyn.slot)!.code;
+    const keyBinding = root.dynamicAttributes.find((dynamic) => dynamic.name === keyAttribute)!;
+    root.dynamicAttributes.splice(root.dynamicAttributes.indexOf(keyBinding), 1);
+    root.key = keyBinding;
+    const code = fragment.slots.find((slot) => slot.id === keyBinding.slot)!.code;
     // Locals the key depends on, transitively; the key never depends on the index.
-    const info = slotInfo.get(dyn.slot)!;
+    const slotDescription = slotDescriptions.get(keyBinding.slot)!;
     const needed = new Set<string>();
     const visit = (id: string): void => {
       if (needed.has(id)) return;
@@ -721,14 +729,14 @@ export function buildIR(
           { line: root.line }
         );
       }
-      const local = fragment.locals.find((l) => l.id === id);
+      const local = fragment.locals.find((local) => local.id === id);
       if (local === undefined) return;
       needed.add(id);
       for (const reference of local.references) visit(reference);
     };
-    for (const reference of info.references) visit(reference);
-    const locals = fragment.locals.filter((l) => needed.has(l.id));
-    const fields = new Set(info.fields);
+    for (const reference of slotDescription.references) visit(reference);
+    const locals = fragment.locals.filter((local) => needed.has(local.id));
+    const fields = new Set(slotDescription.fields);
     for (const local of locals) for (const field of local.fields) fields.add(field);
     return { attr: keyAttribute, code, locals, fields };
   };
@@ -762,7 +770,7 @@ export function buildIR(
       );
     }
     const params = mixinParams(definition);
-    const args = mixinArgs(node);
+    const args = mixinArguments(node);
     if (args.length > params.length) {
       fail(
         "MIXIN_ARGUMENTS",
@@ -772,16 +780,16 @@ export function buildIR(
     }
     const environment = new Map<string, string>();
     const available = [...context.available];
-    params.forEach((param, index) => {
-      const arg = args[index];
-      const compiled = arg === undefined
+    params.forEach((parameter, index) => {
+      const argument = args[index];
+      const compiled = argument === undefined
         ? { code: "undefined", references: new Set<string>(), fields: new Set<string>() }
         : compile(
-          arg,
+          argument,
           context,
           node
         );
-      const id = unique(param);
+      const id = unique(parameter);
       context.fragment.locals.push({
         id,
         code: compiled.code,
@@ -789,7 +797,7 @@ export function buildIR(
         fields: compiled.fields
       });
       for (const field of compiled.fields) context.fragment.fields.add(field);
-      environment.set(param, id);
+      environment.set(parameter, id);
       available.push({ id, type: `ReturnType<typeof $e${context.fragment.index}>["${id}"]` });
     });
     const inner: TContext = {
@@ -823,7 +831,7 @@ export function buildIR(
     return names;
   };
 
-  const mixinArgs = (node: TPugMixinNode): string[] => {
+  const mixinArguments = (node: TPugMixinNode): string[] => {
     const raw = (node.args ?? "").trim();
     if (raw === "") return [];
     const call = splitArguments(raw);
@@ -839,7 +847,7 @@ export function buildIR(
 
   // ── Root ─────────────────────────────────────────────────────────────
   const root = newFragment("root", []);
-  const rootCtx: TContext = {
+  const rootContext: TContext = {
     fragment: root,
     environment: new Map(),
     available: [],
@@ -848,15 +856,15 @@ export function buildIR(
   };
   const pending: TPending = { parts: [] };
   walk(
-    ast.nodes,
-    rootCtx,
+    syntaxTree.nodes,
+    rootContext,
     root.nodes,
     pending
   );
   flush(
     root.nodes,
     pending,
-    rootCtx
+    rootContext
   );
   checkLists(root.nodes);
 
@@ -874,21 +882,21 @@ export function buildIR(
 /** Arguments of a call `f(<raw>)`, as source texts; `null` if it does not parse. */
 function splitArguments(raw: string): string[] | null {
   const text = `f(${raw}\n);`;
-  const file = ts.createSourceFile(
+  const file = typescript.createSourceFile(
     "args.ts",
     text,
-    ts.ScriptTarget.Latest,
+    typescript.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TS
+    typescript.ScriptKind.TS
   );
   const diagnostics =
-    (file as unknown as { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics;
+    (file as unknown as { parseDiagnostics: readonly typescript.Diagnostic[] }).parseDiagnostics;
   const statement = file.statements[0];
   if (
     diagnostics.length > 0 || file.statements.length !== 1 || statement === undefined ||
-    !ts.isExpressionStatement(statement)
+    !typescript.isExpressionStatement(statement)
   ) return null;
   const call = statement.expression;
-  if (!ts.isCallExpression(call)) return null;
+  if (!typescript.isCallExpression(call)) return null;
   return call.arguments.map((argument) => text.slice(argument.getStart(), argument.getEnd()));
 }

@@ -10,7 +10,15 @@
  *   - `$kF(...)` — for an item: its key, computed without the index.
  * The parameters of F are `$data` then the scope variables it receives.
  */
-import type { TElement, TFragment, TList, TLocal, TNode, TSwitch, TTemplateIR } from "./ir";
+import type {
+  TElement,
+  TFragment,
+  TList,
+  TLocal,
+  TNode,
+  TSwitch,
+  TTemplateRepresentation as TTemplateRepresentation
+} from "./ir";
 
 export type TGenerateOptions = {
   /** Exported name of the template, e.g. `CartItemsTemplate`. */
@@ -21,7 +29,7 @@ export type TGenerateOptions = {
   readonly runtime: string;
 };
 
-const q = (value: string): string => JSON.stringify(value);
+const stringLiteral = (value: string): string => JSON.stringify(value);
 
 class Writer {
   readonly #lines: string[] = [];
@@ -44,9 +52,12 @@ class Writer {
   }
 }
 
-export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOptions): string {
+export function generate(
+  representation: TTemplateRepresentation,
+  { name, source, runtime }: TGenerateOptions
+): string {
   const writer = new Writer();
-  const frag = (index: number): TFragment => ir.fragments[index]!;
+  const fragmentAt = (index: number): TFragment => representation.fragments[index]!;
   let counter = 0;
   const fresh = (prefix: string): string => `${prefix}${counter++}`;
 
@@ -56,11 +67,11 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
       .join(", ");
   /** Arguments a parent (evaluated as `$v`) passes to a child for the variables it inherits. */
   const inherited = (parent: TFragment, child: TFragment): string[] => {
-    const own = child.kind === "item" ? child.params.slice(0, -2) : child.params;
+    const ownParameters = child.kind === "item" ? child.params.slice(0, -2) : child.params;
     return [
       "$data",
-      ...own.map((parameter) => (parent.locals.some((l) => l.id === parameter.id)
-        ? `$v[${q(parameter.id)}]`
+      ...ownParameters.map((parameter) => (parent.locals.some((local) => local.id === parameter.id)
+        ? `$v[${stringLiteral(parameter.id)}]`
         : parameter.id)
       )
     ];
@@ -82,15 +93,17 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
     .line(" */")
     .line("/* eslint-disable */");
   const runtimeImports = [
-    ...(ir.usesList ? ["ProjectionList"] : []),
-    ...(ir.usesSwitch ? ["ProjectionSwitch"] : []),
+    ...(representation.usesList ? ["ProjectionList"] : []),
+    ...(representation.usesSwitch ? ["ProjectionSwitch"] : []),
     "type TProjectionTemplate"
   ];
-  writer.line(`import { ${runtimeImports.join(", ")} } from ${q(runtime)};`).line();
+  writer.line(`import { ${runtimeImports.join(", ")} } from ${stringLiteral(runtime)};`).line();
   writer.line(`/** Data of the template: the output of \`select\`, or the result of the Query. */`);
-  writer.line(`export type T${name}Data = ${ir.dataType ?? "undefined"};`);
+  writer.line(`export type T${name}Data = ${representation.dataType ?? "undefined"};`);
   writer.line(`type TData = T${name}Data;`);
-  if (ir.usesList) writer.line("type $Item<T> = T extends readonly (infer I)[] ? I : never;");
+  if (representation.usesList) {
+    writer.line("type $Item<T> = T extends readonly (infer I)[] ? I : never;");
+  }
   writer.line(
     `const $text = (v: unknown): string => (v === null || v === undefined ? "" : String(v));`
   );
@@ -110,7 +123,7 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
   const declareLocals = (locals: readonly TLocal[]): void => {
     for (const local of locals) writer.line(`const ${local.id} = ${local.code};`);
   };
-  for (const fragment of ir.fragments) {
+  for (const fragment of representation.fragments) {
     writer.line();
     writer.open(`const $e${fragment.index} = (${signature(fragment)}) => {`);
     const fields = new Set(fragment.fields);
@@ -119,7 +132,7 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
     declareLocals(fragment.locals);
     const entries = [
       ...fragment.slots.map((slot) => `${slot.id}: ${slot.code}`),
-      ...fragment.locals.map((l) => `${q(l.id)}: ${l.id}`)
+      ...fragment.locals.map((local) => `${stringLiteral(local.id)}: ${local.id}`)
     ];
     if (entries.length === 0) writer.line("return {};");
     else {
@@ -157,7 +170,7 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
     for (const node of nodes) {
       switch (node.kind) {
         case "text":
-          writer.line(`${parent}.append(document.createTextNode(${q(node.value)}));`);
+          writer.line(`${parent}.append(document.createTextNode(${stringLiteral(node.value)}));`);
           break;
         case "dyntext":
           writer.line(`${parent}.append(document.createTextNode($v.${node.slot}));`);
@@ -201,21 +214,25 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
   /** Declares the element and its content; returns its variable. */
   const createElement = (fragment: TFragment, element: TElement): string => {
     const variable = fresh("$n");
-    writer.line(`const ${variable} = document.createElement(${q(element.tag)});`);
-    for (const attribute of element.attrs) {
+    writer.line(`const ${variable} = document.createElement(${stringLiteral(element.tag)});`);
+    for (const attribute of element.attributes) {
       writer.line(
-        `${variable}.setAttribute(${q(attribute.name)}, ${
-          q(attribute.value === true ? "" : attribute.value)
+        `${variable}.setAttribute(${stringLiteral(attribute.name)}, ${
+          stringLiteral(attribute.value === true ? "" : attribute.value)
         });`
       );
     }
-    for (const attribute of element.key === null ? element.dyn : [element.key, ...element.dyn]) {
-      writer.line(`$attr(${variable}, ${q(attribute.name)}, $v.${attribute.slot});`);
+    for (
+      const attribute of element.key === null
+        ? element.dynamicAttributes
+        : [element.key, ...element.dynamicAttributes]
+    ) {
+      writer.line(`$attr(${variable}, ${stringLiteral(attribute.name)}, $v.${attribute.slot});`);
     }
     if (element.text !== null) {
       writer.line(
         `${variable}.textContent = ${
-          "value" in element.text ? q(element.text.value) : `$v.${element.text.slot}`
+          "value" in element.text ? stringLiteral(element.text.value) : `$v.${element.text.slot}`
         };`
       );
     } else {
@@ -227,7 +244,7 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
     }
     return variable;
   };
-  for (const fragment of ir.fragments) {
+  for (const fragment of representation.fragments) {
     const returns = fragment.kind === "item" ? "HTMLElement" : "DocumentFragment";
     writer.line();
     writer.open(`function $c${fragment.index}(${signature(fragment)}): ${returns} {`);
@@ -257,14 +274,14 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
   }
 
   // ── Setup ────────────────────────────────────────────────────────────
-  const needsRef = (element: TElement): boolean =>
-    element.dyn.length > 0 || (element.text !== null && "slot" in element.text);
+  const needsReference = (element: TElement): boolean =>
+    element.dynamicAttributes.length > 0 || (element.text !== null && "slot" in element.text);
   const needsSetup = (node: TNode): boolean => {
     switch (node.kind) {
       case "text":
         return false;
       case "element":
-        return needsRef(node) || node.children.some(needsSetup);
+        return needsReference(node) || node.children.some(needsSetup);
       default:
         return true;
     }
@@ -319,7 +336,7 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
     });
   };
   const setupElement = (element: TElement, variable: string): void => {
-    if (needsRef(element)) {
+    if (needsReference(element)) {
       references.push([variable.slice(1), variable]);
       refOf.set(element, variable.slice(1));
     }
@@ -341,7 +358,7 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
     writer.open(
       `${holder}.list = new ProjectionList<${item}, ReturnType<typeof $s${body.index}>>(${container}, {`
     )
-      .line(`keyAttr: ${q(body.key!.attr)},`)
+      .line(`keyAttr: ${stringLiteral(body.key!.attr)},`)
       .line(`key: ($it) => $k${body.index}(...${holder}.$, $it),`)
       .line(`create: ($it, $i) => $c${body.index}(...${holder}.$, $it, $i),`)
       .line(`setup: $s${body.index},`)
@@ -353,7 +370,7 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
     [...node.branches.map((branch) => `ReturnType<typeof $s${branch.index}>`), "undefined"].join(
       " | "
     );
-  const returnRefs = (): void => {
+  const returnReferences = (): void => {
     if (references.length === 0) writer.line("return {};");
     else {
       writer.line(
@@ -373,9 +390,9 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
       if (node.kind === "element") collect(node.children);
     }
   };
-  for (const fragment of ir.fragments) collect(fragment.nodes);
+  for (const fragment of representation.fragments) collect(fragment.nodes);
 
-  for (const fragment of ir.fragments) {
+  for (const fragment of representation.fragments) {
     writer.line();
     references = [];
     counter = 0;
@@ -392,7 +409,7 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
       writer.open(`function $s${fragment.index}($first: ChildNode | null) {`);
       setupSequence(fragment.nodes, "$first");
     }
-    returnRefs();
+    returnReferences();
     writer.close();
   }
   for (const switchNode of switches) {
@@ -432,12 +449,12 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
               )
             }, $w${suffix});`
           );
-          node.branches.forEach((br, index) => {
-            const args = inherited(fragment, br).join(", ");
+          node.branches.forEach((branch, index) => {
+            const args = inherited(fragment, branch).join(", ");
             writer.line(
               `${
                 index === 0 ? "if" : "else if"
-              } ($b${suffix} === ${index}) $p${br.index}($m${suffix} as ReturnType<typeof $s${br.index}>, ${args});`
+              } ($b${suffix} === ${index}) $p${branch.index}($m${suffix} as ReturnType<typeof $s${branch.index}>, ${args});`
             );
           });
           break;
@@ -453,8 +470,8 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
     if (!needsSetup(element)) return;
     const name = refOf.get(element);
     if (name !== undefined) {
-      for (const attribute of element.dyn) {
-        writer.line(`$attr($n.${name}, ${q(attribute.name)}, $v.${attribute.slot});`);
+      for (const attribute of element.dynamicAttributes) {
+        writer.line(`$attr($n.${name}, ${stringLiteral(attribute.name)}, $v.${attribute.slot});`);
       }
       if (element.text !== null && "slot" in element.text) {
         writer.line(
@@ -464,7 +481,7 @@ export function generate(ir: TTemplateIR, { name, source, runtime }: TGenerateOp
     }
     if (element.text === null) projectNodes(fragment, element.children);
   };
-  for (const fragment of ir.fragments) {
+  for (const fragment of representation.fragments) {
     writer.line();
     writer.open(
       `function $p${fragment.index}($n: ReturnType<typeof $s${fragment.index}>, ${

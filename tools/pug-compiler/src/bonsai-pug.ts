@@ -14,7 +14,7 @@
  */
 import { basename } from "node:path";
 import { generate } from "./generate";
-import { buildIR } from "./ir";
+import { buildRepresentation } from "./ir";
 import { lex } from "./pug/lexer";
 import { parse } from "./pug/parser";
 
@@ -48,9 +48,9 @@ export function outputPath(filename: string): string {
 /** Compiles the source of a template into the source of a TypeScript module. Throws a `PugError`. */
 export function compilePug(pugSource: string, options: TCompileOptions): string {
   const { filename } = options;
-  const ast = parse(lex(pugSource, { filename }), { filename, src: pugSource });
-  const ir = buildIR(ast, { filename, src: pugSource });
-  return generate(ir, {
+  const syntaxTree = parse(lex(pugSource, { filename }), { filename, src: pugSource });
+  const representation = buildRepresentation(syntaxTree, { filename, src: pugSource });
+  return generate(representation, {
     name: options.name ?? templateName(filename),
     source: basename(filename),
     runtime: options.runtime ?? "@bonsai/view"
