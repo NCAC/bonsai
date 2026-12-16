@@ -157,7 +157,7 @@ Le nom de fichier prime sur le nom de dossier : `render`, `handlers` ou `contrac
 
 ## 4. Mise en forme
 
-**S8 — Le code MUST être mis en forme par dprint, configuré par `dprint.json` à la racine.** Largeur de ligne 100, indentation de 2 espaces, guillemets doubles, points-virgules, pas de virgule finale. `pnpm format` met en forme ; `pnpm format:check` échoue sur un fichier non conforme, en pre-commit et en CI. Les modules `*.template.ts` générés et le portage Pug (`tools/pug-compiler/src/pug/`) en sont exclus, comme pour S1.
+**S8 — Le code MUST être mis en forme par dprint, configuré par `dprint.json` à la racine.** Largeur de ligne 100, indentation de 2 espaces, guillemets doubles, points-virgules, pas de virgule finale, opérateur binaire en fin de ligne quand une expression se coupe (`a &&` puis `b` à la ligne), espace après `new` dans un type constructeur (`new () => T`). `pnpm format` met en forme ; `pnpm format:check` échoue sur un fichier non conforme, en pre-commit et en CI. Les modules `*.template.ts` générés et le portage Pug (`tools/pug-compiler/src/pug/`) en sont exclus, comme pour S1.
 
 Pourquoi : une mise en forme appliquée par un outil ne se discute plus en relecture. dprint plutôt que Prettier : Prettier recolle sur une ligne des paramètres coupés à la main dès qu'ils tiennent dans la largeur, ce qui rend S9 impossible ; dprint garde les retours à la ligne de l'auteur.
 

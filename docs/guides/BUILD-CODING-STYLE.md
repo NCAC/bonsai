@@ -174,7 +174,7 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
 
 - Le code écrit à la main est mis en forme par dprint (`dprint.json`, `pnpm format`, vérifié par `pnpm format:check` en pre-commit et en CI) : règles S8 et S9 du [guide de style du code](CODE-STYLE-GUIDE.md#4-mise-en-forme)
 - Prettier reste utilisé programmatiquement pour le code généré (ex: `gulp-prettier` dans les scripts de build ; `tools/pug-compiler` formate lui-même sa sortie)
-- Indentation de 2 espaces, largeur de ligne 100, points-virgules, guillemets doubles (appliqués par dprint)
+- Indentation de 2 espaces, largeur de ligne 100, points-virgules, guillemets doubles, opérateur binaire en fin de ligne (appliqués par dprint)
 - Au-delà de deux paramètres ou arguments, un par ligne (S9)
 - Préférer les fonctions fléchées pour les fonctions anonymes
 - Utiliser des accolades même pour les blocs à une seule instruction
