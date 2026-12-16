@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach } from "@jest/globals";
 import { BonsaiError } from "@bonsai/error";
 import { ProjectionSwitch } from "@bonsai/view";
 
-type TNodes = { el: Element } | undefined;
+type TNodes = { element: Element } | undefined;
 
 const log: string[] = [];
 const create = (branch: number): Node | null => {
@@ -21,7 +21,7 @@ const create = (branch: number): Node | null => {
 };
 const setup = (branch: number, first: ChildNode | null): TNodes => {
   log.push(`setup:${branch}:${first === null ? "null" : first.nodeName}`);
-  return first === null ? undefined : { el: first as Element };
+  return first === null ? undefined : { element: first as Element };
 };
 
 let host: HTMLElement;
@@ -48,7 +48,7 @@ describe("ProjectionSwitch (ADR-22)", () => {
   it("adopts the markers and the active branch without touching them", () => {
     const projectionSwitch = zone(1);
     expect(projectionSwitch.branch).toBe(1);
-    expect(projectionSwitch.nodes).toEqual({ el: host.querySelector("b") });
+    expect(projectionSwitch.nodes).toEqual({ element: host.querySelector("b") });
     expect(projectionSwitch.end.nextSibling!.nodeName).toBe("HR");
     expect(log).toEqual(["create:1", "setup:1:B"]);
   });
@@ -57,7 +57,7 @@ describe("ProjectionSwitch (ADR-22)", () => {
     const projectionSwitch = zone(0);
     const element = host.querySelector("b");
     log.length = 0;
-    expect(projectionSwitch.project(0, create, setup)).toEqual({ el: element });
+    expect(projectionSwitch.project(0, create, setup)).toEqual({ element });
     expect(log).toEqual([]);
   });
 
@@ -66,7 +66,7 @@ describe("ProjectionSwitch (ADR-22)", () => {
     log.length = 0;
     const nodes = projectionSwitch.project(3, create, setup);
     expect(host.innerHTML).toBe("<!--bonsai-if:3--><b>branch 3</b><!--/bonsai-if--><hr>");
-    expect(nodes).toEqual({ el: host.querySelector("b") });
+    expect(nodes).toEqual({ element: host.querySelector("b") });
     expect(projectionSwitch.branch).toBe(3);
     expect(log).toEqual(["create:3", "setup:3:B"]);
     projectionSwitch.project(-1, create, setup);

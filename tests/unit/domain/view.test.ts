@@ -66,7 +66,7 @@ const uiElements = {
 type TContract = TViewContract<typeof features, typeof uiEvents>;
 
 /** Observation points of the Views under test, reset per test. */
-const seen: { fact?: TFact; ctxKeys?: string[]; eventCtxKeys?: string[]; factCause?: TCausalContext; eventCause?: TCausalContext; paramsRead?: unknown; outside?: unknown } = {};
+const seen: { fact?: TFact; contextKeys?: string[]; eventContextKeys?: string[]; factCause?: TCausalContext; eventCause?: TCausalContext; paramsRead?: unknown; outside?: unknown } = {};
 
 /** Reads of the declaration getters of CounterView (I81). */
 const declarationReads = { features: 0, uiEvents: 0, uiElements: 0 };
@@ -79,12 +79,12 @@ class CounterView extends View<TContract> implements TViewCallbacks<TContract> {
 
   onButtonClick(fact: TFact, context: TFactContext<TContract>): void {
     seen.fact = fact;
-    seen.ctxKeys = Object.keys(context).sort();
+    seen.contextKeys = Object.keys(context).sort();
     seen.factCause = context.cause;
     context.trigger("counter:inc", null);
   }
   onCounterChangedEvent(payload: { n: number }, context: TEventContext<TContract>): void {
-    seen.eventCtxKeys = Object.keys(context).sort();
+    seen.eventContextKeys = Object.keys(context).sort();
     seen.eventCause = context.cause;
     const label = this.getUI("label");
     label.text(String(context.query("counter:get", null)));
@@ -145,7 +145,7 @@ describe("View on the kernel", () => {
     const driver = page();
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
     expect(seen.fact).toEqual({ type: "click", ui: "button", data: {} });
-    expect(seen.ctxKeys).toEqual(["cause", "query", "trigger"]);
+    expect(seen.contextKeys).toEqual(["cause", "query", "trigger"]);
     expect(driver.ask<number>("counter", "get", null)).toBe(1);
     expect(document.querySelector("[data-ui='label']")!.textContent).toBe("1");
     expect(driver.failures()).toEqual([]);
@@ -154,7 +154,7 @@ describe("View on the kernel", () => {
   it("an Event handler can query but has no `trigger` (D18)", () => {
     page();
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
-    expect(seen.eventCtxKeys).toEqual(["cause", "query"]);
+    expect(seen.eventContextKeys).toEqual(["cause", "query"]);
   });
 
   it("I54 / ADR-04 — context.cause: a click is a spontaneous origin, the Event continues its chain", () => {
