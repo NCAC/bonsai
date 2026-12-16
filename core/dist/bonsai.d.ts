@@ -25675,7 +25675,7 @@ type TViewCallbacks<TContract extends TViewContract, TTemplates = null> = TEvent
  *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
  *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
- *     context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
+ *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
  *   }
  *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
  *     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
@@ -25755,7 +25755,7 @@ declare function ui<TElement extends HTMLElement = HTMLElement>(): <const TEvent
  *   template: CartItemsTemplate,
  *   query: "cart:items",
  *   on: ["cart:itemAdded", "cart:itemRemoved"],
- *   select: (items) => items.filter((i) => i.qty > 0)
+ *   select: (items) => items.filter((item) => item.quantity > 0)
  * });
  * ```
  */

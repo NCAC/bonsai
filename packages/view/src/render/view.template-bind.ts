@@ -11,7 +11,7 @@ import type { TBind } from "./view.template-bindings.types";
  *   template: CartItemsTemplate,
  *   query: "cart:items",
  *   on: ["cart:itemAdded", "cart:itemRemoved"],
- *   select: (items) => items.filter((i) => i.qty > 0)
+ *   select: (items) => items.filter((item) => item.quantity > 0)
  * });
  * ```
  */

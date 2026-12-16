@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T08:35:04.506Z
+ * Date: 2026-12-16T08:46:26.145Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { describeComponent, DESCRIBE } from '@bonsai/kernel';
@@ -599,7 +599,7 @@ var _View_instances, _View_current, _View_selectors, _View_templated, _View_proj
  *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
  *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
- *     context.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
+ *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
  *   }
  *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
  *     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
@@ -805,7 +805,7 @@ function ui() {
  *   template: CartItemsTemplate,
  *   query: "cart:items",
  *   on: ["cart:itemAdded", "cart:itemRemoved"],
- *   select: (items) => items.filter((i) => i.qty > 0)
+ *   select: (items) => items.filter((item) => item.quantity > 0)
  * });
  * ```
  */
