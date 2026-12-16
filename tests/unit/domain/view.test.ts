@@ -67,7 +67,7 @@ class CounterFeature extends Feature<CounterEntity, TCounterChannel, "counter">
     _payload: null,
     context: TFeatureContext<TCounterChannel, CounterEntity>
   ): void {
-    context.mutate("increment", (draft) => {
+    context.mutate("counter:incrementCount", (draft) => {
       draft.count += 1;
     });
     context.emit("countChanged", { count: this.entity.state.count });

@@ -27,7 +27,7 @@ import type { TTodo, TTodoListData } from "../../fixtures/templates/todo.types";
 
 type TTodoChannel = {
   readonly commands: Record<string, never>;
-  readonly events: { changed: null };
+  readonly events: { itemsChanged: null };
   readonly queries: {
     todos: { params: null; result: readonly TTodo[] };
     count: { params: null; result: number };
@@ -39,7 +39,7 @@ class TodoFeature {
 const features = {
   todo: {
     feature: TodoFeature,
-    listens: ["changed"] as const,
+    listens: ["itemsChanged"] as const,
     triggers: [] as const,
     queries: ["todos", "count"] as const
   }
@@ -55,7 +55,7 @@ const _ok = bind<TSlotContract>()({
   template: TodoListTemplate,
   query: "todo:todos",
   params: null,
-  on: ["todo:changed"],
+  on: ["todo:itemsChanged"],
   select: (todos) => ({ todos })
 });
 
@@ -63,7 +63,7 @@ const _ko_shape = bind<TSlotContract>()({
   template: TodoListTemplate,
   query: "todo:todos",
   params: null,
-  on: ["todo:changed"],
+  on: ["todo:itemsChanged"],
   // @ts-expect-error — the template reads { todos }, not the bare array
   select: (todos) => todos
 });
@@ -73,14 +73,14 @@ const _ko_query = bind<TSlotContract>()({
   template: TodoListTemplate,
   query: "todo:count",
   params: null,
-  on: ["todo:changed"]
+  on: ["todo:itemsChanged"]
 });
 
 const _ko_item = bind<TSlotContract>()({
   template: TodoListTemplate,
   query: "todo:todos",
   params: null,
-  on: ["todo:changed"],
+  on: ["todo:itemsChanged"],
   // @ts-expect-error — an item without `done`, read by the template
   select: (todos) => ({ todos: todos.map(({ id, title }) => ({ id, title })) })
 });

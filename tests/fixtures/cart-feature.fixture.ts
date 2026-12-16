@@ -8,7 +8,7 @@
  *   click on @addButton, admitted as a fact of the View's part
  *     => CartView.onAddButtonClick(fact, context) => context.trigger("cart:addItem", payload)
  *     => (deferred, G5) CartFeature.onAddItemCommand(payload, context)
- *     => context.mutate("addItem", recipe) ; context.emit("itemAdded", { item })
+ *     => context.mutate("cart:addItem", recipe) ; context.emit("itemAdded", { item })
  *     => (deferred) CartView.onCartItemAddedEvent(payload, context)
  *     => this.getUI("itemCount").text(...)  // N1 projection, engaged after validation (C.3)
  */
@@ -112,7 +112,7 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
 
   // C2 — Command handler auto-discovered (I48)
   onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
-    context.mutate("addItem", (draft) => {
+    context.mutate("cart:addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price * payload.quantity;
     });

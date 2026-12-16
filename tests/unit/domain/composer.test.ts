@@ -34,8 +34,8 @@ class ListEntity extends Entity<{ rows: TRow[] }> {
   }
 }
 type TListChannel = {
-  commands: { set: TRow[]; setTwice: TRow[] };
-  events: { changed: null };
+  commands: { setRows: TRow[]; setRowsTwice: TRow[] };
+  events: { rowsChanged: null };
   queries: { rows: { params: null; result: TRow[] } };
 };
 const listListens = [] as const;
@@ -44,7 +44,7 @@ class ListFeature extends Feature<ListEntity, TListChannel, "list">
 {
   static readonly channel: TChannelToken<TListChannel, "list"> = {
     namespace: "list",
-    events: ["changed"]
+    events: ["rowsChanged"]
   };
   get listens() {
     return listListens;
@@ -55,19 +55,19 @@ class ListFeature extends Feature<ListEntity, TListChannel, "list">
   protected get Entity() {
     return ListEntity;
   }
-  onSetCommand(rows: TRow[], context: TFeatureContext<TListChannel, ListEntity>): void {
-    context.mutate("set", (draft) => {
+  onSetRowsCommand(rows: TRow[], context: TFeatureContext<TListChannel, ListEntity>): void {
+    context.mutate("list:setRows", (draft) => {
       draft.rows = rows;
     });
-    context.emit("changed", null);
+    context.emit("rowsChanged", null);
   }
   /** Two Events in one unit: both are reserved before the first is delivered (C.6). */
-  onSetTwiceCommand(rows: TRow[], context: TFeatureContext<TListChannel, ListEntity>): void {
-    context.mutate("set", (draft) => {
+  onSetRowsTwiceCommand(rows: TRow[], context: TFeatureContext<TListChannel, ListEntity>): void {
+    context.mutate("list:setRows", (draft) => {
       draft.rows = rows;
     });
-    context.emit("changed", null);
-    context.emit("changed", null);
+    context.emit("rowsChanged", null);
+    context.emit("rowsChanged", null);
   }
   onRowsQuery(): TRow[] {
     return this.entity.state.rows;
@@ -106,7 +106,7 @@ class OtherView extends RowView {
 }
 
 const features = {
-  list: { feature: ListFeature, listens: ["changed"] as const, queries: ["rows"] as const }
+  list: { feature: ListFeature, listens: ["rowsChanged"] as const, queries: ["rows"] as const }
 };
 const views = { row: RowView, other: OtherView };
 type TSlotContract = TComposerContract<typeof features, typeof views>;
@@ -157,7 +157,7 @@ describe("Composer on the kernel", () => {
     expect(causes[0]!.originKind).toBe("startup");
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }]
     );
     const last = causes[causes.length - 1]!;
@@ -176,7 +176,7 @@ describe("Composer on the kernel", () => {
     const driver = setup();
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
     );
     expect(keys()).toEqual(["a", "b", "c"]);
@@ -188,7 +188,7 @@ describe("Composer on the kernel", () => {
     const [a, b] = parts();
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
     );
     expect(parts()[0]).toBe(a);
@@ -199,7 +199,7 @@ describe("Composer on the kernel", () => {
     const driver = setup();
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "n", variant: "x" }, { id: "b", variant: "x" }]
     );
     expect(keys()).toEqual(["a", "n", "b"]);
@@ -209,7 +209,7 @@ describe("Composer on the kernel", () => {
     const driver = setup();
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "b", variant: "x" }]
     );
     expect(keys()).toEqual(["b"]);
@@ -221,7 +221,7 @@ describe("Composer on the kernel", () => {
     const [a, b] = parts();
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "y" }]
     );
     expect(parts()[0]).toBe(a);
@@ -235,7 +235,7 @@ describe("Composer on the kernel", () => {
     viewOf = (row) => (row.id === "b" ? "other" : "row");
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "x" }]
     );
     expect(parts()[1]).not.toBe(b);
@@ -246,7 +246,7 @@ describe("Composer on the kernel", () => {
     const driver = setup();
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "a", variant: "y" }]
     );
     expect(driver.failures().length).toBeGreaterThan(0);
@@ -257,7 +257,7 @@ describe("Composer on the kernel", () => {
     const driver = setup();
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "a", variant: "y" }]
     );
     const failure = driver.failures().at(-1)!;
@@ -271,7 +271,7 @@ describe("Composer on the kernel", () => {
     viewOf = () => "ghost" as never;
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }]
     );
     expect(String((driver.failures().at(-1)!.error as Error).message)).toMatch(
@@ -284,12 +284,12 @@ describe("Composer on the kernel", () => {
     const driver = setup();
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "a", variant: "y" }]
     ); // fails
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
     );
     expect(keys()).toEqual(["a", "b", "c"]);
@@ -303,7 +303,7 @@ describe("Composer on the kernel", () => {
     // b changes variant (destroyed, then created again), n is new, c fails to render: the unit fails.
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "y" }, { id: "n", variant: "x" }, {
         id: "c",
         variant: "x"
@@ -316,7 +316,7 @@ describe("Composer on the kernel", () => {
     failOther = false;
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "n", variant: "x" }, {
         id: "c",
         variant: "x"
@@ -329,7 +329,7 @@ describe("Composer on the kernel", () => {
     // And b changing variant now is a plain replacement.
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "y" }, { id: "n", variant: "x" }, {
         id: "c",
         variant: "x"
@@ -350,7 +350,7 @@ describe("Composer on the kernel", () => {
     flip = true;
     driver.send(
       "list",
-      "set",
+      "setRows",
       [{ id: "a", variant: "x" }, { id: "b", variant: "x" }]
     );
     expect(parts()[0]).toBe(a);
@@ -393,7 +393,7 @@ describe("Composer on the kernel", () => {
       refuseNext("c");
       driver.send(
         "list",
-        "set",
+        "setRows",
         [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
       );
       expect(lines(driver, "c")).toEqual([
@@ -404,7 +404,7 @@ describe("Composer on the kernel", () => {
       // No retry of its own: the composition is recomputed from the domain on the next declared Event.
       driver.send(
         "list",
-        "set",
+        "setRows",
         [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
       );
       expect(keys()).toEqual(["a", "b", "c"]);
@@ -421,7 +421,7 @@ describe("Composer on the kernel", () => {
       // Only then is the report of the first one admitted to the Composer.
       driver.send(
         "list",
-        "setTwice",
+        "setRowsTwice",
         [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
       );
       expect(lines(driver, "c").map((line) => line.outcome)).toEqual(["failed", "engaged"]);

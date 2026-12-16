@@ -42,7 +42,7 @@ function cartSpec(log: string[] = []): TManifestEntry {
     entity: cartEntity,
     channel: {
       namespace: "cart",
-      events: ["changed"],
+      events: ["linesChanged"],
       queries: { total: (_payload, context) => context.state<TCart>().total },
       commands: {
         // correct: keeps the invariant
@@ -51,7 +51,7 @@ function cartSpec(log: string[] = []): TManifestEntry {
             draft.lines.push(payload as number);
             draft.total += payload as number;
           });
-          context.emit("changed");
+          context.emit("linesChanged");
         },
         // mutation then exception
         addThenCrash: (payload, context) => {
@@ -59,7 +59,7 @@ function cartSpec(log: string[] = []): TManifestEntry {
             draft.lines.push(payload as number);
             draft.total += payload as number;
           });
-          context.emit("changed");
+          context.emit("linesChanged");
           throw new Error("crash after mutation");
         },
         // forgets to update the total: invariant violated at the end
@@ -67,7 +67,7 @@ function cartSpec(log: string[] = []): TManifestEntry {
           context.mutate<TCart>((draft) => {
             draft.lines.push(payload as number);
           });
-          context.emit("changed");
+          context.emit("linesChanged");
         },
         // breaks the invariant temporarily, consults another Feature, then restores it
         addInTwoSteps: (payload, context) => {
@@ -101,7 +101,7 @@ function start(log: string[] = []) {
       name: "cartView",
       listens: [{
         namespace: "cart",
-        event: "changed",
+        event: "linesChanged",
         handler: (_payload, context) => {
           seen.push(context.query<number>("cart", "total"));
         }
@@ -166,7 +166,7 @@ describe("M2 — Entity journaled in the validation unit (G7)", () => {
         }
       });
       view = context.create({
-        name: "v",
+        name: "view",
         locals: { go: (_payload, context) => context.query("counter", "peek") }
       });
     });
@@ -180,7 +180,7 @@ describe("M2 — business invariants at the end of each unit (A4.a)", () => {
     const { root, seen, send, read } = start();
     send("addBroken", 7);
     read();
-    expect(seen).toEqual([0]); // no "changed" delivered; state restored
+    expect(seen).toEqual([0]); // no "linesChanged" delivered; state restored
     const error = failures(root)[0] as InvariantError;
     expect(error).toBeInstanceOf(InvariantError);
     expect(error.invariant).toBe("total = somme des lignes");

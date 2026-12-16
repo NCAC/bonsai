@@ -61,7 +61,7 @@ class TodoEntity extends Entity<{ todos: TTodo[] }> {
 }
 type TTodoChannel = {
   commands: { remove: { id: string }; toggle: { id: string } };
-  events: { changed: null };
+  events: { itemsChanged: null };
   queries: { todos: { params: null; result: readonly TTodo[] } };
 };
 class TodoFeature extends Feature<TodoEntity, TTodoChannel, "todo">
@@ -69,7 +69,7 @@ class TodoFeature extends Feature<TodoEntity, TTodoChannel, "todo">
 {
   static readonly channel: TChannelToken<TTodoChannel, "todo"> = {
     namespace: "todo",
-    events: ["changed"]
+    events: ["itemsChanged"]
   };
   get listens() {
     return [] as const;
@@ -84,20 +84,20 @@ class TodoFeature extends Feature<TodoEntity, TTodoChannel, "todo">
     payload: { id: string },
     context: TFeatureContext<TTodoChannel, TodoEntity>
   ): void {
-    context.mutate("remove", (draft) => {
+    context.mutate("todo:removeItem", (draft) => {
       draft.todos = draft.todos.filter((todo) => todo.id !== payload.id);
     });
-    context.emit("changed", null);
+    context.emit("itemsChanged", null);
   }
   onToggleCommand(
     payload: { id: string },
     context: TFeatureContext<TTodoChannel, TodoEntity>
   ): void {
-    context.mutate("toggle", (draft) => {
+    context.mutate("todo:toggleItem", (draft) => {
       const todo = draft.todos.find((todo) => todo.id === payload.id);
       if (todo !== undefined) todo.done = !todo.done;
     });
-    context.emit("changed", null);
+    context.emit("itemsChanged", null);
   }
   onTodosQuery(): readonly TTodo[] {
     return this.entity.state.todos;
@@ -107,7 +107,7 @@ class TodoFeature extends Feature<TodoEntity, TTodoChannel, "todo">
 const features = {
   todo: {
     feature: TodoFeature,
-    listens: ["changed"] as const,
+    listens: ["itemsChanged"] as const,
     triggers: ["remove", "toggle"] as const,
     queries: ["todos"] as const
   }
@@ -129,7 +129,7 @@ const templates = {
     template: TodoListTemplate,
     query: "todo:todos",
     params: null,
-    on: ["todo:changed"],
+    on: ["todo:itemsChanged"],
     select: (todos) => ({ todos })
   })
 } as const;

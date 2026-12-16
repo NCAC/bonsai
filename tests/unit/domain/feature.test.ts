@@ -138,7 +138,7 @@ class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
   }
 
   onAddItemCommand(payload: TItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
-    context.mutate("addItem", (draft) => {
+    context.mutate("cart:addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price * payload.quantity;
     });
@@ -206,7 +206,7 @@ class ListenerFeature extends Feature<ListenerEntity, TListenerChannel, "listene
     _payload: { item: unknown },
     context: TFeatureContext<TListenerChannel, ListenerEntity>
   ): void {
-    context.mutate("recordEvent", (draft) => {
+    context.mutate("listener:recordEvent", (draft) => {
       draft.lastEvent = "itemAdded";
     });
   }

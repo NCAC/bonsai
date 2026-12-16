@@ -177,7 +177,7 @@ describe("G5, I29 — synchronous Queries towards a ready, inactive target", () 
         name: "b",
         channel: {
           namespace: "b",
-          queries: { ask: (_payload, context) => context.query("a", "value") }
+          queries: { relayedValue: (_payload, context) => context.query("a", "value") }
         }
       });
       return context.create({
@@ -196,7 +196,7 @@ describe("G5, I29 — synchronous Queries towards a ready, inactive target", () 
             context.journal(() => {
               counter--;
             });
-            context.query("b", "ask");
+            context.query("b", "relayedValue");
           }
         }
       });
@@ -254,7 +254,7 @@ describe("G7, I55 — a failing unit is rolled back", () => {
         name: "view",
         listens: [{
           namespace: "cart",
-          event: "changed",
+          event: "linesChanged",
           handler: () => {
             notified = true;
           }
@@ -262,14 +262,14 @@ describe("G7, I55 — a failing unit is rolled back", () => {
       });
       return context.create({
         name: "cart",
-        channel: { namespace: "cart", events: ["changed"] },
+        channel: { namespace: "cart", events: ["linesChanged"] },
         locals: {
           add: (_payload, context) => {
             lines++;
             context.journal(() => {
               lines--;
             });
-            context.emit("changed");
+            context.emit("linesChanged");
             throw new Error("total computation failed");
           }
         }
@@ -977,9 +977,9 @@ describe("Startup — deferred messages wait for its success", () => {
       root.start((context) => {
         context.create({
           name: "a",
-          channel: { namespace: "a", queries: { v: () => 1 } },
+          channel: { namespace: "a", queries: { value: () => 1 } },
           init: (context) => {
-            context.query("a", "v");
+            context.query("a", "value");
           }
         });
       })
@@ -1198,7 +1198,7 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
     const { root, handles } = boot((context) => ({
       bare: context.create({
         name: "bare",
-        channel: { namespace: "bare", queries: { v: (_payload, context) => context.state() } },
+        channel: { namespace: "bare", queries: { value: (_payload, context) => context.state() } },
         locals: {
           read: (_payload, context) => {
             context.state();
@@ -1212,7 +1212,7 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
         name: "asker",
         locals: {
           ask: (_payload, context) => {
-            context.query("bare", "v");
+            context.query("bare", "value");
           }
         }
       })
@@ -1230,13 +1230,13 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
         name: "asker",
         locals: {
           ask: (_payload, context) => {
-            context.query("answer", "v");
+            context.query("answer", "value");
           }
         }
       }),
       answer: context.create({
         name: "answer",
-        channel: { namespace: "answer", queries: { v: () => 1 } }
+        channel: { namespace: "answer", queries: { value: () => 1 } }
       })
     }), 0);
     root.admit(handles.asker, { local: "ask", payload: {}, admission: click });
@@ -1269,14 +1269,14 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
     const { root, handles } = boot((context) => ({
       bare: context.create({
         name: "bare",
-        channel: { namespace: "bare", queries: { v: (_payload, context) => context.state() } }
+        channel: { namespace: "bare", queries: { value: (_payload, context) => context.state() } }
       }),
       asker: context.create({
         name: "asker",
         locals: {
           ask: (_payload, context) => {
             author = context.cause;
-            context.query("bare", "v");
+            context.query("bare", "value");
           }
         }
       })
@@ -1292,7 +1292,7 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
     const { root, handles } = boot((context) => ({
       answer: context.create({
         name: "answer",
-        channel: { namespace: "answer", queries: { v: () => 1 } }
+        channel: { namespace: "answer", queries: { value: () => 1 } }
       }),
       asker: context.create({
         name: "asker",

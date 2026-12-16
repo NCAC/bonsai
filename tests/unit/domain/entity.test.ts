@@ -85,57 +85,57 @@ class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
   }
 
   onIncrementCommand(payload: { by: number }, context: TContext): void {
-    const event = context.mutate("increment", (draft) => {
+    const event = context.mutate("counter:incrementCount", (draft) => {
       draft.count += payload.by;
     });
     if (event !== null) events.push(event);
   }
   onSetLabelCommand(payload: { label: string }, context: TContext): void {
     events.push(
-      context.mutate("setLabel", (draft) => {
+      context.mutate("counter:setLabel", (draft) => {
         draft.label = payload.label;
       })!
     );
   }
   onNoopCommand(_params: null, context: TContext): void {
     log.push(`noop returned ${
-      String(context.mutate("noop", (draft) => {
+      String(context.mutate("counter:rewriteCount", (draft) => {
         draft.label = draft.label;
       }))
     }`);
   }
   onNoopWithPayloadCommand(_params: null, context: TContext): void {
     context.mutate(
-      "noop",
+      "counter:rewriteCount",
       { payload: 1 },
       () => undefined
     );
   }
   onTagTwiceCommand(_params: null, context: TContext): void {
-    context.mutate("tag", (draft) => {
+    context.mutate("counter:addTag", (draft) => {
       draft.tags.push("a");
     });
-    context.mutate("tag", (draft) => {
+    context.mutate("counter:addTag", (draft) => {
       draft.tags.push("b");
     });
   }
   onExplodeCommand(_params: null, context: TContext): void {
-    context.mutate("explode", (draft) => {
+    context.mutate("counter:explodeRecipe", (draft) => {
       draft.count = 99;
       throw new Error("recipe failed");
     });
   }
   onBreakAndRepairCommand(_params: null, context: TContext): void {
     // Intermediate violation, repaired before the end of the unit (A4.a).
-    context.mutate("break", (draft) => {
+    context.mutate("counter:breakCount", (draft) => {
       draft.count = -5;
     });
-    context.mutate("repair", (draft) => {
+    context.mutate("counter:repairCount", (draft) => {
       draft.count = 5;
     });
   }
   onBreakCountCommand(_params: null, context: TContext): void {
-    context.mutate("break", (draft) => {
+    context.mutate("counter:breakCount", (draft) => {
       draft.count = -1;
     });
   }
@@ -143,7 +143,7 @@ class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
     causes.push(context.cause);
     events.push(
       context.mutate(
-        "withPayload",
+        "counter:incrementWithPayload",
         { payload: payloadValue.payload },
         (draft) => {
           draft.count += 1;
@@ -153,19 +153,19 @@ class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
   }
   onSetBothCommand(_params: null, context: TContext): void {
     // label is written before count: changedKeys follow the patches, handlers follow the alphabet.
-    context.mutate("both", (draft) => {
+    context.mutate("counter:setLabelAndCount", (draft) => {
       draft.label = "both";
       draft.count = 9;
     });
   }
   onLoopCommand(_params: null, context: TContext): void {
     handlerBehaviour = "loop";
-    context.mutate("loop", (draft) => {
+    context.mutate("counter:reenterCount", (draft) => {
       draft.count += 1;
     });
   }
   onEmitThenFailCommand(_params: null, context: TContext): void {
-    context.mutate("x", (draft) => {
+    context.mutate("counter:changeCount", (draft) => {
       draft.count = 7;
     });
     context.emit("countChanged", { count: 7 });
@@ -191,7 +191,7 @@ class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
   onAnyEntityUpdated(event: TEntityEvent<TState>, context: TContext): void {
     log.push(`any ${event.intent} [${event.changedKeys.join(",")}]`);
     if (handlerBehaviour === "loop") {
-      context.mutate("loop", (draft) => {
+      context.mutate("counter:reenterCount", (draft) => {
         draft.count += 1;
       });
     }
@@ -265,7 +265,7 @@ describe("Entity on the kernel — lot M6.1", () => {
           null
         ).count
       ).toBe(2);
-      expect(events[0]!.intent).toBe("increment");
+      expect(events[0]!.intent).toBe("counter:incrementCount");
     });
 
     it("produces a new state reference and keeps the previous one intact", () => {
@@ -340,7 +340,12 @@ describe("Entity on the kernel — lot M6.1", () => {
         null
       );
       // Two mutations of the same key in one unit → two notifications, in order of the mutations.
-      expect(log).toEqual(["tags 0->1", "any tag [tags]", "tags 1->2", "any tag [tags]"]);
+      expect(log).toEqual([
+        "tags 0->1",
+        "any counter:addTag [tags]",
+        "tags 1->2",
+        "any counter:addTag [tags]"
+      ]);
       expect(driver.failures()).toEqual([]);
     });
 
@@ -358,9 +363,9 @@ describe("Entity on the kernel — lot M6.1", () => {
       );
       expect(log).toEqual([
         "count 0->1 patches=1",
-        "any increment [count]",
+        "any counter:incrementCount [count]",
         "label start->x",
-        "any setLabel [label]"
+        "any counter:setLabel [label]"
       ]);
     });
 
@@ -371,7 +376,11 @@ describe("Entity on the kernel — lot M6.1", () => {
         "setBoth",
         null
       );
-      expect(log).toEqual(["count 0->9 patches=1", "label start->both", "any both [label,count]"]);
+      expect(log).toEqual([
+        "count 0->9 patches=1",
+        "label start->both",
+        "any counter:setLabelAndCount [label,count]"
+      ]);
     });
 
     it("a throwing notification handler fails its own unit; the mutation stays", () => {

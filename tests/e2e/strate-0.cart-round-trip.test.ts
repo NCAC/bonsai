@@ -14,7 +14,7 @@
  *      → CartView.onAddButtonClick(fact, context)
  *      → context.trigger("cart:addItem", { productId: "prod", quantity: 1, price: 9.99 })
  *   4. CartFeature.onAddItemCommand(payload, context), in its own validation unit
- *      → context.mutate("addItem", draft => { draft.items.push(...) })
+ *      → context.mutate("cart:addItem", draft => { draft.items.push(...) })
  *      → context.emit("itemAdded", { item })
  *   5. CartView.onCartItemAddedEvent(payload, context) queries the cart
  *      → N1 projection: this.getUI("itemCount").text(count), engaged after validation

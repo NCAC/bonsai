@@ -30,7 +30,7 @@ import { describe, it } from "@jest/globals";
 
 type TCatalogChannel = {
   readonly commands: Record<string, never>;
-  readonly events: { changed: null };
+  readonly events: { productsChanged: null };
   readonly queries: {
     ids: { params: null; result: readonly string[] };
     name: { params: { id: string }; result: string };
@@ -42,7 +42,7 @@ class CatalogFeature {
 const features = {
   catalog: {
     feature: CatalogFeature,
-    listens: ["changed"] as const,
+    listens: ["productsChanged"] as const,
     triggers: [] as const,
     queries: ["ids", "name"] as const
   }
@@ -82,7 +82,7 @@ class ProductView extends View<TProductContract> {
         template: NameTemplate,
         query: "catalog:name",
         params: (item) => ({ id: item.productId }), // p is typed by the contract
-        on: ["catalog:changed"]
+        on: ["catalog:productsChanged"]
       })
     };
   }
@@ -127,7 +127,7 @@ type TSlotContract = TComposerContract<
   {
     catalog: {
       feature: typeof CatalogFeature;
-      listens: readonly ["changed"];
+      listens: readonly ["productsChanged"];
       queries: readonly ["ids"];
     };
   },
@@ -140,7 +140,11 @@ const _productParams: TViewParamsOf<typeof ProductView> = { productId: "p" };
 class _Composer extends Composer<TSlotContract> {
   get features() {
     return {
-      catalog: { feature: CatalogFeature, listens: ["changed"] as const, queries: ["ids"] as const }
+      catalog: {
+        feature: CatalogFeature,
+        listens: ["productsChanged"] as const,
+        queries: ["ids"] as const
+      }
     };
   }
   get views() {

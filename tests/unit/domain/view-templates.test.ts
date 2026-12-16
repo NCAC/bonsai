@@ -78,13 +78,13 @@ class ListFeature extends Feature<ListEntity, TListChannel, "list">
     return ListEntity;
   }
   onAddCommand(item: TItem, context: TFeatureContext<TListChannel, ListEntity>): void {
-    context.mutate("add", (draft) => {
+    context.mutate("list:addItem", (draft) => {
       draft.items.push(item);
     });
     context.emit("added", { id: item.id });
   }
   onRenameCommand(label: string, context: TFeatureContext<TListChannel, ListEntity>): void {
-    context.mutate("rename", (draft) => {
+    context.mutate("list:setLabel", (draft) => {
       draft.label = label;
     });
     context.emit("renamed", null);

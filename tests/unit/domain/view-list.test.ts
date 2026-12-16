@@ -54,7 +54,7 @@ class TodoEntity extends Entity<{ todos: TTodo[] }> {
 }
 type TTodoChannel = {
   commands: { remove: { id: string }; reverse: null };
-  events: { changed: null };
+  events: { itemsChanged: null };
   queries: { todos: { params: null; result: readonly TTodo[] } };
 };
 const todoListens = [] as const;
@@ -63,7 +63,7 @@ class TodoFeature extends Feature<TodoEntity, TTodoChannel, "todo">
 {
   static readonly channel: TChannelToken<TTodoChannel, "todo"> = {
     namespace: "todo",
-    events: ["changed"]
+    events: ["itemsChanged"]
   };
   get listens() {
     return todoListens;
@@ -78,16 +78,16 @@ class TodoFeature extends Feature<TodoEntity, TTodoChannel, "todo">
     payload: { id: string },
     context: TFeatureContext<TTodoChannel, TodoEntity>
   ): void {
-    context.mutate("remove", (draft) => {
+    context.mutate("todo:removeItem", (draft) => {
       draft.todos = draft.todos.filter((todo) => todo.id !== payload.id);
     });
-    context.emit("changed", null);
+    context.emit("itemsChanged", null);
   }
   onReverseCommand(_payload: null, context: TFeatureContext<TTodoChannel, TodoEntity>): void {
-    context.mutate("reverse", (draft) => {
+    context.mutate("todo:reverseItems", (draft) => {
       draft.todos.reverse();
     });
-    context.emit("changed", null);
+    context.emit("itemsChanged", null);
   }
   onTodosQuery(): readonly TTodo[] {
     return this.entity.state.todos;
@@ -97,7 +97,7 @@ class TodoFeature extends Feature<TodoEntity, TTodoChannel, "todo">
 const features = {
   todo: {
     feature: TodoFeature,
-    listens: ["changed"] as const,
+    listens: ["itemsChanged"] as const,
     triggers: ["remove", "reverse"] as const,
     queries: ["todos"] as const
   }
@@ -145,7 +145,7 @@ const templates = {
     template: TodoListTemplate,
     query: "todo:todos",
     params: null,
-    on: ["todo:changed"]
+    on: ["todo:itemsChanged"]
   })
 } as const;
 

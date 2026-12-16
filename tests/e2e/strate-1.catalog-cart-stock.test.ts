@@ -73,7 +73,7 @@ class CatalogEntity extends Entity<{ products: TProduct[] }> {
 }
 type TCatalogChannel = {
   commands: { discontinue: { productId: string } };
-  events: { changed: null };
+  events: { productsChanged: null };
   queries: {
     products: { params: null; result: readonly TProduct[] };
     product: { params: { id: string }; result: TProduct };
@@ -85,7 +85,7 @@ class CatalogFeature extends Feature<CatalogEntity, TCatalogChannel, "catalog">
 {
   static readonly channel: TChannelToken<TCatalogChannel, "catalog"> = {
     namespace: "catalog",
-    events: ["changed"]
+    events: ["productsChanged"]
   };
   get listens() {
     return [] as const;
@@ -100,11 +100,11 @@ class CatalogFeature extends Feature<CatalogEntity, TCatalogChannel, "catalog">
     payload: { productId: string },
     context: TFeatureContext<TCatalogChannel, CatalogEntity>
   ): void {
-    context.mutate("discontinue", (draft) => {
+    context.mutate("catalog:discontinueProduct", (draft) => {
       const product = draft.products.find((product) => product.id === payload.productId);
       if (product !== undefined) product.discontinued = true;
     });
-    context.emit("changed", null);
+    context.emit("productsChanged", null);
   }
   onProductsQuery(): readonly TProduct[] {
     return this.entity.state.products.filter((product) => !product.discontinued);
@@ -156,7 +156,7 @@ class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
       "price",
       { id: payload.productId }
     );
-    context.mutate("addProduct", (draft) => {
+    context.mutate("cart:addProduct", (draft) => {
       const line = draft.lines.find((line) => line.productId === payload.productId);
       if (line === undefined) {
         draft.lines.push({ productId: payload.productId, quantity: 1, price });
@@ -207,7 +207,7 @@ class StockFeature extends Feature<StockEntity, TStockChannel, "stock">
   ): void {
     seen.push({ step: "stock.productAdded", cause: context.cause });
     let level = 0;
-    context.mutate("decrement", (draft) => {
+    context.mutate("stock:decrementLevel", (draft) => {
       level = --draft.levels[payload.productId];
     });
     context.emit("levelChanged", { productId: payload.productId, level });
@@ -266,7 +266,7 @@ class BadgeComposer
 const productFeatures = {
   catalog: {
     feature: CatalogFeature,
-    listens: ["changed"] as const,
+    listens: ["productsChanged"] as const,
     triggers: [] as const,
     queries: ["product"] as const
   },
@@ -295,7 +295,7 @@ const productTemplates = {
     template: ProductCardTemplate,
     query: "catalog:product",
     params: (viewParams) => ({ id: viewParams.productId }),
-    on: ["catalog:changed"]
+    on: ["catalog:productsChanged"]
   })
 } as const;
 
@@ -368,7 +368,7 @@ class CartSummaryView extends View<TSummaryContract> implements TViewCallbacks<T
 const catalogComposerFeatures = {
   catalog: {
     feature: CatalogFeature,
-    listens: ["changed"] as const,
+    listens: ["productsChanged"] as const,
     queries: ["products"] as const
   }
 };

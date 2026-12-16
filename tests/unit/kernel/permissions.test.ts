@@ -394,7 +394,7 @@ describe("A4.b — the domain neither addresses nor receives a Channel of the us
   const uiAdapter: TComponentDeclaration = {
     name: "adapter",
     ui: true,
-    channel: { namespace: "ui", events: ["changed"] }
+    channel: { namespace: "ui", events: ["inputChanged"] }
   };
 
   function startupCode(
@@ -415,7 +415,7 @@ describe("A4.b — the domain neither addresses nor receives a Channel of the us
       context.create(uiAdapter);
       context.create({
         name: "feature",
-        listens: [{ namespace: "ui", event: "changed", handler: () => undefined }]
+        listens: [{ namespace: "ui", event: "inputChanged", handler: () => undefined }]
       });
     });
     expect(code).toBe("NOT_AUTHORIZED");
@@ -425,7 +425,7 @@ describe("A4.b — the domain neither addresses nor receives a Channel of the us
     const code = startupCode((context) => {
       context.create({
         name: "feature",
-        listens: [{ namespace: "ui", event: "changed", handler: () => undefined }]
+        listens: [{ namespace: "ui", event: "inputChanged", handler: () => undefined }]
       });
       context.create(uiAdapter);
     });
@@ -438,7 +438,7 @@ describe("A4.b — the domain neither addresses nor receives a Channel of the us
       context.create({
         name: "view",
         ui: true,
-        listens: [{ namespace: "ui", event: "changed", handler: () => undefined }]
+        listens: [{ namespace: "ui", event: "inputChanged", handler: () => undefined }]
       });
     });
     expect(code).toBe("started");
