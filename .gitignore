@@ -18,6 +18,7 @@
 !README-EN.md
 !pnpm-lock.yaml
 !.markdownlint.json
+!dprint.json
 
 # tests
 !/tests

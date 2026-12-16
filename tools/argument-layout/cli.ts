@@ -1,0 +1,50 @@
+/**
+ * pnpm format:layout [--check] [file.ts | dir]...
+ *
+ * Applies rule S9 (one parameter or argument per line beyond two) to the
+ * TypeScript files dprint formats. Without `--check`, breaks the offending lists
+ * in place (run dprint afterwards: `pnpm format` does both). With `--check`,
+ * writes nothing and fails, listing every offending list.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { relative } from "node:path";
+import { execFileSync } from "node:child_process";
+import minimist from "minimist";
+import { findArgumentLayoutViolations, fixArgumentLayout } from "./argument-layout.rule";
+
+const argv = minimist(process.argv.slice(2), { boolean: ["check"] });
+const roots: string[] = argv._.map((root) => String(root).replace(/\/$/, ""));
+
+/** The files dprint formats (dprint.json `includes` and `excludes`): both tools share one scope. */
+const listed = execFileSync("node_modules/.bin/dprint", ["output-file-paths"], { encoding: "utf-8" });
+const files = listed
+  .split("\n")
+  .filter((file) => file !== "")
+  .map((file) => relative(process.cwd(), file))
+  .filter((file) => roots.length === 0 || roots.some((root) => file === root || file.startsWith(`${root}/`)))
+  .sort();
+
+let offending = 0;
+for (const file of files) {
+  const text = readFileSync(file, "utf-8");
+  if (argv.check) {
+    for (const violation of findArgumentLayoutViolations(file, text)) {
+      offending++;
+      console.error(
+        `${file}:${violation.line}:${violation.column} ${violation.count} ${violation.kind} on one line (S9)`
+      );
+    }
+  } else {
+    const fixed = fixArgumentLayout(file, text);
+    if (fixed !== text) {
+      writeFileSync(file, fixed);
+      offending++;
+    }
+  }
+}
+
+if (argv.check && offending > 0) {
+  console.error(`✗ ${offending} list(s) break S9: run pnpm format`);
+  process.exit(1);
+}
+console.log(argv.check ? `✓ ${files.length} file(s) follow S9` : `✓ ${offending} file(s) laid out`);
