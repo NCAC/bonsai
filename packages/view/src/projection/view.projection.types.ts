@@ -6,7 +6,7 @@ export type TProjectionNode<_TElement extends HTMLElement = HTMLElement> = {
   /** Sets textContent */
   text(value: string): void;
   /** Sets an attribute */
-  attr(name: string, value: string): void;
+  attribute(name: string, value: string): void;
   /** Adds or removes a CSS class */
   toggleClass(className: string, force: boolean): void;
   /** Shows/hides via display:none */

@@ -1,7 +1,7 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T15:17:42.352Z
+ * Date: 2026-12-16T15:22:46.960Z
  */
 import { isDev, BonsaiError } from '@bonsai/error';
 import { BonsaiNamespaceError, describeFeature, assertValidNamespace } from '@bonsai/feature';
@@ -186,8 +186,8 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
         assertValidNamespace(namespace);
     }
     for (const [ownNamespace, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
-        const cls = FeatureClass;
-        const token = cls.channel;
+        const featureClass = FeatureClass;
+        const token = featureClass.channel;
         if (token === undefined ||
             token === null ||
             typeof token !== "object" ||

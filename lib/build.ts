@@ -22,7 +22,7 @@ const pathManager = PathManager.me();
 /**
  * Display basic information about the build environment
  */
-function displayPathsInfo() {
+function displayPathsInformation() {
   console.log(chalk.blue("=== Bonsai Build System v2 ==="));
   console.log(
     chalk.blue(`Build start date: ${new Date().toLocaleString("fr-FR")}`)
@@ -33,7 +33,7 @@ function displayPathsInfo() {
   const paths = [
     { name: "Packages", path: pathManager.packagesPath },
     { name: "Framework", path: pathManager.frameworkPath },
-    { name: "Library", path: pathManager.libPath },
+    { name: "Library", path: pathManager.libraryPath },
     { name: "Tools", path: pathManager.toolsPath }
   ];
 
@@ -63,7 +63,7 @@ function displayPathsInfo() {
 async function main() {
   try {
     // Display initial information and check paths
-    const pathsValid = displayPathsInfo();
+    const pathsValid = displayPathsInformation();
     if (!pathsValid) {
       console.error(
         chalk.red("Critical error: Cannot continue with missing paths.")
@@ -103,15 +103,15 @@ async function main() {
 
       if (buildOptions.all.verbose) {
         logger.debug("Library details:");
-        components.libraries.forEach((lib) => {
+        components.libraries.forEach((library) => {
           logger.debug(
-            `- ${lib.name}${lib.namespace ? ` (namespace: ${lib.namespace})` : ""}`
+            `- ${library.name}${library.namespace ? ` (namespace: ${library.namespace})` : ""}`
           );
         });
 
         logger.debug("Package details (build order):");
-        components.packages.forEach((packageInfo, index) => {
-          logger.debug(`${index + 1}. ${packageInfo.name}`);
+        components.packages.forEach((packageInformation, index) => {
+          logger.debug(`${index + 1}. ${packageInformation.name}`);
         });
       }
     } catch (error) {

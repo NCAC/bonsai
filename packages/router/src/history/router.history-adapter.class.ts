@@ -75,9 +75,9 @@ export class HistoryAdapter {
 
   /** @internal Description given to the kernel by the Application. */
   [DESCRIBE](options: THistoryAdapterOptions): TComponentDeclaration {
-    const { root, document: doc, signal } = options;
+    const { root, document: hostDocument, signal } = options;
     const timeout = options.traversalTimeoutMs ?? 2000;
-    const view = doc.defaultView;
+    const view = hostDocument.defaultView;
     if (view === null) {
       throw new BonsaiError(
         "HOST_UNAVAILABLE",

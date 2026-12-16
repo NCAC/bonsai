@@ -25,7 +25,7 @@ interface ICacheEntry {
  */
 export class BuildCache {
   private static instance: BuildCache;
-  private cacheDir: string;
+  private cacheDirectory: string;
   private cacheMap: Map<string, ICacheEntry> = new Map();
   private logger: Logger;
   private pathManager: PathManager;
@@ -35,9 +35,9 @@ export class BuildCache {
   /**
    * Constructeur privé pour le singleton
    */
-  private constructor(cacheDir: string = ".bonsai-cache") {
+  private constructor(cacheDirectory: string = ".bonsai-cache") {
     this.pathManager = PathManager.me();
-    this.cacheDir = join(this.pathManager.rootPath, cacheDir);
+    this.cacheDirectory = join(this.pathManager.rootPath, cacheDirectory);
     this.logger = Logger.me();
     // Suppression de l'appel à la méthode synchrone initCache()
     // L'initialisation doit être faite via waitReady() (asynchrone)
@@ -46,9 +46,9 @@ export class BuildCache {
   /**
    * Obtenir l'instance du cache
    */
-  public static me(cacheDir?: string): BuildCache {
+  public static me(cacheDirectory?: string): BuildCache {
     if (!BuildCache.instance) {
-      BuildCache.instance = new BuildCache(cacheDir);
+      BuildCache.instance = new BuildCache(cacheDirectory);
     }
     return BuildCache.instance;
   }
@@ -62,8 +62,8 @@ export class BuildCache {
    */
   private async initCacheAsync(): Promise<void> {
     try {
-      await fileSystem.ensureDir(this.cacheDir);
-      const cacheIndexPath = join(this.cacheDir, "cache-index.json");
+      await fileSystem.ensureDir(this.cacheDirectory);
+      const cacheIndexPath = join(this.cacheDirectory, "cache-index.json");
 
       if (await fileSystem.pathExists(cacheIndexPath)) {
         const cacheIndex = await fileSystem.readJSON(cacheIndexPath);
@@ -109,13 +109,13 @@ export class BuildCache {
       if (currentHash !== entry.hash) return false;
 
       // Vérifier si les dépendances ont été modifiées
-      for (const dep of dependencies) {
-        if (!fileSystem.existsSync(dep)) continue;
+      for (const dependency of dependencies) {
+        if (!fileSystem.existsSync(dependency)) continue;
 
-        const depHash = hashFileContent(dep);
+        const dependencyHash = hashFileContent(dependency);
         if (
-          !entry.dependenciesHashes[dep] ||
-          entry.dependenciesHashes[dep] !== depHash
+          !entry.dependenciesHashes[dependency] ||
+          entry.dependenciesHashes[dependency] !== dependencyHash
         ) {
           return false;
         }
@@ -145,9 +145,9 @@ export class BuildCache {
       const dependenciesHashes: Record<string, string> = {};
 
       // Calculer les hashes des dépendances
-      for (const dep of dependencies) {
-        if (fileSystem.existsSync(dep)) {
-          dependenciesHashes[dep] = hashFileContent(dep);
+      for (const dependency of dependencies) {
+        if (fileSystem.existsSync(dependency)) {
+          dependenciesHashes[dependency] = hashFileContent(dependency);
         }
       }
 
@@ -174,7 +174,7 @@ export class BuildCache {
   public async saveCacheAsync(): Promise<void> {
     if (!this.cacheEnabled) return;
     try {
-      const cacheIndexPath = join(this.cacheDir, "cache-index.json");
+      const cacheIndexPath = join(this.cacheDirectory, "cache-index.json");
       await fileSystem.writeJSON(
         cacheIndexPath,
         Object.fromEntries(this.cacheMap),
@@ -220,11 +220,11 @@ export class BuildCache {
     let totalSize = 0;
 
     try {
-      if (fileSystem.existsSync(this.cacheDir)) {
-        const files = fileSystem.readdirSync(this.cacheDir);
+      if (fileSystem.existsSync(this.cacheDirectory)) {
+        const files = fileSystem.readdirSync(this.cacheDirectory);
 
         for (const file of files) {
-          const filePath = join(this.cacheDir, file);
+          const filePath = join(this.cacheDirectory, file);
           const stats = fileSystem.statSync(filePath);
           totalSize += stats.size;
         }
@@ -246,7 +246,7 @@ export class BuildCache {
    */
   public clearCache(): void {
     try {
-      fileSystem.emptyDirSync(this.cacheDir);
+      fileSystem.emptyDirSync(this.cacheDirectory);
       this.cacheMap.clear();
       this.logger.info("Cache vidé avec succès");
     } catch (error) {

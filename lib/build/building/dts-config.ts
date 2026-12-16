@@ -18,7 +18,7 @@ import dts from "rollup-plugin-dts";
  */
 export type TPostProcessResult = {
   /** Nombre de directives triple-slash supprimées */
-  removedRefs: number;
+  removedReferences: number;
   /**
    * Alias rollup renommés vers leur namespace public.
    * Ex : { "index_d$1": "RXJS", "index_d": "Valibot" }
@@ -122,17 +122,17 @@ export function postProcessDts(
   knownNamespaces: string[] = []
 ): TPostProcessResult {
   const logger = Logger.me();
-  const REF_PATTERN = /^\s*\/\/\/\s*<reference\s/;
+  const REFERENCE_PATTERN = /^\s*\/\/\/\s*<reference\s/;
 
   let content = readFileSync(dtsPath, "utf-8");
   const lines = content.split("\n");
 
   // ── Passe 1 : suppression des triple-slash references ───────────────
-  const refLines = lines.filter((line) => REF_PATTERN.test(line));
-  if (refLines.length > 0) {
-    content = lines.filter((line) => !REF_PATTERN.test(line)).join("\n");
+  const referenceLines = lines.filter((line) => REFERENCE_PATTERN.test(line));
+  if (referenceLines.length > 0) {
+    content = lines.filter((line) => !REFERENCE_PATTERN.test(line)).join("\n");
     logger.debug(
-      `Post-processing : ${refLines.length} triple-slash reference(s) supprimée(s) dans ${dtsPath}`
+      `Post-processing : ${referenceLines.length} triple-slash reference(s) supprimée(s) dans ${dtsPath}`
     );
   }
 
@@ -193,9 +193,9 @@ export function postProcessDts(
   }
 
   // Écrire uniquement si la passe 1 a modifié le contenu (passe 2 écrit elle-même)
-  if (refLines.length > 0 && Object.keys(renamedNamespaces).length === 0) {
+  if (referenceLines.length > 0 && Object.keys(renamedNamespaces).length === 0) {
     writeFileSync(dtsPath, content);
   }
 
-  return { removedRefs: refLines.length, renamedNamespaces };
+  return { removedReferences: referenceLines.length, renamedNamespaces };
 }

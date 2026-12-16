@@ -26,14 +26,14 @@ import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(__filename), "..");
-const ADR_DIR = join(
+const ADR_DIRECTORY = join(
   ROOT,
   "docs",
   "adr"
 );
-const TESTS_DIR = join(ROOT, "tests");
+const TESTS_DIRECTORY = join(ROOT, "tests");
 
-type AdrInfo = {
+type AdrInformation = {
   id: string; // "0042"
   file: string; // "ADR-14-...md"
   status: "Proposed" | "Accepted" | "Tested" | "Suspended" | "Superseded" | "Unknown";
@@ -55,9 +55,9 @@ type AdrInfo = {
 function expandInvariantList(raw: string): number[] {
   const ids = new Set<number>();
   // Matche d'abord les ranges : `I<N>` séparé par "à", "-", "–" puis `I<M>`
-  const rangeRe = /I(\d+)\s*(?:à|-|–|—)\s*I(\d+)/g;
+  const rangePattern = /I(\d+)\s*(?:à|-|–|—)\s*I(\d+)/g;
   const rangeMatches: [number, number][] = [];
-  for (const match of raw.matchAll(rangeRe)) {
+  for (const match of raw.matchAll(rangePattern)) {
     const start = parseInt(match[1], 10);
     const end = parseInt(match[2], 10);
     if (end >= start && end - start < 100) {
@@ -66,25 +66,25 @@ function expandInvariantList(raw: string): number[] {
     }
   }
   // Puis les tokens isolés (sans interférer avec les ranges déjà capturés)
-  const consumed = raw.replace(rangeRe, " ");
+  const consumed = raw.replace(rangePattern, " ");
   for (const match of consumed.matchAll(/I(\d+)/g)) {
     ids.add(parseInt(match[1], 10));
   }
   return [...ids].sort((left, right) => left - right);
 }
 
-function readAllAdrs(): AdrInfo[] {
-  const files = readdirSync(ADR_DIR).filter(
+function readAllAdrs(): AdrInformation[] {
+  const files = readdirSync(ADR_DIRECTORY).filter(
     (fileName) => /^ADR-(\d{4}|\d{2})-.+\.md$/.test(fileName)
   );
 
   return files.map((file) => {
-    const content = readFileSync(join(ADR_DIR, file), "utf-8");
+    const content = readFileSync(join(ADR_DIRECTORY, file), "utf-8");
     const id = file.match(/^ADR-(\d{4}|\d{2})/)![1];
 
     const statusLine = content.match(/\*\*Statut\*\*\s*\|\s*([^\n|]+)\|?/);
     const rawStatus = statusLine ? statusLine[1].trim() : "";
-    const status: AdrInfo["status"] = rawStatus.includes("Tested")
+    const status: AdrInformation["status"] = rawStatus.includes("Tested")
       ? "Tested"
       : rawStatus.includes("Accepted")
       ? "Accepted"
@@ -96,10 +96,10 @@ function readAllAdrs(): AdrInfo[] {
       ? "Superseded"
       : "Unknown";
 
-    const invLine = content.match(/\*\*Invariants impactés\*\*\s*\|\s*([^\n]+)/);
-    const rawInv = invLine ? invLine[1].replace(/\|\s*$/, "").trim() : "";
-    const hasInvariantsLine = rawInv !== "" && rawInv !== "—";
-    const invariants = hasInvariantsLine ? expandInvariantList(rawInv) : [];
+    const invariantLine = content.match(/\*\*Invariants impactés\*\*\s*\|\s*([^\n]+)/);
+    const rawInvariant = invariantLine ? invariantLine[1].replace(/\|\s*$/, "").trim() : "";
+    const hasInvariantsLine = rawInvariant !== "" && rawInvariant !== "—";
+    const invariants = hasInvariantsLine ? expandInvariantList(rawInvariant) : [];
 
     const deliveredLine = content.match(/\*\*Livré\*\*\s*\|\s*([^\n]+)/);
     const notDelivered = deliveredLine !== null && /⏳|⚠️/.test(deliveredLine[1].split("·")[0]);
@@ -112,16 +112,16 @@ function readAllAdrs(): AdrInfo[] {
 
 function readAllTestContent(): string {
   const collected: string[] = [];
-  function walk(dir: string) {
-    for (const entry of readdirSync(dir)) {
-      const path = join(dir, entry);
+  function walk(directory: string) {
+    for (const entry of readdirSync(directory)) {
+      const path = join(directory, entry);
       const stats = statSync(path);
       if (stats.isDirectory()) walk(path);
       else if (/\.(ts|tsx|js|jsx)$/.test(entry)) collected.push(readFileSync(path, "utf-8"));
     }
   }
   try {
-    walk(TESTS_DIR);
+    walk(TESTS_DIRECTORY);
   } catch {
     return "";
   }
@@ -146,10 +146,10 @@ function main(): void {
   const tests = readAllTestContent();
   const cited = findCitedInvariants(tests);
 
-  const candidates: AdrInfo[] = [];
-  const partial: { adr: AdrInfo; missing: number[] }[] = [];
-  const uncovered: AdrInfo[] = [];
-  const tested: AdrInfo[] = adrs.filter((adr) => adr.status === "Tested");
+  const candidates: AdrInformation[] = [];
+  const partial: { adr: AdrInformation; missing: number[] }[] = [];
+  const uncovered: AdrInformation[] = [];
+  const tested: AdrInformation[] = adrs.filter((adr) => adr.status === "Tested");
 
   for (const adr of adrs) {
     if (adr.status !== "Accepted") continue;

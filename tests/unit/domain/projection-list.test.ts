@@ -14,7 +14,7 @@ type TNodes = { label: HTMLElement };
 const log: string[] = [];
 
 const options: TProjectionListOptions<TRow, TNodes> = {
-  keyAttr: "data-item-id",
+  keyAttribute: "data-item-id",
   key: (row) => row.id,
   create: (row) => {
     log.push(`create:${row.id}`);
@@ -46,7 +46,7 @@ describe("ProjectionList (ADR-23)", () => {
     log.length = 0;
   });
 
-  it("creates items in order, sets keyAttr, and updates each with its index", () => {
+  it("creates items in order, sets keyAttribute, and updates each with its index", () => {
     const list = new ProjectionList(listValue, options);
     list.reconcile(rows("a", "b"));
     expect(keys(listValue)).toEqual(["a", "b"]);
@@ -56,7 +56,7 @@ describe("ProjectionList (ADR-23)", () => {
     expect(list.nodes("z")).toBeUndefined();
   });
 
-  it("adopts the children carrying keyAttr, without recreating them (ADR-24 H3)", () => {
+  it("adopts the children carrying keyAttribute, without recreating them (ADR-24 H3)", () => {
     listValue.innerHTML =
       `<li data-item-id="a"><span class="label">A</span></li>\n  <li data-item-id="b"><span class="label">B</span></li>`;
     const [a, b] = Array.from(listValue.children);
@@ -142,7 +142,7 @@ describe("ProjectionList (ADR-23)", () => {
     );
   });
 
-  it("ignores children without keyAttr at adoption", () => {
+  it("ignores children without keyAttribute at adoption", () => {
     listValue.innerHTML =
       `<li data-item-id="a"><span class="label">A</span></li><li class="other"></li>`;
     const list = new ProjectionList(listValue, options);

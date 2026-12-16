@@ -10,10 +10,10 @@ export type TStoredPackage = {
   rootPath: string;
   packageName: string;
   distPath: string;
-  srcPath: string;
+  sourcePath: string;
   outJsFile: string;
   outDtsFile: string;
-  srcFile: string;
+  sourceFile: string;
   externalName?: string; // Propriété optionnelle pour les packages externes
   rollupOptions: {
     js: { input: RollupOptions; output: OutputOptions };
@@ -27,10 +27,10 @@ export type TStoredPackage = {
 export type TFramework = {
   rootPath: string;
   distPath: string;
-  srcPath: string;
+  sourcePath: string;
   outJsFile: string;
   outDtsFile: string;
-  srcFile: string;
+  sourceFile: string;
   packages: string[];
   packageJson: IPackageJson;
 };
@@ -42,10 +42,10 @@ export type TPackage = {
   rootPath: string;
   name: string;
   distPath: string;
-  srcPath: string;
+  sourcePath: string;
   outJsFile: string;
   outDtsFile: string;
-  srcFile: string;
+  sourceFile: string;
   dependencies: string[];
   packageJson: IPackageJson;
   isLibrary?: boolean;

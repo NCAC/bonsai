@@ -289,7 +289,7 @@ export function generate(
   /** Located refs of the fragment being set up: property → local variable. */
   let references: [string, string][] = [];
   /** Property of each located node in the nodes of its fragment, for project. */
-  const refOf = new Map<TNode, string>();
+  const referenceOf = new Map<TNode, string>();
   const setupSequence = (nodes: readonly TNode[], first: string): void => {
     const last = nodes.reduce((
       accumulator,
@@ -309,7 +309,7 @@ export function generate(
           const temporary = fresh("$t");
           writer.line(`const ${temporary} = ${cursor} as Text;`);
           references.push([temporary.slice(1), temporary]);
-          refOf.set(node, temporary.slice(1));
+          referenceOf.set(node, temporary.slice(1));
           break;
         }
         case "element":
@@ -338,7 +338,7 @@ export function generate(
   const setupElement = (element: TElement, variable: string): void => {
     if (needsReference(element)) {
       references.push([variable.slice(1), variable]);
-      refOf.set(element, variable.slice(1));
+      referenceOf.set(element, variable.slice(1));
     }
     if (element.text !== null) return;
     const only = element.children[0];
@@ -358,7 +358,7 @@ export function generate(
     writer.open(
       `${holder}.list = new ProjectionList<${item}, ReturnType<typeof $s${body.index}>>(${container}, {`
     )
-      .line(`keyAttr: ${stringLiteral(body.key!.attr)},`)
+      .line(`keyAttribute: ${stringLiteral(body.key!.attribute)},`)
       .line(`key: ($it) => $k${body.index}(...${holder}.$, $it),`)
       .line(`create: ($it, $i) => $c${body.index}(...${holder}.$, $it, $i),`)
       .line(`setup: $s${body.index},`)
@@ -428,7 +428,7 @@ export function generate(
         case "text":
           break;
         case "dyntext": {
-          const reference = refOf.get(node)!;
+          const reference = referenceOf.get(node)!;
           writer.line(
             `if ($n.${reference}.data !== $v.${node.slot}) $n.${reference}.data = $v.${node.slot};`
           );
@@ -468,7 +468,7 @@ export function generate(
   };
   const projectElement = (fragment: TFragment, element: TElement): void => {
     if (!needsSetup(element)) return;
-    const name = refOf.get(element);
+    const name = referenceOf.get(element);
     if (name !== undefined) {
       for (const attribute of element.dynamicAttributes) {
         writer.line(`$attr($n.${name}, ${stringLiteral(attribute.name)}, $v.${attribute.slot});`);

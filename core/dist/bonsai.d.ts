@@ -25159,10 +25159,10 @@ declare function canonicalLocation(location: string): string;
 /** Options of a `ProjectionList` (5-rendu §6.1). */
 type TProjectionListOptions<TItem, TItemNodes> = {
     /** Attribute carrying the key of each item element, e.g. `"data-item-id"`. */
-    readonly keyAttr: string;
+    readonly keyAttribute: string;
     /** Unique key of an item. */
     readonly key: (item: TItem) => string;
-    /** Creates the element of a new item at `index`; the list sets `keyAttr` on it. */
+    /** Creates the element of a new item at `index`; the list sets `keyAttribute` on it. */
     readonly create: (item: TItem, index: number) => HTMLElement;
     /** Locates the dynamic nodes of an item element. */
     readonly setup: (element: HTMLElement) => TItemNodes;
@@ -25188,7 +25188,7 @@ type TProjectionListOptions<TItem, TItemNodes> = {
 
 /**
  * Keyed list over the element children of a container. At construction it
- * adopts the children carrying `keyAttr` — those `create()` of the template
+ * adopts the children carrying `keyAttribute` — those `create()` of the template
  * just produced, or a server rendering (ADR-24) — without recreating them.
  */
 declare class ProjectionList<TItem, TItemNodes> {
@@ -25256,7 +25256,7 @@ type TProjectionNode<_TElement extends HTMLElement = HTMLElement> = {
     /** Sets textContent */
     text(value: string): void;
     /** Sets an attribute */
-    attr(name: string, value: string): void;
+    attribute(name: string, value: string): void;
     /** Adds or removes a CSS class */
     toggleClass(className: string, force: boolean): void;
     /** Shows/hides via display:none */
@@ -25367,7 +25367,7 @@ type TUIEntry<TElement extends HTMLElement = HTMLElement, TEvents extends Readon
     readonly events: TEvents;
     readonly cancelDefault?: ReadonlyArray<TEvents[number]>;
     readonly data?: ReadonlyArray<TData>;
-    readonly _el?: TElement;
+    readonly _element?: TElement;
 };
 /**
  * Options of a UI entry.
@@ -25395,7 +25395,7 @@ type TUIElements<TUI extends TUIContract> = {
     readonly [Key in keyof TUI]: string;
 };
 /** Extracts the HTMLElement subtype of a TUIEntry through the phantom. */
-type ExtractEl<TEntry extends TUIEntry> = TEntry extends TUIEntry<infer TElement, infer _TEvents, infer _TData> ? TElement : HTMLElement;
+type ExtractElement<TEntry extends TUIEntry> = TEntry extends TUIEntry<infer ElementType, infer _Events, infer _Data> ? ElementType : HTMLElement;
 /** Names of the values a UI entry captures with its facts (ADR-23). */
 type ExtractData<TEntry extends TUIEntry> = TEntry extends {
     readonly data?: ReadonlyArray<infer TData>;
@@ -25727,7 +25727,7 @@ declare abstract class View<TContract extends TViewContract = TViewContract> {
      * I39 — typed projection on a UI key. Every operation is *prepared*: it is
      * engaged after the unit validates (C.3). Only inside a handler.
      */
-    getUI<TKey extends keyof TContract["ui"] & string>(key: TKey): TProjectionNode<ExtractEl<TContract["ui"][TKey]>>;
+    getUI<TKey extends keyof TContract["ui"] & string>(key: TKey): TProjectionNode<ExtractElement<TContract["ui"][TKey]>>;
     /** @internal Description given to the kernel by the Composer that creates the View. */
     [DESCRIBE$1](): TComponentDeclaration;
 }
@@ -25884,4 +25884,4 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
 }
 
 export { Application, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, Valibot, View, assertValidNamespace, bind, bindEntityState, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractEl, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TApplicationOptions, TBind, TBindingEvents, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityInvariant, TEntityRecipe, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THistoryAdapterOptions, THistoryObservation, TInvariantDetails, TJsonSerializable, TListenCallbacks, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TApplicationOptions, TBind, TBindingEvents, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityInvariant, TEntityRecipe, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THistoryAdapterOptions, THistoryObservation, TInvariantDetails, TJsonSerializable, TListenCallbacks, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };

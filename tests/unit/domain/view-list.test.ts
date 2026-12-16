@@ -129,7 +129,7 @@ const TodoListTemplate: TProjectionTemplate<readonly TTodo[], ProjectionList<TTo
   },
   setup: (container) =>
     new ProjectionList<TTodo, TRowNodes>(container.querySelector("ul")!, {
-      keyAttr: "data-todo-id",
+      keyAttribute: "data-todo-id",
       key: (todo) => todo.id,
       create: row,
       setup: (element) => ({ title: element.querySelector(".title") as HTMLElement }),

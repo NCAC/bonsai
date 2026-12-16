@@ -27,9 +27,9 @@ export function createRootElement(
 ): HTMLElement {
   const element = document.createElement(tag);
   // Parse le selector pour appliquer l'attribut
-  const attrMatch = selector.match(/\[([^\]=]+)(?:="([^"]*)")?\]/);
-  if (attrMatch) {
-    element.setAttribute(attrMatch[1], attrMatch[2] ?? "");
+  const attributeMatch = selector.match(/\[([^\]=]+)(?:="([^"]*)")?\]/);
+  if (attributeMatch) {
+    element.setAttribute(attributeMatch[1], attributeMatch[2] ?? "");
   }
   const classMatch = selector.match(/\.([a-zA-Z0-9_-]+)/);
   if (classMatch) {

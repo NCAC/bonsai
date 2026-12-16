@@ -1,10 +1,10 @@
 /** Options of a `ProjectionList` (5-rendu §6.1). */
 export type TProjectionListOptions<TItem, TItemNodes> = {
   /** Attribute carrying the key of each item element, e.g. `"data-item-id"`. */
-  readonly keyAttr: string;
+  readonly keyAttribute: string;
   /** Unique key of an item. */
   readonly key: (item: TItem) => string;
-  /** Creates the element of a new item at `index`; the list sets `keyAttr` on it. */
+  /** Creates the element of a new item at `index`; the list sets `keyAttribute` on it. */
   readonly create: (item: TItem, index: number) => HTMLElement;
   /** Locates the dynamic nodes of an item element. */
   readonly setup: (element: HTMLElement) => TItemNodes;

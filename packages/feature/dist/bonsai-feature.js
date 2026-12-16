@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T15:14:45.184Z
+ * Date: 2026-12-16T15:22:34.000Z
  */
 import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';
@@ -77,10 +77,10 @@ class BonsaiNamespaceError extends BonsaiError {
  */
 const RESERVED_NAMESPACES = ["local", "router"];
 
-const CAMEL_CASE_REGEX = /^[a-z][a-zA-Z]*$/;
+const CAMEL_CASE_PATTERN = /^[a-z][a-zA-Z]*$/;
 /** Runtime camelCase format check. */
 function isCamelCaseNamespace(namespace) {
-    return CAMEL_CASE_REGEX.test(namespace);
+    return CAMEL_CASE_PATTERN.test(namespace);
 }
 /** Runtime reserved-name check. */
 function isReservedNamespace(namespace) {

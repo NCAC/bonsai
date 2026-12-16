@@ -2,11 +2,11 @@ import type { ReservedNamespace } from "./feature.manifest.types";
 import { BonsaiNamespaceError } from "./feature.namespace.errors";
 import { RESERVED_NAMESPACES } from "./feature.reserved-namespaces.constants";
 
-const CAMEL_CASE_REGEX = /^[a-z][a-zA-Z]*$/;
+const CAMEL_CASE_PATTERN = /^[a-z][a-zA-Z]*$/;
 
 /** Runtime camelCase format check. */
 export function isCamelCaseNamespace(namespace: string): boolean {
-  return CAMEL_CASE_REGEX.test(namespace);
+  return CAMEL_CASE_PATTERN.test(namespace);
 }
 
 /** Runtime reserved-name check. */

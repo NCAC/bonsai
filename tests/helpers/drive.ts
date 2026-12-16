@@ -57,7 +57,7 @@ export function drive(
   const received: TDrive["received"] = [];
   let answer: { value?: unknown; done: boolean } = { done: false };
 
-  const probeSpec: TManifestEntry = {
+  const probeDeclaration: TManifestEntry = {
     name: "probe",
     ui: true,
     init: (probeContext) => {
@@ -103,7 +103,7 @@ export function drive(
 
   const application = new Application({
     features,
-    components: [...(options.components ?? []), probeSpec],
+    components: [...(options.components ?? []), probeDeclaration],
     onTrace: options.onTrace ?? null,
     ...(options.causalBound === undefined ? {} : { causalBound: options.causalBound }),
     ...(options.foundation === undefined ? {} : { foundation: options.foundation }),

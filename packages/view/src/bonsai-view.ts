@@ -87,7 +87,7 @@ export type {
 export { ui } from "./ui/view.ui-builder";
 export type {
   ExtractData,
-  ExtractEl,
+  ExtractElement as ExtractElement,
   HasNoDuplicates,
   TUIContract,
   TUIElements,

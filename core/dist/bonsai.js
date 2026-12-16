@@ -14611,10 +14611,10 @@ class BonsaiNamespaceError extends BonsaiError {
  */
 const RESERVED_NAMESPACES = ["local", "router"];
 
-const CAMEL_CASE_REGEX = /^[a-z][a-zA-Z]*$/;
+const CAMEL_CASE_PATTERN = /^[a-z][a-zA-Z]*$/;
 /** Runtime camelCase format check. */
 function isCamelCaseNamespace(namespace) {
-    return CAMEL_CASE_REGEX.test(namespace);
+    return CAMEL_CASE_PATTERN.test(namespace);
 }
 /** Runtime reserved-name check. */
 function isReservedNamespace(namespace) {
@@ -16385,9 +16385,9 @@ class HistoryAdapter {
     }
     /** @internal Description given to the kernel by the Application. */
     [DESCRIBE](options) {
-        const { root, document: doc, signal } = options;
+        const { root, document: hostDocument, signal } = options;
         const timeout = options.traversalTimeoutMs ?? 2000;
-        const view = doc.defaultView;
+        const view = hostDocument.defaultView;
         if (view === null) {
             throw new BonsaiError("HOST_UNAVAILABLE", "the document has no window: the history is not reachable");
         }
@@ -16694,7 +16694,7 @@ RouterFeature.channel = {
 var _a$1, _ProjectionList_container, _ProjectionList_options, _ProjectionList_entries, _ProjectionList_duplicate;
 /**
  * Keyed list over the element children of a container. At construction it
- * adopts the children carrying `keyAttr` — those `create()` of the template
+ * adopts the children carrying `keyAttribute` — those `create()` of the template
  * just produced, or a server rendering (ADR-24) — without recreating them.
  */
 class ProjectionList {
@@ -16705,7 +16705,7 @@ class ProjectionList {
         __classPrivateFieldSet(this, _ProjectionList_container, container, "f");
         __classPrivateFieldSet(this, _ProjectionList_options, options, "f");
         for (const child of Array.from(container.children)) {
-            const key = child.getAttribute(options.keyAttr);
+            const key = child.getAttribute(options.keyAttribute);
             if (key === null)
                 continue;
             if (__classPrivateFieldGet(this, _ProjectionList_entries, "f").has(key))
@@ -16720,7 +16720,7 @@ class ProjectionList {
      * elements whose key is gone. O(n) through the map of keys.
      */
     reconcile(items) {
-        const { keyAttr, key, create, setup, update } = __classPrivateFieldGet(this, _ProjectionList_options, "f");
+        const { keyAttribute: keyAttribute, key, create, setup, update } = __classPrivateFieldGet(this, _ProjectionList_options, "f");
         const container = __classPrivateFieldGet(this, _ProjectionList_container, "f");
         const seen = new Set();
         let previous = null;
@@ -16732,7 +16732,7 @@ class ProjectionList {
             let entry = __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(itemKey);
             if (entry === undefined) {
                 const element = create(item, index);
-                element.setAttribute(keyAttr, itemKey);
+                element.setAttribute(keyAttribute, itemKey);
                 entry = { element, nodes: setup(element) };
                 __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(itemKey, entry);
             }
@@ -16759,7 +16759,7 @@ class ProjectionList {
 _a$1 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionList_options = new WeakMap(), _ProjectionList_entries = new WeakMap(), _ProjectionList_duplicate = function _ProjectionList_duplicate(key) {
     return new BonsaiError("DUPLICATE_KEY", `duplicate key "${key}" in a list.`, {
         component: "ProjectionList",
-        suggestion: "Each item needs a unique key (key / keyAttr)."
+        suggestion: "Each item needs a unique key (key / keyAttribute)."
     });
 };
 
@@ -17319,7 +17319,7 @@ class View {
             text: (value) => write("text", (element) => {
                 element.textContent = value;
             }),
-            attr: (name, value) => write(`attr:${name}`, (element) => {
+            attribute: (name, value) => write(`attr:${name}`, (element) => {
                 element.setAttribute(name, value);
             }),
             toggleClass: (className, force) => write(`class:${className}`, (element) => {
@@ -17718,8 +17718,8 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
         assertValidNamespace(namespace);
     }
     for (const [ownNamespace, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
-        const cls = FeatureClass;
-        const token = cls.channel;
+        const featureClass = FeatureClass;
+        const token = featureClass.channel;
         if (token === undefined ||
             token === null ||
             typeof token !== "object" ||

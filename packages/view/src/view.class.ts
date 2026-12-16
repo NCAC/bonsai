@@ -14,7 +14,7 @@ import type { TViewTemplates } from "./render/view.template-bindings.types";
 import { checkTemplates, type TDeclaredTemplates } from "./render/view.template-check";
 import type { TCheckedBinding } from "./render/view.template-check.types";
 import { projectBindings } from "./render/view.template-project";
-import type { ExtractEl, TUIContract, TUIElements } from "./ui/view.ui-contract.types";
+import type { ExtractElement, TUIContract, TUIElements } from "./ui/view.ui-contract.types";
 import type { TViewContract, TViewSlotDeclaration } from "./view.contract.types";
 import { describeView } from "./view.description";
 
@@ -106,7 +106,7 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
    */
   getUI<TKey extends keyof TContract["ui"] & string>(
     key: TKey
-  ): TProjectionNode<ExtractEl<TContract["ui"][TKey]>> {
+  ): TProjectionNode<ExtractElement<TContract["ui"][TKey]>> {
     const context = this.#unit(`getUI("${key}")`);
     if (this.#templated.has(key) || this.#templated.has("root")) {
       throw new BonsaiError(
@@ -147,7 +147,7 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
         write("text", (element) => {
           element.textContent = value;
         }),
-      attr: (name, value) =>
+      attribute: (name, value) =>
         write(`attr:${name}`, (element) => {
           element.setAttribute(name, value);
         }),

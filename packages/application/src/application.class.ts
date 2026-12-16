@@ -220,8 +220,8 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
       channel?: TChannelToken<TChannelDefinition>;
     };
     for (const [ownNamespace, FeatureClass] of Object.entries(this.#manifest)) {
-      const cls = FeatureClass as unknown as TWithChannel;
-      const token = cls.channel;
+      const featureClass = FeatureClass as unknown as TWithChannel;
+      const token = featureClass.channel;
       if (
         token === undefined ||
         token === null ||

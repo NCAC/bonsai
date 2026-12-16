@@ -28,10 +28,10 @@ function postprocess(replacements: PostProcessOptions): Plugin {
 
       for (let index = 0; index < replacements.length; index++) {
         const { find, replace } = replacements[index];
-        const regex = typeof find === "string" ? new RegExp(find, "m") : find;
+        const pattern = typeof find === "string" ? new RegExp(find, "m") : find;
 
         // Plutôt que d'utiliser des variables globales, traiter chaque correspondance localement
-        const match = regex.exec(code);
+        const match = pattern.exec(code);
         if (match) {
           // Fonction de remplacement locale qui utilise la capture actuelle
           const createReplaceValue = (matchResult: RegExpExecArray) => {

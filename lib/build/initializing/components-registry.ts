@@ -168,15 +168,15 @@ export class ComponentsRegistry {
       // Extract dependencies
       const packages: string[] = [];
       if (packageJson.dependencies) {
-        Object.keys(packageJson.dependencies).forEach((dep) => {
-          packages.push(dep);
+        Object.keys(packageJson.dependencies).forEach((dependency) => {
+          packages.push(dependency);
         });
       }
 
       // Determine paths
-      const srcPath = join(frameworkPath, "src");
+      const sourcePath = join(frameworkPath, "src");
       const distPath = join(frameworkPath, "dist");
-      const srcFile = join(srcPath, "bonsai.ts");
+      const sourceFile = join(sourcePath, "bonsai.ts");
       const outJsFile = join(distPath, "bonsai.js");
       const outDtsFile = join(distPath, "bonsai.d.ts");
 
@@ -185,10 +185,10 @@ export class ComponentsRegistry {
       return {
         rootPath: frameworkPath,
         distPath,
-        srcPath,
+        sourcePath: sourcePath,
         outJsFile,
         outDtsFile,
-        srcFile,
+        sourceFile: sourceFile,
         packages,
         packageJson
       };
@@ -255,13 +255,13 @@ export class ComponentsRegistry {
       // Extract dependencies
       const dependencies: string[] = [];
       if (packageJson.dependencies) {
-        Object.keys(packageJson.dependencies).forEach((dep) => {
-          dependencies.push(dep);
+        Object.keys(packageJson.dependencies).forEach((dependency) => {
+          dependencies.push(dependency);
         });
       }
 
       // Determine paths
-      const srcPath = join(packagePath, "src");
+      const sourcePath = join(packagePath, "src");
       const distPath = join(packagePath, "dist");
 
       // Determine file names based on package.json if possible
@@ -286,13 +286,13 @@ export class ComponentsRegistry {
         : `${packageName}.d.ts`;
 
       // Determine the source file
-      let srcFileName = `${packageName}.ts`;
+      let sourceFileName = `${packageName}.ts`;
       // If src is specified in package.json, use it
       if (packageJson.src) {
-        srcFileName = packageJson.src.replace(/^\.\/src\//, "");
+        sourceFileName = packageJson.src.replace(/^\.\/src\//, "");
       }
 
-      const srcFile = join(srcPath, srcFileName);
+      const sourceFile = join(sourcePath, sourceFileName);
       const outJsFile = join(distPath, mainFile);
       const outDtsFile = join(distPath, typesFile);
 
@@ -318,10 +318,10 @@ export class ComponentsRegistry {
         rootPath: packagePath,
         name: packageJson.name,
         distPath,
-        srcPath,
+        sourcePath: sourcePath,
         outJsFile,
         outDtsFile,
-        srcFile,
+        sourceFile: sourceFile,
         dependencies,
         packageJson,
         isLibrary,
@@ -428,22 +428,22 @@ export class ComponentsRegistry {
       }
 
       // Check 4: examine src folder content
-      const srcPath = join(packagePath, "src");
+      const sourcePath = join(packagePath, "src");
       try {
-        await fileSystem.access(srcPath);
-        const srcFiles = await fileSystem.readdir(srcPath, {
+        await fileSystem.access(sourcePath);
+        const sourceFiles = await fileSystem.readdir(sourcePath, {
           withFileTypes: true
         });
 
         // Look for .ts files that are not .d.ts files
-        for (const file of srcFiles) {
+        for (const file of sourceFiles) {
           if (
             file.isFile() &&
             file.name.endsWith(".ts") &&
             !file.name.endsWith(".d.ts")
           ) {
             // Found a regular .ts file, check if it contains actual code
-            const filePath = join(srcPath, file.name);
+            const filePath = join(sourcePath, file.name);
             const content = await fileSystem.readFile(filePath, "utf-8");
 
             // Remove comments and whitespace

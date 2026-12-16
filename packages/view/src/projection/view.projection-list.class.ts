@@ -17,7 +17,7 @@ type TEntry<TItemNodes> = { readonly element: HTMLElement; readonly nodes: TItem
 
 /**
  * Keyed list over the element children of a container. At construction it
- * adopts the children carrying `keyAttr` — those `create()` of the template
+ * adopts the children carrying `keyAttribute` — those `create()` of the template
  * just produced, or a server rendering (ADR-24) — without recreating them.
  */
 export class ProjectionList<TItem, TItemNodes> {
@@ -29,7 +29,7 @@ export class ProjectionList<TItem, TItemNodes> {
     this.#container = container;
     this.#options = options;
     for (const child of Array.from(container.children)) {
-      const key = child.getAttribute(options.keyAttr);
+      const key = child.getAttribute(options.keyAttribute);
       if (key === null) continue;
       if (this.#entries.has(key)) throw ProjectionList.#duplicate(key);
       const element = child as HTMLElement;
@@ -43,7 +43,7 @@ export class ProjectionList<TItem, TItemNodes> {
    * elements whose key is gone. O(n) through the map of keys.
    */
   reconcile(items: readonly TItem[]): void {
-    const { keyAttr, key, create, setup, update } = this.#options;
+    const { keyAttribute: keyAttribute, key, create, setup, update } = this.#options;
     const container = this.#container;
     const seen = new Set<string>();
     let previous: Element | null = null;
@@ -54,7 +54,7 @@ export class ProjectionList<TItem, TItemNodes> {
       let entry = this.#entries.get(itemKey);
       if (entry === undefined) {
         const element = create(item, index);
-        element.setAttribute(keyAttr, itemKey);
+        element.setAttribute(keyAttribute, itemKey);
         entry = { element, nodes: setup(element) };
         this.#entries.set(itemKey, entry);
       }
@@ -87,7 +87,7 @@ export class ProjectionList<TItem, TItemNodes> {
       `duplicate key "${key}" in a list.`,
       {
         component: "ProjectionList",
-        suggestion: "Each item needs a unique key (key / keyAttr)."
+        suggestion: "Each item needs a unique key (key / keyAttribute)."
       }
     );
   }

@@ -1,7 +1,7 @@
 /**
  * @bonsai/router - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T15:17:39.554Z
+ * Date: 2026-12-16T15:22:36.620Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { DESCRIBE } from '@bonsai/kernel';
@@ -53,9 +53,9 @@ class HistoryAdapter {
     }
     /** @internal Description given to the kernel by the Application. */
     [DESCRIBE](options) {
-        const { root, document: doc, signal } = options;
+        const { root, document: hostDocument, signal } = options;
         const timeout = options.traversalTimeoutMs ?? 2000;
-        const view = doc.defaultView;
+        const view = hostDocument.defaultView;
         if (view === null) {
             throw new BonsaiError("HOST_UNAVAILABLE", "the document has no window: the history is not reachable");
         }

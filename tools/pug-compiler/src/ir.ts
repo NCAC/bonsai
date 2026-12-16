@@ -67,7 +67,7 @@ export type TList = {
 export type TNode = TElement | TText | TDynamicText | TSwitch | TList;
 
 export type TKey = {
-  readonly attr: string;
+  readonly attribute: string;
   readonly code: string;
   readonly locals: TLocal[];
   readonly fields: ReadonlySet<string>;
@@ -97,7 +97,7 @@ export type TTemplateRepresentation = {
 
 export type TBuildOptions = { readonly filename: string; readonly src: string };
 
-const KEY_ATTRS = ["data-item-id", "data-key"] as const;
+const KEY_ATTRIBUTES = ["data-item-id", "data-key"] as const;
 const ATTRIBUTE_NAME = /^[A-Za-z_][-A-Za-z0-9_.:]*$/;
 const TAG_NAME = /^[A-Za-z][-A-Za-z0-9]*$/;
 /** Keywords of Pug template inheritance, lexed as tags by the fork: refused rather than rendered. */
@@ -698,12 +698,12 @@ export function buildRepresentation(
     indexId: string,
     at: TPugLoc
   ): TKey => {
-    const keyAttribute = KEY_ATTRS.find((name) =>
+    const keyAttribute = KEY_ATTRIBUTES.find((name) =>
       root.dynamicAttributes.some((dynamic) => dynamic.name === name)
     );
     if (keyAttribute === undefined) {
       const fixed = root.attributes.some((attribute) =>
-        (KEY_ATTRS as readonly string[]).includes(attribute.name)
+        (KEY_ATTRIBUTES as readonly string[]).includes(attribute.name)
       );
       fail(
         "EACH_KEY",
@@ -738,7 +738,7 @@ export function buildRepresentation(
     const locals = fragment.locals.filter((local) => needed.has(local.id));
     const fields = new Set(slotDescription.fields);
     for (const local of locals) for (const field of local.fields) fields.add(field);
-    return { attr: keyAttribute, code, locals, fields };
+    return { attribute: keyAttribute, code, locals, fields };
   };
 
   const mixinCall = (

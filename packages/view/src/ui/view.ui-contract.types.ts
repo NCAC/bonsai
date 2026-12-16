@@ -50,7 +50,7 @@ export type TUIEntry<
   readonly events: TEvents;
   readonly cancelDefault?: ReadonlyArray<TEvents[number]>;
   readonly data?: ReadonlyArray<TData>;
-  readonly _el?: TElement;
+  readonly _element?: TElement;
 };
 
 /**
@@ -82,8 +82,8 @@ export type TUIElements<TUI extends TUIContract> = {
 };
 
 /** Extracts the HTMLElement subtype of a TUIEntry through the phantom. */
-export type ExtractEl<TEntry extends TUIEntry> = TEntry extends
-  TUIEntry<infer TElement, infer _TEvents, infer _TData> ? TElement : HTMLElement;
+export type ExtractElement<TEntry extends TUIEntry> = TEntry extends
+  TUIEntry<infer ElementType, infer _Events, infer _Data> ? ElementType : HTMLElement;
 
 /** Names of the values a UI entry captures with its facts (ADR-23). */
 export type ExtractData<TEntry extends TUIEntry> = TEntry extends

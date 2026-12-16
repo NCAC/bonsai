@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T15:14:50.079Z
+ * Date: 2026-12-16T15:22:38.983Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { describeComponent, DESCRIBE } from '@bonsai/kernel';
@@ -55,7 +55,7 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
 var _a$1, _ProjectionList_container, _ProjectionList_options, _ProjectionList_entries, _ProjectionList_duplicate;
 /**
  * Keyed list over the element children of a container. At construction it
- * adopts the children carrying `keyAttr` — those `create()` of the template
+ * adopts the children carrying `keyAttribute` — those `create()` of the template
  * just produced, or a server rendering (ADR-24) — without recreating them.
  */
 class ProjectionList {
@@ -66,7 +66,7 @@ class ProjectionList {
         __classPrivateFieldSet(this, _ProjectionList_container, container, "f");
         __classPrivateFieldSet(this, _ProjectionList_options, options, "f");
         for (const child of Array.from(container.children)) {
-            const key = child.getAttribute(options.keyAttr);
+            const key = child.getAttribute(options.keyAttribute);
             if (key === null)
                 continue;
             if (__classPrivateFieldGet(this, _ProjectionList_entries, "f").has(key))
@@ -81,7 +81,7 @@ class ProjectionList {
      * elements whose key is gone. O(n) through the map of keys.
      */
     reconcile(items) {
-        const { keyAttr, key, create, setup, update } = __classPrivateFieldGet(this, _ProjectionList_options, "f");
+        const { keyAttribute: keyAttribute, key, create, setup, update } = __classPrivateFieldGet(this, _ProjectionList_options, "f");
         const container = __classPrivateFieldGet(this, _ProjectionList_container, "f");
         const seen = new Set();
         let previous = null;
@@ -93,7 +93,7 @@ class ProjectionList {
             let entry = __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(itemKey);
             if (entry === undefined) {
                 const element = create(item, index);
-                element.setAttribute(keyAttr, itemKey);
+                element.setAttribute(keyAttribute, itemKey);
                 entry = { element, nodes: setup(element) };
                 __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(itemKey, entry);
             }
@@ -120,7 +120,7 @@ class ProjectionList {
 _a$1 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionList_options = new WeakMap(), _ProjectionList_entries = new WeakMap(), _ProjectionList_duplicate = function _ProjectionList_duplicate(key) {
     return new BonsaiError("DUPLICATE_KEY", `duplicate key "${key}" in a list.`, {
         component: "ProjectionList",
-        suggestion: "Each item needs a unique key (key / keyAttr)."
+        suggestion: "Each item needs a unique key (key / keyAttribute)."
     });
 };
 
@@ -680,7 +680,7 @@ class View {
             text: (value) => write("text", (element) => {
                 element.textContent = value;
             }),
-            attr: (name, value) => write(`attr:${name}`, (element) => {
+            attribute: (name, value) => write(`attr:${name}`, (element) => {
                 element.setAttribute(name, value);
             }),
             toggleClass: (className, force) => write(`class:${className}`, (element) => {

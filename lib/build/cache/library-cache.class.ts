@@ -7,7 +7,7 @@ import fileSystem from "fs-extra";
 import { load as loadYaml } from "js-yaml";
 import { join } from "node:path";
 
-export class LibraryCache implements ICacheStrategy<{ libName: string }> {
+export class LibraryCache implements ICacheStrategy<{ libraryName: string }> {
   private static instance: LibraryCache;
   private lockFilePath: string;
   private cacheStore: Map<string, string> = new Map(); // Map<libName, version>
@@ -99,21 +99,21 @@ export class LibraryCache implements ICacheStrategy<{ libName: string }> {
   /**
    * Reads a library's version (robust, `pnpm list --json` first)
    */
-  public async getLibraryVersion(libName: string): Promise<string | null> {
+  public async getLibraryVersion(libraryName: string): Promise<string | null> {
     const organized = this.componentsRegistry.organizedComponents;
     if (!organized) {
       throw new Error("Le registry n'a pas encore collecté les composants");
     }
-    const packageInfo = [...organized.libraries, ...organized.packages].find(
-      (packageInfo) => packageInfo.name === libName
+    const packageInformation = [...organized.libraries, ...organized.packages].find(
+      (packageInformation) => packageInformation.name === libraryName
     );
-    if (!packageInfo) {
+    if (!packageInformation) {
       return null;
     }
-    const depName = packageInfo.upstreamDependency || libName;
+    const dependencyName = packageInformation.upstreamDependency || libraryName;
     // 1. Main method: pnpm list --json
     try {
-      const { stdout } = await execa("pnpm", ["list", depName, "--json"]);
+      const { stdout } = await execa("pnpm", ["list", dependencyName, "--json"]);
       const list = JSON.parse(stdout);
       if (Array.isArray(list) && list[0]?.version) {
         return list[0].version;
@@ -124,13 +124,13 @@ export class LibraryCache implements ICacheStrategy<{ libName: string }> {
         const nodeModulesPath = join(
           this.pathManager.rootPath,
           "node_modules",
-          depName.replace(/^@/, "@")
+          dependencyName.replace(/^@/, "@")
         );
-        const pkgJsonPath = join(nodeModulesPath, "package.json");
-        if (await fileSystem.pathExists(pkgJsonPath)) {
-          const pkgJson = await fileSystem.readJSON(pkgJsonPath);
-          if (pkgJson.version) {
-            return pkgJson.version;
+        const packageJsonPath = join(nodeModulesPath, "package.json");
+        if (await fileSystem.pathExists(packageJsonPath)) {
+          const packageJson = await fileSystem.readJSON(packageJsonPath);
+          if (packageJson.version) {
+            return packageJson.version;
           }
         }
       } catch {}
@@ -142,10 +142,10 @@ export class LibraryCache implements ICacheStrategy<{ libName: string }> {
    * Checks whether the library version changed since the last build
    */
   public async shouldRebuild(
-    libName: string,
+    libraryName: string,
     lastVersion: string
   ): Promise<boolean> {
-    const currentVersion = await this.getLibraryVersion(libName);
+    const currentVersion = await this.getLibraryVersion(libraryName);
     if (!currentVersion) return true;
     return currentVersion !== lastVersion;
   }
@@ -153,31 +153,31 @@ export class LibraryCache implements ICacheStrategy<{ libName: string }> {
   /**
    * Updates the library version in the cache
    */
-  public updateCache(libName: string, version: string) {
-    this.cacheStore.set(libName, version);
+  public updateCache(libraryName: string, version: string) {
+    this.cacheStore.set(libraryName, version);
   }
 
   /**
    * Reads the version stored in the cache
    */
-  public getCachedVersion(libName: string): string | undefined {
-    return this.cacheStore.get(libName);
+  public getCachedVersion(libraryName: string): string | undefined {
+    return this.cacheStore.get(libraryName);
   }
 
   /**
    * Checks whether the cache is valid for the library (version unchanged)
    */
-  public async isValid(target: { libName: string }): Promise<boolean> {
-    const lastVersion = this.getCachedVersion(target.libName);
+  public async isValid(target: { libraryName: string }): Promise<boolean> {
+    const lastVersion = this.getCachedVersion(target.libraryName);
     if (!lastVersion) return false;
-    const currentVersion = await this.getLibraryVersion(target.libName);
+    const currentVersion = await this.getLibraryVersion(target.libraryName);
     return !!currentVersion && currentVersion === lastVersion;
   }
 
   /**
    * Restores the artifacts from the cache (nothing to do here: the cache only stores the version)
    */
-  public async read(target: { libName: string }): Promise<boolean> {
+  public async read(target: { libraryName: string }): Promise<boolean> {
     // For a library the cache only stores the version, there is no artifact to restore
     return this.isValid(target);
   }
@@ -185,10 +185,10 @@ export class LibraryCache implements ICacheStrategy<{ libName: string }> {
   /**
    * Writes the current version to the cache and logs the content of the Map
    */
-  public async write(target: { libName: string }): Promise<boolean> {
-    const currentVersion = await this.getLibraryVersion(target.libName);
+  public async write(target: { libraryName: string }): Promise<boolean> {
+    const currentVersion = await this.getLibraryVersion(target.libraryName);
     if (!currentVersion) return false;
-    this.updateCache(target.libName, currentVersion);
+    this.updateCache(target.libraryName, currentVersion);
     try {
       await this.saveCacheToDisk();
     } catch (error) {
@@ -204,8 +204,8 @@ export class LibraryCache implements ICacheStrategy<{ libName: string }> {
   /**
    * Clears the cache for the given library
    */
-  public async clear(target: { libName: string }): Promise<void> {
-    this.cacheStore.delete(target.libName);
+  public async clear(target: { libraryName: string }): Promise<void> {
+    this.cacheStore.delete(target.libraryName);
     await this.saveCacheToDisk();
   }
 

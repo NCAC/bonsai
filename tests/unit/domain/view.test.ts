@@ -137,7 +137,7 @@ class CounterView extends View<TContract> implements TViewCallbacks<TContract> {
     seen.eventCause = context.cause;
     const label = this.getUI("label");
     label.text(String(context.query("counter:count", null)));
-    label.attr("title", `count=${payload.count}`);
+    label.attribute("title", `count=${payload.count}`);
     label.toggleClass("big", payload.count > 1);
     label.style("color", "red");
     this.getUI("button").visible(payload.count < 3);

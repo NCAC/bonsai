@@ -71,28 +71,28 @@ export class PathManager {
    */
   private findRootPath(): string {
     // Commencer par le répertoire de travail actuel
-    let currentDir = process.cwd();
+    let currentDirectory = process.cwd();
 
     // Monter dans l'arborescence jusqu'à trouver le dossier racine
-    while (currentDir !== "/") {
+    while (currentDirectory !== "/") {
       // Vérifier si c'est le dossier racine de bonsai en cherchant des fichiers/dossiers caractéristiques
       if (
-        fileSystem.existsSync(join(currentDir, "bonsai-components.yaml")) &&
-        fileSystem.existsSync(join(currentDir, "packages")) &&
-        fileSystem.existsSync(join(currentDir, "lib"))
+        fileSystem.existsSync(join(currentDirectory, "bonsai-components.yaml")) &&
+        fileSystem.existsSync(join(currentDirectory, "packages")) &&
+        fileSystem.existsSync(join(currentDirectory, "lib"))
       ) {
-        return currentDir;
+        return currentDirectory;
       }
 
       // Remonter d'un niveau
-      const parentDir = dirname(currentDir);
+      const parentDirectory = dirname(currentDirectory);
 
       // Si on ne peut plus remonter, arrêter la recherche
-      if (parentDir === currentDir) {
+      if (parentDirectory === currentDirectory) {
         break;
       }
 
-      currentDir = parentDir;
+      currentDirectory = parentDirectory;
     }
 
     // Si on n'a pas trouvé, utiliser le répertoire courant
@@ -127,7 +127,7 @@ export class PathManager {
   /**
    * Chemin vers le dossier lib
    */
-  get libPath(): string {
+  get libraryPath(): string {
     return this._libPath;
   }
 

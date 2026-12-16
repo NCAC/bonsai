@@ -12,9 +12,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, join, relative } from "node:path";
 
 const ROOT = process.cwd();
-const DIR = join(ROOT, "docs/invariants");
-const OUT = join(DIR, "generated/arbre.md");
-const ROLES_DIR = join(DIR, "generated/roles");
+const DIRECTORY = join(ROOT, "docs/invariants");
+const OUT = join(DIRECTORY, "generated/arbre.md");
+const ROLES_DIRECTORY = join(DIRECTORY, "generated/roles");
 const TEST_ROOTS = ["tests", "packages", "core"];
 const IGNORED = new Set(["node_modules", "dist", ".git", "build"]);
 
@@ -64,9 +64,9 @@ const warnings: string[] = [];
 
 // ---------- chargement ----------
 const principles = yaml.load(
-  readFileSync(join(DIR, "principes.yaml"), "utf8")
+  readFileSync(join(DIRECTORY, "principes.yaml"), "utf8")
 ) as TPrinciple[];
-const branches = readdirSync(DIR)
+const branches = readdirSync(DIRECTORY)
   .filter((branchFile) => /^P\d+\.yaml$/.test(branchFile))
   .sort((left, right) => parseInt(left.slice(1)) - parseInt(right.slice(1)));
 /**
@@ -121,7 +121,7 @@ const toLine = (raw: TRawLine, file: string): TLine => {
 };
 
 const lines: TLine[] = branches.flatMap((branchFile) =>
-  ((yaml.load(readFileSync(join(DIR, branchFile), "utf8")) as TRawLine[]) ?? []).map(
+  ((yaml.load(readFileSync(join(DIRECTORY, branchFile), "utf8")) as TRawLine[]) ?? []).map(
     (raw) => toLine(raw, branchFile)
   )
 );
@@ -130,7 +130,7 @@ const lines: TLine[] = branches.flatMap((branchFile) =>
 const remarks = new Map<string, string[]>();
 for (const branchFile of branches) {
   let id: string | null = null;
-  for (const raw of readFileSync(join(DIR, branchFile), "utf8").split("\n")) {
+  for (const raw of readFileSync(join(DIRECTORY, branchFile), "utf8").split("\n")) {
     const match = /^- id: (I\d+)$/.exec(raw);
     if (match) id = match[1];
     else if (/^\S/.test(raw)) id = null;
@@ -193,11 +193,11 @@ for (const line of lines) {
 }
 
 // ---------- citations dans les tests ----------
-function walk(dir: string, collected: string[] = []): string[] {
-  if (!existsSync(dir)) return collected;
-  for (const entry of readdirSync(dir)) {
+function walk(directory: string, collected: string[] = []): string[] {
+  if (!existsSync(directory)) return collected;
+  for (const entry of readdirSync(directory)) {
     if (IGNORED.has(entry)) continue;
-    const entryPath = join(dir, entry);
+    const entryPath = join(directory, entry);
     if (statSync(entryPath).isDirectory()) walk(entryPath, collected);
     else if (/\.test(-d)?\.tsx?$/.test(entry)) collected.push(entryPath);
   }
@@ -208,13 +208,13 @@ const isTypeTest = (file: string) =>
   /\.test-d\.tsx?$/.test(file) ||
   /(^|\/)[^/]*types?[^/]*\//.test(relative(ROOT, file));
 
-const citations = new Map<string, { T: Set<string>; R: Set<string> }>();
+const citations = new Map<string, { typeTests: Set<string>; runtimeTests: Set<string> }>();
 for (const file of TEST_ROOTS.flatMap((testRoot) => walk(join(ROOT, testRoot)))) {
   const source = readFileSync(file, "utf8");
   for (const match of source.matchAll(/\bI(\d+)\b/g)) {
     const id = `I${match[1]}`;
-    const citation = citations.get(id) ?? { T: new Set(), R: new Set() };
-    citation[isTypeTest(file) ? "T" : "R"].add(relative(ROOT, file));
+    const citation = citations.get(id) ?? { typeTests: new Set(), runtimeTests: new Set() };
+    citation[isTypeTest(file) ? "typeTests" : "runtimeTests"].add(relative(ROOT, file));
     citations.set(id, citation);
   }
 }
@@ -225,12 +225,12 @@ for (const line of lines) {
     if (!aliasCitation) continue;
     warnings.push(
       `${alias} : alias de ${line.id} encore cité (${
-        [...aliasCitation.T, ...aliasCitation.R].join(", ")
+        [...aliasCitation.typeTests, ...aliasCitation.runtimeTests].join(", ")
       }) — citer ${line.id}`
     );
-    const citation = citations.get(line.id) ?? { T: new Set(), R: new Set() };
-    aliasCitation.T.forEach((file) => citation.T.add(file));
-    aliasCitation.R.forEach((file) => citation.R.add(file));
+    const citation = citations.get(line.id) ?? { typeTests: new Set(), runtimeTests: new Set() };
+    aliasCitation.typeTests.forEach((file) => citation.typeTests.add(file));
+    aliasCitation.runtimeTests.forEach((file) => citation.runtimeTests.add(file));
     citations.set(line.id, citation);
   }
 }
@@ -241,8 +241,8 @@ for (const line of lines) {
       errors.push(`${line.id} : preuve introuvable ${proof}`);
       continue;
     }
-    const citation = citations.get(line.id) ?? { T: new Set(), R: new Set() };
-    citation[isTypeTest(proof) ? "T" : "R"].add(proof);
+    const citation = citations.get(line.id) ?? { typeTests: new Set(), runtimeTests: new Set() };
+    citation[isTypeTest(proof) ? "typeTests" : "runtimeTests"].add(proof);
     citations.set(line.id, citation);
   }
 }
@@ -250,17 +250,17 @@ for (const line of lines) {
 // ---------- cohérence state / proofs ----------
 for (const line of lines) {
   const citation = citations.get(line.id);
-  const total = (citation?.T.size ?? 0) + (citation?.R.size ?? 0);
+  const total = (citation?.typeTests.size ?? 0) + (citation?.runtimeTests.size ?? 0);
   if (line.state === "livre" && line.mode !== "revue" && total === 0) {
     errors.push(`${line.id} : déclaré livré sans aucun test qui le cite`);
   }
-  if (line.state === "livre" && line.mode === "type" && !citation?.T.size) {
+  if (line.state === "livre" && line.mode === "type" && !citation?.typeTests.size) {
     warnings.push(`${line.id} : mode "type" sans test de type`);
   }
   if (
     (line.mode === "boot" || line.mode === "run") &&
     line.state === "livre" &&
-    !citation?.R.size
+    !citation?.runtimeTests.size
   ) {
     warnings.push(`${line.id} : mode "${line.mode}" sans test runtime`);
   }
@@ -271,7 +271,8 @@ const children = (id: string) => lines.filter((line) => line.parents[0] === id);
 const tag = (line: TLine) => {
   const citation = citations.get(line.id);
   const citationSummary =
-    [citation?.R.size ? "R" : "", citation?.T.size ? "T" : ""].filter(Boolean).join(" ") ||
+    [citation?.runtimeTests.size ? "R" : "", citation?.typeTests.size ? "T" : ""].filter(Boolean)
+      .join(" ") ||
     "·";
   return `⟨${line.mode ?? "—"} · ${
     line.state ? STATE_ICON[line.state] : "∅"
@@ -294,7 +295,7 @@ const secondary = (id: string) =>
   lines.filter((line) => line.parents.slice(1).includes(id)).map((line) => line.id);
 
 const migrated = new Set(branches.map((branchFile) => branchFile.replace(".yaml", "")));
-const md = [
+const markdown = [
   "<!-- Fichier généré par tools/invariants/invariants.ts — ne pas modifier à la main. -->",
   "",
   "# Arbre des invariants",
@@ -328,7 +329,7 @@ const principeOf = (line: TLine): string => {
   while (byId.has(parent)) parent = byId.get(parent)!.parents[0];
   return parent;
 };
-const num = (id: string) => parseInt(id.slice(1));
+const invariantNumber = (id: string) => parseInt(id.slice(1));
 const item = (line: TLine) => `- \`${line.nature}\` ${line.id} — ${line.enonce} ${tag(line)}`;
 const count = (selection: TLine[]) =>
   Object.fromEntries(
@@ -346,7 +347,7 @@ for (const role of ROLES) {
     .sort(
       (left, right) =>
         STATES.indexOf(left.state!) - STATES.indexOf(right.state!) ||
-        num(left.id) - num(right.id)
+        invariantNumber(left.id) - invariantNumber(right.id)
     );
   views.set(
     fileOf(role),
@@ -416,8 +417,8 @@ views.set(
 );
 
 // ---------- écriture / contrôle ----------
-const outputs = new Map<string, string>([[OUT, md]]);
-for (const [fileName, content] of views) outputs.set(join(ROLES_DIR, fileName), content);
+const outputs = new Map<string, string>([[OUT, markdown]]);
+for (const [fileName, content] of views) outputs.set(join(ROLES_DIRECTORY, fileName), content);
 
 if (process.argv.includes("--check")) {
   for (const [path, content] of outputs) {
@@ -427,11 +428,11 @@ if (process.argv.includes("--check")) {
       );
     }
   }
-  if (existsSync(ROLES_DIR)) {
-    for (const fileName of readdirSync(ROLES_DIR)) {
+  if (existsSync(ROLES_DIRECTORY)) {
+    for (const fileName of readdirSync(ROLES_DIRECTORY)) {
       if (!views.has(fileName)) {
         errors.push(
-          `${relative(ROOT, join(ROLES_DIR, fileName))} n'est plus généré : le supprimer`
+          `${relative(ROOT, join(ROLES_DIRECTORY, fileName))} n'est plus généré : le supprimer`
         );
       }
     }

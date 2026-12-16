@@ -15,8 +15,8 @@ export class PackageCache implements ICacheStrategy<{ packageRoot: string }> {
    * Computes a global hash over all the source files of a package
    */
   public async computeSourcesHash(packageRoot: string): Promise<string> {
-    const srcDir = join(packageRoot, "src");
-    const files = await this.getAllFiles(srcDir);
+    const sourceDirectory = join(packageRoot, "src");
+    const files = await this.getAllFiles(sourceDirectory);
     const hash = createHash("md5");
     for (const file of files) {
       const content = await fileSystem.readFile(file);
@@ -28,11 +28,11 @@ export class PackageCache implements ICacheStrategy<{ packageRoot: string }> {
   /**
    * Recursively collects every file of a directory
    */
-  private async getAllFiles(dir: string): Promise<string[]> {
+  private async getAllFiles(directory: string): Promise<string[]> {
     let results: string[] = [];
-    const list = await fileSystem.readdir(dir);
+    const list = await fileSystem.readdir(directory);
     for (const file of list) {
-      const filePath = join(dir, file);
+      const filePath = join(directory, file);
       const fileStat = await fileSystem.stat(filePath);
       if (fileStat.isDirectory()) {
         results = results.concat(await this.getAllFiles(filePath));
@@ -119,9 +119,9 @@ export class PackageCache implements ICacheStrategy<{ packageRoot: string }> {
    * Loads the package cache from disk (cache-index.json)
    */
   public async loadCacheFromDisk(): Promise<void> {
-    const cacheDir = join(process.cwd(), ".bonsai-cache");
-    const cacheFile = join(cacheDir, "cache-index.json");
-    await fileSystem.ensureDir(cacheDir);
+    const cacheDirectory = join(process.cwd(), ".bonsai-cache");
+    const cacheFile = join(cacheDirectory, "cache-index.json");
+    await fileSystem.ensureDir(cacheDirectory);
     try {
       if (await fileSystem.pathExists(cacheFile)) {
         const data = await fileSystem.readFile(cacheFile, "utf-8");
@@ -151,9 +151,9 @@ export class PackageCache implements ICacheStrategy<{ packageRoot: string }> {
    * Saves the package cache to disk (in .bonsai-cache/cache-index.json)
    */
   public async saveCacheToDisk(): Promise<void> {
-    const cacheDir = join(process.cwd(), ".bonsai-cache");
-    const cacheFile = join(cacheDir, "cache-index.json");
-    await fileSystem.ensureDir(cacheDir);
+    const cacheDirectory = join(process.cwd(), ".bonsai-cache");
+    const cacheFile = join(cacheDirectory, "cache-index.json");
+    await fileSystem.ensureDir(cacheDirectory);
     try {
       await fileSystem.writeFile(
         cacheFile,

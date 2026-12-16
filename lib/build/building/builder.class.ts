@@ -45,7 +45,7 @@ export class Builder {
   /**
    * Nettoyer le dossier de sortie d'un composant
    */
-  private async cleanOutputDir(path: string): Promise<void> {
+  private async cleanOutputDirectory(path: string): Promise<void> {
     try {
       await fs.mkdir(path, { recursive: true });
       const files = await fs.readdir(path);
@@ -55,7 +55,7 @@ export class Builder {
         const stat = await fs.stat(filePath);
 
         if (stat.isDirectory()) {
-          await this.cleanOutputDir(filePath);
+          await this.cleanOutputDirectory(filePath);
           await fs.rmdir(filePath);
         } else {
           await fs.unlink(filePath);
@@ -71,7 +71,7 @@ export class Builder {
   /**
    * S'assurer que le dossier de sortie existe
    */
-  private async ensureOutputDirExists(path: string): Promise<void> {
+  private async ensureOutputDirectoryExists(path: string): Promise<void> {
     try {
       await fs.mkdir(dirname(path), { recursive: true });
     } catch (error) {
@@ -92,16 +92,16 @@ export class Builder {
     try {
       // Nettoyer le dossier de sortie si demandé
       if (this.buildOptions.all.clean) {
-        await this.cleanOutputDir(component.distPath);
+        await this.cleanOutputDirectory(component.distPath);
       }
 
       // S'assurer que le dossier de sortie existe
-      await this.ensureOutputDirExists(component.outJsFile);
+      await this.ensureOutputDirectoryExists(component.outJsFile);
 
       // Créer la configuration Rollup — passe JS uniquement (format ES)
       // La passe DTS est effectuée globalement dans buildFramework (ADR-29)
       const jsRollupConfig: RollupOptions = {
-        input: component.srcFile,
+        input: component.sourceFile,
         output: {
           // Utiliser le chemin dist + nom de fichier sans le "dist/" au milieu
           file: join(
@@ -137,7 +137,7 @@ export class Builder {
                 module: "esnext",
                 importHelpers: true // Ajout explicite pour forcer l'import depuis tslib
               },
-              include: [`${component.srcPath}/**/*`],
+              include: [`${component.sourcePath}/**/*`],
               exclude: ["node_modules", "**/*.test.ts", "**/*.spec.ts"]
             },
             clean: true
@@ -174,11 +174,11 @@ export class Builder {
     try {
       // Nettoyer le dossier de sortie si demandé
       if (this.buildOptions.all.clean) {
-        await this.cleanOutputDir(component.distPath);
+        await this.cleanOutputDirectory(component.distPath);
       }
 
       // S'assurer que le dossier de sortie existe
-      await this.ensureOutputDirExists(component.outDtsFile);
+      await this.ensureOutputDirectoryExists(component.outDtsFile);
 
       // For types-only packages, we need to copy the existing index.d.ts
       // The package should already have a properly structured index.d.ts file
@@ -204,14 +204,14 @@ export class Builder {
       }
 
       // Also copy any additional .d.ts files from src/ if they exist
-      const srcPath = component.srcPath;
+      const sourceDirectory = component.sourcePath;
       try {
-        await fs.access(srcPath);
-        const srcFiles = await fs.readdir(srcPath, { withFileTypes: true });
+        await fs.access(sourceDirectory);
+        const sourceFiles = await fs.readdir(sourceDirectory, { withFileTypes: true });
 
-        for (const file of srcFiles) {
+        for (const file of sourceFiles) {
           if (file.isFile() && file.name.endsWith(".d.ts")) {
-            const sourcePath = join(srcPath, file.name);
+            const sourcePath = join(sourceDirectory, file.name);
             const targetPath = join(component.distPath, file.name);
 
             await fs.copyFile(sourcePath, targetPath);
@@ -250,15 +250,15 @@ export class Builder {
 
       // Nettoyer le dossier de sortie si demandé
       if (this.buildOptions.all.clean) {
-        await this.cleanOutputDir(component.distPath);
+        await this.cleanOutputDirectory(component.distPath);
       }
 
       // S'assurer que le dossier de sortie existe
-      await this.ensureOutputDirExists(component.outJsFile);
+      await this.ensureOutputDirectoryExists(component.outJsFile);
 
       // Créer la configuration Rollup pour le bundle JS
       const jsRollupConfig: RollupOptions = {
-        input: component.srcFile,
+        input: component.sourceFile,
         output: {
           file: component.outJsFile,
           format: "es", // Format ES modules
@@ -287,7 +287,7 @@ export class Builder {
                 target: "es2020",
                 module: "esnext"
               },
-              include: [`${component.srcPath}/**/*`],
+              include: [`${component.sourcePath}/**/*`],
               exclude: ["node_modules", "**/*.test.ts", "**/*.spec.ts"]
             },
             clean: true
@@ -319,10 +319,10 @@ export class Builder {
 
     try {
       if (this.buildOptions.all.clean) {
-        await this.cleanOutputDir(framework.distPath);
+        await this.cleanOutputDirectory(framework.distPath);
       }
 
-      await this.ensureOutputDirExists(framework.outJsFile);
+      await this.ensureOutputDirectoryExists(framework.outJsFile);
 
       // ── Passe 1 : JS — bundles ESM (ADR-29), development then production (ADR-06) ──
       const prodJsFile = framework.outJsFile.replace(/\.js$/, ".prod.js");
@@ -333,7 +333,7 @@ export class Builder {
         ]
       ) {
         const jsRollupConfig: RollupOptions = {
-          input: framework.srcFile,
+          input: framework.sourceFile,
           output: {
             file,
             format: "es",
@@ -353,7 +353,7 @@ export class Builder {
                   target: "es2020",
                   module: "esnext"
                 },
-                include: [`${framework.srcPath}/**/*`],
+                include: [`${framework.sourcePath}/**/*`],
                 exclude: ["node_modules", "**/*.test.ts", "**/*.spec.ts"]
               },
               clean: true
@@ -408,8 +408,8 @@ export class Builder {
    */
   private async buildFrameworkDts(framework: TFramework): Promise<void> {
     const rootPath = this.pathManager.rootPath;
-    const tempDir = join(rootPath, ".dts-temp");
-    const tempTsconfig = join(rootPath, ".dts-tsconfig.json");
+    const temporaryDirectory = join(rootPath, ".dts-temp");
+    const temporaryTsconfig = join(rootPath, ".dts-tsconfig.json");
 
     try {
       // Récupérer tous les composants depuis le registry
@@ -425,18 +425,21 @@ export class Builder {
       // ── 1. Construire les paths tsc et les includes ───────
       const tscPaths: Record<string, string[]> = {};
       const includes: string[] = [
-        relative(rootPath, framework.srcPath) + "/**/*.ts"
+        relative(rootPath, framework.sourcePath) + "/**/*.ts"
       ];
 
-      for (const packageInfo of allPackages) {
-        if (packageInfo.isTypesOnly) {
+      for (const packageInformation of allPackages) {
+        if (packageInformation.isTypesOnly) {
           // Types-only : résolution vers l'index.d.ts original (convention)
-          const indexRel = relative(rootPath, join(packageInfo.rootPath, "index"));
-          tscPaths[packageInfo.name] = [`./${indexRel}`];
+          const indexRel = relative(rootPath, join(packageInformation.rootPath, "index"));
+          tscPaths[packageInformation.name] = [`./${indexRel}`];
         } else {
-          const srcRel = relative(rootPath, packageInfo.srcFile).replace(/\.ts$/, "");
-          tscPaths[packageInfo.name] = [`./${srcRel}`];
-          includes.push(relative(rootPath, packageInfo.srcPath) + "/**/*.ts");
+          const sourceRelative = relative(rootPath, packageInformation.sourceFile).replace(
+            /\.ts$/,
+            ""
+          );
+          tscPaths[packageInformation.name] = [`./${sourceRelative}`];
+          includes.push(relative(rootPath, packageInformation.sourcePath) + "/**/*.ts");
         }
       }
 
@@ -460,7 +463,7 @@ export class Builder {
       };
 
       await fs.writeJson(
-        tempTsconfig,
+        temporaryTsconfig,
         tsconfigContent,
         { spaces: 2 }
       );
@@ -468,7 +471,7 @@ export class Builder {
       // ── 3. tsc --emitDeclarationOnly ──────────────────────
       this.logger.debug("Génération des .d.ts individuels (tsc)...");
       try {
-        execSync(`npx tsc -p "${tempTsconfig}"`, {
+        execSync(`npx tsc -p "${temporaryTsconfig}"`, {
           cwd: rootPath,
           stdio: "pipe",
           encoding: "utf-8"
@@ -476,8 +479,8 @@ export class Builder {
       } catch (tscError: any) {
         // tsc peut émettre des .d.ts même avec des erreurs non-bloquantes
         const barrelDts = join(
-          tempDir,
-          relative(rootPath, framework.srcFile).replace(/\.ts$/, ".d.ts")
+          temporaryDirectory,
+          relative(rootPath, framework.sourceFile).replace(/\.ts$/, ".d.ts")
         );
         if (fs.existsSync(barrelDts)) {
           this.logger.warn(
@@ -496,26 +499,29 @@ export class Builder {
       // Types-only : résolution originale (déjà .d.ts)
       // Réguliers : pointer vers les .d.ts générés dans .dts-temp/
       const dtsPaths: Record<string, string[]> = {};
-      for (const packageInfo of allPackages) {
-        if (packageInfo.isTypesOnly) {
-          const indexRel = relative(rootPath, join(packageInfo.rootPath, "index"));
-          dtsPaths[packageInfo.name] = [`./${indexRel}`];
+      for (const packageInformation of allPackages) {
+        if (packageInformation.isTypesOnly) {
+          const indexRel = relative(rootPath, join(packageInformation.rootPath, "index"));
+          dtsPaths[packageInformation.name] = [`./${indexRel}`];
         } else {
-          const srcRel = relative(rootPath, packageInfo.srcFile).replace(/\.ts$/, "");
-          dtsPaths[packageInfo.name] = [`./.dts-temp/${srcRel}`];
+          const sourceRelative = relative(rootPath, packageInformation.sourceFile).replace(
+            /\.ts$/,
+            ""
+          );
+          dtsPaths[packageInformation.name] = [`./.dts-temp/${sourceRelative}`];
         }
       }
 
       // ── 5. rollup + rollup-plugin-dts ─────────────────────
       const barrelDts = join(
-        tempDir,
-        relative(rootPath, framework.srcFile).replace(/\.ts$/, ".d.ts")
+        temporaryDirectory,
+        relative(rootPath, framework.sourceFile).replace(/\.ts$/, ".d.ts")
       );
 
       const { input, output } = createDtsRollupConfig({
         inputDts: barrelDts,
         outputDts: framework.outDtsFile,
-        tsconfig: tempTsconfig,
+        tsconfig: temporaryTsconfig,
         compilerOptions: {
           baseUrl: rootPath,
           paths: dtsPaths
@@ -531,18 +537,18 @@ export class Builder {
       // Collecter les namespaces publics des wrappers (champ `namespace` du package.json)
       // Ex : ["RXJS", "Valibot"] — utilisé pour renommer les alias rollup internes
       const knownNamespaces = allPackages
-        .map((packageInfo) => packageInfo.namespace)
+        .map((packageInformation) => packageInformation.namespace)
         .filter((namespace): namespace is string =>
           typeof namespace === "string" && namespace.length > 0
         );
 
-      const { removedRefs, renamedNamespaces } = postProcessDts(
+      const { removedReferences: removedReferences, renamedNamespaces } = postProcessDts(
         framework.outDtsFile,
         knownNamespaces
       );
-      if (removedRefs > 0) {
+      if (removedReferences > 0) {
         this.logger.debug(
-          `Post-processing : ${removedRefs} triple-slash reference(s) supprimée(s)`
+          `Post-processing : ${removedReferences} triple-slash reference(s) supprimée(s)`
         );
       }
       if (Object.keys(renamedNamespaces).length > 0) {
@@ -562,8 +568,8 @@ export class Builder {
       this.logger.info(`bonsai.d.ts — ${Math.round(stat.size / 1024)} KB`);
     } finally {
       // ── 8. Nettoyage ──────────────────────────────────────
-      await fs.remove(tempDir).catch(() => {});
-      await fs.remove(tempTsconfig).catch(() => {});
+      await fs.remove(temporaryDirectory).catch(() => {});
+      await fs.remove(temporaryTsconfig).catch(() => {});
     }
   }
 }

@@ -44,8 +44,8 @@ export async function cleanAllDistFromComponents(
     }
 
     // Nettoyer tous les packages
-    const cleanPromises = components.packages.map((packageInfo) =>
-      cleanPackageDist(packageInfo.rootPath)
+    const cleanPromises = components.packages.map((packageInformation) =>
+      cleanPackageDist(packageInformation.rootPath)
     );
 
     await Promise.all(cleanPromises);

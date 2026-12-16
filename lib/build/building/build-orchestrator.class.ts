@@ -119,20 +119,20 @@ export class BuildOrchestrator {
     this.logger.info(`Building ${libraries.length} libraries en parallèle...`);
 
     // Build avec gestion du cache
-    const buildPromises = libraries.map(async (lib) => {
+    const buildPromises = libraries.map(async (library) => {
       const cache = CacheStrategyFactory.create("library");
-      const target = { libName: lib.name };
-      if (existsSync(builtArtifact(lib, true)) && (await cache.isValid(target))) {
+      const target = { libraryName: library.name };
+      if (existsSync(builtArtifact(library, true)) && (await cache.isValid(target))) {
         this.logger.info(
-          `Cache valide pour la bibliothèque ${lib.name}, build ignoré.`
+          `Cache valide pour la bibliothèque ${library.name}, build ignoré.`
         );
         await cache.read(target); // (optionnel, ici pas d'artefact à restaurer)
         // Correction : forcer l'écriture du cache sur disque si jamais il n'existe pas encore
         await cache.write(target);
         return true;
       }
-      const result = await this.builder.buildLibrary(lib);
-      this.rebuilt.add(lib.name);
+      const result = await this.builder.buildLibrary(library);
+      this.rebuilt.add(library.name);
       if (result) {
         await cache.write(target);
       }
@@ -191,30 +191,34 @@ export class BuildOrchestrator {
     let allSucceeded = true;
 
     for (let index = 0; index < sortedPackages.length; index++) {
-      const packageInfo = sortedPackages[index];
+      const packageInformation = sortedPackages[index];
       this.logger.info(
-        `Building package ${index + 1}/${sortedPackages.length}: ${packageInfo.name}`
+        `Building package ${index + 1}/${sortedPackages.length}: ${packageInformation.name}`
       );
       const cache = CacheStrategyFactory.create("package");
-      const target = { packageRoot: packageInfo.rootPath };
-      const staleDependency = packageInfo.dependencies.find((dep) => this.rebuilt.has(dep));
+      const target = { packageRoot: packageInformation.rootPath };
+      const staleDependency = packageInformation.dependencies.find((dependency) =>
+        this.rebuilt.has(dependency)
+      );
       if (staleDependency) {
         this.logger.info(
-          `${packageInfo.name} : dépendance ${staleDependency} reconstruite, cache ignoré.`
+          `${packageInformation.name} : dépendance ${staleDependency} reconstruite, cache ignoré.`
         );
-      } else if (existsSync(builtArtifact(packageInfo, false)) && (await cache.isValid(target))) {
+      } else if (
+        existsSync(builtArtifact(packageInformation, false)) && (await cache.isValid(target))
+      ) {
         this.logger.info(
-          `Cache valide pour le package ${packageInfo.name}, build ignoré.`
+          `Cache valide pour le package ${packageInformation.name}, build ignoré.`
         );
         await cache.read(target);
         continue;
       }
-      const success = await this.builder.buildPackage(packageInfo);
-      this.rebuilt.add(packageInfo.name);
+      const success = await this.builder.buildPackage(packageInformation);
+      this.rebuilt.add(packageInformation.name);
       if (success) {
         await cache.write(target);
       } else {
-        this.logger.error(`Échec du build du package ${packageInfo.name}`);
+        this.logger.error(`Échec du build du package ${packageInformation.name}`);
         allSucceeded = false;
       }
     }
@@ -261,8 +265,8 @@ export class BuildOrchestrator {
     const sorted: TPackage[] = [];
 
     // Créer une map des packages par nom
-    packages.forEach((packageInfo) => {
-      packageMap.set(packageInfo.packageJson.name!, packageInfo);
+    packages.forEach((packageInformation) => {
+      packageMap.set(packageInformation.packageJson.name!, packageInformation);
     });
 
     const visit = (packageName: string): void => {
@@ -277,8 +281,8 @@ export class BuildOrchestrator {
         return;
       }
 
-      const packageInfo = packageMap.get(packageName);
-      if (!packageInfo) {
+      const packageInformation = packageMap.get(packageName);
+      if (!packageInformation) {
         // Dépendance externe ou non trouvée, on ignore
         return;
       }
@@ -286,31 +290,31 @@ export class BuildOrchestrator {
       visiting.add(packageName);
 
       // Visiter d'abord toutes les dépendances de ce package
-      if (packageInfo.packageJson.dependencies) {
-        Object.keys(packageInfo.packageJson.dependencies).forEach((dep) => {
+      if (packageInformation.packageJson.dependencies) {
+        Object.keys(packageInformation.packageJson.dependencies).forEach((dependency) => {
           // Ne traiter que les dépendances qui sont des packages internes
-          if (packageMap.has(dep)) {
-            visit(dep);
+          if (packageMap.has(dependency)) {
+            visit(dependency);
           }
         });
       }
 
       visiting.delete(packageName);
       visited.add(packageName);
-      sorted.push(packageInfo);
+      sorted.push(packageInformation);
     };
 
     // Visiter tous les packages
-    packages.forEach((packageInfo) => {
-      if (packageInfo.packageJson.name) {
-        visit(packageInfo.packageJson.name);
+    packages.forEach((packageInformation) => {
+      if (packageInformation.packageJson.name) {
+        visit(packageInformation.packageJson.name);
       }
     });
 
     this.logger.info(
       `Ordre de construction des packages: ${
         sorted
-          .map((packageInfo) => packageInfo.name)
+          .map((packageInformation) => packageInformation.name)
           .join(" → ")
       }`
     );
