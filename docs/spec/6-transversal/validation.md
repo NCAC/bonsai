@@ -155,7 +155,7 @@ contexte causal de l'unité (G8), et signalé sur la console en développement
 > où les branches de développement sont éliminées (ADR-06, §3.1).
 >
 > Les assertions vivent dans **`@bonsai/error`** (`packages/error/src/error.invariant.ts`).
-> Signature : `(condition, message, invariantId?, component?)` ; `invariantId`
+> Signature : `(condition, { message, invariant?, component? })` ; `invariant`
 > (par défaut `"INVARIANT"`) devient le `code` de la `BonsaiError` ; le message est
 > passé tel quel, sans placeholder `%s`.
 
@@ -186,22 +186,31 @@ export function isDev(): boolean {
 
 ### 3.2 `invariant()` — assertion fatale, strippable en production
 
+La condition vient en premier, puis un objet nommé (FRAMEWORK-STYLE-GUIDE §2.4) :
+
 ```typescript
 // Signature reelle — packages/error/src/error.invariant.ts
+type TInvariantDetails = {
+  /** Message de l'erreur, passé tel quel à BonsaiError. */
+  readonly message: string;
+  /** Identifiant de l'invariant violé (« I10 »), code de l'erreur. */
+  readonly invariant?: string;
+  /** Namespace ou nom du composant en cause. */
+  readonly component?: string;
+};
+
 /**
  * Assertion runtime — throw BonsaiError si la condition est fausse.
  * Strippable en production (elimine quand __DEV__ === false).
  */
 function invariant(
   condition: unknown,
-  message: string,
-  invariantId: string = "INVARIANT",
-  component: string = ""
+  { message, invariant = "INVARIANT", component = "" }: TInvariantDetails
 ): asserts condition {
   if (isDev()) {
     if (!condition) {
       throw new BonsaiError(
-        invariantId,
+        invariant,
         message,
         { component }
       );
@@ -239,13 +248,11 @@ function warning(condition: unknown, message: string): void {
  */
 function hardInvariant(
   condition: unknown,
-  message: string,
-  invariantId: string = "INVARIANT",
-  component: string = ""
+  { message, invariant = "INVARIANT", component = "" }: TInvariantDetails
 ): asserts condition {
   if (!condition) {
     throw new BonsaiError(
-      invariantId,
+      invariant,
       message,
       { component }
     );
@@ -265,12 +272,11 @@ Les messages d'invariant doivent être **explicites**, **contextuels** et **acti
 ```typescript
 // Exemple reel, livre — Feature#checkEntityHandlers (I96),
 // packages/feature/src/feature.class.ts
-hardInvariant(
-  stateKeys.has(key),
-  `Feature "${this.#namespace}" declares entity handler "${method}" for unknown key "${key}"`,
-  "I96",
-  this.#namespace
-);
+hardInvariant(stateKeys.has(key), {
+  message: `Feature "${this.#namespace}" declares entity handler "${method}" for unknown key "${key}"`,
+  invariant: "I96",
+  component: this.#namespace
+});
 ```
 
 > Un cas comme « une Feature émet sur le Channel d'une autre » (I1)

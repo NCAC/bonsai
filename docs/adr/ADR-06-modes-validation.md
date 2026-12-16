@@ -26,12 +26,11 @@ Quatre niveaux, par ordre de préférence : **on vérifie au plus tôt possible.
 | Avertissement | chaque appel | `warning()` — dev seul, ne throw jamais | ⏳ indices de performance : aucun appelant aujourd'hui |
 
 ```ts
-invariant(
-  cond,
-  "Feature cannot emit on a foreign channel",
-  "I1",
-  "cart"
-);
+invariant(cond, {
+  message: "Feature cannot emit on a foreign channel",
+  invariant: "I1",
+  component: "cart"
+});
 // → BonsaiError "[I1] cart — Feature cannot emit on a foreign channel"
 ```
 
