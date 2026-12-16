@@ -162,7 +162,7 @@ class CounterEntity extends Entity<TState> {
 }
 
 type TChannel = {
-  commands: { inc: { by: number }; noop: null };
+  commands: { increment: { by: number }; noop: null };
   events: {};
   queries: { count: { params: null; result: number } };
 };
@@ -176,8 +176,8 @@ class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
   get queries() { return [] as const; }
   protected get Entity() { return CounterEntity; }
 
-  onIncCommand(payload: { by: number }, context: TContext): void {
-    context.mutate("inc", (draft) => { draft.count += payload.by; });
+  onIncrementCommand(payload: { by: number }, context: TContext): void {
+    context.mutate("increment", (draft) => { draft.count += payload.by; });
   }
   onNoopCommand(_payload: null, context: TContext): void {
     log.push(String(context.mutate("noop", (draft) => { draft.count = draft.count; })));
@@ -190,7 +190,7 @@ class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
 describe("CounterEntity", () => {
   it("context.mutate applique la recette de façon immuable", () => {
     const driver = drive({ counter: CounterFeature });
-    driver.send("counter", "inc", { by: 2 });
+    driver.send("counter", "increment", { by: 2 });
     expect(driver.ask<number>("counter", "count", null)).toBe(2);
   });
 
@@ -202,7 +202,7 @@ describe("CounterEntity", () => {
 
   it("un invariant violé fait échouer l'unité, et l'état est restauré (G7)", () => {
     const driver = drive({ counter: CounterFeature });
-    driver.send("counter", "inc", { by: -1 });
+    driver.send("counter", "increment", { by: -1 });
     expect(driver.failures()).toHaveLength(1);
     expect(driver.ask<number>("counter", "count", null)).toBe(0);
   });
