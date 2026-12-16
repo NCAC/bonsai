@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T15:14:40.905Z
+ * Date: 2026-12-16T15:30:00.885Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';

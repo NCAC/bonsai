@@ -25,6 +25,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 - `@bonsai/error` : `invariant(condition, message, invariantId, component)` et `hardInvariant` deviennent `invariant(condition, { message, invariant, component })` (type `TInvariantDetails`, FRAMEWORK-STYLE-GUIDE §2.4)
 - `@bonsai/router` : l'intent de mutation de la Feature `router` devient `router:setRoute` (`navigate` auparavant), selon la forme `namespace:verbNoun`
 - `ProjectionList` : l'option `keyAttr` devient `keyAttribute`, et le type `ExtractEl` devient `ExtractElement` (`@bonsai/view`, S1) ; les modules générés par `pnpm pug` émettent `keyAttribute`
+- Les wrappers `@bonsai/immer`, `@bonsai/rxjs` et `@bonsai/valibot` ont pour point d'entrée `src/bonsai-<nom>.ts` (S4) ; leurs artefacts deviennent `dist/bonsai-<nom>.js`
 - `Root.admit(target, local, payload, admission)` devient `Root.admit(target, { local, payload, admission })` : la cible puis un objet nommé ([FRAMEWORK-STYLE-GUIDE §2.4](docs/guides/FRAMEWORK-STYLE-GUIDE.md))
 - `@bonsai/kernel` et `@bonsai/types` : les 15 `interface` exportées (`TUnitContext`, `TReadContext`, `TComponentDeclaration`, `TCausalContext`…) deviennent des `type`, clos ([conventions-typage §3](docs/spec/6-transversal/conventions-typage.md)) : on ne peut plus les étendre par fusion de déclarations
 - `bind<TVC>()` : sans `select`, le résultat de la Query doit être le type des données du template

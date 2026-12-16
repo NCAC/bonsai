@@ -7,15 +7,15 @@
     "name": "NCAC",
     "email": "dev.ncac@gmail.com"
   },
-  "main": "./src/rxjs.ts",
-  "types": "./src/rxjs.ts",
+  "main": "./src/bonsai-rxjs.ts",
+  "types": "./src/bonsai-rxjs.ts",
   "exports": {
     ".": {
-      "types": "./src/rxjs.ts",
-      "default": "./src/rxjs.ts"
+      "types": "./src/bonsai-rxjs.ts",
+      "default": "./src/bonsai-rxjs.ts"
     }
   },
-  "src": "./src/rxjs.ts",
+  "src": "./src/bonsai-rxjs.ts",
   "namespace": "RXJS",
   "bonsaiUpstream": "rxjs"
 }
