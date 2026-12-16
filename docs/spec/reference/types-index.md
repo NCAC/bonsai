@@ -48,7 +48,7 @@
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
 | `TChannelToken<TChannel, TNamespace>` | Token `{ namespace: TNamespace; events?: string[] }` typé par `TChannel`, porté par `static readonly channel` (ADR-14). `events` déclare au noyau les Events que la Feature peut émettre (D16) | ✅ | [feature.md](../3-couche-abstraite/feature.md), [communication.md](../2-architecture/communication.md) |
-| `TTokenDef<TToken>` | Extraction du `TChannelDefinition` d'un token (`packages/kernel/src/types/kernel.channel-contract.types.ts`) | ✅ | [communication.md](../2-architecture/communication.md) |
+| `TTokenChannel<TToken>` | Extraction du `TChannelDefinition` d'un token (`packages/kernel/src/types/kernel.channel-contract.types.ts`) | ✅ | [communication.md](../2-architecture/communication.md) |
 | `TCommandCallbacks<TChannel>` / `TQueryCallbacks<TChannel>` / `TListenCallbacks<TListens>` | Composants de `TFeatureCallbacks` (ADR-09) : handlers `on{Cmd}Command`, `on{Name}Query`, `on{Ns}{Event}Event` | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TFeatureCallbacks<TChannel, TListens, TEntity>` | Clause `implements` d'une Feature (ADR-09, I92). Handler manquant → `TS2420` ; signature fautive → `TS2416` | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TStrictFeatureClass<TNamespace, TChannel>` | Contrainte de `StrictManifest<TManifest>` sur chaque entrée du manifest (ADR-09, I95) : constructeur `(namespace: TNamespace) => Feature<…, TChannel, TNamespace>` + `static channel` aligné | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
@@ -73,9 +73,9 @@
 
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
-| `TFeatureContract` | Map `{ namespace → { feature, listens, triggers, queries } }` (ADR-14). La clé d'objet ≡ le namespace (I87) ; `feature` est `TFeatureRefForNS<TNamespace>` ; les trois lanes sont des `readonly string[]` | ✅ | [feature.md](../3-couche-abstraite/feature.md), [view.md](../4-couche-concrete/view.md) |
-| `TFeatureRef<TChannel, TNamespace>` | Référence Feature : tout objet exposant `channel: TChannelToken<TChannel, TNamespace>` (ADR-14) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
-| `TFeatureRefForNS<TNamespace>` | Référence Feature dont le namespace est imposé par la clé du contrat (I87 — vérifié compile-time) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
+| `TFeatureContract` | Map `{ namespace → { feature, listens, triggers, queries } }` (ADR-14). La clé d'objet ≡ le namespace (I87) ; `feature` est `TFeatureReferenceForNamespace<TNamespace>` ; les trois lanes sont des `readonly string[]` | ✅ | [feature.md](../3-couche-abstraite/feature.md), [view.md](../4-couche-concrete/view.md) |
+| `TFeatureReference<TChannel, TNamespace>` | Référence Feature : tout objet exposant `channel: TChannelToken<TChannel, TNamespace>` (ADR-14) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
+| `TFeatureReferenceForNamespace<TNamespace>` | Référence Feature dont le namespace est imposé par la clé du contrat (I87 — vérifié compile-time) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TFlatListens<TContract>` / `TFlatTriggers<TContract>` / `TFlatQueries<TContract>` | Aplatissent `TFeatureContract` en **union** de clés `"ns:event"` / `"ns:cmd"` / `"ns:query"`. Alimentent `context.trigger`, `context.query` et la génération des handlers | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TCommandPayloadFor<TContract, TKey>` / `TEventPayloadFor<TContract, TKey>` / `TQueryParamsFor<TContract, TKey>` / `TQueryResultFor<TContract, TKey>` | Extracteurs de payload typé pour une clé `"ns:name"` du contrat | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TChannelCallbacks<TContract>` | Mapped type : signature des handlers `on{NS}{Event}Event` requise par `implements`. Symétrie avec `TContract[namespace].listens` (I48 channel) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |

@@ -14,8 +14,8 @@
 | **`Root`** | Noyau d'une racine : registre, file différée, unités de validation, Queries, parts, effets, trace | Interne au framework (I15, I80) |
 | `capture` | Capture par copie et gel profond des valeurs transmises (G2, C.5) | Interne |
 | `TransportError`, `StartupError`, `InvariantError`, `ManifestError` | Erreurs du noyau | Interne |
-| `TChannelDefinition`, `TChannelToken`, `TTokenDef`, `TAnyEventPayload` | Types de contrat des Channels | Ré-exportés par `@bonsai/core` (types seulement) |
-| Types du noyau (`TComponentSpec`, contextes, entrées de trace…) | Contrats entre le noyau et les classes de base | Interne |
+| `TChannelDefinition`, `TChannelToken`, `TTokenChannel`, `TAnyEventPayload` | Types de contrat des Channels | Ré-exportés par `@bonsai/core` (types seulement) |
+| Types du noyau (`TComponentDeclaration`, contextes, entrées de trace…) | Contrats entre le noyau et les classes de base | Interne |
 | `describeComponent`, `DESCRIBE` | Description d'un composant pour le noyau | Interne |
 
 ## Ce que fait `Root`
