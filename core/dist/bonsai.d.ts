@@ -1,9 +1,57 @@
 /** A single ASCII letter. */
 type TLetter =
-  | "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m"
-  | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z"
-  | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M"
-  | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z";
+  | "a"
+  | "b"
+  | "c"
+  | "d"
+  | "e"
+  | "f"
+  | "g"
+  | "h"
+  | "i"
+  | "j"
+  | "k"
+  | "l"
+  | "m"
+  | "n"
+  | "o"
+  | "p"
+  | "q"
+  | "r"
+  | "s"
+  | "t"
+  | "u"
+  | "v"
+  | "w"
+  | "x"
+  | "y"
+  | "z"
+  | "A"
+  | "B"
+  | "C"
+  | "D"
+  | "E"
+  | "F"
+  | "G"
+  | "H"
+  | "I"
+  | "J"
+  | "K"
+  | "L"
+  | "M"
+  | "N"
+  | "O"
+  | "P"
+  | "Q"
+  | "R"
+  | "S"
+  | "T"
+  | "U"
+  | "V"
+  | "W"
+  | "X"
+  | "Y"
+  | "Z";
 
 /** A single lowercase ASCII letter. */
 type TLowercaseLetter = Lowercase<TLetter>;
@@ -12,13 +60,10 @@ type TLowercaseLetter = Lowercase<TLetter>;
  * True if `TText` consists only of letters (a–z or A–Z).
  * `""` is considered valid (terminal case of the recursion).
  */
-type AllLetters<TText extends string> = TText extends ""
-  ? true
-  : TText extends `${infer Head}${infer Tail}`
-    ? Head extends TLetter
-      ? AllLetters<Tail>
-      : false
-    : false;
+type AllLetters<TText extends string> = TText extends "" ? true
+  : TText extends `${infer Head}${infer Tail}` ? Head extends TLetter ? AllLetters<Tail>
+    : false
+  : false;
 
 /**
  * Flat camelCase — lowercase first letter, letters only afterwards.
@@ -41,14 +86,11 @@ type AllLetters<TText extends string> = TText extends ""
  * variant (`CamelCaseAlphanumeric<TName>`) rather than widening this type, to
  * keep the "letters only" guarantee for existing callers.
  */
-type CamelCase<TName extends string> =
-  TName extends `${infer First}${infer Rest}`
-    ? First extends TLowercaseLetter
-      ? AllLetters<Rest> extends true
-        ? TName
-        : never
-      : never
-    : never;
+type CamelCase<TName extends string> = TName extends `${infer First}${infer Rest}`
+  ? First extends TLowercaseLetter ? AllLetters<Rest> extends true ? TName
+    : never
+  : never
+  : never;
 
 /**
  * Turns a union into the intersection of its members:
@@ -60,8 +102,7 @@ type CamelCase<TName extends string> =
  */
 type UnionToIntersection<TUnion> = (
   TUnion extends unknown ? (member: TUnion) => void : never
-) extends (member: infer Intersection) => void
-  ? Intersection
+) extends (member: infer Intersection) => void ? Intersection
   : never;
 
 /**
@@ -24158,6 +24199,19 @@ interface TCreateOptions {
     };
 }
 
+/**
+ * Describing a component to the kernel (migration lot M6.2).
+ *
+ * Feature, Foundation, Composer and View are classes written by developers;
+ * the kernel works on component descriptions (`TComponentSpec`). Each class
+ * knows how to describe itself through the shared `DESCRIBE` symbol, so that
+ * the packages need not import one another at run time (a View declares
+ * Composers, a Composer creates Views).
+ */
+
+/** Registered symbol: the same in every package that holds a copy of this module. */
+declare const DESCRIBE$1: unique symbol;
+
 /** Outcome of the engagement of one effect (C.3). */
 type TEffectOutcome = "engaged" | "failed" | "not-attempted";
 /** One line of an engagement report in the trace (C.3). */
@@ -24223,83 +24277,6 @@ type TTraceEntry = {
     readonly context: TCausalContext;
     readonly durationMs: number;
 };
-
-interface TRootOptions {
-    /** Causal bound fixed by the Manifest (D9). */
-    readonly causalBound: number;
-    /** Threshold above which a unit or a drain is reported (ADR-35). Default: 50 ms. */
-    readonly longUnitMs?: number;
-    /** Host document: distributable resources are admitted from it and parts materialized in it (lot M4). */
-    readonly document?: Document;
-    /** Clock in milliseconds. Default: `performance.now()`. Injected by tests. */
-    readonly now?: () => number;
-    /**
-     * Technical sink, outside the application transport (O2): receives every
-     * trace entry as it is written. It admits nothing and must not drive the
-     * root; an error it throws is ignored. `reportToConsole` is the default
-     * sink of an Application in development.
-     */
-    readonly onTrace?: (entry: TTraceEntry) => void;
-}
-
-/**
- * Execution kernel (migration lots M1–M6) — one Root per model.
- *
- * Realises the guarantees of the communication infrastructure
- * (docs/theorie.md §13 and annex C):
- *
- * - G1  delivery to the Channel owner, to subscription owners, to the author
- *       of a local message; responses to the author only.
- * - G2  values captured by copy at submission, responses at return (C.5).
- * - G3  no delivery to a destroyed Channel, subscription or component;
- *       reservations bound to a determined subscription (C.2, C.6).
- * - G5  deferred messages delivered only after the producing unit validates;
- *       Queries synchronous, refused towards a target not ready or active.
- * - G6  one registry per Root: no message crosses roots.
- * - G7  a failing unit restores what it journaled, drops its creations,
- *       destructions and deferred messages; Query errors poison the unit.
- * - G8  causal contexts created and propagated by the kernel only.
- * - D8  production order; subscription order; rank fixed at emission.
- * - D9  causal depth checked before any submission.
- * - C.3 effects prepared during the unit, engaged in order after it
- *       validates; a synchronous failure closes the resource the effect
- *       aims at (and, for a part, the parts below it), the rest goes on.
- *
- * Later lots added the Entity journal and invariants (M2), structural parts
- * and the host document (M3–M4), closed-world qualification of host sources
- * and D18 (M5).
- */
-
-/**
- * One Root per model (G6). The class only starts the model and admits the
- * facts of the host; the modules of this folder realise the guarantees, on a
- * state the class keeps private.
- */
-declare class Root {
-    #private;
-    constructor(options: TRootOptions);
-    /** Technical trace, outside the application transport. */
-    get trace(): readonly TTraceEntry[];
-    /**
-     * Startup: an exceptional validation unit whose cause is an origin (§2.5).
-     * Deferred messages and admissions wait for its success; its failure
-     * abandons the model under construction (C.1).
-     */
-    start(init: (context: TUnitContext) => void): void;
-    /**
-     * Starts from a Manifest (16.9, D14): the root creates its declared children
-     * in an order that respects their initial Query dependencies; among children
-     * without remaining dependency, declaration order decides; a cycle or an
-     * unknown dependency is refused before startup (C.1).
-     */
-    startFromManifest(entries: readonly TManifestEntry[]): void;
-    /**
-     * Admission of an occurrence of the host or of an external system (A5.c).
-     * The preamble mutates nothing: it checks the occurrence of life, qualifies
-     * the context (C.4), captures the payload and queues a local message.
-     */
-    admit(target: TComponentHandle, local: string, payload: unknown, admission: TAdmission): void;
-}
 
 /**
  * Options of a `BonsaiError`, after its code and message.
@@ -24400,18 +24377,82 @@ declare function hardInvariant(condition: unknown, message: string, invariantId?
  */
 declare function warning(condition: unknown, message: string): void;
 
+interface TRootOptions {
+    /** Causal bound fixed by the Manifest (D9). */
+    readonly causalBound: number;
+    /** Threshold above which a unit or a drain is reported (ADR-35). Default: 50 ms. */
+    readonly longUnitMs?: number;
+    /** Host document: distributable resources are admitted from it and parts materialized in it (lot M4). */
+    readonly document?: Document;
+    /** Clock in milliseconds. Default: `performance.now()`. Injected by tests. */
+    readonly now?: () => number;
+    /**
+     * Technical sink, outside the application transport (O2): receives every
+     * trace entry as it is written. It admits nothing and must not drive the
+     * root; an error it throws is ignored. `reportToConsole` is the default
+     * sink of an Application in development.
+     */
+    readonly onTrace?: (entry: TTraceEntry) => void;
+}
+
 /**
- * Describing a component to the kernel (migration lot M6.2).
+ * Execution kernel (migration lots M1–M6) — one Root per model.
  *
- * Feature, Foundation, Composer and View are classes written by developers;
- * the kernel works on component descriptions (`TComponentSpec`). Each class
- * knows how to describe itself through the shared `DESCRIBE` symbol, so that
- * the packages need not import one another at run time (a View declares
- * Composers, a Composer creates Views).
+ * Realises the guarantees of the communication infrastructure
+ * (docs/theorie.md §13 and annex C):
+ *
+ * - G1  delivery to the Channel owner, to subscription owners, to the author
+ *       of a local message; responses to the author only.
+ * - G2  values captured by copy at submission, responses at return (C.5).
+ * - G3  no delivery to a destroyed Channel, subscription or component;
+ *       reservations bound to a determined subscription (C.2, C.6).
+ * - G5  deferred messages delivered only after the producing unit validates;
+ *       Queries synchronous, refused towards a target not ready or active.
+ * - G6  one registry per Root: no message crosses roots.
+ * - G7  a failing unit restores what it journaled, drops its creations,
+ *       destructions and deferred messages; Query errors poison the unit.
+ * - G8  causal contexts created and propagated by the kernel only.
+ * - D8  production order; subscription order; rank fixed at emission.
+ * - D9  causal depth checked before any submission.
+ * - C.3 effects prepared during the unit, engaged in order after it
+ *       validates; a synchronous failure closes the resource the effect
+ *       aims at (and, for a part, the parts below it), the rest goes on.
+ *
+ * Later lots added the Entity journal and invariants (M2), structural parts
+ * and the host document (M3–M4), closed-world qualification of host sources
+ * and D18 (M5).
  */
 
-/** Registered symbol: the same in every package that holds a copy of this module. */
-declare const DESCRIBE$1: unique symbol;
+/**
+ * One Root per model (G6). The class only starts the model and admits the
+ * facts of the host; the modules of this folder realise the guarantees, on a
+ * state the class keeps private.
+ */
+declare class Root {
+    #private;
+    constructor(options: TRootOptions);
+    /** Technical trace, outside the application transport. */
+    get trace(): readonly TTraceEntry[];
+    /**
+     * Startup: an exceptional validation unit whose cause is an origin (§2.5).
+     * Deferred messages and admissions wait for its success; its failure
+     * abandons the model under construction (C.1).
+     */
+    start(init: (context: TUnitContext) => void): void;
+    /**
+     * Starts from a Manifest (16.9, D14): the root creates its declared children
+     * in an order that respects their initial Query dependencies; among children
+     * without remaining dependency, declaration order decides; a cycle or an
+     * unknown dependency is refused before startup (C.1).
+     */
+    startFromManifest(entries: readonly TManifestEntry[]): void;
+    /**
+     * Admission of an occurrence of the host or of an external system (A5.c).
+     * The preamble mutates nothing: it checks the occurrence of life, qualifies
+     * the context (C.4), captures the payload and queues a local message.
+     */
+    admit(target: TComponentHandle, local: string, payload: unknown, admission: TAdmission): void;
+}
 
 /**
  * Structural constraint: an Entity state must be JsonSerializable (I46).
@@ -24469,6 +24510,18 @@ declare abstract class Entity<TStructure extends TJsonSerializable> {
 }
 
 /**
+ * @internal Framework use only (`@bonsai/feature`).
+ *
+ * What the kernel needs to own the state of an Entity: its name, its initial
+ * state and its invariants.
+ */
+declare function describeEntity<TStructure extends TJsonSerializable>(entity: Entity<TStructure>): {
+    readonly name: string;
+    readonly initial: TStructure;
+    readonly invariants: ReadonlyArray<TEntityInvariant<TStructure>>;
+};
+
+/**
  * Optional parameters passed to `context.mutate()`. The causal context is not a
  * parameter: the kernel attaches it to the `TEntityEvent` (ADR-04).
  */
@@ -24505,18 +24558,6 @@ type TEntityRecipe<TStructure extends TJsonSerializable> = (draft: Draft<TStruct
  * a Query reaches the same Feature again).
  */
 declare function bindEntityState(entity: Entity<TJsonSerializable>, source: () => unknown): () => void;
-
-/**
- * @internal Framework use only (`@bonsai/feature`).
- *
- * What the kernel needs to own the state of an Entity: its name, its initial
- * state and its invariants.
- */
-declare function describeEntity<TStructure extends TJsonSerializable>(entity: Entity<TStructure>): {
-    readonly name: string;
-    readonly initial: TStructure;
-    readonly invariants: ReadonlyArray<TEntityInvariant<TStructure>>;
-};
 
 /** Key of the method through which a Feature describes itself to the kernel. */
 declare const DESCRIBE: unique symbol;
@@ -24652,25 +24693,6 @@ declare abstract class Feature<TEntity extends Entity<TJsonSerializable> = Entit
  */
 declare const RESERVED_NAMESPACES: readonly ["local", "router"];
 
-/**
- * Stable error codes for namespace invariant violations.
- *
- * `NAMESPACE_DUPLICATE` is theoretically impossible with a manifest (TS1117
- * catches it), but the runtime safety net still raises it in case the
- * manifest is built dynamically.
- */
-type TBonsaiNamespaceErrorCode = "NAMESPACE_INVALID_FORMAT" | "NAMESPACE_RESERVED" | "NAMESPACE_DUPLICATE" | "NAMESPACE_UNKNOWN_REFERENCE" | "FEATURE_MISSING_CHANNEL" | "FEATURE_CHANNEL_NAMESPACE_MISMATCH" | "FEATURE_DEPENDENCY_NOT_QUERIED";
-/**
- * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
- *
- * A `BonsaiError` (ADR-05): codes are stable and meant to be matched by consumers.
- */
-declare class BonsaiNamespaceError extends BonsaiError {
-    readonly name: string;
-    readonly code: TBonsaiNamespaceErrorCode;
-    constructor(code: TBonsaiNamespaceErrorCode, message: string);
-}
-
 /** Union of the reserved namespaces (derived from the constant). */
 type ReservedNamespace = (typeof RESERVED_NAMESPACES)[number];
 /**
@@ -24764,6 +24786,25 @@ declare function isReservedNamespace(namespace: string): namespace is ReservedNa
 declare function assertValidNamespace(namespace: string, options?: {
     readonly framework?: boolean;
 }): void;
+
+/**
+ * Stable error codes for namespace invariant violations.
+ *
+ * `NAMESPACE_DUPLICATE` is theoretically impossible with a manifest (TS1117
+ * catches it), but the runtime safety net still raises it in case the
+ * manifest is built dynamically.
+ */
+type TBonsaiNamespaceErrorCode = "NAMESPACE_INVALID_FORMAT" | "NAMESPACE_RESERVED" | "NAMESPACE_DUPLICATE" | "NAMESPACE_UNKNOWN_REFERENCE" | "FEATURE_MISSING_CHANNEL" | "FEATURE_CHANNEL_NAMESPACE_MISMATCH" | "FEATURE_DEPENDENCY_NOT_QUERIED";
+/**
+ * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
+ *
+ * A `BonsaiError` (ADR-05): codes are stable and meant to be matched by consumers.
+ */
+declare class BonsaiNamespaceError extends BonsaiError {
+    readonly name: string;
+    readonly code: TBonsaiNamespaceErrorCode;
+    constructor(code: TBonsaiNamespaceErrorCode, message: string);
+}
 
 /**
  * Command handlers REQUIRED by a concrete Feature.
@@ -24916,25 +24957,6 @@ type TQueryableContract = {
 };
 
 /**
- * Flattens every `listens` of the contract into a union of `"ns:event"` keys.
- *
- * @example
- *   TFlatListens<{ cart: { listens: ["itemAdded"] }; user: { listens: ["profileUpdated"] } }>
- *   → "cart:itemAdded" | "user:profileUpdated"
- */
-type TFlatListens<TContract extends TFeatureContract> = {
-    [Namespace in keyof TContract & string]: TContract[Namespace]["listens"][number] extends infer EventName ? EventName extends string ? `${Namespace}:${EventName}` : never : never;
-}[keyof TContract & string];
-/** Flattens every `triggers` into a union of `"ns:cmd"` keys. */
-type TFlatTriggers<TContract extends TFeatureContract> = {
-    [Namespace in keyof TContract & string]: TContract[Namespace]["triggers"][number] extends infer CommandName ? CommandName extends string ? `${Namespace}:${CommandName}` : never : never;
-}[keyof TContract & string];
-/** Flattens every `queries` into a union of `"ns:req"` keys. */
-type TFlatQueries<TContract extends TQueryableContract> = {
-    [Namespace in keyof TContract & string]: TContract[Namespace]["queries"][number] extends infer QueryName ? QueryName extends string ? `${Namespace}:${QueryName}` : never : never;
-}[keyof TContract & string];
-
-/**
  * Payload of an event from a `"ns:event"` key and the Feature contract.
  *
  * Resolution:
@@ -24979,6 +25001,25 @@ type TChannelCallbacks<TContract extends TFeatureContract> = UnionToIntersection
     };
 }[keyof TContract & string]>;
 
+/**
+ * Flattens every `listens` of the contract into a union of `"ns:event"` keys.
+ *
+ * @example
+ *   TFlatListens<{ cart: { listens: ["itemAdded"] }; user: { listens: ["profileUpdated"] } }>
+ *   → "cart:itemAdded" | "user:profileUpdated"
+ */
+type TFlatListens<TContract extends TFeatureContract> = {
+    [Namespace in keyof TContract & string]: TContract[Namespace]["listens"][number] extends infer EventName ? EventName extends string ? `${Namespace}:${EventName}` : never : never;
+}[keyof TContract & string];
+/** Flattens every `triggers` into a union of `"ns:cmd"` keys. */
+type TFlatTriggers<TContract extends TFeatureContract> = {
+    [Namespace in keyof TContract & string]: TContract[Namespace]["triggers"][number] extends infer CommandName ? CommandName extends string ? `${Namespace}:${CommandName}` : never : never;
+}[keyof TContract & string];
+/** Flattens every `queries` into a union of `"ns:req"` keys. */
+type TFlatQueries<TContract extends TQueryableContract> = {
+    [Namespace in keyof TContract & string]: TContract[Namespace]["queries"][number] extends infer QueryName ? QueryName extends string ? `${Namespace}:${QueryName}` : never : never;
+}[keyof TContract & string];
+
 /** Parsed address: the state the Feature of navigation owns (D15). */
 type TRoute = {
     /** Path, always starting with `/`. */
@@ -24990,6 +25031,39 @@ type TRoute = {
 };
 /** How an entry of the history is written, or followed (B.5). */
 type TNavigationMode = "push" | "replace" | "pop";
+
+/** What the adapter has integrated about the address (C.5). */
+type THistoryObservation = {
+    readonly location: string;
+    /** How the current entry was reached; `"initial"` before any navigation. */
+    readonly mode: "initial" | TNavigationMode;
+    /** Counts the integrated observations, so that an unchanged address stays distinguishable. */
+    readonly sequence: number;
+};
+/** Creation parameters given by the Application (never a reference of the model: they are the framework's). */
+type THistoryAdapterOptions = {
+    readonly root: Root;
+    readonly document: Document;
+    /** Removes the host observers when aborted (B.2). */
+    readonly signal?: AbortSignal;
+    /** Time after which an engaged traversal that the host did not notify is given up. Default 2000 ms. */
+    readonly traversalTimeoutMs?: number;
+};
+
+declare class HistoryAdapter {
+    /** Category of the catalogue (B.3): one adapter per category and per root. */
+    static readonly category = "history";
+    /** Namespaces of Features that must be active for this adapter. */
+    static readonly requires: readonly ["router"];
+    /**
+     * The only extension point: puts a location, already detached from the
+     * host, in the form the application wants (B.4). Applied to every location
+     * that is observed or written; it must be a pure function of its argument.
+     */
+    protected normalize(location: string): string;
+    /** @internal Description given to the kernel by the Application. */
+    [DESCRIBE$1](options: THistoryAdapterOptions): TComponentSpec;
+}
 
 /** Contract of the Channel of the Feature of navigation (B.5). */
 type TRouterChannel = {
@@ -25056,39 +25130,6 @@ declare class RouterFeature extends Feature<RouteEntity, TRouterChannel, "router
     onCurrentRouteQuery(_params: null, _context: TFeatureQueryContext): TRoute;
 }
 
-/** What the adapter has integrated about the address (C.5). */
-type THistoryObservation = {
-    readonly location: string;
-    /** How the current entry was reached; `"initial"` before any navigation. */
-    readonly mode: "initial" | TNavigationMode;
-    /** Counts the integrated observations, so that an unchanged address stays distinguishable. */
-    readonly sequence: number;
-};
-/** Creation parameters given by the Application (never a reference of the model: they are the framework's). */
-type THistoryAdapterOptions = {
-    readonly root: Root;
-    readonly document: Document;
-    /** Removes the host observers when aborted (B.2). */
-    readonly signal?: AbortSignal;
-    /** Time after which an engaged traversal that the host did not notify is given up. Default 2000 ms. */
-    readonly traversalTimeoutMs?: number;
-};
-
-declare class HistoryAdapter {
-    /** Category of the catalogue (B.3): one adapter per category and per root. */
-    static readonly category = "history";
-    /** Namespaces of Features that must be active for this adapter. */
-    static readonly requires: readonly ["router"];
-    /**
-     * The only extension point: puts a location, already detached from the
-     * host, in the form the application wants (B.4). Applied to every location
-     * that is observed or written; it must be a pure function of its argument.
-     */
-    protected normalize(location: string): string;
-    /** @internal Description given to the kernel by the Application. */
-    [DESCRIBE$1](options: THistoryAdapterOptions): TComponentSpec;
-}
-
 /**
  * Parses a location of the application.
  *
@@ -25099,6 +25140,115 @@ declare function parseLocation(location: string): TRoute;
 declare function serializeRoute(route: TRoute): string;
 /** Canonical form of a location: parse, then write. Two equal addresses have one form. */
 declare function canonicalLocation(location: string): string;
+
+/** Options of a `ProjectionList` (5-rendu §6.1). */
+type TProjectionListOptions<TItem, TItemNodes> = {
+    /** Attribute carrying the key of each item element, e.g. `"data-item-id"`. */
+    readonly keyAttr: string;
+    /** Unique key of an item. */
+    readonly key: (item: TItem) => string;
+    /** Creates the element of a new item at `index`; the list sets `keyAttr` on it. */
+    readonly create: (item: TItem, index: number) => HTMLElement;
+    /** Locates the dynamic nodes of an item element. */
+    readonly setup: (element: HTMLElement) => TItemNodes;
+    /**
+     * Updates the nodes of an item. Called for every item on every
+     * reconciliation, changed or not: it must guard each node
+     * (`if (node.textContent !== value)`) and never create nor remove nodes (R5).
+     */
+    readonly update: (nodes: TItemNodes, item: TItem, index: number) => void;
+};
+
+/**
+ * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
+ *
+ * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
+ * `project()`. It therefore runs only when the projection is engaged, after
+ * the unit validates (C.3), and adds no listener: the View's part already
+ * delegates one listener per declared event type, and the item touched is
+ * identified by a value captured with the fact (`data`, C.5).
+ *
+ * @packageDocumentation
+ */
+
+/**
+ * Keyed list over the element children of a container. At construction it
+ * adopts the children carrying `keyAttr` — those `create()` of the template
+ * just produced, or a server rendering (ADR-24) — without recreating them.
+ */
+declare class ProjectionList<TItem, TItemNodes> {
+    #private;
+    constructor(container: HTMLElement, options: TProjectionListOptions<TItem, TItemNodes>);
+    /**
+     * Reconciles the container with `items`, in this order: updates known items,
+     * moves only misplaced ones (`insertBefore`), creates new ones, removes the
+     * elements whose key is gone. O(n) through the map of keys.
+     */
+    reconcile(items: readonly TItem[]): void;
+    /** Nodes of an item by its key. */
+    nodes(key: string): TItemNodes | undefined;
+}
+
+/** Locates the dynamic nodes of a branch, from its first node (`null` if empty). */
+type TSwitchSetup<TNodes> = (branch: number, first: ChildNode | null) => TNodes;
+/** Builds the content of a branch, `null` for branch `-1`. */
+type TSwitchCreate = (branch: number) => Node | null;
+
+/**
+ * @bonsai/view — ProjectionSwitch: conditional zone of a template (5-rendu §8.4).
+ *
+ * The compiled form of a Pug `if` / `else if` / `else` chain. The active
+ * branch sits between two comment markers, the start one naming it:
+ *
+ *   <!--bonsai-if:1--> …nodes of branch 1… <!--/bonsai-if-->
+ *
+ * Branch `-1` is "no branch" (an `if` without `else` whose tests all fail).
+ * Like `ProjectionList`, it runs only when the projection is engaged (C.3):
+ * built in `setup()`, switched in `project()`. A branch switch recreates the
+ * nodes of the new branch; keeping the same branch only projects it.
+ *
+ * @packageDocumentation
+ */
+
+declare class ProjectionSwitch<TNodes = unknown> {
+    #private;
+    /** Markers and content of a branch, as `create()` of a template inserts them. */
+    static create(branch: number, content: Node | null): DocumentFragment;
+    /**
+     * Adopts the markers starting at `start` and the branch they enclose —
+     * produced by `create()` of the template or by a server rendering (ADR-24).
+     */
+    constructor(start: ChildNode | null, setup: TSwitchSetup<TNodes>);
+    /** Index of the active branch, `-1` for none. */
+    get branch(): number;
+    /** Nodes of the active branch, as its setup located them. */
+    get nodes(): TNodes;
+    /** End marker: the node after it is the next sibling of the zone. */
+    get end(): Comment;
+    /**
+     * Makes `branch` the active one. Same branch: returns its nodes, untouched.
+     * Another branch: removes the current nodes, inserts the created ones,
+     * renames the start marker and locates the new nodes.
+     */
+    project(branch: number, create: TSwitchCreate, setup: TSwitchSetup<TNodes>): TNodes;
+}
+
+/**
+ * Projection onto the element of a UI key. Each call *prepares* an effect,
+ * engaged after the unit validates (C.3); none reads the document.
+ */
+type TProjectionNode<_TElement extends HTMLElement = HTMLElement> = {
+    /** Sets textContent */
+    text(value: string): void;
+    /** Sets an attribute */
+    attr(name: string, value: string): void;
+    /** Adds or removes a CSS class */
+    toggleClass(className: string, force: boolean): void;
+    /** Shows/hides via display:none */
+    visible(show: boolean): void;
+    /** Sets an inline style property */
+    style(property: string, value: string): void;
+};
 
 /**
  * @bonsai/view — DOM event categories, Bonsai semantic layer (ADR-15)
@@ -25344,23 +25494,6 @@ type TViewSlotDeclaration = {
 };
 
 /**
- * Projection onto the element of a UI key. Each call *prepares* an effect,
- * engaged after the unit validates (C.3); none reads the document.
- */
-type TProjectionNode<_TElement extends HTMLElement = HTMLElement> = {
-    /** Sets textContent */
-    text(value: string): void;
-    /** Sets an attribute */
-    attr(name: string, value: string): void;
-    /** Adds or removes a CSS class */
-    toggleClass(className: string, force: boolean): void;
-    /** Shows/hides via display:none */
-    visible(show: boolean): void;
-    /** Sets an inline style property */
-    style(property: string, value: string): void;
-};
-
-/**
  * @bonsai/view — handler contexts and callbacks required by the contract (D18, I48)
  *
  * What every View handler receives (a fact or an Event, and a context), and the
@@ -25582,98 +25715,6 @@ declare abstract class View<TContract extends TViewContract = TViewContract> {
     getUI<TKey extends keyof TContract["ui"] & string>(key: TKey): TProjectionNode<ExtractEl<TContract["ui"][TKey]>>;
     /** @internal Description given to the kernel by the Composer that creates the View. */
     [DESCRIBE$1](): TComponentSpec;
-}
-
-/** Options of a `ProjectionList` (5-rendu §6.1). */
-type TProjectionListOptions<TItem, TItemNodes> = {
-    /** Attribute carrying the key of each item element, e.g. `"data-item-id"`. */
-    readonly keyAttr: string;
-    /** Unique key of an item. */
-    readonly key: (item: TItem) => string;
-    /** Creates the element of a new item at `index`; the list sets `keyAttr` on it. */
-    readonly create: (item: TItem, index: number) => HTMLElement;
-    /** Locates the dynamic nodes of an item element. */
-    readonly setup: (element: HTMLElement) => TItemNodes;
-    /**
-     * Updates the nodes of an item. Called for every item on every
-     * reconciliation, changed or not: it must guard each node
-     * (`if (node.textContent !== value)`) and never create nor remove nodes (R5).
-     */
-    readonly update: (nodes: TItemNodes, item: TItem, index: number) => void;
-};
-
-/**
- * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
- *
- * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
- * `project()`. It therefore runs only when the projection is engaged, after
- * the unit validates (C.3), and adds no listener: the View's part already
- * delegates one listener per declared event type, and the item touched is
- * identified by a value captured with the fact (`data`, C.5).
- *
- * @packageDocumentation
- */
-
-/**
- * Keyed list over the element children of a container. At construction it
- * adopts the children carrying `keyAttr` — those `create()` of the template
- * just produced, or a server rendering (ADR-24) — without recreating them.
- */
-declare class ProjectionList<TItem, TItemNodes> {
-    #private;
-    constructor(container: HTMLElement, options: TProjectionListOptions<TItem, TItemNodes>);
-    /**
-     * Reconciles the container with `items`, in this order: updates known items,
-     * moves only misplaced ones (`insertBefore`), creates new ones, removes the
-     * elements whose key is gone. O(n) through the map of keys.
-     */
-    reconcile(items: readonly TItem[]): void;
-    /** Nodes of an item by its key. */
-    nodes(key: string): TItemNodes | undefined;
-}
-
-/** Locates the dynamic nodes of a branch, from its first node (`null` if empty). */
-type TSwitchSetup<TNodes> = (branch: number, first: ChildNode | null) => TNodes;
-/** Builds the content of a branch, `null` for branch `-1`. */
-type TSwitchCreate = (branch: number) => Node | null;
-
-/**
- * @bonsai/view — ProjectionSwitch: conditional zone of a template (5-rendu §8.4).
- *
- * The compiled form of a Pug `if` / `else if` / `else` chain. The active
- * branch sits between two comment markers, the start one naming it:
- *
- *   <!--bonsai-if:1--> …nodes of branch 1… <!--/bonsai-if-->
- *
- * Branch `-1` is "no branch" (an `if` without `else` whose tests all fail).
- * Like `ProjectionList`, it runs only when the projection is engaged (C.3):
- * built in `setup()`, switched in `project()`. A branch switch recreates the
- * nodes of the new branch; keeping the same branch only projects it.
- *
- * @packageDocumentation
- */
-
-declare class ProjectionSwitch<TNodes = unknown> {
-    #private;
-    /** Markers and content of a branch, as `create()` of a template inserts them. */
-    static create(branch: number, content: Node | null): DocumentFragment;
-    /**
-     * Adopts the markers starting at `start` and the branch they enclose —
-     * produced by `create()` of the template or by a server rendering (ADR-24).
-     */
-    constructor(start: ChildNode | null, setup: TSwitchSetup<TNodes>);
-    /** Index of the active branch, `-1` for none. */
-    get branch(): number;
-    /** Nodes of the active branch, as its setup located them. */
-    get nodes(): TNodes;
-    /** End marker: the node after it is the next sibling of the zone. */
-    get end(): Comment;
-    /**
-     * Makes `branch` the active one. Same branch: returns its nodes, untouched.
-     * Another branch: removes the current nodes, inserts the created ones,
-     * renames the start marker and locates the new nodes.
-     */
-    project(branch: number, create: TSwitchCreate, setup: TSwitchSetup<TNodes>): TNodes;
 }
 
 /**

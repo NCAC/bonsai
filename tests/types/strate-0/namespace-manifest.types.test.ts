@@ -19,16 +19,16 @@
  * @jest-environment node
  */
 
-import { describe, it } from "@jest/globals";
 import { Entity } from "@bonsai/entity";
-import { type TChannelDefinition, type TChannelToken } from "@bonsai/kernel";
 import {
-  Feature,
-  type StrictManifest,
   type CamelCaseNamespace,
+  Feature,
+  RESERVED_NAMESPACES,
   type ReservedNamespace,
-  RESERVED_NAMESPACES
+  type StrictManifest
 } from "@bonsai/feature";
+import { type TChannelDefinition, type TChannelToken } from "@bonsai/kernel";
+import { describe, it } from "@jest/globals";
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 

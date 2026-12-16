@@ -112,7 +112,11 @@ export class Logger {
   /**
    * Log de progression avec pourcentage
    */
-  public progress(current: number, total: number, message: string): void {
+  public progress(
+    current: number,
+    total: number,
+    message: string
+  ): void {
     if (this.currentLogLevel <= LogLevel.INFO) {
       const percentage = Math.round((current / total) * 100);
       console.log(

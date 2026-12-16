@@ -57,35 +57,53 @@ export { Feature } from "./feature.class";
 export { describeFeature } from "./feature.description";
 
 // ── Namespaces (ADR-08) ─────────────────────────────────────────────────────
-export { RESERVED_NAMESPACES } from "./namespace/feature.reserved-namespaces.constants";
+export type {
+  CamelCaseNamespace,
+  ReservedNamespace,
+  StrictManifest,
+  TFeatureClass,
+  TStrictFeatureClass,
+  ValidatedManifest
+} from "./namespace/feature.manifest.types";
+export {
+  assertValidNamespace,
+  isCamelCaseNamespace,
+  isReservedNamespace
+} from "./namespace/feature.namespace-check";
 export { BonsaiNamespaceError } from "./namespace/feature.namespace.errors";
 export type { TBonsaiNamespaceErrorCode } from "./namespace/feature.namespace.errors";
-export { isCamelCaseNamespace, isReservedNamespace, assertValidNamespace } from "./namespace/feature.namespace-check";
-export type {
-  ReservedNamespace,
-  CamelCaseNamespace,
-  ValidatedManifest,
-  StrictManifest,
-  TStrictFeatureClass,
-  TFeatureClass
-} from "./namespace/feature.manifest.types";
+export { RESERVED_NAMESPACES } from "./namespace/feature.reserved-namespaces.constants";
 
 // ── Handler contexts and required handlers (ADR-09, I88) ────────────────────
-export type { TFeatureContext, TFeatureQueryContext } from "./handlers/feature.handler-contexts.types";
 export type {
   TCommandCallbacks,
-  TQueryCallbacks,
+  TFeatureCallbacks,
   TListenCallbacks,
-  TFeatureCallbacks
+  TQueryCallbacks
 } from "./handlers/feature.callbacks.types";
+export type {
+  TFeatureContext,
+  TFeatureQueryContext
+} from "./handlers/feature.handler-contexts.types";
 
 // ── Consumer contract modules (ADR-14) ──────────────────────────────────────
-export type { TFeatureRef, TFeatureRefForNS, TFeatureContract } from "./contract/feature.contract.types";
-export type { TFlatListens, TFlatTriggers, TFlatQueries } from "./contract/feature.contract-keys.types";
 export type {
-  TEventPayloadFor,
+  TChannelCallbacks,
+  TChannelHandlerName
+} from "./contract/feature.channel-callbacks.types";
+export type {
+  TFlatListens,
+  TFlatQueries,
+  TFlatTriggers
+} from "./contract/feature.contract-keys.types";
+export type {
   TCommandPayloadFor,
+  TEventPayloadFor,
   TQueryParamsFor,
   TQueryResultFor
 } from "./contract/feature.contract-payloads.types";
-export type { TChannelHandlerName, TChannelCallbacks } from "./contract/feature.channel-callbacks.types";
+export type {
+  TFeatureContract,
+  TFeatureRef,
+  TFeatureRefForNS
+} from "./contract/feature.contract.types";

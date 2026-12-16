@@ -1,11 +1,11 @@
 // Cache management class for `library` components
-import { join } from "node:path";
-import fileSystem from "fs-extra";
-import { load as loadYaml } from "js-yaml";
 import { ICacheStrategy } from "@build/cache/cache-strategy.interface";
 import { PathManager } from "@build/core/path-manager.class";
 import { ComponentsRegistry } from "@build/initializing/components-registry";
 import { execa } from "execa";
+import fileSystem from "fs-extra";
+import { load as loadYaml } from "js-yaml";
+import { join } from "node:path";
 
 export class LibraryCache implements ICacheStrategy<{ libName: string }> {
   private static instance: LibraryCache;
@@ -77,7 +77,11 @@ export class LibraryCache implements ICacheStrategy<{ libName: string }> {
     try {
       await fileSystem.writeFile(
         this.cacheFilePath,
-        JSON.stringify(Object.fromEntries(this.cacheStore), null, 2)
+        JSON.stringify(
+          Object.fromEntries(this.cacheStore),
+          null,
+          2
+        )
       );
       // eslint-disable-next-line no-console
       console.info(
@@ -97,8 +101,9 @@ export class LibraryCache implements ICacheStrategy<{ libName: string }> {
    */
   public async getLibraryVersion(libName: string): Promise<string | null> {
     const organized = this.componentsRegistry.organizedComponents;
-    if (!organized)
+    if (!organized) {
       throw new Error("Le registry n'a pas encore collecté les composants");
+    }
     const packageInfo = [...organized.libraries, ...organized.packages].find(
       (packageInfo) => packageInfo.name === libName
     );

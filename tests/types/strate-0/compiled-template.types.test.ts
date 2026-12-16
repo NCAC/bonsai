@@ -9,23 +9,40 @@
  * @jest-environment node
  */
 
-import { describe, it } from "@jest/globals";
-import { type TChannelToken } from "@bonsai/kernel";
 import type { TFeatureContract } from "@bonsai/feature";
-import { ui, bind, type TViewContract, type TUIContract, type TProjectionTemplate } from "@bonsai/view";
-import { TodoListTemplate, type TTodoListTemplateData } from "../../fixtures/templates/todo-list.template";
+import { type TChannelToken } from "@bonsai/kernel";
+import {
+  bind,
+  type TProjectionTemplate,
+  type TUIContract,
+  type TViewContract,
+  ui
+} from "@bonsai/view";
+import { describe, it } from "@jest/globals";
+import {
+  TodoListTemplate,
+  type TTodoListTemplateData
+} from "../../fixtures/templates/todo-list.template";
 import type { TTodo, TTodoListData } from "../../fixtures/templates/todo.types";
 
 type TTodoChannel = {
   readonly commands: Record<string, never>;
   readonly events: { changed: null };
-  readonly queries: { todos: { params: null; result: readonly TTodo[] }; count: { params: null; result: number } };
+  readonly queries: {
+    todos: { params: null; result: readonly TTodo[] };
+    count: { params: null; result: number };
+  };
 };
 class TodoFeature {
   static readonly channel: TChannelToken<TTodoChannel, "todo"> = { namespace: "todo" };
 }
 const features = {
-  todo: { feature: TodoFeature, listens: ["changed"] as const, triggers: [] as const, queries: ["todos", "count"] as const }
+  todo: {
+    feature: TodoFeature,
+    listens: ["changed"] as const,
+    triggers: [] as const,
+    queries: ["todos", "count"] as const
+  }
 } satisfies TFeatureContract;
 const uiEvents = { list: ui<HTMLElement>()([]) } satisfies TUIContract;
 type TSlotContract = TViewContract<typeof features, typeof uiEvents>;
@@ -52,7 +69,12 @@ const _ko_shape = bind<TSlotContract>()({
 });
 
 // @ts-expect-error — without select, the result of todo:count (number) is not the data of the template
-const _ko_query = bind<TSlotContract>()({ template: TodoListTemplate, query: "todo:count", params: null, on: ["todo:changed"] });
+const _ko_query = bind<TSlotContract>()({
+  template: TodoListTemplate,
+  query: "todo:count",
+  params: null,
+  on: ["todo:changed"]
+});
 
 const _ko_item = bind<TSlotContract>()({
   template: TodoListTemplate,

@@ -1,6 +1,6 @@
+import { TOrganizedComponents } from "@lib/build/initializing/components-registry";
 import fs from "fs-extra";
 import path from "path";
-import { TOrganizedComponents } from "@lib/build/initializing/components-registry";
 
 /**
  * Nettoie le dossier dist d'un package spécifique

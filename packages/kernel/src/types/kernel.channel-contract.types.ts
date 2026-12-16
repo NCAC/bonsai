@@ -20,7 +20,7 @@
  */
 export type TChannelDefinition = {
   readonly commands: Record<string, unknown>;
-  readonly events:   Record<string, unknown>;
+  readonly events: Record<string, unknown>;
   readonly queries: Record<string, { params: unknown; result: unknown }>;
 };
 
@@ -50,5 +50,4 @@ export type TChannelToken<
 };
 
 /** Extracts the channel definition carried by a `TChannelToken`. */
-export type TTokenDef<TToken> =
-  TToken extends TChannelToken<infer Channel, any> ? Channel : never;
+export type TTokenDef<TToken> = TToken extends TChannelToken<infer Channel, any> ? Channel : never;

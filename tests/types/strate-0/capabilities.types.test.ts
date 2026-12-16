@@ -19,14 +19,14 @@
  * @jest-environment node
  */
 
-import { describe, it } from "@jest/globals";
 import type { Application } from "@bonsai/application";
 import type { Composer, TComposerContract, TComposition } from "@bonsai/composer";
 import { Entity } from "@bonsai/entity";
-import { type TChannelToken } from "@bonsai/kernel";
 import { Feature, type TFeatureContext } from "@bonsai/feature";
 import type { Foundation } from "@bonsai/foundation";
+import { type TChannelToken } from "@bonsai/kernel";
 import type { View } from "@bonsai/view";
+import { describe, it } from "@jest/globals";
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -89,12 +89,20 @@ class CartFeature extends Feature<CounterEntity, TCartChannel, "cart"> {
   }
 
   queryWithToken(context: TFeatureContext<TCartChannel, CounterEntity>): void {
-    context.query(PricingFeature.channel, "price", { id: "a" });
+    context.query(
+      PricingFeature.channel,
+      "price",
+      { id: "a" }
+    );
   }
 
   queryWithString(context: TFeatureContext<TCartChannel, CounterEntity>): void {
-    // @ts-expect-error — a namespace string is not a TChannelToken (I79)
-    context.query("pricing", "price", { id: "a" });
+    context.query(
+      // @ts-expect-error — a namespace string is not a TChannelToken (I79)
+      "pricing",
+      "price",
+      { id: "a" }
+    );
   }
 
   sendCommand(context: TFeatureContext<TCartChannel, CounterEntity>): void {
@@ -138,8 +146,15 @@ describe("Concrete layer capabilities [I4, I25]", () => {
 
 describe("Composition and DOM access [I37, I39]", () => {
   it("I37 — a composition names only Views of the Composer's catalogue, each with a key", () => {
-    type TSlotContract = TComposerContract<Record<string, never>, { row: typeof View; empty: typeof View }>;
-    const ok: TComposition<TSlotContract> = [{ view: "row", key: "a" }, { view: "empty", key: "b" }, { view: "row", key: "c" }];
+    type TSlotContract = TComposerContract<
+      Record<string, never>,
+      { row: typeof View; empty: typeof View }
+    >;
+    const ok: TComposition<TSlotContract> = [
+      { view: "row", key: "a" },
+      { view: "empty", key: "b" },
+      { view: "row", key: "c" }
+    ];
     const none: TComposition<TSlotContract> = [];
     // @ts-expect-error — "other" is not in the catalogue (I37)
     const outside: TComposition<TSlotContract> = [{ view: "other", key: "x" }];

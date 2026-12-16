@@ -34,7 +34,9 @@ const itemList = (node: ts.Node): TItemList | undefined => {
     const openParenthesis = node
       .getChildren()
       .find((child) => child.kind === ts.SyntaxKind.OpenParenToken);
-    return openParenthesis === undefined ? undefined : { kind: "arguments", openParenthesis, items };
+    return openParenthesis === undefined
+      ? undefined
+      : { kind: "arguments", openParenthesis, items };
   }
   if (ts.isFunctionLike(node)) {
     const openParenthesis = node
@@ -70,7 +72,12 @@ const visitLists = (source: ts.SourceFile, visit: (list: TItemList) => void): vo
 };
 
 const parse = (fileName: string, text: string): ts.SourceFile =>
-  ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
+  ts.createSourceFile(
+    fileName,
+    text,
+    ts.ScriptTarget.Latest,
+    true
+  );
 
 /** Lists of three or more elements that are not laid out one per line. */
 export const findArgumentLayoutViolations = (

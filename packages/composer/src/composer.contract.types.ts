@@ -1,10 +1,10 @@
-import type { TCausalContext } from "@bonsai/kernel";
 import type {
   TFeatureRefForNS,
   TFlatQueries,
   TQueryParamsFor,
   TQueryResultFor
 } from "@bonsai/feature";
+import type { TCausalContext } from "@bonsai/kernel";
 import type { TViewClass, TViewParamsOf } from "@bonsai/view";
 import type { Composer } from "./composer.class";
 
@@ -49,12 +49,10 @@ export type TComposeContext<TContract extends TComposerContract> = {
  * `params` of a composition entry, as the contract of the View declares them
  * (ADR-18, A3.d): absent when it declares none, optional when none is required.
  */
-type TComposedParams<TParams> = [keyof TParams] extends [never]
-  ? { readonly params?: undefined }
-  : // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-    {} extends TParams
-    ? { readonly params?: Readonly<TParams> }
-    : { readonly params: Readonly<TParams> };
+type TComposedParams<TParams> = [keyof TParams] extends [never] ? { readonly params?: undefined }
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  : {} extends TParams ? { readonly params?: Readonly<TParams> }
+  : { readonly params: Readonly<TParams> };
 
 /**
  * One View of the composition: which View of the catalogue, under which
@@ -73,4 +71,4 @@ export type TComposition<TContract extends TComposerContract> = ReadonlyArray<TC
 
 /** Structural type of a concrete Composer class, independent of its contract. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type TComposerClass = abstract new (...args: any[]) => Composer<any>;
+export type TComposerClass = abstract new(...args: any[]) => Composer<any>;

@@ -10,10 +10,10 @@
  *   I87 — object key ≡ namespace of the referenced Feature
  */
 
-import type { TFeatureContract } from "@bonsai/feature";
 import type { TComposerClass } from "@bonsai/composer";
-import type { View } from "./view.class";
+import type { TFeatureContract } from "@bonsai/feature";
 import type { TUIContract } from "./ui/view.ui-contract.types";
+import type { View } from "./view.class";
 
 /** Creation parameters of a View: values only (A3.d), given by its Composer. */
 export type TViewParams = Readonly<Record<string, unknown>>;
@@ -35,11 +35,9 @@ export type TViewContract<
 };
 
 /** Creation parameters declared by the contract of a View class (ADR-18). */
-export type TViewParamsOf<TView extends TViewClass> = 0 extends 1 & TView
-  ? TViewParams
-  : InstanceType<TView> extends View<infer Contract>
-    ? Contract["params"]
-    : never;
+export type TViewParamsOf<TView extends TViewClass> = 0 extends 1 & TView ? TViewParams
+  : InstanceType<TView> extends View<infer Contract> ? Contract["params"]
+  : never;
 
 /**
  * Structural type of a concrete View class, independent of its contract.
@@ -47,7 +45,7 @@ export type TViewParamsOf<TView extends TViewClass> = 0 extends 1 & TView
  * creation surface, not on the specific contract.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type TViewClass = abstract new (...args: any[]) => View<any>;
+export type TViewClass = abstract new(...args: any[]) => View<any>;
 
 /** A slot of the View's part and the Composer that receives its content. */
 export type TViewSlotDeclaration = {

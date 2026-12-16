@@ -1,9 +1,35 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-15T20:20:39.681Z
+ * Date: 2026-12-16T08:35:07.480Z
  */
 import { BonsaiError } from '@bonsai/error';
+
+/**
+ * Describing a component to the kernel (migration lot M6.2).
+ *
+ * Feature, Foundation, Composer and View are classes written by developers;
+ * the kernel works on component descriptions (`TComponentSpec`). Each class
+ * knows how to describe itself through the shared `DESCRIBE` symbol, so that
+ * the packages need not import one another at run time (a View declares
+ * Composers, a Composer creates Views).
+ */
+/** Registered symbol: the same in every package that holds a copy of this module. */
+const DESCRIBE = Symbol.for("bonsai.component.describe");
+/**
+ * @internal Framework use only.
+ *
+ * Builds the kernel description of a component instance.
+ *
+ * @throws when the instance is not a Bonsai component.
+ */
+function describeComponent(instance, options) {
+    const describe = instance[DESCRIBE];
+    if (typeof describe !== "function") {
+        throw new BonsaiError("NOT_A_COMPONENT", `[Bonsai] ${instance.constructor.name} is not a Bonsai component and cannot be created by the framework`);
+    }
+    return describe.call(instance, options);
+}
 
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
@@ -1209,32 +1235,6 @@ immer.produce;
  */
 enablePatches();
 
-/**
- * Describing a component to the kernel (migration lot M6.2).
- *
- * Feature, Foundation, Composer and View are classes written by developers;
- * the kernel works on component descriptions (`TComponentSpec`). Each class
- * knows how to describe itself through the shared `DESCRIBE` symbol, so that
- * the packages need not import one another at run time (a View declares
- * Composers, a Composer creates Views).
- */
-/** Registered symbol: the same in every package that holds a copy of this module. */
-const DESCRIBE = Symbol.for("bonsai.component.describe");
-/**
- * @internal Framework use only.
- *
- * Builds the kernel description of a component instance.
- *
- * @throws when the instance is not a Bonsai component.
- */
-function describeComponent(instance, options) {
-    const describe = instance[DESCRIBE];
-    if (typeof describe !== "function") {
-        throw new BonsaiError("NOT_A_COMPONENT", `[Bonsai] ${instance.constructor.name} is not a Bonsai component and cannot be created by the framework`);
-    }
-    return describe.call(instance, options);
-}
-
 const stable = (value) => JSON.stringify(value ?? null, (_key, nested) => nested !== null && typeof nested === "object" && !Array.isArray(nested)
     ? Object.fromEntries(Object.entries(nested).sort(([left], [right]) => (left < right ? -1 : 1)))
     : nested);
@@ -1256,23 +1256,28 @@ class Composer {
             });
             const keys = new Set();
             for (const entry of composition) {
-                if (keys.has(entry.key))
+                if (keys.has(entry.key)) {
                     throw new BonsaiError("DUPLICATE_KEY", `duplicate key "${entry.key}" in a composition (T3)`);
+                }
                 keys.add(entry.key);
-                if (views[entry.view] === undefined)
+                if (views[entry.view] === undefined) {
                     throw new BonsaiError("UNKNOWN_VIEW", `View "${entry.view}" is not in the catalogue of ${this.constructor.name}`);
+                }
             }
             // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
             const kept = new Set();
             for (const [key, current] of [...present]) {
                 const wanted = composition.find((composed) => composed.key === key);
-                if (wanted !== undefined && wanted.view === current.view && stable(wanted.params) === current.params) {
+                if (wanted !== undefined && wanted.view === current.view
+                    && stable(wanted.params) === current.params) {
                     kept.add(key);
                     continue;
                 }
                 context.destroy(current.handle);
                 present.delete(key);
-                context.journal(() => { present.set(key, current); });
+                context.journal(() => {
+                    present.set(key, current);
+                });
             }
             // Create what is new, placing each View before the next one that already stays (explicit order).
             composition.forEach((entry, index) => {
@@ -1282,7 +1287,11 @@ class Composer {
                 const ViewClass = views[entry.view];
                 const handle = context.create(describeComponent(new ViewClass()), {
                     params: entry.params,
-                    part: { resource: slot, portion: entry.key, ...(next === undefined ? {} : { before: next.key }) }
+                    part: {
+                        resource: slot,
+                        portion: entry.key,
+                        ...(next === undefined ? {} : { before: next.key })
+                    }
                 });
                 const created = {
                     handle,
@@ -1292,7 +1301,9 @@ class Composer {
                     createdBy: context.cause.id
                 };
                 present.set(entry.key, created);
-                context.journal(() => { present.delete(entry.key); });
+                context.journal(() => {
+                    present.delete(entry.key);
+                });
             });
         };
         const listens = [];
@@ -1309,11 +1320,14 @@ class Composer {
                 if (line.outcome === "engaged")
                     continue;
                 for (const [key, current] of [...present]) {
-                    if (current.materialize !== line.label || current.createdBy !== context.cause.parentId)
+                    if (current.materialize !== line.label || current.createdBy !== context.cause.parentId) {
                         continue;
+                    }
                     context.destroy(current.handle);
                     present.delete(key);
-                    context.journal(() => { present.set(key, current); });
+                    context.journal(() => {
+                        present.set(key, current);
+                    });
                 }
             }
         };

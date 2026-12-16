@@ -6,10 +6,10 @@
  * `@bonsai/view` as its only import: what runs is exactly what the compiler
  * wrote.
  */
-import ts from "typescript";
 import * as view from "@bonsai/view";
 import type { TProjectionTemplate } from "@bonsai/view";
 import { compilePug } from "@tools/pug-compiler/src/bonsai-pug";
+import ts from "typescript";
 
 /** Compiles `src` and returns the generated TypeScript. */
 export function compile(source: string, filename = "test.template.pug"): string {
@@ -17,7 +17,10 @@ export function compile(source: string, filename = "test.template.pug"): string 
 }
 
 /** Compiles `src` and evaluates the generated module; returns its template. */
-export function load<TData = any>(source: string, filename = "test.template.pug"): TProjectionTemplate<TData, any> {
+export function load<TData = any>(
+  source: string,
+  filename = "test.template.pug"
+): TProjectionTemplate<TData, any> {
   const code = compile(source, filename);
   const transpiled = ts.transpileModule(code, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
@@ -27,7 +30,11 @@ export function load<TData = any>(source: string, filename = "test.template.pug"
     if (id === "@bonsai/view") return view;
     throw new Error(`unexpected import ${id}`);
   };
-  new Function("exports", "require", transpiled)(exports, require);
+  new Function(
+    "exports",
+    "require",
+    transpiled
+  )(exports, require);
   const template = Object.entries(exports).find(([k]) => k.endsWith("Template"));
   if (template === undefined) throw new Error("no template exported");
   return template[1] as TProjectionTemplate<TData, any>;
@@ -54,7 +61,12 @@ export function mount<TData>(template: TProjectionTemplate<TData, any>, data: TD
 /** Mutation records produced by `run` on `target` (subtree, attributes, text). */
 export function mutations(target: Node, run: () => void): MutationRecord[] {
   const observer = new MutationObserver(() => undefined);
-  observer.observe(target, { subtree: true, childList: true, attributes: true, characterData: true });
+  observer.observe(target, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    characterData: true
+  });
   run();
   const records = observer.takeRecords();
   observer.disconnect();

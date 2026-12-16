@@ -1,7 +1,7 @@
 // Cache management class for `package` components
-import { join } from "node:path";
-import { createHash } from "node:crypto";
 import fileSystem from "fs-extra";
+import { createHash } from "node:crypto";
+import { join } from "node:path";
 
 import { ICacheStrategy } from "@build/cache/cache-strategy.interface";
 
@@ -157,7 +157,11 @@ export class PackageCache implements ICacheStrategy<{ packageRoot: string }> {
     try {
       await fileSystem.writeFile(
         cacheFile,
-        JSON.stringify(Object.fromEntries(this.cacheStore), null, 2)
+        JSON.stringify(
+          Object.fromEntries(this.cacheStore),
+          null,
+          2
+        )
       );
       // eslint-disable-next-line no-console
       console.info(

@@ -1,10 +1,10 @@
 // 2. Dépendances externes
 import MagicString from "magic-string";
 import {
-  PluginContext,
-  Plugin,
   NormalizedOutputOptions,
   OutputBundle,
+  Plugin,
+  PluginContext,
   RenderedChunk
 } from "rollup";
 
@@ -41,7 +41,11 @@ function postprocess(replacements: PostProcessOptions): Plugin {
           };
 
           const value = createReplaceValue(match);
-          magicString.overwrite(match.index, match.index + match[0].length, value);
+          magicString.overwrite(
+            match.index,
+            match.index + match[0].length,
+            value
+          );
         }
       }
 

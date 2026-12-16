@@ -14547,8 +14547,8 @@ class Entity {
     get state() {
         const source = boundStateSource(this);
         if (source === undefined) {
-            throw new BonsaiError("OUTSIDE_HANDLER", `"${this.constructor.name}".state is readable only inside a handler of its Feature. ` +
-                "Observe the current state through a Query (G5, I6).");
+            throw new BonsaiError("OUTSIDE_HANDLER", `"${this.constructor.name}".state is readable only inside a handler of its Feature. `
+                + "Observe the current state through a Query (G5, I6).");
         }
         return source();
     }
@@ -14589,17 +14589,6 @@ function describeFeature(feature) {
 }
 
 /**
- * Namespaces reserved by the framework — forbidden to application Features.
- *
- *   - `local`  : localState key in namespaced data (I57, ADR-17)
- *   - `router` : framework navigation Feature, instantiated by Application (I28, ADR-13)
- *
- * Non-configurable framework constant. Any future extension changes this
- * constant and propagates through the derived types (I71).
- */
-const RESERVED_NAMESPACES = ["local", "router"];
-
-/**
  * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
  *
  * A `BonsaiError` (ADR-05): codes are stable and meant to be matched by consumers.
@@ -14610,6 +14599,17 @@ class BonsaiNamespaceError extends BonsaiError {
         this.name = "BonsaiNamespaceError";
     }
 }
+
+/**
+ * Namespaces reserved by the framework — forbidden to application Features.
+ *
+ *   - `local`  : localState key in namespaced data (I57, ADR-17)
+ *   - `router` : framework navigation Feature, instantiated by Application (I28, ADR-13)
+ *
+ * Non-configurable framework constant. Any future extension changes this
+ * constant and propagates through the derived types (I71).
+ */
+const RESERVED_NAMESPACES = ["local", "router"];
 
 const CAMEL_CASE_REGEX = /^[a-z][a-zA-Z]*$/;
 /** Runtime camelCase format check. */
@@ -14693,7 +14693,9 @@ class Feature {
         _Feature_entity.set(this, null);
         // A class provided by the framework (static `framework`, e.g. the router) may take a reserved namespace.
         // The Application manifest still refuses a reserved key: only the Application instantiates it (I71).
-        assertValidNamespace(namespace, { framework: new.target.framework === true });
+        assertValidNamespace(namespace, {
+            framework: new.target.framework === true
+        });
         __classPrivateFieldSet(this, _Feature_namespace, namespace, "f");
     }
     // ─── Public API ────────────────────────────────────────────────────────
@@ -14856,101 +14858,6 @@ _a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
 };
 
 /**
- * Locations and routes of the navigation (D15).
- *
- * A location is the address inside the application, written as the host
- * writes it: path, query and fragment (`/products/42?tab=2#top`). A route is
- * its parsed form, kept by the Feature of navigation.
- */
-const BASE = "http://bonsai.invalid";
-/**
- * Parses a location of the application.
- *
- * @throws when it is not a path of the application (`/…`, not `//host`).
- */
-function parseLocation(location) {
-    if (typeof location !== "string" || !location.startsWith("/") || location.startsWith("//")) {
-        throw new BonsaiError("INVALID_LOCATION", `"${String(location)}" is not a location of the application (expected "/path?query#hash")`);
-    }
-    const url = new URL(location, BASE);
-    const query = {};
-    url.searchParams.forEach((value, key) => {
-        query[key] = value;
-    });
-    return { path: url.pathname, query, hash: url.hash };
-}
-/** Writes a route as a location, in the one canonical form. */
-function serializeRoute(route) {
-    const search = new URLSearchParams(route.query).toString();
-    return `${route.path}${search === "" ? "" : `?${search}`}${route.hash === "" || route.hash === "#" ? "" : route.hash}`;
-}
-/** Canonical form of a location: parse, then write. Two equal addresses have one form. */
-function canonicalLocation(location) {
-    return serializeRoute(parseLocation(location));
-}
-
-/** The navigation state: the parsed address (D15). */
-class RouteEntity extends Entity {
-    defineInitialState() {
-        return { path: "/", query: {}, hash: "" };
-    }
-}
-
-/**
- * RouterFeature — the Feature of navigation provided by the framework (D15).
- *
- * Namespace `router`, reserved (I71): the Application instantiates it when
- * its Manifest activates navigation; it is not declared among the application
- * Features. It owns the navigation state only. The address belongs to the
- * history adapter (D7): this Feature never touches the host.
- *
- * Contract (the one the history adapter projects, B.5):
- *   - Command `router:navigate { location, mode }`
- *   - Event   `router:routeChanged { route, mode }`
- *   - Query   `router:currentRoute`
- *
- * A return or an advance is requested from the history adapter by a View
- * (`history:back`, `history:forward`, A4.b); the adapter then relays the
- * traversal here as `navigate` with the mode `"pop"`, when it is established
- * independent (C.4).
- */
-const routerListens = [];
-class RouterFeature extends Feature {
-    get listens() {
-        return routerListens;
-    }
-    get queries() {
-        return [];
-    }
-    get Entity() {
-        return RouteEntity;
-    }
-    /**
-     * Updates the navigation state, then announces it with the mode of the
-     * navigation. The Event goes out even when the route is unchanged: a push
-     * to the current address is a request for a new entry (B.5).
-     */
-    onNavigateCommand(payload, context) {
-        const route = parseLocation(payload.location);
-        context.mutate("navigate", (draft) => {
-            draft.path = route.path;
-            draft.query = route.query;
-            draft.hash = route.hash;
-        });
-        context.emit("routeChanged", { route, mode: payload.mode });
-    }
-    onCurrentRouteQuery(_params, _context) {
-        return this.entity.state;
-    }
-}
-/** Framework class: may take the reserved namespace `router` (I71). */
-RouterFeature.framework = true;
-RouterFeature.channel = {
-    namespace: "router",
-    events: ["routeChanged"]
-};
-
-/**
  * Execution kernel — transport errors (G5, G7, D9).
  *
  * A transport error is not a business answer: it interrupts the author and
@@ -14990,6 +14897,147 @@ class ManifestError extends BonsaiError {
     constructor(code, message) {
         super(code, message);
         this.name = "ManifestError";
+    }
+}
+
+/**
+ * Execution kernel — capture of transmitted values (G2, C.5, A3.d).
+ *
+ * A value is captured when it is submitted to the transport: a detached deep
+ * copy, then deeply frozen. Neither the author nor any recipient keeps a
+ * mutable alias on the transmitted value.
+ *
+ * The copier is the kernel's own, identical on every host (some test hosts,
+ * such as jsdom, lack `structuredClone`). It accepts data only: primitives,
+ * arrays, plain objects, `Date`, `Map`, `Set`. Anything else — a function, a
+ * host element, an instance of a class — would carry a reference and is
+ * refused (A3.d).
+ */
+function refuse(what) {
+    throw new TransportError("NOT_CAPTURABLE", `value cannot be captured by copy: ${what} (A3.d)`);
+}
+function copy(value, seen) {
+    if (value === null || value === undefined)
+        return value;
+    switch (typeof value) {
+        case "string":
+        case "number":
+        case "boolean":
+        case "bigint":
+            return value;
+        case "function":
+            return refuse("function");
+        case "symbol":
+            return refuse("symbol");
+    }
+    const source = value;
+    if (seen.has(source))
+        return seen.get(source);
+    if (Array.isArray(source)) {
+        const target = [];
+        seen.set(source, target);
+        for (const item of source)
+            target.push(copy(item, seen));
+        return Object.freeze(target);
+    }
+    if (source instanceof Date)
+        return Object.freeze(new Date(source.getTime()));
+    if (source instanceof Map) {
+        const target = new Map();
+        seen.set(source, target);
+        for (const [key, value] of source)
+            target.set(copy(key, seen), copy(value, seen));
+        return Object.freeze(target);
+    }
+    if (source instanceof Set) {
+        const target = new Set();
+        seen.set(source, target);
+        for (const member of source)
+            target.add(copy(member, seen));
+        return Object.freeze(target);
+    }
+    const prototype = Object.getPrototypeOf(source);
+    if (prototype !== Object.prototype && prototype !== null) {
+        return refuse(`instance of ${source.constructor?.name ?? "a class"}`);
+    }
+    const target = {};
+    seen.set(source, target);
+    for (const key of Object.keys(source)) {
+        target[key] = copy(source[key], seen);
+    }
+    return Object.freeze(target);
+}
+function capture(value) {
+    return copy(value, new Map());
+}
+
+/**
+ * Describing a component to the kernel (migration lot M6.2).
+ *
+ * Feature, Foundation, Composer and View are classes written by developers;
+ * the kernel works on component descriptions (`TComponentSpec`). Each class
+ * knows how to describe itself through the shared `DESCRIBE` symbol, so that
+ * the packages need not import one another at run time (a View declares
+ * Composers, a Composer creates Views).
+ */
+/** Registered symbol: the same in every package that holds a copy of this module. */
+const DESCRIBE = Symbol.for("bonsai.component.describe");
+/**
+ * @internal Framework use only.
+ *
+ * Builds the kernel description of a component instance.
+ *
+ * @throws when the instance is not a Bonsai component.
+ */
+function describeComponent(instance, options) {
+    const describe = instance[DESCRIBE];
+    if (typeof describe !== "function") {
+        throw new BonsaiError("NOT_A_COMPONENT", `[Bonsai] ${instance.constructor.name} is not a Bonsai component and cannot be created by the framework`);
+    }
+    return describe.call(instance, options);
+}
+
+/**
+ * Default technical sink of the trace (O2): reports on the console the failures
+ * that no component receives. Outside the application transport, it admits
+ * nothing.
+ *
+ * Reported:
+ * - a failed unit after startup (a failed startup is thrown by `start()`);
+ * - a failed effect whose owner does not receive it in an `$effects` result
+ *   (C.3), with the effects it left not attempted;
+ * - a message or an admission abandoned at the causal bound (D9).
+ */
+/** Name of the startup unit's owner: its failure is thrown, not reported. */
+const STARTUP_OWNER = "root";
+function reportToConsole(entry, output = console) {
+    switch (entry.type) {
+        case "unit-failed":
+            if (entry.owner === STARTUP_OWNER)
+                return;
+            output.error(`[Bonsai] a treatment of "${entry.owner}" failed and was rolled back (G7)`, entry.error);
+            return;
+        case "effects":
+            entry.report.forEach((line, index) => {
+                if (line.outcome !== "failed" || line.admitted)
+                    return;
+                const skipped = entry.report
+                    .filter((later) => later.closedBy === index)
+                    .map((later) => `"${later.label}" (${later.owner})`);
+                const suffix = skipped.length === 0
+                    ? ""
+                    : `; not attempted because of it: ${skipped.join(", ")}`;
+                output.warn(`[Bonsai] effect "${line.label}" of "${line.owner}" failed (C.3)${suffix}`, line.error);
+            });
+            return;
+        case "delivery-abandoned":
+        case "admission-abandoned":
+            if (entry.reason !== "causal bound")
+                return;
+            output.warn(`[Bonsai] "${entry.name}" abandoned: causal bound reached (D9)`);
+            return;
+        default:
+            return;
     }
 }
 
@@ -15093,14 +15141,16 @@ function orderManifest(entries) {
     }
     for (const entry of entries) {
         for (const dependency of entry.dependsOn ?? []) {
-            if (!byNamespace.has(dependency))
+            if (!byNamespace.has(dependency)) {
                 throw new ManifestError("UNKNOWN_DEPENDENCY", `${entry.name} depends on unknown namespace "${dependency}" (C.1)`);
+            }
         }
     }
     const ordered = [];
     const placed = new Set();
     while (ordered.length < entries.length) {
-        const next = entries.find((entry) => !placed.has(entry) && (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
+        const next = entries.find((entry) => !placed.has(entry)
+            && (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
         if (next === undefined) {
             const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
             throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
@@ -15109,76 +15159,6 @@ function orderManifest(entries) {
         placed.add(next);
     }
     return ordered;
-}
-
-/**
- * Execution kernel — capture of transmitted values (G2, C.5, A3.d).
- *
- * A value is captured when it is submitted to the transport: a detached deep
- * copy, then deeply frozen. Neither the author nor any recipient keeps a
- * mutable alias on the transmitted value.
- *
- * The copier is the kernel's own, identical on every host (some test hosts,
- * such as jsdom, lack `structuredClone`). It accepts data only: primitives,
- * arrays, plain objects, `Date`, `Map`, `Set`. Anything else — a function, a
- * host element, an instance of a class — would carry a reference and is
- * refused (A3.d).
- */
-function refuse(what) {
-    throw new TransportError("NOT_CAPTURABLE", `value cannot be captured by copy: ${what} (A3.d)`);
-}
-function copy(value, seen) {
-    if (value === null || value === undefined)
-        return value;
-    switch (typeof value) {
-        case "string":
-        case "number":
-        case "boolean":
-        case "bigint":
-            return value;
-        case "function":
-            return refuse("function");
-        case "symbol":
-            return refuse("symbol");
-    }
-    const source = value;
-    if (seen.has(source))
-        return seen.get(source);
-    if (Array.isArray(source)) {
-        const target = [];
-        seen.set(source, target);
-        for (const item of source)
-            target.push(copy(item, seen));
-        return Object.freeze(target);
-    }
-    if (source instanceof Date)
-        return Object.freeze(new Date(source.getTime()));
-    if (source instanceof Map) {
-        const target = new Map();
-        seen.set(source, target);
-        for (const [key, value] of source)
-            target.set(copy(key, seen), copy(value, seen));
-        return Object.freeze(target);
-    }
-    if (source instanceof Set) {
-        const target = new Set();
-        seen.set(source, target);
-        for (const member of source)
-            target.add(copy(member, seen));
-        return Object.freeze(target);
-    }
-    const prototype = Object.getPrototypeOf(source);
-    if (prototype !== Object.prototype && prototype !== null) {
-        return refuse(`instance of ${source.constructor?.name ?? "a class"}`);
-    }
-    const target = {};
-    seen.set(source, target);
-    for (const key of Object.keys(source))
-        target[key] = copy(source[key], seen);
-    return Object.freeze(target);
-}
-function capture(value) {
-    return copy(value, new Map());
 }
 
 /**
@@ -15256,7 +15236,9 @@ function registerHostSources(state, record, element) {
                 for (const name of (ui === null ? undefined : captured[ui]) ?? []) {
                     const attribute = `data-${name.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)}`;
                     const carrier = target.closest(`[${attribute}]`);
-                    data[name] = carrier !== null && element.contains(carrier) ? carrier.getAttribute(attribute) : null;
+                    data[name] = carrier !== null && element.contains(carrier)
+                        ? carrier.getAttribute(attribute)
+                        : null;
                 }
                 payload = { type, ui, data };
             }
@@ -15287,14 +15269,16 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
             if (!part.alive)
                 return;
             const host = container.element;
-            if (host === null)
+            if (host === null) {
                 throw new BonsaiError("NOT_MATERIALIZED", `${container.handle.label} is not materialized (9.10)`);
+            }
             let element;
             if (placement.host !== undefined) {
                 // A declared slot: exactly one existing element of the container (Foundation §3).
                 const matches = host.querySelectorAll(placement.host);
-                if (matches.length !== 1)
+                if (matches.length !== 1) {
                     throw new BonsaiError("SLOT_NOT_UNIQUE", `slot "${placement.host}" matches ${matches.length} elements of ${container.handle.label}, expected exactly one`);
+                }
                 element = matches[0];
                 element.setAttribute("data-bonsai-part", portion);
             }
@@ -15302,7 +15286,9 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
                 element = document.createElement("div");
                 element.setAttribute("data-bonsai-part", portion);
                 // Order is explicit: before the part named by `before`, otherwise at the end (Composer §1.3).
-                const before = placement.before === undefined ? null : container.portions.get(placement.before)?.element ?? null;
+                const before = placement.before === undefined
+                    ? null
+                    : container.portions.get(placement.before)?.element ?? null;
                 host.insertBefore(element, before !== null && before.parentNode === host ? before : null);
             }
             part.element = element;
@@ -15344,7 +15330,8 @@ function createComponent(state, parent, spec, cause, unit, options = {}) {
         // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
         // including a subscription made before this Channel exists.
         if (spec.ui === true) {
-            const foreign = state.subscriptions.find((subscription) => subscription.alive && subscription.namespace === spec.channel.namespace && subscription.owner.spec.ui !== true);
+            const foreign = state.subscriptions.find((subscription) => subscription.alive && subscription.namespace === spec.channel.namespace
+                && subscription.owner.spec.ui !== true);
             if (foreign !== undefined) {
                 failUnit(unit, new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${spec.channel.namespace}:${foreign.event}" (A4.b)`));
             }
@@ -15361,13 +15348,20 @@ function createComponent(state, parent, spec, cause, unit, options = {}) {
         }
     }
     for (const listen of spec.listens ?? []) {
-        const subscription = { owner: record, namespace: listen.namespace, event: listen.event, handler: listen.handler, alive: true };
+        const subscription = {
+            owner: record,
+            namespace: listen.namespace,
+            event: listen.event,
+            handler: listen.handler,
+            alive: true
+        };
         record.subscriptions.push(subscription);
         state.subscriptions.push(subscription);
     }
     record.params = captureInUnit(unit, options.params);
-    if (options.part !== undefined)
+    if (options.part !== undefined) {
         attributePart(state, record, options.part, cause, unit);
+    }
     parent.children.push(record);
     state.components.set(record.handle.occurrence, record);
     unit.undo.push(() => {
@@ -15375,8 +15369,9 @@ function createComponent(state, parent, spec, cause, unit, options = {}) {
         record.status = "destroyed";
         if (record.channel !== null) {
             record.channel.alive = false;
-            if (state.registry.get(record.channel.namespace) === record.channel)
+            if (state.registry.get(record.channel.namespace) === record.channel) {
                 state.registry.delete(record.channel.namespace);
+            }
         }
         for (const subscription of record.subscriptions) {
             subscription.alive = false;
@@ -15409,12 +15404,17 @@ function createComponent(state, parent, spec, cause, unit, options = {}) {
 function attributePart(state, record, placement, cause, unit) {
     const parent = record.parent;
     const container = state.resources.get(placement.resource.id);
-    if (container === undefined || !container.alive || container.owner !== parent)
+    if (container === undefined || !container.alive || container.owner !== parent) {
         failUnit(unit, new TransportError("NOT_OWNER", `${parent.handle.name} does not own resource ${placement.resource.label} (A1.b)`));
-    if (container.portions.has(placement.portion))
+    }
+    if (container.portions.has(placement.portion)) {
         failUnit(unit, new TransportError("PORTION_TAKEN", `portion "${placement.portion}" of ${placement.resource.label} is already attributed (T7)`));
+    }
     const part = {
-        handle: Object.freeze({ id: nextId(state, "part"), label: `${container.handle.label}/${placement.portion}` }),
+        handle: Object.freeze({
+            id: nextId(state, "part"),
+            label: `${container.handle.label}/${placement.portion}`
+        }),
         owner: record,
         container: { resource: container, portion: placement.portion },
         portions: new Map(),
@@ -15425,11 +15425,16 @@ function attributePart(state, record, placement, cause, unit) {
     preparePartMaterialization(state, { record, part, placement, cause, unit });
     state.resources.set(part.handle.id, part);
     record.resources.push(part);
-    record.designation = Object.freeze({ resource: container.handle.id, portion: placement.portion, attribution: part.handle.id });
+    record.designation = Object.freeze({
+        resource: container.handle.id,
+        portion: placement.portion,
+        attribution: part.handle.id
+    });
     unit.undo.push(() => {
         part.alive = false;
-        if (container.portions.get(placement.portion) === part)
+        if (container.portions.get(placement.portion) === part) {
             container.portions.delete(placement.portion);
+        }
         state.resources.delete(part.handle.id);
     });
 }
@@ -15454,19 +15459,30 @@ function destroyComponent(state, record, unit, cause) {
         node,
         status: node.status,
         channelAlive: node.channel?.alive ?? false,
-        subscriptions: node.subscriptions.map((subscription) => ({ subscription, alive: subscription.alive, index: state.subscriptions.indexOf(subscription) }))
+        subscriptions: node.subscriptions.map((subscription) => ({
+            subscription,
+            alive: subscription.alive,
+            index: state.subscriptions.indexOf(subscription)
+        }))
     }));
     const snapshots = new Map();
     const ended = [];
     for (const node of order) {
         // Bottom-up: each restitution is imputed to the container's owner, still present here (§2.5, T3).
         for (const resource of node.resources) {
-            if (resource.container !== null && resource.container.resource.portions.get(resource.container.portion) === resource) {
+            if (resource.container !== null
+                && resource.container.resource.portions.get(resource.container.portion) === resource) {
                 const { resource: container, portion } = resource.container;
                 if (!snapshots.has(container))
                     snapshots.set(container, [...container.portions.entries()]);
                 container.portions.delete(portion);
-                unit.restitutions.push({ type: "restitution", portion, container: container.handle.label, imputedTo: container.owner.handle.name, endedOwner: node.handle.name });
+                unit.restitutions.push({
+                    type: "restitution",
+                    portion,
+                    container: container.handle.label,
+                    imputedTo: container.owner.handle.name,
+                    endedOwner: node.handle.name
+                });
             }
             if (resource.alive) {
                 resource.alive = false;
@@ -15476,8 +15492,9 @@ function destroyComponent(state, record, unit, cause) {
         node.status = "destroyed";
         if (node.channel !== null) {
             node.channel.alive = false;
-            if (state.registry.get(node.channel.namespace) === node.channel)
+            if (state.registry.get(node.channel.namespace) === node.channel) {
                 state.registry.delete(node.channel.namespace);
+            }
         }
         for (const subscription of node.subscriptions) {
             subscription.alive = false;
@@ -15497,19 +15514,24 @@ function destroyComponent(state, record, unit, cause) {
             label: `remove ${resource.handle.label}`,
             context: cause,
             target: { part: resource },
-            run: () => { resource.element?.remove(); resource.element = null; }
+            run: () => {
+                resource.element?.remove();
+                resource.element = null;
+            }
         });
     }
     unit.undo.push(() => {
         // Cancellation keeps the same occurrences, Channels and reservations (C.2).
         parent.children.splice(position, 0, record);
-        const restored = saved.flatMap((entry) => entry.subscriptions).filter((item) => item.index >= 0).sort((first, second) => first.index - second.index);
+        const restored = saved.flatMap((entry) => entry.subscriptions).filter((item) => item.index >= 0)
+            .sort((first, second) => first.index - second.index);
         for (const entry of saved) {
             entry.node.status = entry.status;
             if (entry.node.channel !== null) {
                 entry.node.channel.alive = entry.channelAlive;
-                if (entry.channelAlive)
+                if (entry.channelAlive) {
                     state.registry.set(entry.node.channel.namespace, entry.node.channel);
+                }
             }
         }
         for (const { subscription, alive, index } of restored) {
@@ -15539,19 +15561,24 @@ function destroyComponent(state, record, unit, cause) {
  */
 function runQuery(state, namespace, name, params, cause, unit) {
     const channel = state.registry.get(namespace);
-    if (channel === undefined || !channel.alive)
+    if (channel === undefined || !channel.alive) {
         return failUnit(unit, new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
+    }
     const target = channel.owner;
     const handler = target.spec.channel?.queries?.[name];
-    if (handler === undefined)
+    if (handler === undefined) {
         return failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `query "${namespace}:${name}" not declared`));
-    if (target.status !== "ready")
+    }
+    if (target.status !== "ready") {
         return failUnit(unit, new TransportError("TARGET_NOT_READY", `${target.handle.name} is not ready (C.1)`));
-    if (state.activeComponents.includes(target))
+    }
+    if (state.activeComponents.includes(target)) {
         return failUnit(unit, new TransportError("TARGET_ACTIVE", `${target.handle.name} has an execution in progress (G5)`));
+    }
     const context = childContext(state, cause);
-    if (context.depth > state.causalBound)
+    if (context.depth > state.causalBound) {
         return failUnit(unit, new TransportError("CAUSAL_BOUND", `depth ${context.depth} exceeds bound ${state.causalBound}`));
+    }
     const value = captureInUnit(unit, params);
     state.activeComponents.push(target);
     try {
@@ -15638,10 +15665,12 @@ function createUnitContext(state, self, cause, unit) {
         trigger: (namespace, command, payload) => {
             guard();
             const channel = state.registry.get(namespace);
-            if (channel === undefined || !channel.alive)
+            if (channel === undefined || !channel.alive) {
                 failUnit(unit, new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
-            if (channel.owner.spec.channel?.commands?.[command] === undefined)
+            }
+            if (channel.owner.spec.channel?.commands?.[command] === undefined) {
                 failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `command "${namespace}:${command}" not declared`));
+            }
             // A4.b: only a component of the user interface addresses a Command to an adapter of the interface.
             if (channel.owner.spec.ui === true && self.spec.ui !== true) {
                 failUnit(unit, new TransportError("NOT_AUTHORIZED", `${self.handle.name} is not a component of the user interface: it may not address "${namespace}:${command}" (A4.b)`));
@@ -15650,30 +15679,46 @@ function createUnitContext(state, self, cause, unit) {
                 failUnit(unit, new TransportError("NOT_AUTHORIZED", `${self.handle.name} may not command: the trigger of this reaction grants no right (D18)`));
             }
             const context = submit();
-            unit.staged.push({ kind: "command", channel: channel, name: command, payload: captureInUnit(unit, payload), context });
+            unit.staged.push({
+                kind: "command",
+                channel: channel,
+                name: command,
+                payload: captureInUnit(unit, payload),
+                context
+            });
         },
         emit: (event, payload) => {
             guard();
             const channel = self.channel;
-            if (channel === null || !channel.alive)
+            if (channel === null || !channel.alive) {
                 failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} owns no Channel to emit on (A3.e)`));
-            if (!(self.spec.channel?.events ?? []).includes(event))
+            }
+            if (!(self.spec.channel?.events ?? []).includes(event)) {
                 failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `event "${event}" not declared by ${self.handle.name}`));
+            }
             const context = submit();
             const value = captureInUnit(unit, payload);
             // D8 / C.6: reservations fixed now, on the subscriptions present now.
             for (const subscription of state.subscriptions) {
-                if (subscription.alive && subscription.namespace === channel.namespace && subscription.event === event) {
+                if (subscription.alive && subscription.namespace === channel.namespace
+                    && subscription.event === event) {
                     unit.staged.push({ kind: "event", subscription, name: event, payload: value, context });
                 }
             }
         },
         local: (name, payload) => {
             guard();
-            if (self.spec.locals?.[name] === undefined)
+            if (self.spec.locals?.[name] === undefined) {
                 failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `local "${name}" not declared`));
+            }
             const context = submit();
-            unit.staged.push({ kind: "local", target: self, name, payload: captureInUnit(unit, payload), context });
+            unit.staged.push({
+                kind: "local",
+                target: self,
+                name,
+                payload: captureInUnit(unit, payload),
+                context
+            });
         },
         create: (spec, options) => {
             guard();
@@ -15686,10 +15731,18 @@ function createUnitContext(state, self, cause, unit) {
             let element = null;
             if (state.document !== null) {
                 element = state.document.querySelector(label);
-                if (element === null)
+                if (element === null) {
                     failUnit(unit, new TransportError("HOST_NOT_FOUND", `no host element matches "${label}" (D3)`));
+                }
             }
-            const resource = { handle: Object.freeze({ id: nextId(state, "res"), label }), owner: self, container: null, portions: new Map(), alive: true, element };
+            const resource = {
+                handle: Object.freeze({ id: nextId(state, "res"), label }),
+                owner: self,
+                container: null,
+                portions: new Map(),
+                alive: true,
+                element
+            };
             state.resources.set(resource.handle.id, resource);
             self.resources.push(resource);
             unit.undo.push(() => {
@@ -15702,11 +15755,14 @@ function createUnitContext(state, self, cause, unit) {
         resolve: (designation) => {
             guard();
             const part = state.resources.get(designation.attribution);
-            const valid = part !== undefined && part.alive && part.owner === self && part.container !== null
-                && part.container.resource.handle.id === designation.resource && part.container.portion === designation.portion
+            const valid = part !== undefined && part.alive && part.owner === self
+                && part.container !== null
+                && part.container.resource.handle.id === designation.resource
+                && part.container.portion === designation.portion
                 && part.container.resource.portions.get(designation.portion) === part;
-            if (!valid)
+            if (!valid) {
                 failUnit(unit, new TransportError("INVALID_DESIGNATION", `designation of portion "${designation.portion}" does not resolve to a living part owned by ${self.handle.name} (8.5, 9.10)`));
+            }
             return part.handle;
         },
         project: (resource, label, write) => {
@@ -15720,8 +15776,9 @@ function createUnitContext(state, self, cause, unit) {
                 run: () => {
                     if (!record.alive)
                         return;
-                    if (record.element === null)
+                    if (record.element === null) {
                         throw new BonsaiError("NOT_MATERIALIZED", `${record.handle.label} is not materialized (9.10)`);
+                    }
                     write(record.element);
                 }
             });
@@ -15730,7 +15787,11 @@ function createUnitContext(state, self, cause, unit) {
             guard();
             const record = ownedResource(resource, " (A1.b)");
             state.rights.set(cause.id, unit.right);
-            const token = Object.freeze({ kind: "correlation", occurrence: self.handle.occurrence, context: cause });
+            const token = Object.freeze({
+                kind: "correlation",
+                occurrence: self.handle.occurrence,
+                context: cause
+            });
             unit.effects.push({
                 owner: self,
                 label: `simulate ${type}`,
@@ -15738,14 +15799,17 @@ function createUnitContext(state, self, cause, unit) {
                 target: { part: record },
                 run: () => {
                     const element = record.element;
-                    if (element === null)
+                    if (element === null) {
                         throw new BonsaiError("NOT_MATERIALIZED", `${record.handle.label} is not materialized (9.10)`);
+                    }
                     state.simulating = { element, type, token };
                     try {
                         // dispatchEvent, not element.click(): the drain may run inside the host's own dispatch of a
                         // click on this element, and the host ignores a nested click() while one is in progress.
                         const view = element.ownerDocument.defaultView;
-                        const event = type === "click" ? new view.MouseEvent(type, { bubbles: true }) : new view.Event(type, { bubbles: true });
+                        const event = type === "click"
+                            ? new view.MouseEvent(type, { bubbles: true })
+                            : new view.Event(type, { bubbles: true });
                         element.dispatchEvent(event);
                     }
                     finally {
@@ -15758,27 +15822,32 @@ function createUnitContext(state, self, cause, unit) {
         destroy: (child) => {
             guard();
             const record = state.components.get(child.occurrence);
-            if (record === undefined || record.parent !== self)
+            if (record === undefined || record.parent !== self) {
                 failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} is not the parent of ${child.name} (A1.b, T1)`));
+            }
             destroyComponent(state, record, unit, cause);
         },
         state: () => {
-            if (self.entity === null)
+            if (self.entity === null) {
                 failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} owns no Entity`));
+            }
             return self.entity.state;
         },
         mutate: (recipe) => {
             guard();
             const entity = self.entity;
-            if (entity === null)
+            if (entity === null) {
                 failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} owns no Entity (16.2)`));
+            }
             const previous = entity.state;
             const [next, patches, inversePatches] = produceWithPatches(previous, recipe);
             if (next === previous)
                 return null;
             entity.state = next;
             // Immutable states: restoring the previous reference is an exact undo (G7).
-            unit.undo.push(() => { entity.state = previous; });
+            unit.undo.push(() => {
+                entity.state = previous;
+            });
             unit.touched.add(self);
             return { previous, next, patches, inversePatches };
         },
@@ -15792,12 +15861,22 @@ function createUnitContext(state, self, cause, unit) {
         },
         prepareEffect: (label, run, options) => {
             guard();
-            unit.effects.push({ owner: self, label, run, context: cause, target: { owner: self, key: options?.target ?? "" } });
+            unit.effects.push({
+                owner: self,
+                label,
+                run,
+                context: cause,
+                target: { owner: self, key: options?.target ?? "" }
+            });
         },
         correlate: () => {
             guard();
             state.rights.set(cause.id, unit.right);
-            return Object.freeze({ kind: "correlation", occurrence: self.handle.occurrence, context: cause });
+            return Object.freeze({
+                kind: "correlation",
+                occurrence: self.handle.occurrence,
+                context: cause
+            });
         }
     };
 }
@@ -15871,7 +15950,13 @@ function engageEffects(state, effects) {
             continue;
         }
         admitted.add(owner);
-        state.queue.push({ kind: "local", target: owner, name: "$effects", payload: capture(own.map(({ effect, outcome }) => ({ label: effect.label, outcome }))), context: child });
+        state.queue.push({
+            kind: "local",
+            target: owner,
+            name: "$effects",
+            payload: capture(own.map(({ effect, outcome }) => ({ label: effect.label, outcome }))),
+            context: child
+        });
     }
     recordTrace(state, {
         type: "effects",
@@ -15899,7 +15984,16 @@ function engageEffects(state, effects) {
 /** Runs `body` in a new unit owned by `owner`; returns the failure, or `null` once validated. */
 function runUnit(state, owner, cause, body, right = false) {
     const startedAt = state.now();
-    const unit = { open: true, staged: [], undo: [], effects: [], touched: new Set(), restitutions: [], right, poisoned: null };
+    const unit = {
+        open: true,
+        staged: [],
+        undo: [],
+        effects: [],
+        touched: new Set(),
+        restitutions: [],
+        right,
+        poisoned: null
+    };
     state.currentUnit = unit;
     state.activeComponents.push(owner);
     let failure = null;
@@ -15936,7 +16030,12 @@ function runUnit(state, owner, cause, body, right = false) {
                 // Undo must not throw; a failing undo is a kernel defect.
             }
         }
-        recordTrace(state, { type: "unit-failed", owner: owner.handle.name, context: cause, error: failure.error });
+        recordTrace(state, {
+            type: "unit-failed",
+            owner: owner.handle.name,
+            context: cause,
+            error: failure.error
+        });
         reportLongRun(state, "long-unit", startedAt, { owner: owner.handle.name, context: cause });
         return failure;
     }
@@ -15960,8 +16059,9 @@ function checkInvariants(unit) {
             catch (error) {
                 return { error };
             }
-            if (!satisfied)
+            if (!satisfied) {
                 return { error: new InvariantError(record.entity.definition.name, invariant.name) };
+            }
         }
     }
     return null;
@@ -16002,8 +16102,9 @@ function drain(state) {
     }
     finally {
         state.draining = false;
-        if (context !== undefined)
+        if (context !== undefined) {
             reportLongRun(state, "long-drain", startedAt, { units, context });
+        }
     }
 }
 function deliver(state, delivery) {
@@ -16011,14 +16112,16 @@ function deliver(state, delivery) {
     let handler;
     switch (delivery.kind) {
         case "command":
-            if (!delivery.channel.alive)
+            if (!delivery.channel.alive) {
                 return abandon(state, "channel destroyed", delivery);
+            }
             owner = delivery.channel.owner;
             handler = owner.spec.channel?.commands?.[delivery.name];
             break;
         case "event":
-            if (!delivery.subscription.alive)
+            if (!delivery.subscription.alive) {
                 return abandon(state, "subscription destroyed", delivery);
+            }
             owner = delivery.subscription.owner;
             handler = delivery.subscription.handler;
             break;
@@ -16027,11 +16130,19 @@ function deliver(state, delivery) {
             handler = owner.spec.locals?.[delivery.name];
             break;
     }
-    if (owner.status === "destroyed")
+    if (owner.status === "destroyed") {
         return abandon(state, "recipient destroyed", delivery);
-    if (handler === undefined)
+    }
+    if (handler === undefined) {
         return abandon(state, "no declared handler", delivery);
-    recordTrace(state, { type: "delivered", kind: delivery.kind, to: owner.handle.name, name: delivery.name, context: delivery.context });
+    }
+    recordTrace(state, {
+        type: "delivered",
+        kind: delivery.kind,
+        to: owner.handle.name,
+        name: delivery.name,
+        context: delivery.context
+    });
     const run = handler;
     // D18: an Event never grants the right; a Command or a local message carries its producer's.
     if (delivery.kind === "event")
@@ -16040,7 +16151,12 @@ function deliver(state, delivery) {
     runUnit(state, owner, delivery.context, (context) => run(delivery.payload, context), right);
 }
 function abandon(state, reason, delivery) {
-    recordTrace(state, { type: "delivery-abandoned", reason, name: delivery.name, context: delivery.context });
+    recordTrace(state, {
+        type: "delivery-abandoned",
+        reason,
+        name: delivery.name,
+        context: delivery.context
+    });
 }
 
 /**
@@ -16059,7 +16175,11 @@ function admit(state, target, local, payload, admission) {
     }
     const record = state.components.get(target.occurrence);
     if (record === undefined || record.status === "destroyed") {
-        recordTrace(state, { type: "admission-abandoned", reason: "occurrence no longer alive", name: local });
+        recordTrace(state, {
+            type: "admission-abandoned",
+            reason: "occurrence no longer alive",
+            name: local
+        });
         return;
     }
     if (record.spec.locals?.[local] === undefined) {
@@ -16068,7 +16188,11 @@ function admit(state, target, local, payload, admission) {
     let context;
     if (admission.kind === "correlated") {
         if (admission.token.occurrence !== record.handle.occurrence) {
-            recordTrace(state, { type: "admission-abandoned", reason: "result routed to another occurrence", name: local });
+            recordTrace(state, {
+                type: "admission-abandoned",
+                reason: "result routed to another occurrence",
+                name: local
+            });
             return;
         }
         const child = childContext(state, admission.token.context);
@@ -16086,7 +16210,13 @@ function admit(state, target, local, payload, admission) {
         // Only an established independent fact grants the right to command (D18, C.4).
         state.rights.set(context.id, admission.kind === "independent");
     }
-    state.queue.push({ kind: "local", target: record, name: local, payload: capture(payload), context });
+    state.queue.push({
+        kind: "local",
+        target: record,
+        name: local,
+        payload: capture(payload),
+        context
+    });
     drain(state);
 }
 
@@ -16180,71 +16310,37 @@ class Root {
 _Root_state = new WeakMap();
 
 /**
- * Default technical sink of the trace (O2): reports on the console the failures
- * that no component receives. Outside the application transport, it admits
- * nothing.
+ * Locations and routes of the navigation (D15).
  *
- * Reported:
- * - a failed unit after startup (a failed startup is thrown by `start()`);
- * - a failed effect whose owner does not receive it in an `$effects` result
- *   (C.3), with the effects it left not attempted;
- * - a message or an admission abandoned at the causal bound (D9).
+ * A location is the address inside the application, written as the host
+ * writes it: path, query and fragment (`/products/42?tab=2#top`). A route is
+ * its parsed form, kept by the Feature of navigation.
  */
-/** Name of the startup unit's owner: its failure is thrown, not reported. */
-const STARTUP_OWNER = "root";
-function reportToConsole(entry, output = console) {
-    switch (entry.type) {
-        case "unit-failed":
-            if (entry.owner === STARTUP_OWNER)
-                return;
-            output.error(`[Bonsai] a treatment of "${entry.owner}" failed and was rolled back (G7)`, entry.error);
-            return;
-        case "effects":
-            entry.report.forEach((line, index) => {
-                if (line.outcome !== "failed" || line.admitted)
-                    return;
-                const skipped = entry.report
-                    .filter((later) => later.closedBy === index)
-                    .map((later) => `"${later.label}" (${later.owner})`);
-                const suffix = skipped.length === 0 ? "" : `; not attempted because of it: ${skipped.join(", ")}`;
-                output.warn(`[Bonsai] effect "${line.label}" of "${line.owner}" failed (C.3)${suffix}`, line.error);
-            });
-            return;
-        case "delivery-abandoned":
-        case "admission-abandoned":
-            if (entry.reason !== "causal bound")
-                return;
-            output.warn(`[Bonsai] "${entry.name}" abandoned: causal bound reached (D9)`);
-            return;
-        default:
-            return;
+const BASE = "http://bonsai.invalid";
+/**
+ * Parses a location of the application.
+ *
+ * @throws when it is not a path of the application (`/…`, not `//host`).
+ */
+function parseLocation(location) {
+    if (typeof location !== "string" || !location.startsWith("/") || location.startsWith("//")) {
+        throw new BonsaiError("INVALID_LOCATION", `"${String(location)}" is not a location of the application (expected "/path?query#hash")`);
     }
+    const url = new URL(location, BASE);
+    const query = {};
+    url.searchParams.forEach((value, key) => {
+        query[key] = value;
+    });
+    return { path: url.pathname, query, hash: url.hash };
 }
-
-/**
- * Describing a component to the kernel (migration lot M6.2).
- *
- * Feature, Foundation, Composer and View are classes written by developers;
- * the kernel works on component descriptions (`TComponentSpec`). Each class
- * knows how to describe itself through the shared `DESCRIBE` symbol, so that
- * the packages need not import one another at run time (a View declares
- * Composers, a Composer creates Views).
- */
-/** Registered symbol: the same in every package that holds a copy of this module. */
-const DESCRIBE = Symbol.for("bonsai.component.describe");
-/**
- * @internal Framework use only.
- *
- * Builds the kernel description of a component instance.
- *
- * @throws when the instance is not a Bonsai component.
- */
-function describeComponent(instance, options) {
-    const describe = instance[DESCRIBE];
-    if (typeof describe !== "function") {
-        throw new BonsaiError("NOT_A_COMPONENT", `[Bonsai] ${instance.constructor.name} is not a Bonsai component and cannot be created by the framework`);
-    }
-    return describe.call(instance, options);
+/** Writes a route as a location, in the one canonical form. */
+function serializeRoute(route) {
+    const search = new URLSearchParams(route.query).toString();
+    return `${route.path}${search === "" ? "" : `?${search}`}${route.hash === "" || route.hash === "#" ? "" : route.hash}`;
+}
+/** Canonical form of a location: parse, then write. Two equal addresses have one form. */
+function canonicalLocation(location) {
+    return serializeRoute(parseLocation(location));
 }
 
 class HistoryAdapter {
@@ -16261,17 +16357,23 @@ class HistoryAdapter {
         const { root, document: doc, signal } = options;
         const timeout = options.traversalTimeoutMs ?? 2000;
         const view = doc.defaultView;
-        if (view === null)
+        if (view === null) {
             throw new BonsaiError("HOST_UNAVAILABLE", "the document has no window: the history is not reachable");
+        }
         const host = view;
         const canonical = (location) => this.normalize(canonicalLocation(location));
         const readHost = () => canonical(host.location.pathname + host.location.search + host.location.hash);
         let handle = null;
-        let observation = Object.freeze({ location: "/", mode: "initial", sequence: 0 });
+        let observation = Object.freeze({
+            location: "/",
+            mode: "initial",
+            sequence: 0
+        });
         const traversals = [];
         const admit = (local, payload, admission) => {
-            if (handle !== null)
+            if (handle !== null) {
                 root.admit(handle, local, payload, admission);
+            }
         };
         const observe = (context, location, mode) => {
             const previous = observation;
@@ -16286,10 +16388,12 @@ class HistoryAdapter {
             const token = context.correlate();
             context.prepareEffect(`history.${operation}`, () => {
                 try {
-                    if (operation === "push")
+                    if (operation === "push") {
                         host.history.pushState(null, "", target);
-                    else
+                    }
+                    else {
                         host.history.replaceState(null, "", target);
+                    }
                 }
                 catch (error) {
                     admit("result", { operation, ok: false, reason: String(error.message) }, { kind: "correlated", token });
@@ -16375,10 +16479,12 @@ class HistoryAdapter {
                         const { route, mode } = payload;
                         const desired = canonical(serializeRoute(route));
                         const satisfied = desired === observation.location;
-                        if (mode === "push")
+                        if (mode === "push") {
                             write(context, "push", desired); // a new entry may be the requested effect, even at the same address
-                        else if (!satisfied)
+                        }
+                        else if (!satisfied) {
                             write(context, "replace", desired); // replace, or a redirection after a traversal
+                        }
                     }
                 }
             ],
@@ -16397,23 +16503,33 @@ class HistoryAdapter {
                     // Relayed to the domain only if the right to command exists (D18, C.4): an independent traversal
                     // has it, the result of a traversal requested by a reaction that had it continues it, and a
                     // notification with an unknown antecedent never has it.
-                    if (context.mayCommand())
+                    if (context.mayCommand()) {
                         context.trigger("router", "navigate", { location, mode: "pop" });
+                    }
                 },
                 // The result of an operation the adapter performed.
                 result: (payload, context) => {
                     const result = payload;
                     if (!result.ok) {
-                        context.emit("failed", { operation: result.operation, reason: result.reason ?? "unknown" });
+                        context.emit("failed", {
+                            operation: result.operation,
+                            reason: result.reason ?? "unknown"
+                        });
                         return;
                     }
-                    if (result.operation === "push" || result.operation === "replace")
+                    if (result.operation === "push" || result.operation === "replace") {
                         observe(context, result.location, result.operation);
-                    else if (result.operation === "refresh")
+                    }
+                    else if (result.operation === "refresh") {
                         observe(context, result.location, observation.mode);
-                    context.emit("requestResult", { operation: result.operation, location: result.location ?? observation.location });
-                    if (result.operation === "refresh")
+                    }
+                    context.emit("requestResult", {
+                        operation: result.operation,
+                        location: result.location ?? observation.location
+                    });
+                    if (result.operation === "refresh") {
                         context.emit("refreshed", { location: result.location });
+                    }
                 }
             },
             init: (context) => {
@@ -16436,160 +16552,255 @@ HistoryAdapter.category = "history";
 /** Namespaces of Features that must be active for this adapter. */
 HistoryAdapter.requires = ["router"];
 
-/**
- * Handler names of a View, by the I48 convention. Single place where the
- * convention is written: the description, the fact dispatch and the error
- * messages all derive the name from here.
- */
-const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-/** I48 UI — handler of a host fact: `on{UiKey}{DomEvent}` (`onAddButtonClick`). */
-function uiHandlerName(uiKey, domEvent) {
-    return `on${capitalize(uiKey)}${capitalize(domEvent)}`;
-}
-/** I48 channel — handler of an external Event: `on{Namespace}{Event}Event` (`onCartItemAddedEvent`). */
-function channelHandlerName(namespace, event) {
-    return `on${capitalize(namespace)}${capitalize(event)}Event`;
-}
-/**
- * Names of the methods an instance inherits from its subclasses, up to (and
- * excluding) the abstract base: the candidates for I48 handler discovery.
- */
-function declaredMethodNames(instance, base) {
-    const names = new Set();
-    for (let prototype = Object.getPrototypeOf(instance); prototype !== null && prototype !== base; prototype = Object.getPrototypeOf(prototype)) {
-        for (const name of Object.getOwnPropertyNames(prototype))
-            names.add(name);
+/** The navigation state: the parsed address (D15). */
+class RouteEntity extends Entity {
+    defineInitialState() {
+        return { path: "/", query: {}, hash: "" };
     }
-    return [...names];
 }
 
 /**
- * Builds the DOM admissions given to the kernel from the declared `uiEvents`
- * (I48 UI, I84, D20, ADR-23): one admission per host event type, with the keys
- * and selectors it covers, the default actions it cancels and the values
- * captured with its facts. A missing handler or an inconsistent declaration is
- * an error at description.
+ * RouterFeature — the Feature of navigation provided by the framework (D15).
+ *
+ * Namespace `router`, reserved (I71): the Application instantiates it when
+ * its Manifest activates navigation; it is not declared among the application
+ * Features. It owns the navigation state only. The address belongs to the
+ * history adapter (D7): this Feature never touches the host.
+ *
+ * Contract (the one the history adapter projects, B.5):
+ *   - Command `router:navigate { location, mode }`
+ *   - Event   `router:routeChanged { route, mode }`
+ *   - Query   `router:currentRoute`
+ *
+ * A return or an advance is requested from the history adapter by a View
+ * (`history:back`, `history:forward`, A4.b); the adapter then relays the
+ * traversal here as `navigate` with the mode `"pop"`, when it is established
+ * independent (C.4).
  */
-function admitDomEvents(parameters) {
-    const { uiEvents, selectors, methods, component } = parameters;
-    const domTypes = new Map();
-    const cancelled = new Map();
-    // ADR-23, C.5 — values captured with the facts of a key.
-    const captured = {};
-    for (const [uiKey, entry] of Object.entries(uiEvents)) {
-        const data = entry.data ?? [];
-        for (const name of data) {
-            if (!/^[a-z][a-zA-Z]*$/.test(name)) {
-                throw new BonsaiError("MALFORMED_DATA_NAME", `ui.${uiKey} captures "${name}"; a captured name is camelCase letters (itemId → data-item-id).`, { component });
-            }
+const routerListens = [];
+class RouterFeature extends Feature {
+    get listens() {
+        return routerListens;
+    }
+    get queries() {
+        return [];
+    }
+    get Entity() {
+        return RouteEntity;
+    }
+    /**
+     * Updates the navigation state, then announces it with the mode of the
+     * navigation. The Event goes out even when the route is unchanged: a push
+     * to the current address is a request for a new entry (B.5).
+     */
+    onNavigateCommand(payload, context) {
+        const route = parseLocation(payload.location);
+        context.mutate("navigate", (draft) => {
+            draft.path = route.path;
+            draft.query = route.query;
+            draft.hash = route.hash;
+        });
+        context.emit("routeChanged", { route, mode: payload.mode });
+    }
+    onCurrentRouteQuery(_params, _context) {
+        return this.entity.state;
+    }
+}
+/** Framework class: may take the reserved namespace `router` (I71). */
+RouterFeature.framework = true;
+RouterFeature.channel = {
+    namespace: "router",
+    events: ["routeChanged"]
+};
+
+/**
+ * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
+ *
+ * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
+ * `project()`. It therefore runs only when the projection is engaged, after
+ * the unit validates (C.3), and adds no listener: the View's part already
+ * delegates one listener per declared event type, and the item touched is
+ * identified by a value captured with the fact (`data`, C.5).
+ *
+ * @packageDocumentation
+ */
+var _a$1, _ProjectionList_container, _ProjectionList_options, _ProjectionList_entries, _ProjectionList_duplicate;
+/**
+ * Keyed list over the element children of a container. At construction it
+ * adopts the children carrying `keyAttr` — those `create()` of the template
+ * just produced, or a server rendering (ADR-24) — without recreating them.
+ */
+class ProjectionList {
+    constructor(container, options) {
+        _ProjectionList_container.set(this, void 0);
+        _ProjectionList_options.set(this, void 0);
+        _ProjectionList_entries.set(this, new Map());
+        __classPrivateFieldSet(this, _ProjectionList_container, container, "f");
+        __classPrivateFieldSet(this, _ProjectionList_options, options, "f");
+        for (const child of Array.from(container.children)) {
+            const key = child.getAttribute(options.keyAttr);
+            if (key === null)
+                continue;
+            if (__classPrivateFieldGet(this, _ProjectionList_entries, "f").has(key))
+                throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionList_duplicate).call(_a$1, key);
+            const element = child;
+            __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(key, { element, nodes: options.setup(element) });
         }
-        if (data.length > 0) {
-            if (entry.events.length === 0) {
-                throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${data.join(", ")} but declares no event: no fact would carry them.`, { component });
+    }
+    /**
+     * Reconciles the container with `items`, in this order: updates known items,
+     * moves only misplaced ones (`insertBefore`), creates new ones, removes the
+     * elements whose key is gone. O(n) through the map of keys.
+     */
+    reconcile(items) {
+        const { keyAttr, key, create, setup, update } = __classPrivateFieldGet(this, _ProjectionList_options, "f");
+        const container = __classPrivateFieldGet(this, _ProjectionList_container, "f");
+        const seen = new Set();
+        let previous = null;
+        items.forEach((item, index) => {
+            const itemKey = key(item);
+            if (seen.has(itemKey))
+                throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionList_duplicate).call(_a$1, itemKey);
+            seen.add(itemKey);
+            let entry = __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(itemKey);
+            if (entry === undefined) {
+                const element = create(item, index);
+                element.setAttribute(keyAttr, itemKey);
+                entry = { element, nodes: setup(element) };
+                __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(itemKey, entry);
             }
-            captured[uiKey] = [...data];
+            const expected = previous === null
+                ? container.firstElementChild
+                : previous.nextElementSibling;
+            if (entry.element !== expected)
+                container.insertBefore(entry.element, expected);
+            update(entry.nodes, item, index);
+            previous = entry.element;
+        });
+        for (const [itemKey, entry] of __classPrivateFieldGet(this, _ProjectionList_entries, "f")) {
+            if (seen.has(itemKey))
+                continue;
+            entry.element.remove();
+            __classPrivateFieldGet(this, _ProjectionList_entries, "f").delete(itemKey);
         }
-        if (entry.events.length === 0)
+    }
+    /** Nodes of an item by its key. */
+    nodes(key) {
+        return __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(key)?.nodes;
+    }
+}
+_a$1 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionList_options = new WeakMap(), _ProjectionList_entries = new WeakMap(), _ProjectionList_duplicate = function _ProjectionList_duplicate(key) {
+    return new BonsaiError("DUPLICATE_KEY", `duplicate key "${key}" in a list.`, {
+        component: "ProjectionList",
+        suggestion: "Each item needs a unique key (key / keyAttr)."
+    });
+};
+
+/**
+ * @bonsai/view — ProjectionSwitch: conditional zone of a template (5-rendu §8.4).
+ *
+ * The compiled form of a Pug `if` / `else if` / `else` chain. The active
+ * branch sits between two comment markers, the start one naming it:
+ *
+ *   <!--bonsai-if:1--> …nodes of branch 1… <!--/bonsai-if-->
+ *
+ * Branch `-1` is "no branch" (an `if` without `else` whose tests all fail).
+ * Like `ProjectionList`, it runs only when the projection is engaged (C.3):
+ * built in `setup()`, switched in `project()`. A branch switch recreates the
+ * nodes of the new branch; keeping the same branch only projects it.
+ *
+ * @packageDocumentation
+ */
+var _ProjectionSwitch_instances, _a, _ProjectionSwitch_start, _ProjectionSwitch_end, _ProjectionSwitch_branch, _ProjectionSwitch_nodes, _ProjectionSwitch_first, _ProjectionSwitch_findEnd, _ProjectionSwitch_mismatch;
+const START = /^bonsai-if:(-?\d+)$/;
+const END = "/bonsai-if";
+class ProjectionSwitch {
+    /** Markers and content of a branch, as `create()` of a template inserts them. */
+    static create(branch, content) {
+        const fragment = document.createDocumentFragment();
+        fragment.append(document.createComment(`bonsai-if:${branch}`));
+        if (content !== null)
+            fragment.append(content);
+        fragment.append(document.createComment(END));
+        return fragment;
+    }
+    /**
+     * Adopts the markers starting at `start` and the branch they enclose —
+     * produced by `create()` of the template or by a server rendering (ADR-24).
+     */
+    constructor(start, setup) {
+        _ProjectionSwitch_instances.add(this);
+        _ProjectionSwitch_start.set(this, void 0);
+        _ProjectionSwitch_end.set(this, void 0);
+        _ProjectionSwitch_branch.set(this, void 0);
+        _ProjectionSwitch_nodes.set(this, void 0);
+        const match = start instanceof Comment ? START.exec(start.data) : null;
+        if (match === null) {
+            throw __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_mismatch).call(_a, "no start marker <!--bonsai-if:N--> where the template expects one");
+        }
+        __classPrivateFieldSet(this, _ProjectionSwitch_start, start, "f");
+        __classPrivateFieldSet(this, _ProjectionSwitch_end, __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_findEnd).call(_a, __classPrivateFieldGet(this, _ProjectionSwitch_start, "f")), "f");
+        __classPrivateFieldSet(this, _ProjectionSwitch_branch, Number(match[1]), "f");
+        __classPrivateFieldSet(this, _ProjectionSwitch_nodes, setup(__classPrivateFieldGet(this, _ProjectionSwitch_branch, "f"), __classPrivateFieldGet(this, _ProjectionSwitch_instances, "m", _ProjectionSwitch_first).call(this)), "f");
+    }
+    /** Index of the active branch, `-1` for none. */
+    get branch() {
+        return __classPrivateFieldGet(this, _ProjectionSwitch_branch, "f");
+    }
+    /** Nodes of the active branch, as its setup located them. */
+    get nodes() {
+        return __classPrivateFieldGet(this, _ProjectionSwitch_nodes, "f");
+    }
+    /** End marker: the node after it is the next sibling of the zone. */
+    get end() {
+        return __classPrivateFieldGet(this, _ProjectionSwitch_end, "f");
+    }
+    /**
+     * Makes `branch` the active one. Same branch: returns its nodes, untouched.
+     * Another branch: removes the current nodes, inserts the created ones,
+     * renames the start marker and locates the new nodes.
+     */
+    project(branch, create, setup) {
+        if (branch === __classPrivateFieldGet(this, _ProjectionSwitch_branch, "f"))
+            return __classPrivateFieldGet(this, _ProjectionSwitch_nodes, "f");
+        let node = __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").nextSibling;
+        while (node !== __classPrivateFieldGet(this, _ProjectionSwitch_end, "f")) {
+            const next = node.nextSibling;
+            node.remove();
+            node = next;
+        }
+        const content = create(branch);
+        if (content !== null)
+            __classPrivateFieldGet(this, _ProjectionSwitch_end, "f").before(content);
+        __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").data = `bonsai-if:${branch}`;
+        __classPrivateFieldSet(this, _ProjectionSwitch_branch, branch, "f");
+        __classPrivateFieldSet(this, _ProjectionSwitch_nodes, setup(branch, __classPrivateFieldGet(this, _ProjectionSwitch_instances, "m", _ProjectionSwitch_first).call(this)), "f");
+        return __classPrivateFieldGet(this, _ProjectionSwitch_nodes, "f");
+    }
+}
+_a = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwitch_end = new WeakMap(), _ProjectionSwitch_branch = new WeakMap(), _ProjectionSwitch_nodes = new WeakMap(), _ProjectionSwitch_instances = new WeakSet(), _ProjectionSwitch_first = function _ProjectionSwitch_first() {
+    const first = __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").nextSibling;
+    return first === __classPrivateFieldGet(this, _ProjectionSwitch_end, "f") ? null : first;
+}, _ProjectionSwitch_findEnd = function _ProjectionSwitch_findEnd(start) {
+    let depth = 0;
+    for (let node = start.nextSibling; node !== null; node = node.nextSibling) {
+        if (!(node instanceof Comment))
             continue;
-        const selector = selectors[uiKey];
-        if (selector === undefined) {
-            throw new BonsaiError("MISSING_UI_ELEMENT", `UI key "${uiKey}" declared in uiEvents but missing in uiElements.`);
-        }
-        for (const domEvent of entry.events) {
-            const handlerName = uiHandlerName(uiKey, domEvent);
-            if (!methods.includes(handlerName)) {
-                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. ` +
-                    `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`);
-            }
-            const keys = domTypes.get(domEvent) ?? {};
-            keys[uiKey] = selector;
-            domTypes.set(domEvent, keys);
-        }
-        // D20 — the default action is cancelled by declaration only, for a declared event.
-        for (const domEvent of entry.cancelDefault ?? []) {
-            if (!entry.events.includes(domEvent)) {
-                throw new BonsaiError("UNDECLARED_DEFAULT_CANCEL", `ui.${uiKey} cancels the default action of "${domEvent}", which it does not declare in events (D20).`);
-            }
-            const keys = cancelled.get(domEvent) ?? [];
-            keys.push(uiKey);
-            cancelled.set(domEvent, keys);
+        if (START.test(node.data))
+            depth++;
+        else if (node.data === END) {
+            if (depth === 0)
+                return node;
+            depth--;
         }
     }
-    const dom = {};
-    for (const [type, keys] of domTypes) {
-        const cancelDefault = cancelled.get(type);
-        dom[type] = cancelDefault === undefined ? { local: "fact", keys, data: captured } : { local: "fact", keys, cancelDefault, data: captured };
-    }
-    return dom;
-}
-
-/**
- * Builds the description given to the kernel (I48): the DOM admissions, one
- * handler per listened Event, the fact dispatch and the creation of the part.
- * The View keeps its state; what it must do with it comes in as `run` and
- * `projectBindings`.
- */
-function describeView(parameters) {
-    const { component, features, uiEvents, selectors, initial, bindings, composers, methods, receiver, run, eventContext, factContext, projectBindings } = parameters;
-    // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
-    const dom = admitDomEvents({ uiEvents, selectors, methods, component });
-    // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
-    // on the bindings it re-runs (ADR-26). The handler is optional for an
-    // Event cited in an `on` (I82 amended).
-    const listens = [];
-    for (const [namespace, entry] of Object.entries(features)) {
-        for (const event of entry.listens) {
-            const handlerName = channelHandlerName(namespace, event);
-            const rerun = bindings.filter((binding) => binding.on.includes(`${namespace}:${event}`));
-            const handler = typeof receiver[handlerName] === "function" ? receiver[handlerName] : null;
-            if (handler === null && rerun.length === 0) {
-                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
-                    `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, ` +
-                    `or remove "${event}" from features.${namespace}.listens.`);
-            }
-            listens.push({
-                namespace,
-                event,
-                handler: (payload, context) => run(context, () => {
-                    if (handler !== null)
-                        handler.call(receiver, payload, eventContext(context));
-                    if (rerun.length > 0)
-                        projectBindings(context, rerun, false);
-                })
-            });
-        }
-    }
-    return {
-        name: component,
-        ui: true,
-        dom,
-        listens,
-        locals: {
-            fact: (payload, context) => {
-                const fact = payload;
-                if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type))
-                    return;
-                const handlerName = uiHandlerName(fact.ui, fact.type);
-                run(context, () => receiver[handlerName](fact, factContext(context)));
-            }
-        },
-        init: (context) => {
-            run(context, () => {
-                const part = context.resolve(context.designation());
-                if (initial !== "")
-                    context.project(part, "template", (element) => { element.innerHTML = initial; });
-                if (bindings.length > 0)
-                    projectBindings(context, bindings, true, part);
-                for (const [key, { slot, composer }] of Object.entries(composers())) {
-                    if (key in uiEvents)
-                        throw new BonsaiError("SLOT_KEY_COLLISION", `slot key "${key}" collides with a UI key (D13)`);
-                    const ComposerClass = composer;
-                    context.create(describeComponent(new ComposerClass()), { part: { resource: part, portion: key, host: slot } });
-                }
-            });
-        }
-    };
-}
+    throw __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_mismatch).call(_a, "start marker <!--bonsai-if:N--> without its end marker <!--/bonsai-if-->");
+}, _ProjectionSwitch_mismatch = function _ProjectionSwitch_mismatch(detail) {
+    return new BonsaiError("TEMPLATE_MISMATCH", `the DOM does not match the template: ${detail}.`, {
+        component: "ProjectionSwitch",
+        suggestion: "The zone must come from create() of the same template, or from a server rendering of it."
+    });
+};
 
 /** Splits a `"namespace:name"` key; a malformed key is an error (MALFORMED_KEY). */
 function parseNamespacedKey(key) {
@@ -16621,6 +16832,93 @@ function factContextOf(context) {
     };
 }
 
+/**
+ * Handler names of a View, by the I48 convention. Single place where the
+ * convention is written: the description, the fact dispatch and the error
+ * messages all derive the name from here.
+ */
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+/** I48 UI — handler of a host fact: `on{UiKey}{DomEvent}` (`onAddButtonClick`). */
+function uiHandlerName(uiKey, domEvent) {
+    return `on${capitalize(uiKey)}${capitalize(domEvent)}`;
+}
+/** I48 channel — handler of an external Event: `on{Namespace}{Event}Event` (`onCartItemAddedEvent`). */
+function channelHandlerName(namespace, event) {
+    return `on${capitalize(namespace)}${capitalize(event)}Event`;
+}
+/**
+ * Names of the methods an instance inherits from its subclasses, up to (and
+ * excluding) the abstract base: the candidates for I48 handler discovery.
+ */
+function declaredMethodNames(instance, base) {
+    const names = new Set();
+    for (let prototype = Object.getPrototypeOf(instance); prototype !== null && prototype !== base; prototype = Object.getPrototypeOf(prototype)) {
+        for (const name of Object.getOwnPropertyNames(prototype))
+            names.add(name);
+    }
+    return [...names];
+}
+
+/**
+ * Checks the declared `templates` against the contract (O2, ADR-26): keys are
+ * UI keys or a lone `root`, every `query` and every Event of `on` is declared,
+ * a binding with a Query has a non-empty `on`.
+ */
+function checkTemplates(parameters) {
+    const { declared, features, selectors, initial, component } = parameters;
+    if (declared === null)
+        return [];
+    const fail = (code, message, suggestion) => {
+        throw new BonsaiError(code, message, suggestion === undefined ? { component } : { component, suggestion });
+    };
+    const keys = Object.keys(declared);
+    if (keys.includes("root")) {
+        if (keys.length > 1) {
+            fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((key) => key !== "root").join(", ")}.`);
+        }
+        if (initial !== "") {
+            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
+        }
+    }
+    return keys.map((key) => {
+        const binding = declared[key];
+        if (key !== "root" && selectors[key] === undefined) {
+            fail("UNKNOWN_TEMPLATE_KEY", `templates.${key} is neither a UI key nor "root".`, `Declare "${key}" in uiEvents and uiElements.`);
+        }
+        if (typeof binding.template?.create !== "function") {
+            fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
+        }
+        if (binding.query === undefined) {
+            if (binding.on !== undefined || binding.select !== undefined || binding.params !== undefined) {
+                fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query.`, "Add the Query that feeds it, or make it static.");
+            }
+            return { key, template: binding.template, query: null, params: null, on: [], select: null };
+        }
+        const query = parseNamespacedKey(binding.query);
+        if (!features[query.namespace]?.queries.includes(query.name)) {
+            fail("UNDECLARED_QUERY", `templates.${key} reads "${binding.query}", which is not declared.`, `Add "${query.name}" to features.${query.namespace}.queries.`);
+        }
+        const on = (binding.on ?? []);
+        if (on.length === 0) {
+            fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event re-runs it.`, "List in `on` the Events that change its result.");
+        }
+        for (const eventKey of on) {
+            const event = parseNamespacedKey(eventKey);
+            if (!features[event.namespace]?.listens.includes(event.name)) {
+                fail("UNDECLARED_LISTEN", `templates.${key} is re-run by "${eventKey}", which is not listened to.`, `Add "${event.name}" to features.${event.namespace}.listens.`);
+            }
+        }
+        return {
+            key,
+            template: binding.template,
+            query: { ...query, key: binding.query },
+            params: binding.params ?? null,
+            on,
+            select: binding.select ?? null
+        };
+    });
+}
+
 /** Shallow equality of two projected outputs (5-rendu §7bis R4). */
 function shallowEqual(first, second) {
     if (Object.is(first, second))
@@ -16635,7 +16933,8 @@ function shallowEqual(first, second) {
         return false;
     const firstRecord = first;
     const secondRecord = second;
-    return firstKeys.every((key) => Object.prototype.hasOwnProperty.call(secondRecord, key) && Object.is(firstRecord[key], secondRecord[key]));
+    return firstKeys.every((key) => Object.prototype.hasOwnProperty.call(secondRecord, key)
+        && Object.is(firstRecord[key], secondRecord[key]));
 }
 /** Identity of a Query asked with its parameters, for one pass; `null` when not comparable. */
 function queryIdentity(query, parameters) {
@@ -16664,8 +16963,9 @@ function containerOf(root, key, selectors) {
         return root;
     const selector = selectors[key];
     const element = root.querySelector(selector);
-    if (element === null)
+    if (element === null) {
         throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
+    }
     return element;
 }
 /**
@@ -16718,61 +17018,142 @@ function projectBindings(parameters) {
 }
 
 /**
- * Checks the declared `templates` against the contract (O2, ADR-26): keys are
- * UI keys or a lone `root`, every `query` and every Event of `on` is declared,
- * a binding with a Query has a non-empty `on`.
+ * Builds the DOM admissions given to the kernel from the declared `uiEvents`
+ * (I48 UI, I84, D20, ADR-23): one admission per host event type, with the keys
+ * and selectors it covers, the default actions it cancels and the values
+ * captured with its facts. A missing handler or an inconsistent declaration is
+ * an error at description.
  */
-function checkTemplates(parameters) {
-    const { declared, features, selectors, initial, component } = parameters;
-    if (declared === null)
-        return [];
-    const fail = (code, message, suggestion) => {
-        throw new BonsaiError(code, message, suggestion === undefined ? { component } : { component, suggestion });
-    };
-    const keys = Object.keys(declared);
-    if (keys.includes("root")) {
-        if (keys.length > 1)
-            fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((key) => key !== "root").join(", ")}.`);
-        if (initial !== "")
-            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
+function admitDomEvents(parameters) {
+    const { uiEvents, selectors, methods, component } = parameters;
+    const domTypes = new Map();
+    const cancelled = new Map();
+    // ADR-23, C.5 — values captured with the facts of a key.
+    const captured = {};
+    for (const [uiKey, entry] of Object.entries(uiEvents)) {
+        const data = entry.data ?? [];
+        for (const name of data) {
+            if (!/^[a-z][a-zA-Z]*$/.test(name)) {
+                throw new BonsaiError("MALFORMED_DATA_NAME", `ui.${uiKey} captures "${name}"; a captured name is camelCase letters (itemId → data-item-id).`, { component });
+            }
+        }
+        if (data.length > 0) {
+            if (entry.events.length === 0) {
+                throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${data.join(", ")} but declares no event: no fact would carry them.`, { component });
+            }
+            captured[uiKey] = [...data];
+        }
+        if (entry.events.length === 0)
+            continue;
+        const selector = selectors[uiKey];
+        if (selector === undefined) {
+            throw new BonsaiError("MISSING_UI_ELEMENT", `UI key "${uiKey}" declared in uiEvents but missing in uiElements.`);
+        }
+        for (const domEvent of entry.events) {
+            const handlerName = uiHandlerName(uiKey, domEvent);
+            if (!methods.includes(handlerName)) {
+                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. `
+                    + `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`);
+            }
+            const keys = domTypes.get(domEvent) ?? {};
+            keys[uiKey] = selector;
+            domTypes.set(domEvent, keys);
+        }
+        // D20 — the default action is cancelled by declaration only, for a declared event.
+        for (const domEvent of entry.cancelDefault ?? []) {
+            if (!entry.events.includes(domEvent)) {
+                throw new BonsaiError("UNDECLARED_DEFAULT_CANCEL", `ui.${uiKey} cancels the default action of "${domEvent}", which it does not declare in events (D20).`);
+            }
+            const keys = cancelled.get(domEvent) ?? [];
+            keys.push(uiKey);
+            cancelled.set(domEvent, keys);
+        }
     }
-    return keys.map((key) => {
-        const binding = declared[key];
-        if (key !== "root" && selectors[key] === undefined) {
-            fail("UNKNOWN_TEMPLATE_KEY", `templates.${key} is neither a UI key nor "root".`, `Declare "${key}" in uiEvents and uiElements.`);
-        }
-        if (typeof binding.template?.create !== "function") {
-            fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
-        }
-        if (binding.query === undefined) {
-            if (binding.on !== undefined || binding.select !== undefined || binding.params !== undefined) {
-                fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query.`, "Add the Query that feeds it, or make it static.");
+    const dom = {};
+    for (const [type, keys] of domTypes) {
+        const cancelDefault = cancelled.get(type);
+        dom[type] = cancelDefault === undefined
+            ? { local: "fact", keys, data: captured }
+            : { local: "fact", keys, cancelDefault, data: captured };
+    }
+    return dom;
+}
+
+/**
+ * Builds the description given to the kernel (I48): the DOM admissions, one
+ * handler per listened Event, the fact dispatch and the creation of the part.
+ * The View keeps its state; what it must do with it comes in as `run` and
+ * `projectBindings`.
+ */
+function describeView(parameters) {
+    const { component, features, uiEvents, selectors, initial, bindings, composers, methods, receiver, run, eventContext, factContext, projectBindings } = parameters;
+    // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
+    const dom = admitDomEvents({ uiEvents, selectors, methods, component });
+    // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
+    // on the bindings it re-runs (ADR-26). The handler is optional for an
+    // Event cited in an `on` (I82 amended).
+    const listens = [];
+    for (const [namespace, entry] of Object.entries(features)) {
+        for (const event of entry.listens) {
+            const handlerName = channelHandlerName(namespace, event);
+            const rerun = bindings.filter((binding) => binding.on.includes(`${namespace}:${event}`));
+            const handler = typeof receiver[handlerName] === "function" ? receiver[handlerName] : null;
+            if (handler === null && rerun.length === 0) {
+                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". `
+                    + `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, `
+                    + `or remove "${event}" from features.${namespace}.listens.`);
             }
-            return { key, template: binding.template, query: null, params: null, on: [], select: null };
+            listens.push({
+                namespace,
+                event,
+                handler: (payload, context) => run(context, () => {
+                    if (handler !== null) {
+                        handler.call(receiver, payload, eventContext(context));
+                    }
+                    if (rerun.length > 0) {
+                        projectBindings(context, rerun, false);
+                    }
+                })
+            });
         }
-        const query = parseNamespacedKey(binding.query);
-        if (!features[query.namespace]?.queries.includes(query.name)) {
-            fail("UNDECLARED_QUERY", `templates.${key} reads "${binding.query}", which is not declared.`, `Add "${query.name}" to features.${query.namespace}.queries.`);
-        }
-        const on = (binding.on ?? []);
-        if (on.length === 0) {
-            fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event re-runs it.`, "List in `on` the Events that change its result.");
-        }
-        for (const eventKey of on) {
-            const event = parseNamespacedKey(eventKey);
-            if (!features[event.namespace]?.listens.includes(event.name)) {
-                fail("UNDECLARED_LISTEN", `templates.${key} is re-run by "${eventKey}", which is not listened to.`, `Add "${event.name}" to features.${event.namespace}.listens.`);
+    }
+    return {
+        name: component,
+        ui: true,
+        dom,
+        listens,
+        locals: {
+            fact: (payload, context) => {
+                const fact = payload;
+                if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type))
+                    return;
+                const handlerName = uiHandlerName(fact.ui, fact.type);
+                run(context, () => receiver[handlerName](fact, factContext(context)));
             }
+        },
+        init: (context) => {
+            run(context, () => {
+                const part = context.resolve(context.designation());
+                if (initial !== "") {
+                    context.project(part, "template", (element) => {
+                        element.innerHTML = initial;
+                    });
+                }
+                if (bindings.length > 0) {
+                    projectBindings(context, bindings, true, part);
+                }
+                for (const [key, { slot, composer }] of Object.entries(composers())) {
+                    if (key in uiEvents) {
+                        throw new BonsaiError("SLOT_KEY_COLLISION", `slot key "${key}" collides with a UI key (D13)`);
+                    }
+                    const ComposerClass = composer;
+                    context.create(describeComponent(new ComposerClass()), {
+                        part: { resource: part, portion: key, host: slot }
+                    });
+                }
+            });
         }
-        return {
-            key,
-            template: binding.template,
-            query: { ...query, key: binding.query },
-            params: binding.params ?? null,
-            on,
-            select: binding.select ?? null
-        };
-    });
+    };
 }
 
 var _View_instances, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_unit, _View_run, _View_eventContext, _View_factContext;
@@ -16861,17 +17242,28 @@ class View {
         const write = (label, apply) => {
             context.project(part, `${key}.${label}`, (root) => {
                 const element = root.querySelector(selector);
-                if (element === null)
+                if (element === null) {
                     throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
+                }
                 apply(element);
             });
         };
         return {
-            text: (value) => write("text", (element) => { element.textContent = value; }),
-            attr: (name, value) => write(`attr:${name}`, (element) => { element.setAttribute(name, value); }),
-            toggleClass: (className, force) => write(`class:${className}`, (element) => { element.classList.toggle(className, force); }),
-            visible: (show) => write("visible", (element) => { element.style.display = show ? "" : "none"; }),
-            style: (property, value) => write(`style:${property}`, (element) => { element.style.setProperty(property, value); })
+            text: (value) => write("text", (element) => {
+                element.textContent = value;
+            }),
+            attr: (name, value) => write(`attr:${name}`, (element) => {
+                element.setAttribute(name, value);
+            }),
+            toggleClass: (className, force) => write(`class:${className}`, (element) => {
+                element.classList.toggle(className, force);
+            }),
+            visible: (show) => write("visible", (element) => {
+                element.style.display = show ? "" : "none";
+            }),
+            style: (property, value) => write(`style:${property}`, (element) => {
+                element.style.setProperty(property, value);
+            })
         };
     }
     // ─── Kernel description (internal) ─────────────────────────────────
@@ -16939,192 +17331,6 @@ _View_checkTemplates = function _View_checkTemplates(features, selectors, initia
 };
 
 /**
- * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
- *
- * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
- * `project()`. It therefore runs only when the projection is engaged, after
- * the unit validates (C.3), and adds no listener: the View's part already
- * delegates one listener per declared event type, and the item touched is
- * identified by a value captured with the fact (`data`, C.5).
- *
- * @packageDocumentation
- */
-var _a$1, _ProjectionList_container, _ProjectionList_options, _ProjectionList_entries, _ProjectionList_duplicate;
-/**
- * Keyed list over the element children of a container. At construction it
- * adopts the children carrying `keyAttr` — those `create()` of the template
- * just produced, or a server rendering (ADR-24) — without recreating them.
- */
-class ProjectionList {
-    constructor(container, options) {
-        _ProjectionList_container.set(this, void 0);
-        _ProjectionList_options.set(this, void 0);
-        _ProjectionList_entries.set(this, new Map());
-        __classPrivateFieldSet(this, _ProjectionList_container, container, "f");
-        __classPrivateFieldSet(this, _ProjectionList_options, options, "f");
-        for (const child of Array.from(container.children)) {
-            const key = child.getAttribute(options.keyAttr);
-            if (key === null)
-                continue;
-            if (__classPrivateFieldGet(this, _ProjectionList_entries, "f").has(key))
-                throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionList_duplicate).call(_a$1, key);
-            const element = child;
-            __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(key, { element, nodes: options.setup(element) });
-        }
-    }
-    /**
-     * Reconciles the container with `items`, in this order: updates known items,
-     * moves only misplaced ones (`insertBefore`), creates new ones, removes the
-     * elements whose key is gone. O(n) through the map of keys.
-     */
-    reconcile(items) {
-        const { keyAttr, key, create, setup, update } = __classPrivateFieldGet(this, _ProjectionList_options, "f");
-        const container = __classPrivateFieldGet(this, _ProjectionList_container, "f");
-        const seen = new Set();
-        let previous = null;
-        items.forEach((item, index) => {
-            const itemKey = key(item);
-            if (seen.has(itemKey))
-                throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionList_duplicate).call(_a$1, itemKey);
-            seen.add(itemKey);
-            let entry = __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(itemKey);
-            if (entry === undefined) {
-                const element = create(item, index);
-                element.setAttribute(keyAttr, itemKey);
-                entry = { element, nodes: setup(element) };
-                __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(itemKey, entry);
-            }
-            const expected = previous === null ? container.firstElementChild : previous.nextElementSibling;
-            if (entry.element !== expected)
-                container.insertBefore(entry.element, expected);
-            update(entry.nodes, item, index);
-            previous = entry.element;
-        });
-        for (const [itemKey, entry] of __classPrivateFieldGet(this, _ProjectionList_entries, "f")) {
-            if (seen.has(itemKey))
-                continue;
-            entry.element.remove();
-            __classPrivateFieldGet(this, _ProjectionList_entries, "f").delete(itemKey);
-        }
-    }
-    /** Nodes of an item by its key. */
-    nodes(key) {
-        return __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(key)?.nodes;
-    }
-}
-_a$1 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionList_options = new WeakMap(), _ProjectionList_entries = new WeakMap(), _ProjectionList_duplicate = function _ProjectionList_duplicate(key) {
-    return new BonsaiError("DUPLICATE_KEY", `duplicate key "${key}" in a list.`, {
-        component: "ProjectionList",
-        suggestion: "Each item needs a unique key (key / keyAttr)."
-    });
-};
-
-/**
- * @bonsai/view — ProjectionSwitch: conditional zone of a template (5-rendu §8.4).
- *
- * The compiled form of a Pug `if` / `else if` / `else` chain. The active
- * branch sits between two comment markers, the start one naming it:
- *
- *   <!--bonsai-if:1--> …nodes of branch 1… <!--/bonsai-if-->
- *
- * Branch `-1` is "no branch" (an `if` without `else` whose tests all fail).
- * Like `ProjectionList`, it runs only when the projection is engaged (C.3):
- * built in `setup()`, switched in `project()`. A branch switch recreates the
- * nodes of the new branch; keeping the same branch only projects it.
- *
- * @packageDocumentation
- */
-var _ProjectionSwitch_instances, _a, _ProjectionSwitch_start, _ProjectionSwitch_end, _ProjectionSwitch_branch, _ProjectionSwitch_nodes, _ProjectionSwitch_first, _ProjectionSwitch_findEnd, _ProjectionSwitch_mismatch;
-const START = /^bonsai-if:(-?\d+)$/;
-const END = "/bonsai-if";
-class ProjectionSwitch {
-    /** Markers and content of a branch, as `create()` of a template inserts them. */
-    static create(branch, content) {
-        const fragment = document.createDocumentFragment();
-        fragment.append(document.createComment(`bonsai-if:${branch}`));
-        if (content !== null)
-            fragment.append(content);
-        fragment.append(document.createComment(END));
-        return fragment;
-    }
-    /**
-     * Adopts the markers starting at `start` and the branch they enclose —
-     * produced by `create()` of the template or by a server rendering (ADR-24).
-     */
-    constructor(start, setup) {
-        _ProjectionSwitch_instances.add(this);
-        _ProjectionSwitch_start.set(this, void 0);
-        _ProjectionSwitch_end.set(this, void 0);
-        _ProjectionSwitch_branch.set(this, void 0);
-        _ProjectionSwitch_nodes.set(this, void 0);
-        const match = start instanceof Comment ? START.exec(start.data) : null;
-        if (match === null)
-            throw __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_mismatch).call(_a, "no start marker <!--bonsai-if:N--> where the template expects one");
-        __classPrivateFieldSet(this, _ProjectionSwitch_start, start, "f");
-        __classPrivateFieldSet(this, _ProjectionSwitch_end, __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_findEnd).call(_a, __classPrivateFieldGet(this, _ProjectionSwitch_start, "f")), "f");
-        __classPrivateFieldSet(this, _ProjectionSwitch_branch, Number(match[1]), "f");
-        __classPrivateFieldSet(this, _ProjectionSwitch_nodes, setup(__classPrivateFieldGet(this, _ProjectionSwitch_branch, "f"), __classPrivateFieldGet(this, _ProjectionSwitch_instances, "m", _ProjectionSwitch_first).call(this)), "f");
-    }
-    /** Index of the active branch, `-1` for none. */
-    get branch() {
-        return __classPrivateFieldGet(this, _ProjectionSwitch_branch, "f");
-    }
-    /** Nodes of the active branch, as its setup located them. */
-    get nodes() {
-        return __classPrivateFieldGet(this, _ProjectionSwitch_nodes, "f");
-    }
-    /** End marker: the node after it is the next sibling of the zone. */
-    get end() {
-        return __classPrivateFieldGet(this, _ProjectionSwitch_end, "f");
-    }
-    /**
-     * Makes `branch` the active one. Same branch: returns its nodes, untouched.
-     * Another branch: removes the current nodes, inserts the created ones,
-     * renames the start marker and locates the new nodes.
-     */
-    project(branch, create, setup) {
-        if (branch === __classPrivateFieldGet(this, _ProjectionSwitch_branch, "f"))
-            return __classPrivateFieldGet(this, _ProjectionSwitch_nodes, "f");
-        let node = __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").nextSibling;
-        while (node !== __classPrivateFieldGet(this, _ProjectionSwitch_end, "f")) {
-            const next = node.nextSibling;
-            node.remove();
-            node = next;
-        }
-        const content = create(branch);
-        if (content !== null)
-            __classPrivateFieldGet(this, _ProjectionSwitch_end, "f").before(content);
-        __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").data = `bonsai-if:${branch}`;
-        __classPrivateFieldSet(this, _ProjectionSwitch_branch, branch, "f");
-        __classPrivateFieldSet(this, _ProjectionSwitch_nodes, setup(branch, __classPrivateFieldGet(this, _ProjectionSwitch_instances, "m", _ProjectionSwitch_first).call(this)), "f");
-        return __classPrivateFieldGet(this, _ProjectionSwitch_nodes, "f");
-    }
-}
-_a = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwitch_end = new WeakMap(), _ProjectionSwitch_branch = new WeakMap(), _ProjectionSwitch_nodes = new WeakMap(), _ProjectionSwitch_instances = new WeakSet(), _ProjectionSwitch_first = function _ProjectionSwitch_first() {
-    const first = __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").nextSibling;
-    return first === __classPrivateFieldGet(this, _ProjectionSwitch_end, "f") ? null : first;
-}, _ProjectionSwitch_findEnd = function _ProjectionSwitch_findEnd(start) {
-    let depth = 0;
-    for (let node = start.nextSibling; node !== null; node = node.nextSibling) {
-        if (!(node instanceof Comment))
-            continue;
-        if (START.test(node.data))
-            depth++;
-        else if (node.data === END) {
-            if (depth === 0)
-                return node;
-            depth--;
-        }
-    }
-    throw __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_mismatch).call(_a, "start marker <!--bonsai-if:N--> without its end marker <!--/bonsai-if-->");
-}, _ProjectionSwitch_mismatch = function _ProjectionSwitch_mismatch(detail) {
-    return new BonsaiError("TEMPLATE_MISMATCH", `the DOM does not match the template: ${detail}.`, {
-        component: "ProjectionSwitch",
-        suggestion: "The zone must come from create() of the same template, or from a server rendering of it."
-    });
-};
-
-/**
  * @bonsai/view — `ui()`, the builder of a UI entry (ADR-14, ADR-15)
  *
  * Invariants:
@@ -17152,8 +17358,9 @@ _a = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwitc
 function ui() {
     return (events, options) => {
         const entry = { events };
-        if (options?.cancelDefault !== undefined && options.cancelDefault.length > 0)
+        if (options?.cancelDefault !== undefined && options.cancelDefault.length > 0) {
             entry.cancelDefault = options.cancelDefault;
+        }
         if (options?.data !== undefined && options.data.length > 0)
             entry.data = options.data;
         return entry;
@@ -17199,23 +17406,28 @@ class Composer {
             });
             const keys = new Set();
             for (const entry of composition) {
-                if (keys.has(entry.key))
+                if (keys.has(entry.key)) {
                     throw new BonsaiError("DUPLICATE_KEY", `duplicate key "${entry.key}" in a composition (T3)`);
+                }
                 keys.add(entry.key);
-                if (views[entry.view] === undefined)
+                if (views[entry.view] === undefined) {
                     throw new BonsaiError("UNKNOWN_VIEW", `View "${entry.view}" is not in the catalogue of ${this.constructor.name}`);
+                }
             }
             // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
             const kept = new Set();
             for (const [key, current] of [...present]) {
                 const wanted = composition.find((composed) => composed.key === key);
-                if (wanted !== undefined && wanted.view === current.view && stable(wanted.params) === current.params) {
+                if (wanted !== undefined && wanted.view === current.view
+                    && stable(wanted.params) === current.params) {
                     kept.add(key);
                     continue;
                 }
                 context.destroy(current.handle);
                 present.delete(key);
-                context.journal(() => { present.set(key, current); });
+                context.journal(() => {
+                    present.set(key, current);
+                });
             }
             // Create what is new, placing each View before the next one that already stays (explicit order).
             composition.forEach((entry, index) => {
@@ -17225,7 +17437,11 @@ class Composer {
                 const ViewClass = views[entry.view];
                 const handle = context.create(describeComponent(new ViewClass()), {
                     params: entry.params,
-                    part: { resource: slot, portion: entry.key, ...(next === undefined ? {} : { before: next.key }) }
+                    part: {
+                        resource: slot,
+                        portion: entry.key,
+                        ...(next === undefined ? {} : { before: next.key })
+                    }
                 });
                 const created = {
                     handle,
@@ -17235,7 +17451,9 @@ class Composer {
                     createdBy: context.cause.id
                 };
                 present.set(entry.key, created);
-                context.journal(() => { present.delete(entry.key); });
+                context.journal(() => {
+                    present.delete(entry.key);
+                });
             });
         };
         const listens = [];
@@ -17252,11 +17470,14 @@ class Composer {
                 if (line.outcome === "engaged")
                     continue;
                 for (const [key, current] of [...present]) {
-                    if (current.materialize !== line.label || current.createdBy !== context.cause.parentId)
+                    if (current.materialize !== line.label || current.createdBy !== context.cause.parentId) {
                         continue;
+                    }
                     context.destroy(current.handle);
                     present.delete(key);
-                    context.journal(() => { present.set(key, current); });
+                    context.journal(() => {
+                        present.set(key, current);
+                    });
                 }
             }
         };
@@ -17308,7 +17529,9 @@ class Application {
         __classPrivateFieldSet(this, _Application_manifest, options?.features ?? {}, "f");
         __classPrivateFieldSet(this, _Application_components, options?.components ?? [], "f");
         __classPrivateFieldSet(this, _Application_causalBound, options?.causalBound ?? 50, "f");
-        __classPrivateFieldSet(this, _Application_onTrace, options?.onTrace === undefined ? ((entry) => reportToConsole(entry) ) : options.onTrace, "f");
+        __classPrivateFieldSet(this, _Application_onTrace, options?.onTrace === undefined
+            ? ((entry) => reportToConsole(entry) )
+            : options.onTrace, "f");
         __classPrivateFieldSet(this, _Application_foundation, options?.foundation ?? null, "f");
         __classPrivateFieldSet(this, _Application_document, options?.document, "f");
         __classPrivateFieldSet(this, _Application_anchor, options?.anchor, "f");
@@ -17375,8 +17598,8 @@ class Application {
             const references = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((token) => token.namespace);
             for (const reference of references) {
                 if (!known.has(reference)) {
-                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +
-                        `Known namespaces: ${[...known].join(", ")}`);
+                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". `
+                        + `Known namespaces: ${[...known].join(", ")}`);
                 }
             }
         }
@@ -17430,20 +17653,20 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
     for (const [ownNamespace, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
         const cls = FeatureClass;
         const token = cls.channel;
-        if (token === undefined ||
-            token === null ||
-            typeof token !== "object" ||
-            typeof token.namespace !== "string") {
-            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
-                `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
-                `\`static readonly channel = { namespace: "${ownNamespace}" }\` ` +
-                `to the class.`);
+        if (token === undefined
+            || token === null
+            || typeof token !== "object"
+            || typeof token.namespace !== "string") {
+            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: `
+                + `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add `
+                + `\`static readonly channel = { namespace: "${ownNamespace}" }\` `
+                + `to the class.`);
         }
         if (token.namespace !== ownNamespace) {
-            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares ` +
-                `channel.namespace="${token.namespace}" — must match the manifest ` +
-                `key (I22, I73). The channel token namespace and the manifest key ` +
-                `are the authoritative identity of the Feature.`);
+            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares `
+                + `channel.namespace="${token.namespace}" — must match the manifest `
+                + `key (I22, I73). The channel token namespace and the manifest key `
+                + `are the authoritative identity of the Feature.`);
         }
     }
 };

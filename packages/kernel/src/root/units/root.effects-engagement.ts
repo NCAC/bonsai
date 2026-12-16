@@ -7,7 +7,12 @@
 import { capture } from "../../kernel.capture";
 import type { TEffectOutcome, TTraceEntry } from "../../types/kernel.trace.types";
 import { childContext } from "../root.causal-contexts";
-import type { TComponentRecord, TEffectTarget, TPreparedEffect, TResourceRecord } from "../root.records.types";
+import type {
+  TComponentRecord,
+  TEffectTarget,
+  TPreparedEffect,
+  TResourceRecord
+} from "../root.records.types";
 import { recordTrace, type TRootState } from "../root.state";
 
 /**
@@ -19,13 +24,19 @@ import { recordTrace, type TRootState } from "../root.state";
  */
 export function engageEffects(state: TRootState, effects: readonly TPreparedEffect[]): void {
   if (effects.length === 0) return;
-  const lines: Array<{ effect: TPreparedEffect; outcome: TEffectOutcome; error?: unknown; closedBy?: number }> = [];
+  const lines: Array<
+    { effect: TPreparedEffect; outcome: TEffectOutcome; error?: unknown; closedBy?: number }
+  > = [];
   // Closed resources, each with the index of the failed line that closed it.
   const closedParts = new Map<TResourceRecord, number>();
   const closedKeys = new Map<TComponentRecord, Map<string, number>>();
   const closedBy = (target: TEffectTarget): number | undefined => {
     if ("part" in target) {
-      for (let part: TResourceRecord | null = target.part; part !== null; part = part.container?.resource ?? null) {
+      for (
+        let part: TResourceRecord | null = target.part;
+        part !== null;
+        part = part.container?.resource ?? null
+      ) {
         const index = closedParts.get(part);
         if (index !== undefined) return index;
       }
@@ -70,7 +81,13 @@ export function engageEffects(state: TRootState, effects: readonly TPreparedEffe
       continue;
     }
     admitted.add(owner);
-    state.queue.push({ kind: "local", target: owner, name: "$effects", payload: capture(own.map(({ effect, outcome }) => ({ label: effect.label, outcome }))), context: child });
+    state.queue.push({
+      kind: "local",
+      target: owner,
+      name: "$effects",
+      payload: capture(own.map(({ effect, outcome }) => ({ label: effect.label, outcome }))),
+      context: child
+    });
   }
   recordTrace(state, {
     type: "effects",

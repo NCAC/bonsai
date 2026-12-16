@@ -24,12 +24,26 @@ export function runUnit(
   right = false
 ): { error: unknown } | null {
   const startedAt = state.now();
-  const unit: TUnit = { open: true, staged: [], undo: [], effects: [], touched: new Set(), restitutions: [], right, poisoned: null };
+  const unit: TUnit = {
+    open: true,
+    staged: [],
+    undo: [],
+    effects: [],
+    touched: new Set(),
+    restitutions: [],
+    right,
+    poisoned: null
+  };
   state.currentUnit = unit;
   state.activeComponents.push(owner);
   let failure: { error: unknown } | null = null;
   try {
-    body(createUnitContext(state, owner, cause, unit));
+    body(createUnitContext(
+      state,
+      owner,
+      cause,
+      unit
+    ));
   } catch (error) {
     failure = { error };
   } finally {
@@ -60,14 +74,29 @@ export function runUnit(
         // Undo must not throw; a failing undo is a kernel defect.
       }
     }
-    recordTrace(state, { type: "unit-failed", owner: owner.handle.name, context: cause, error: failure.error });
-    reportLongRun(state, "long-unit", startedAt, { owner: owner.handle.name, context: cause });
+    recordTrace(state, {
+      type: "unit-failed",
+      owner: owner.handle.name,
+      context: cause,
+      error: failure.error
+    });
+    reportLongRun(
+      state,
+      "long-unit",
+      startedAt,
+      { owner: owner.handle.name, context: cause }
+    );
     return failure;
   }
   for (const entry of unit.restitutions) recordTrace(state, entry);
   state.queue.push(...unit.staged);
   engageEffects(state, unit.effects);
-  reportLongRun(state, "long-unit", startedAt, { owner: owner.handle.name, context: cause });
+  reportLongRun(
+    state,
+    "long-unit",
+    startedAt,
+    { owner: owner.handle.name, context: cause }
+  );
   return null;
 }
 
@@ -82,15 +111,27 @@ function checkInvariants(unit: TUnit): { error: unknown } | null {
       } catch (error) {
         return { error };
       }
-      if (!satisfied) return { error: new InvariantError(record.entity.definition.name, invariant.name) };
+      if (!satisfied) {
+        return { error: new InvariantError(record.entity.definition.name, invariant.name) };
+      }
     }
   }
   return null;
 }
 
 /** Reports a unit or a drain longer than the threshold (ADR-35, O2). */
-export function reportLongRun(state: TRootState, type: "long-unit", startedAt: number, data: { owner: string; context: TCausalContext }): void;
-export function reportLongRun(state: TRootState, type: "long-drain", startedAt: number, data: { units: number; context: TCausalContext }): void;
+export function reportLongRun(
+  state: TRootState,
+  type: "long-unit",
+  startedAt: number,
+  data: { owner: string; context: TCausalContext }
+): void;
+export function reportLongRun(
+  state: TRootState,
+  type: "long-drain",
+  startedAt: number,
+  data: { units: number; context: TCausalContext }
+): void;
 export function reportLongRun(
   state: TRootState,
   type: "long-unit" | "long-drain",

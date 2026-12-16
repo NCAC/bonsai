@@ -41,7 +41,11 @@ export class ProjectionSwitch<TNodes = unknown> {
    */
   constructor(start: ChildNode | null, setup: TSwitchSetup<TNodes>) {
     const match = start instanceof Comment ? START.exec(start.data) : null;
-    if (match === null) throw ProjectionSwitch.#mismatch("no start marker <!--bonsai-if:N--> where the template expects one");
+    if (match === null) {
+      throw ProjectionSwitch.#mismatch(
+        "no start marker <!--bonsai-if:N--> where the template expects one"
+      );
+    }
     this.#start = start as Comment;
     this.#end = ProjectionSwitch.#findEnd(this.#start);
     this.#branch = Number(match[1]);
@@ -68,7 +72,11 @@ export class ProjectionSwitch<TNodes = unknown> {
    * Another branch: removes the current nodes, inserts the created ones,
    * renames the start marker and locates the new nodes.
    */
-  project(branch: number, create: TSwitchCreate, setup: TSwitchSetup<TNodes>): TNodes {
+  project(
+    branch: number,
+    create: TSwitchCreate,
+    setup: TSwitchSetup<TNodes>
+  ): TNodes {
     if (branch === this.#branch) return this.#nodes;
     let node = this.#start.nextSibling;
     while (node !== this.#end) {
@@ -100,13 +108,20 @@ export class ProjectionSwitch<TNodes = unknown> {
         depth--;
       }
     }
-    throw ProjectionSwitch.#mismatch("start marker <!--bonsai-if:N--> without its end marker <!--/bonsai-if-->");
+    throw ProjectionSwitch.#mismatch(
+      "start marker <!--bonsai-if:N--> without its end marker <!--/bonsai-if-->"
+    );
   }
 
   static #mismatch(detail: string): BonsaiError {
-    return new BonsaiError("TEMPLATE_MISMATCH", `the DOM does not match the template: ${detail}.`, {
-      component: "ProjectionSwitch",
-      suggestion: "The zone must come from create() of the same template, or from a server rendering of it."
-    });
+    return new BonsaiError(
+      "TEMPLATE_MISMATCH",
+      `the DOM does not match the template: ${detail}.`,
+      {
+        component: "ProjectionSwitch",
+        suggestion:
+          "The zone must come from create() of the same template, or from a server rendering of it."
+      }
+    );
   }
 }

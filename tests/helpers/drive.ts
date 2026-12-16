@@ -8,20 +8,23 @@
  */
 
 import { Application, type TFeaturesManifest } from "@bonsai/application";
-import type {
-  Root,
-  TComponentHandle,
-  TManifestEntry,
-  TTraceEntry
-} from "@bonsai/kernel";
+import type { Root, TComponentHandle, TManifestEntry, TTraceEntry } from "@bonsai/kernel";
 
 export type TDrive = {
   readonly application: Application;
   readonly root: Root;
   /** Addresses a Command as an independent fact would (admitted, then drained). */
-  send(namespace: string, command: string, payload?: unknown): void;
+  send(
+    namespace: string,
+    command: string,
+    payload?: unknown
+  ): void;
   /** Asks a Query and returns its result (throws if the probe's unit failed). */
-  ask<TResult = unknown>(namespace: string, name: string, params?: unknown): TResult;
+  ask<TResult = unknown>(
+    namespace: string,
+    name: string,
+    params?: unknown
+  ): TResult;
   /** Events received by the probe, in order. */
   readonly received: Array<{ namespace: string; event: string; payload: unknown }>;
   /** Failed units, in order. */
@@ -34,12 +37,18 @@ export function drive(
     listen?: ReadonlyArray<{ namespace: string; event: string }>;
     components?: readonly TManifestEntry[];
     causalBound?: number;
-    foundation?: ConstructorParameters<typeof Application>[0] extends infer Options ? (Options extends { foundation?: infer FoundationClass } ? FoundationClass : never) : never;
+    foundation?: ConstructorParameters<typeof Application>[0] extends infer Options
+      ? (Options extends { foundation?: infer FoundationClass } ? FoundationClass : never)
+      : never;
     document?: Document;
     anchor?: string;
     router?: boolean;
-    adapters?: ConstructorParameters<typeof Application>[0] extends infer Options ? (Options extends { adapters?: infer Adapters } ? Adapters : never) : never;
-    adapterOptions?: ConstructorParameters<typeof Application>[0] extends infer Options ? (Options extends { adapterOptions?: infer AdapterOptions } ? AdapterOptions : never) : never;
+    adapters?: ConstructorParameters<typeof Application>[0] extends infer Options
+      ? (Options extends { adapters?: infer Adapters } ? Adapters : never)
+      : never;
+    adapterOptions?: ConstructorParameters<typeof Application>[0] extends infer Options
+      ? (Options extends { adapterOptions?: infer AdapterOptions } ? AdapterOptions : never)
+      : never;
     /** Technical sink of the trace; `null` by default, so that failures under test stay off the console. */
     onTrace?: ((entry: TTraceEntry) => void) | null;
   } = {}
@@ -63,12 +72,31 @@ export function drive(
     })),
     locals: {
       send: (payloadValue, context) => {
-        const { namespace, command, payload } = payloadValue as { namespace: string; command: string; payload?: unknown };
-        context.trigger(namespace, command, payload);
+        const { namespace, command, payload } = payloadValue as {
+          namespace: string;
+          command: string;
+          payload?: unknown;
+        };
+        context.trigger(
+          namespace,
+          command,
+          payload
+        );
       },
       ask: (payload, context) => {
-        const { namespace, name, params } = payload as { namespace: string; name: string; params?: unknown };
-        answer = { value: context.query(namespace, name, params), done: true };
+        const { namespace, name, params } = payload as {
+          namespace: string;
+          name: string;
+          params?: unknown;
+        };
+        answer = {
+          value: context.query(
+            namespace,
+            name,
+            params
+          ),
+          done: true
+        };
       }
     }
   };
@@ -89,20 +117,40 @@ export function drive(
   const root = application.root!;
 
   const failures = (): ReturnType<TDrive["failures"]> =>
-    root.trace.filter((entry): entry is Extract<TTraceEntry, { type: "unit-failed" }> => entry.type === "unit-failed");
+    root.trace.filter((entry): entry is Extract<TTraceEntry, { type: "unit-failed" }> =>
+      entry.type === "unit-failed"
+    );
 
   return {
     application,
     root,
     received,
     failures,
-    send: (namespace, command, payload) => {
-      root.admit(probe, "send", { namespace, command, payload }, { kind: "independent" });
+    send: (
+      namespace,
+      command,
+      payload
+    ) => {
+      root.admit(
+        probe,
+        "send",
+        { namespace, command, payload },
+        { kind: "independent" }
+      );
     },
-    ask: <TResult>(namespace: string, name: string, params?: unknown): TResult => {
+    ask: <TResult>(
+      namespace: string,
+      name: string,
+      params?: unknown
+    ): TResult => {
       answer = { done: false };
       const before = failures().length;
-      root.admit(probe, "ask", { namespace, name, params }, { kind: "independent" });
+      root.admit(
+        probe,
+        "ask",
+        { namespace, name, params },
+        { kind: "independent" }
+      );
       if (!answer.done) {
         const failed = failures().slice(before).at(-1);
         throw failed?.error ?? new Error(`Query ${namespace}:${name} produced no answer`);

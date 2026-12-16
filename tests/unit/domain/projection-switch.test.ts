@@ -5,9 +5,9 @@
  * @jest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach } from "@jest/globals";
 import { BonsaiError } from "@bonsai/error";
 import { ProjectionSwitch } from "@bonsai/view";
+import { beforeEach, describe, expect, it } from "@jest/globals";
 
 type TNodes = { element: Element } | undefined;
 
@@ -57,30 +57,51 @@ describe("ProjectionSwitch (ADR-22)", () => {
     const projectionSwitch = zone(0);
     const element = host.querySelector("b");
     log.length = 0;
-    expect(projectionSwitch.project(0, create, setup)).toEqual({ element });
+    expect(projectionSwitch.project(
+      0,
+      create,
+      setup
+    )).toEqual({ element });
     expect(log).toEqual([]);
   });
 
   it("another branch replaces the content, renames the marker, locates the new nodes", () => {
     const projectionSwitch = zone(0);
     log.length = 0;
-    const nodes = projectionSwitch.project(3, create, setup);
+    const nodes = projectionSwitch.project(
+      3,
+      create,
+      setup
+    );
     expect(host.innerHTML).toBe("<!--bonsai-if:3--><b>branch 3</b><!--/bonsai-if--><hr>");
     expect(nodes).toEqual({ element: host.querySelector("b") });
     expect(projectionSwitch.branch).toBe(3);
     expect(log).toEqual(["create:3", "setup:3:B"]);
-    projectionSwitch.project(-1, create, setup);
+    projectionSwitch.project(
+      -1,
+      create,
+      setup
+    );
     expect(host.innerHTML).toBe("<!--bonsai-if:-1--><!--/bonsai-if--><hr>");
     expect(projectionSwitch.nodes).toBeUndefined();
-    projectionSwitch.project(1, create, setup);
+    projectionSwitch.project(
+      1,
+      create,
+      setup
+    );
     expect(host.innerHTML).toBe("<!--bonsai-if:1--><b>branch 1</b><!--/bonsai-if--><hr>");
   });
 
   it("skips the zones nested at the same level to find its end marker", () => {
-    host.innerHTML = "<!--bonsai-if:0--><!--bonsai-if:0-->x<!--/bonsai-if--><!-- other --><!--/bonsai-if-->y";
+    host.innerHTML =
+      "<!--bonsai-if:0--><!--bonsai-if:0-->x<!--/bonsai-if--><!-- other --><!--/bonsai-if-->y";
     const projectionSwitch = new ProjectionSwitch<TNodes>(host.firstChild, () => undefined);
     expect(projectionSwitch.end.nextSibling!.textContent).toBe("y");
-    projectionSwitch.project(-1, create, setup);
+    projectionSwitch.project(
+      -1,
+      create,
+      setup
+    );
     expect(host.innerHTML).toBe("<!--bonsai-if:-1--><!--/bonsai-if-->y");
   });
 

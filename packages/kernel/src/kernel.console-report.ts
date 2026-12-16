@@ -22,7 +22,10 @@ export function reportToConsole(entry: TTraceEntry, output: TTraceConsole = cons
   switch (entry.type) {
     case "unit-failed":
       if (entry.owner === STARTUP_OWNER) return;
-      output.error(`[Bonsai] a treatment of "${entry.owner}" failed and was rolled back (G7)`, entry.error);
+      output.error(
+        `[Bonsai] a treatment of "${entry.owner}" failed and was rolled back (G7)`,
+        entry.error
+      );
       return;
     case "effects":
       entry.report.forEach((line, index) => {
@@ -30,8 +33,13 @@ export function reportToConsole(entry: TTraceEntry, output: TTraceConsole = cons
         const skipped = entry.report
           .filter((later) => later.closedBy === index)
           .map((later) => `"${later.label}" (${later.owner})`);
-        const suffix = skipped.length === 0 ? "" : `; not attempted because of it: ${skipped.join(", ")}`;
-        output.warn(`[Bonsai] effect "${line.label}" of "${line.owner}" failed (C.3)${suffix}`, line.error);
+        const suffix = skipped.length === 0
+          ? ""
+          : `; not attempted because of it: ${skipped.join(", ")}`;
+        output.warn(
+          `[Bonsai] effect "${line.label}" of "${line.owner}" failed (C.3)${suffix}`,
+          line.error
+        );
       });
       return;
     case "delivery-abandoned":

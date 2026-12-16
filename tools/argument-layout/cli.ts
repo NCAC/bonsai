@@ -6,22 +6,28 @@
  * in place (run dprint afterwards: `pnpm format` does both). With `--check`,
  * writes nothing and fails, listing every offending list.
  */
+import minimist from "minimist";
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
-import { execFileSync } from "node:child_process";
-import minimist from "minimist";
 import { findArgumentLayoutViolations, fixArgumentLayout } from "./argument-layout.rule";
 
 const argv = minimist(process.argv.slice(2), { boolean: ["check"] });
 const roots: string[] = argv._.map((root) => String(root).replace(/\/$/, ""));
 
 /** The files dprint formats (dprint.json `includes` and `excludes`): both tools share one scope. */
-const listed = execFileSync("node_modules/.bin/dprint", ["output-file-paths"], { encoding: "utf-8" });
+const listed = execFileSync(
+  "node_modules/.bin/dprint",
+  ["output-file-paths"],
+  { encoding: "utf-8" }
+);
 const files = listed
   .split("\n")
   .filter((file) => file !== "")
   .map((file) => relative(process.cwd(), file))
-  .filter((file) => roots.length === 0 || roots.some((root) => file === root || file.startsWith(`${root}/`)))
+  .filter((file) =>
+    roots.length === 0 || roots.some((root) => file === root || file.startsWith(`${root}/`))
+  )
   .sort();
 
 let offending = 0;

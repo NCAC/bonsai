@@ -54,11 +54,17 @@ function copy(value: unknown, seen: Map<object, unknown>): unknown {
   }
   const prototype = Object.getPrototypeOf(source);
   if (prototype !== Object.prototype && prototype !== null) {
-    return refuse(`instance of ${(source as { constructor?: { name?: string } }).constructor?.name ?? "a class"}`);
+    return refuse(
+      `instance of ${
+        (source as { constructor?: { name?: string } }).constructor?.name ?? "a class"
+      }`
+    );
   }
   const target: Record<string, unknown> = {};
   seen.set(source, target);
-  for (const key of Object.keys(source)) target[key] = copy((source as Record<string, unknown>)[key], seen);
+  for (const key of Object.keys(source)) {
+    target[key] = copy((source as Record<string, unknown>)[key], seen);
+  }
   return Object.freeze(target);
 }
 

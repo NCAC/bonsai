@@ -56,7 +56,11 @@ export function invariant(
 ): asserts condition {
   if (isDev()) {
     if (!condition) {
-      throw new BonsaiError(invariantId, message, { component });
+      throw new BonsaiError(
+        invariantId,
+        message,
+        { component }
+      );
     }
   }
 }
@@ -81,7 +85,11 @@ export function hardInvariant(
   component: string = ""
 ): asserts condition {
   if (!condition) {
-    throw new BonsaiError(invariantId, message, { component });
+    throw new BonsaiError(
+      invariantId,
+      message,
+      { component }
+    );
   }
 }
 

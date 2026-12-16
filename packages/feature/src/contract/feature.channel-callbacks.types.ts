@@ -1,6 +1,6 @@
 import type { UnionToIntersection } from "@bonsai/types";
-import type { TFeatureContract } from "./feature.contract.types";
 import type { TEventPayloadFor } from "./feature.contract-payloads.types";
+import type { TFeatureContract } from "./feature.contract.types";
 
 /**
  * Derives the channel handler name from a namespace + event name.
@@ -32,7 +32,12 @@ export type TChannelHandlerName<
 export type TChannelCallbacks<TContract extends TFeatureContract> = UnionToIntersection<
   {
     [Namespace in keyof TContract & string]: {
-      [EventName in TContract[Namespace]["listens"][number] as TChannelHandlerName<Namespace, EventName & string>]: (
+      [
+        EventName in TContract[Namespace]["listens"][number] as TChannelHandlerName<
+          Namespace,
+          EventName & string
+        >
+      ]: (
         payload: TEventPayloadFor<TContract, `${Namespace}:${EventName & string}`>
       ) => void;
     };

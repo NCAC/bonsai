@@ -9,14 +9,44 @@ import ts from "typescript";
 
 /** Standard globals an expression may read without them being data fields. */
 const GLOBALS = new Set([
-  "undefined", "NaN", "Infinity", "globalThis",
-  "Math", "JSON", "Intl", "Reflect",
-  "Number", "String", "Boolean", "Symbol", "BigInt", "Object", "Array", "Date", "RegExp", "Map", "Set", "WeakMap", "WeakSet", "Error",
-  "parseInt", "parseFloat", "isNaN", "isFinite",
-  "encodeURI", "encodeURIComponent", "decodeURI", "decodeURIComponent"
+  "undefined",
+  "NaN",
+  "Infinity",
+  "globalThis",
+  "Math",
+  "JSON",
+  "Intl",
+  "Reflect",
+  "Number",
+  "String",
+  "Boolean",
+  "Symbol",
+  "BigInt",
+  "Object",
+  "Array",
+  "Date",
+  "RegExp",
+  "Map",
+  "Set",
+  "WeakMap",
+  "WeakSet",
+  "Error",
+  "parseInt",
+  "parseFloat",
+  "isNaN",
+  "isFinite",
+  "encodeURI",
+  "encodeURIComponent",
+  "decodeURI",
+  "decodeURIComponent"
 ]);
 
-type TOccurrence = { readonly name: string; readonly start: number; readonly end: number; readonly shorthand: boolean };
+type TOccurrence = {
+  readonly name: string;
+  readonly start: number;
+  readonly end: number;
+  readonly shorthand: boolean;
+};
 
 export type TExpression = {
   /** Source text, as written in the template. */
@@ -29,8 +59,15 @@ export type TExpression = {
 
 /** Whether `src` parses as one expression; `null` when it does not. */
 function parseExpression(expressionSource: string): ts.Expression | null {
-  const file = ts.createSourceFile("expr.ts", `(${expressionSource}\n);`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const diagnostics = (file as unknown as { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics;
+  const file = ts.createSourceFile(
+    "expr.ts",
+    `(${expressionSource}\n);`,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS
+  );
+  const diagnostics =
+    (file as unknown as { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics;
   if (diagnostics.length > 0 || file.statements.length !== 1) return null;
   const statement = file.statements[0];
   if (!ts.isExpressionStatement(statement)) return null;
@@ -53,10 +90,17 @@ function isReference(id: ts.Identifier): boolean {
   const parent = id.parent;
   if (ts.isPropertyAccessExpression(parent) && parent.name === id) return false;
   if (ts.isPropertyAssignment(parent) && parent.name === id) return false;
-  if ((ts.isMethodDeclaration(parent) || ts.isGetAccessor(parent) || ts.isSetAccessor(parent)) && parent.name === id) return false;
+  if (
+    (ts.isMethodDeclaration(parent) || ts.isGetAccessor(parent) || ts.isSetAccessor(parent))
+    && parent.name === id
+  ) return false;
   if (ts.isBindingElement(parent) && parent.propertyName === id) return false;
-  if (ts.isParameter(parent) || ts.isVariableDeclaration(parent) || ts.isBindingElement(parent)) return false;
-  if ((ts.isFunctionExpression(parent) || ts.isClassExpression(parent)) && parent.name === id) return false;
+  if (ts.isParameter(parent) || ts.isVariableDeclaration(parent) || ts.isBindingElement(parent)) {
+    return false;
+  }
+  if ((ts.isFunctionExpression(parent) || ts.isClassExpression(parent)) && parent.name === id) {
+    return false;
+  }
   if (ts.isLabeledStatement(parent) || ts.isBreakOrContinueStatement(parent)) return false;
   if (ts.isQualifiedName(parent) || ts.isTypeReferenceNode(parent)) return false;
   return true;
@@ -76,7 +120,9 @@ export function analyzeExpression(source: string): TExpression | null {
     if (ts.isTypeNode(node)) return;
     if (ts.isFunctionLike(node)) {
       const inner = new Set(declared);
-      if ((ts.isFunctionExpression(node) || ts.isClassExpression(node)) && node.name !== undefined) inner.add(node.name.text);
+      if (
+        (ts.isFunctionExpression(node) || ts.isClassExpression(node)) && node.name !== undefined
+      ) inner.add(node.name.text);
       for (const parameter of node.parameters) boundNames(parameter.name, inner);
       ts.forEachChild(node, (child) => visit(child, inner));
       return;
@@ -85,7 +131,9 @@ export function analyzeExpression(source: string): TExpression | null {
       const inner = new Set(declared);
       for (const statement of node.statements) {
         if (ts.isVariableStatement(statement)) {
-          for (const declaration of statement.declarationList.declarations) boundNames(declaration.name, inner);
+          for (const declaration of statement.declarationList.declarations) {
+            boundNames(declaration.name, inner);
+          }
         }
       }
       ts.forEachChild(node, (child) => visit(child, inner));
@@ -118,7 +166,8 @@ export function analyzeExpression(source: string): TExpression | null {
       for (const occurrence of occurrences) {
         const renamed = names.get(occurrence.name);
         if (renamed === undefined || renamed === occurrence.name) continue;
-        out += source.slice(cursor, occurrence.start) + (occurrence.shorthand ? `${occurrence.name}: ${renamed}` : renamed);
+        out += source.slice(cursor, occurrence.start)
+          + (occurrence.shorthand ? `${occurrence.name}: ${renamed}` : renamed);
         cursor = occurrence.end;
       }
       return out + source.slice(cursor, trimmedEnd);
@@ -131,7 +180,9 @@ export function staticValue(source: string | boolean): string | boolean | undefi
   if (typeof source === "boolean") return source;
   const expression = parseExpression(source);
   if (expression === null) return undefined;
-  if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) return expression.text;
+  if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) {
+    return expression.text;
+  }
   if (ts.isNumericLiteral(expression)) return String(Number(expression.text));
   if (expression.kind === ts.SyntaxKind.TrueKeyword) return true;
   if (expression.kind === ts.SyntaxKind.FalseKeyword) return false;

@@ -13,33 +13,33 @@
  *     => this.getUI("itemCount").text(...)  // N1 projection, engaged after validation (C.3)
  */
 
-import { Entity } from "@bonsai/entity";
-import { type TChannelToken } from "@bonsai/kernel";
-import {
-  Feature,
-  type TFeatureContract,
-  type TFeatureCallbacks,
-  type TFeatureContext,
-  type TFeatureQueryContext
-} from "@bonsai/feature";
-import {
-  View,
-  ui,
-  type TViewContract,
-  type TViewCallbacks,
-  type TUIContract,
-  type TUIElements,
-  type TFact,
-  type TFactContext,
-  type TEventContext
-} from "@bonsai/view";
 import {
   Composer,
-  type TComposerContract,
   type TComposeContext,
+  type TComposerContract,
   type TComposition
 } from "@bonsai/composer";
+import { Entity } from "@bonsai/entity";
+import {
+  Feature,
+  type TFeatureCallbacks,
+  type TFeatureContext,
+  type TFeatureContract,
+  type TFeatureQueryContext
+} from "@bonsai/feature";
 import { Foundation } from "@bonsai/foundation";
+import { type TChannelToken } from "@bonsai/kernel";
+import {
+  type TEventContext,
+  type TFact,
+  type TFactContext,
+  type TUIContract,
+  type TUIElements,
+  type TViewCallbacks,
+  type TViewContract,
+  ui,
+  View
+} from "@bonsai/view";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -92,8 +92,7 @@ const cartListens = [] as const;
  * CartFeature — `TSelfNamespace = "cart"` ancre la classe à la clé du manifest
  * applicatif (ADR-08 — I72). Plus de `static namespace`.
  */
-export class CartFeature
-  extends Feature<CartEntity, TCartChannel, "cart">
+export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
   implements TFeatureCallbacks<TCartChannel, typeof cartListens, CartEntity>
 {
   static readonly channel: TChannelToken<TCartChannel, "cart"> = {
@@ -166,10 +165,7 @@ type TCartViewContract = TViewContract<
 >;
 
 // Étape 5 — classe (un générique, un implements)
-export class CartView
-  extends View<TCartViewContract>
-  implements TViewCallbacks<TCartViewContract>
-{
+export class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartViewContract> {
   get features() {
     return cartViewFeatures;
   }
@@ -183,10 +179,10 @@ export class CartView
   // Contenu initial de la partie attribuée par le Composer.
   get template() {
     return (
-      `<span data-ui="itemCount">0</span>` +
-      `<span data-ui="total">0.00</span>` +
-      `<button data-ui="addButton">Add Item</button>` +
-      `<div data-ui="emptyMessage">Cart is empty</div>`
+      `<span data-ui="itemCount">0</span>`
+      + `<span data-ui="total">0.00</span>`
+      + `<button data-ui="addButton">Add Item</button>`
+      + `<div data-ui="emptyMessage">Cart is empty</div>`
     );
   }
 
@@ -196,7 +192,10 @@ export class CartView
   }
 
   // I48 channel — la View projette ce que la Feature a décidé ; elle ne tient pas d'état
-  onCartItemAddedEvent(_payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+  onCartItemAddedEvent(
+    _payload: { item: TCartItem },
+    context: TEventContext<TCartViewContract>
+  ): void {
     this.getUI("itemCount").text(String(context.query("cart:getItemCount", null)));
     this.getUI("total").text(context.query("cart:getTotal", null).toFixed(2));
     this.getUI("emptyMessage").visible(false);

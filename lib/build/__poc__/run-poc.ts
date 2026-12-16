@@ -15,14 +15,8 @@
  */
 
 import { execSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import {
-  existsSync,
-  mkdirSync,
-  rmSync,
-  readFileSync,
-  writeFileSync
-} from "node:fs";
 import { rollup } from "rollup";
 import dts from "rollup-plugin-dts";
 
@@ -118,10 +112,12 @@ async function main() {
     encoding: "utf-8"
   }).trim();
   log(
-    `  Fichiers .d.ts générés :\n${generatedDts
-      .split("\n")
-      .map((f) => `    ${f.replace(OUT_DIR + "/", "")}`)
-      .join("\n")}`
+    `  Fichiers .d.ts générés :\n${
+      generatedDts
+        .split("\n")
+        .map((f) => `    ${f.replace(OUT_DIR + "/", "")}`)
+        .join("\n")
+    }`
   );
 
   // ── Step 3: Rollup + rollup-plugin-dts ────────────────────
@@ -247,16 +243,17 @@ async function main() {
       });
       pass(id, "Compilabilité — test-consumer.ts compile sans erreur");
     } catch (e: any) {
-      const output =
-        (e.stdout?.toString() || "") + (e.stderr?.toString() || "");
+      const output = (e.stdout?.toString() || "") + (e.stderr?.toString() || "");
       results.push({ id, passed: false, detail: output.slice(0, 800) });
       fail(
         id,
-        `Compilabilité — erreurs tsc :\n${output
-          .split("\n")
-          .slice(0, 10)
-          .map((l: string) => `    ${l}`)
-          .join("\n")}`
+        `Compilabilité — erreurs tsc :\n${
+          output
+            .split("\n")
+            .slice(0, 10)
+            .map((l: string) => `    ${l}`)
+            .join("\n")
+        }`
       );
     }
 
@@ -271,11 +268,12 @@ async function main() {
       // Exclure les lignes dans les commentaires JSDoc (exemples @example)
       const trimmed = line.trim();
       if (
-        trimmed.startsWith("*") ||
-        trimmed.startsWith("//") ||
-        trimmed.startsWith("/*")
-      )
+        trimmed.startsWith("*")
+        || trimmed.startsWith("//")
+        || trimmed.startsWith("/*")
+      ) {
         return false;
+      }
       return thirdPartyPattern.test(line);
     });
 
@@ -303,9 +301,7 @@ async function main() {
   // ────── VC3: Aucun import @bonsai/* interne ──────
   {
     const id = "VC3";
-    const internalImports = dtsLines.filter((line) =>
-      /from\s+['"]@bonsai\//.test(line)
-    );
+    const internalImports = dtsLines.filter((line) => /from\s+['"]@bonsai\//.test(line));
 
     if (internalImports.length === 0) {
       results.push({
@@ -415,11 +411,12 @@ async function main() {
     const anyLines = dtsLines.filter((line) => {
       const trimmed = line.trim();
       if (
-        trimmed.startsWith("//") ||
-        trimmed.startsWith("*") ||
-        trimmed.startsWith("/*")
-      )
+        trimmed.startsWith("//")
+        || trimmed.startsWith("*")
+        || trimmed.startsWith("/*")
+      ) {
         return false;
+      }
       return /:\s*any\b|<[^>]*\bany\b|=\s*any\b/.test(line);
     });
     const count = anyLines.length;
@@ -485,9 +482,7 @@ async function main() {
   const total = results.length;
 
   console.log(
-    `  ${G}${passed} passé(s)${X} / ${
-      failed > 0 ? R : G
-    }${failed} échoué(s)${X} / ${total} total\n`
+    `  ${G}${passed} passé(s)${X} / ${failed > 0 ? R : G}${failed} échoué(s)${X} / ${total} total\n`
   );
 
   if (failed === 0) {

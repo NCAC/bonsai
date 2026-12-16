@@ -1,11 +1,6 @@
-import type {
-  TFlatListens,
-  TFlatQueries,
-  TQueryParamsFor,
-  TQueryResultFor
-} from "@bonsai/feature";
-import type { TViewContract } from "../view.contract.types";
+import type { TFlatListens, TFlatQueries, TQueryParamsFor, TQueryResultFor } from "@bonsai/feature";
 import type { TEventCallbacks, TUICallbacks } from "../handlers/view.handlers.types";
+import type { TViewContract } from "../view.contract.types";
 
 /**
  * Compiled template of a projection zone (ADR-22, 5-rendu §4.6). The compiler
@@ -64,8 +59,8 @@ export type TStaticBinding = {
 export type TTemplateBinding<TContract extends TViewContract> =
   | TStaticBinding
   | {
-      [Key in TFlatQueries<TContract["features"]> & string]: TQueryBinding<TContract, Key, unknown>;
-    }[TFlatQueries<TContract["features"]> & string];
+    [Key in TFlatQueries<TContract["features"]> & string]: TQueryBinding<TContract, Key, unknown>;
+  }[TFlatQueries<TContract["features"]> & string];
 
 /**
  * Template bindings of a View (ADR-22 modes):
@@ -79,12 +74,12 @@ export type TViewTemplates<TContract extends TViewContract> =
   | { readonly [Key in keyof TContract["ui"] & string]?: TTemplateBinding<TContract> };
 
 /** Union of the `"ns:event"` keys cited in the `on` of some bindings. */
-export type TTemplateEvents<TTemplates> = TTemplates extends null
-  ? never
+export type TTemplateEvents<TTemplates> = TTemplates extends null ? never
   : {
-      [Key in keyof TTemplates]: TTemplates[Key] extends { readonly on: readonly (infer EventName)[] } ? EventName & string : never;
-    }[keyof TTemplates];
-
+    [Key in keyof TTemplates]: TTemplates[Key] extends { readonly on: readonly (infer EventName)[] }
+      ? EventName & string
+      : never;
+  }[keyof TTemplates];
 
 /**
  * Signatures of the helper returned by `bind<TContract>()`: with `select`, the
@@ -92,11 +87,22 @@ export type TTemplateEvents<TTemplates> = TTemplates extends null
  * as is, which must therefore be the data of the template.
  */
 export type TBind<TContract extends TViewContract> = {
-  <TKey extends TFlatQueries<TContract["features"]> & string, const TOn extends TBindingEvents<TContract>, TData>(
-    binding: TQueryBinding<TContract, TKey, TData, TOn> & { readonly select: (result: TQueryResultFor<TContract["features"], TKey>) => TData }
+  <
+    TKey extends TFlatQueries<TContract["features"]> & string,
+    const TOn extends TBindingEvents<TContract>,
+    TData
+  >(
+    binding: TQueryBinding<TContract, TKey, TData, TOn> & {
+      readonly select: (result: TQueryResultFor<TContract["features"], TKey>) => TData;
+    }
   ): TQueryBinding<TContract, TKey, TData, TOn>;
-  <TKey extends TFlatQueries<TContract["features"]> & string, const TOn extends TBindingEvents<TContract>>(
-    binding: TQueryBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn> & { readonly select?: undefined }
+  <
+    TKey extends TFlatQueries<TContract["features"]> & string,
+    const TOn extends TBindingEvents<TContract>
+  >(
+    binding: TQueryBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn> & {
+      readonly select?: undefined;
+    }
   ): TQueryBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn>;
 };
 
@@ -106,8 +112,9 @@ export type TBind<TContract extends TViewContract> = {
  * its `templates`, the handler of an Event cited in an `on` becomes optional
  * (I82 amended, ADR-26).
  */
-export type TViewCallbacks<TContract extends TViewContract, TTemplates = null> = TEventCallbacks<
-  TContract,
-  TTemplateEvents<TTemplates>
-> &
-  TUICallbacks<TContract["ui"], TContract>;
+export type TViewCallbacks<TContract extends TViewContract, TTemplates = null> =
+  & TEventCallbacks<
+    TContract,
+    TTemplateEvents<TTemplates>
+  >
+  & TUICallbacks<TContract["ui"], TContract>;

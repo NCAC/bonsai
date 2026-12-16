@@ -1,10 +1,10 @@
-import { join } from "node:path";
-import { IPackageJson } from "package-json-type";
+import { TFramework, TPackage } from "@build/build.type";
+import { PathManager } from "@build/core/path-manager.class";
+import { Logger } from "@build/monitoring/logger.class";
 import fileSystem from "fs-extra";
 import { load as yamlLoad } from "js-yaml";
-import { Logger } from "@build/monitoring/logger.class";
-import { PathManager } from "@build/core/path-manager.class";
-import { TFramework, TPackage } from "@build/build.type";
+import { join } from "node:path";
+import { IPackageJson } from "package-json-type";
 
 /**
  * Type representing the structure of the bonsai-components.yaml file
@@ -268,21 +268,21 @@ export class ComponentsRegistry {
       // Remove prefixes like ./dist/, ./, ./src/, src/ and change .ts to .js for main
       const mainFile = packageJson.main
         ? packageJson.main
-            .replace(/^\.\/dist\//, "")
-            .replace(/^\.\/src\//, "")
-            .replace(/^src\//, "")
-            .replace(/^\.\//, "")
-            .replace(/\.ts$/, ".js")
+          .replace(/^\.\/dist\//, "")
+          .replace(/^\.\/src\//, "")
+          .replace(/^src\//, "")
+          .replace(/^\.\//, "")
+          .replace(/\.ts$/, ".js")
         : `${packageName}.js`;
       const typesFile = packageJson.types
         ? packageJson.types
-            .replace(/^\.\/dist\//, "")
-            .replace(/^\.\/src\//, "")
-            .replace(/^src\//, "")
-            .replace(/^\.\//, "")
-            // `.ts` → `.d.ts`, mais ne pas redoubler un `.d.ts` déjà présent
-            // (sinon `index.d.ts` deviendrait `index.d.d.ts`).
-            .replace(/(?<!\.d)\.ts$/, ".d.ts")
+          .replace(/^\.\/dist\//, "")
+          .replace(/^\.\/src\//, "")
+          .replace(/^src\//, "")
+          .replace(/^\.\//, "")
+          // `.ts` → `.d.ts`, mais ne pas redoubler un `.d.ts` déjà présent
+          // (sinon `index.d.ts` deviendrait `index.d.d.ts`).
+          .replace(/(?<!\.d)\.ts$/, ".d.ts")
         : `${packageName}.d.ts`;
 
       // Determine the source file
@@ -300,8 +300,7 @@ export class ComponentsRegistry {
       const namespace = packageJson.namespace || null;
 
       // Detect upstream dependency
-      const upstreamDependency =
-        ComponentsRegistry.detectUpstreamDependency(packageJson);
+      const upstreamDependency = ComponentsRegistry.detectUpstreamDependency(packageJson);
 
       // Detect if this is a types-only package
       const isTypesOnly = await ComponentsRegistry.detectTypesOnlyPackage(
@@ -350,15 +349,15 @@ export class ComponentsRegistry {
   public static detectUpstreamDependency(packageJson: IPackageJson): string {
     // 1. Custom field "bonsaiUpstream" in package.json (string)
     if (
-      typeof (packageJson as any).bonsaiUpstream === "string" &&
-      (packageJson as any).bonsaiUpstream.trim()
+      typeof (packageJson as any).bonsaiUpstream === "string"
+      && (packageJson as any).bonsaiUpstream.trim()
     ) {
       return (packageJson as any).bonsaiUpstream.trim();
     }
     // 2. First declared dependency in "dependencies"
     if (
-      packageJson.dependencies &&
-      Object.keys(packageJson.dependencies).length > 0
+      packageJson.dependencies
+      && Object.keys(packageJson.dependencies).length > 0
     ) {
       return Object.keys(packageJson.dependencies)[0];
     }
@@ -439,9 +438,9 @@ export class ComponentsRegistry {
         // Look for .ts files that are not .d.ts files
         for (const file of srcFiles) {
           if (
-            file.isFile() &&
-            file.name.endsWith(".ts") &&
-            !file.name.endsWith(".d.ts")
+            file.isFile()
+            && file.name.endsWith(".ts")
+            && !file.name.endsWith(".d.ts")
           ) {
             // Found a regular .ts file, check if it contains actual code
             const filePath = join(srcPath, file.name);
@@ -483,8 +482,7 @@ export class ComponentsRegistry {
     );
 
     // Check if remaining content only contains export type/interface statements
-    const exportOnlyPattern =
-      /^(export\s+(type|interface|declare)\s+.*?[;}]|\s)*$/;
+    const exportOnlyPattern = /^(export\s+(type|interface|declare)\s+.*?[;}]|\s)*$/;
 
     return exportOnlyPattern.test(withoutImports.trim());
   }

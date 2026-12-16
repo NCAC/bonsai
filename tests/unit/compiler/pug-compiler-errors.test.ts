@@ -6,9 +6,9 @@
  * the template.
  */
 
-import { describe, it, expect } from "@jest/globals";
-import { compile } from "../../helpers/pug";
+import { describe, expect, it } from "@jest/globals";
 import { PugError } from "@tools/pug-compiler/src/bonsai-pug";
+import { compile } from "../../helpers/pug";
 
 const refused = (source: string): PugError => {
   try {
@@ -22,15 +22,60 @@ const refused = (source: string): PugError => {
 
 describe("Compile errors", () => {
   it.each([
-    ["each without key", `//- @data { xs: { id: number }[] }\nul\n  each x in xs\n    li= x.id`, "EACH_KEY", 4],
-    ["each with a constant key", `//- @data { xs: { id: number }[] }\nul\n  each x in xs\n    li(data-item-id="k")= x.id`, "EACH_KEY", 4],
-    ["key depending on the index", `//- @data { xs: number[] }\nul\n  each x, i in xs\n    li(data-key=i)= x`, "KEY_USES_INDEX", 4],
-    ["key depending on the index through a mixin", `//- @data { xs: number[] }\nmixin r(n)\n  li(data-key=n)\nul\n  each x, i in xs\n    +r(i)`, "KEY_USES_INDEX", 3],
-    ["each body with two roots", `//- @data { xs: { id: number }[] }\nul\n  each x in xs\n    li(data-key=x.id)\n    li(data-key=x.id)`, "EACH_SINGLE_ROOT", 3],
-    ["each body made of text", `//- @data { xs: number[] }\nul\n  each x in xs\n    | #{x}`, "EACH_SINGLE_ROOT", 3],
-    ["each with siblings", `//- @data { xs: { id: number }[] }\nul\n  li header\n  each x in xs\n    li(data-key=x.id)`, "EACH_NOT_ALONE", 4],
-    ["each directly in a branch", `//- @data { xs: { id: number }[] }\nif xs\n  each x in xs\n    li(data-key=x.id)`, "EACH_IN_BRANCH", 3],
-    ["each … else", `//- @data { xs: { id: number }[] }\nul\n  each x in xs\n    li(data-key=x.id)\n  else\n    li none`, "EACH_ELSE", 3],
+    [
+      "each without key",
+      `//- @data { xs: { id: number }[] }\nul\n  each x in xs\n    li= x.id`,
+      "EACH_KEY",
+      4
+    ],
+    [
+      "each with a constant key",
+      `//- @data { xs: { id: number }[] }\nul\n  each x in xs\n    li(data-item-id="k")= x.id`,
+      "EACH_KEY",
+      4
+    ],
+    [
+      "key depending on the index",
+      `//- @data { xs: number[] }\nul\n  each x, i in xs\n    li(data-key=i)= x`,
+      "KEY_USES_INDEX",
+      4
+    ],
+    [
+      "key depending on the index through a mixin",
+      `//- @data { xs: number[] }\nmixin r(n)\n  li(data-key=n)\nul\n  each x, i in xs\n    +r(i)`,
+      "KEY_USES_INDEX",
+      3
+    ],
+    [
+      "each body with two roots",
+      `//- @data { xs: { id: number }[] }\nul\n  each x in xs\n    li(data-key=x.id)\n    li(data-key=x.id)`,
+      "EACH_SINGLE_ROOT",
+      3
+    ],
+    [
+      "each body made of text",
+      `//- @data { xs: number[] }\nul\n  each x in xs\n    | #{x}`,
+      "EACH_SINGLE_ROOT",
+      3
+    ],
+    [
+      "each with siblings",
+      `//- @data { xs: { id: number }[] }\nul\n  li header\n  each x in xs\n    li(data-key=x.id)`,
+      "EACH_NOT_ALONE",
+      4
+    ],
+    [
+      "each directly in a branch",
+      `//- @data { xs: { id: number }[] }\nif xs\n  each x in xs\n    li(data-key=x.id)`,
+      "EACH_IN_BRANCH",
+      3
+    ],
+    [
+      "each … else",
+      `//- @data { xs: { id: number }[] }\nul\n  each x in xs\n    li(data-key=x.id)\n  else\n    li none`,
+      "EACH_ELSE",
+      3
+    ],
     ["data read without a declared type", `p= title`, "NO_DATA_TYPE", 1],
     ["two @data", `//- @data { a: 1 }\n//- @data { b: 1 }\np x`, "DUPLICATE_DATA", 2],
     ["empty @data", `//- @data\np x`, "EMPTY_DATA", 1],
@@ -61,7 +106,12 @@ describe("Compile errors", () => {
     ["block outside a mixin", `div\n  block`, "BLOCK_OUTSIDE_MIXIN", 2],
     ["unknown node (doctype)", `doctype html`, "UNSUPPORTED", 1],
     ["svg (namespace)", `div\n  svg(viewBox="0 0 1 1")`, "UNSUPPORTED", 2]
-  ])("%s", (_label, source, code, line) => {
+  ])("%s", (
+    _label,
+    source,
+    code,
+    line
+  ) => {
     const error = refused(source);
     expect(error.code).toBe(`PUG:${code}`);
     expect(error.line).toBe(line);

@@ -18,11 +18,7 @@ export * from "@bonsai/immer";
 // @bonsai/kernel — contract types only. The communication kernel (`Root`) stays
 // internal to the framework (I15, I80): exported by `@bonsai/kernel` for
 // cross-package use, never re-exported in the application-facing surface.
-export type {
-  TChannelDefinition,
-  TChannelToken,
-  TTokenDef
-} from "@bonsai/kernel";
+export type { TChannelDefinition, TChannelToken, TTokenDef } from "@bonsai/kernel";
 
 // @bonsai/error — BonsaiError hierarchy, invariant helpers
 export * from "@bonsai/error";

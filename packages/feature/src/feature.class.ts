@@ -1,12 +1,13 @@
 import {
+  bindEntityState,
+  describeEntity,
   type Entity,
   type TEntityEvent,
-  type TJsonSerializable,
-  type TMutationParams,
   type TEntityRecipe,
-  bindEntityState,
-  describeEntity
+  type TJsonSerializable,
+  type TMutationParams
 } from "@bonsai/entity";
+import { BonsaiError, hardInvariant } from "@bonsai/error";
 import type {
   TChannelDefinition,
   TChannelToken,
@@ -14,10 +15,12 @@ import type {
   TReadContext,
   TUnitContext
 } from "@bonsai/kernel";
-import { BonsaiError, hardInvariant } from "@bonsai/error";
 import { DESCRIBE } from "./feature.description";
+import type {
+  TFeatureContext,
+  TFeatureQueryContext
+} from "./handlers/feature.handler-contexts.types";
 import { assertValidNamespace } from "./namespace/feature.namespace-check";
-import type { TFeatureContext, TFeatureQueryContext } from "./handlers/feature.handler-contexts.types";
 
 /** Name of the local message a Feature sends itself after a mutation (I96). */
 const ENTITY_UPDATED = "entityUpdated";
@@ -100,7 +103,9 @@ export abstract class Feature<
   constructor(namespace: TSelfNamespace) {
     // A class provided by the framework (static `framework`, e.g. the router) may take a reserved namespace.
     // The Application manifest still refuses a reserved key: only the Application instantiates it (I71).
-    assertValidNamespace(namespace, { framework: (new.target as { framework?: boolean }).framework === true });
+    assertValidNamespace(namespace, {
+      framework: (new.target as { framework?: boolean }).framework === true
+    });
     this.#namespace = namespace;
   }
 
@@ -113,7 +118,7 @@ export abstract class Feature<
    * constructor. The return type is TEntity (the concrete class), so
    * `this.entity` is typed without a cast.
    */
-  protected abstract get Entity(): new () => TEntity;
+  protected abstract get Entity(): new() => TEntity;
 
   // ─── Public API ────────────────────────────────────────────────────────
 
@@ -131,7 +136,8 @@ export abstract class Feature<
    */
   protected get entity(): TEntity {
     if (this.#entity === null) {
-      throw new BonsaiError("NOT_STARTED", 
+      throw new BonsaiError(
+        "NOT_STARTED",
         `"${this.#namespace}": the Entity exists only once the Feature is started by its Application (I94).`
       );
     }
@@ -168,7 +174,13 @@ export abstract class Feature<
 
     const commands: Record<string, (payload: unknown, context: TUnitContext) => void> = {};
     const queries: Record<string, (params: unknown, context: TReadContext) => unknown> = {};
-    const listens: Array<{ namespace: string; event: string; handler: (payload: unknown, context: TUnitContext) => void }> = [];
+    const listens: Array<
+      {
+        namespace: string;
+        event: string;
+        handler: (payload: unknown, context: TUnitContext) => void;
+      }
+    > = [];
     const self = this as unknown as Record<string, (...args: unknown[]) => unknown>;
 
     // Handler auto-discovery (I48)
@@ -209,7 +221,10 @@ export abstract class Feature<
       listens,
       locals: {
         [ENTITY_UPDATED]: (event, context) =>
-          this.#run(context, () => this.#dispatchEntityEvent(event as TEntityEvent, this.#featureContext(context)))
+          this.#run(
+            context,
+            () => this.#dispatchEntityEvent(event as TEntityEvent, this.#featureContext(context))
+          )
       },
       entity: definition,
       init: (context) => this.#run(context, () => this.onInit(this.#featureContext(context))),
@@ -253,8 +268,16 @@ export abstract class Feature<
   #queryContext(context: TReadContext): TFeatureQueryContext {
     return {
       cause: context.cause,
-      query: (token, name, params) =>
-        context.query(token.namespace, name, params)
+      query: (
+        token,
+        name,
+        params
+      ) =>
+        context.query(
+          token.namespace,
+          name,
+          params
+        )
     };
   }
 
@@ -326,7 +349,12 @@ export abstract class Feature<
       const keyPatches = event.patches.filter((patch) => String(patch.path[0]) === key);
       const previous = (event.previousState as Record<string, unknown>)[key];
       const next = (event.nextState as Record<string, unknown>)[key];
-      self[handlerName](previous, next, keyPatches, context);
+      self[handlerName](
+        previous,
+        next,
+        keyPatches,
+        context
+      );
     }
 
     if (typeof self["onAnyEntityUpdated"] === "function") {

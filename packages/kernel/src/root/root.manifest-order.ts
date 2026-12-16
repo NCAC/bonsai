@@ -19,16 +19,27 @@ export function orderManifest(entries: readonly TManifestEntry[]): TManifestEntr
   }
   for (const entry of entries) {
     for (const dependency of entry.dependsOn ?? []) {
-      if (!byNamespace.has(dependency)) throw new ManifestError("UNKNOWN_DEPENDENCY", `${entry.name} depends on unknown namespace "${dependency}" (C.1)`);
+      if (!byNamespace.has(dependency)) {
+        throw new ManifestError(
+          "UNKNOWN_DEPENDENCY",
+          `${entry.name} depends on unknown namespace "${dependency}" (C.1)`
+        );
+      }
     }
   }
   const ordered: TManifestEntry[] = [];
   const placed = new Set<TManifestEntry>();
   while (ordered.length < entries.length) {
-    const next = entries.find((entry) => !placed.has(entry) && (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency)!)));
+    const next = entries.find((entry) =>
+      !placed.has(entry)
+      && (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency)!))
+    );
     if (next === undefined) {
       const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
-      throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
+      throw new ManifestError(
+        "CYCLIC_DEPENDENCIES",
+        `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`
+      );
     }
     ordered.push(next);
     placed.add(next);

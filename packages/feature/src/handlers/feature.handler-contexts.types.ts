@@ -1,4 +1,11 @@
-import type { Entity, TEntityEvent, TEntityRecipe, TEntityState, TJsonSerializable, TMutationParams } from "@bonsai/entity";
+import type {
+  Entity,
+  TEntityEvent,
+  TEntityRecipe,
+  TEntityState,
+  TJsonSerializable,
+  TMutationParams
+} from "@bonsai/entity";
 import type { TCausalContext, TChannelDefinition, TChannelToken } from "@bonsai/kernel";
 
 /**

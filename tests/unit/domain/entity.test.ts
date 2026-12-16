@@ -17,10 +17,10 @@
  *          re-entrance queue of the Entity is gone): ordered, bounded by D9
  */
 
-import { describe, it, expect, beforeEach } from "@jest/globals";
+import { bindEntityState, Entity, type TEntityEvent } from "@bonsai/entity";
 import { Feature, type TFeatureContext, type TFeatureQueryContext } from "@bonsai/feature";
-import { Entity, bindEntityState, type TEntityEvent } from "@bonsai/entity";
 import type { TCausalContext, TChannelToken } from "@bonsai/kernel";
+import { beforeEach, describe, expect, it } from "@jest/globals";
 import { drive } from "../../helpers/drive";
 
 // ─── Fixtures ──────────────────────────────────────────────────────────────
@@ -55,7 +55,10 @@ type TChannel = {
     emitThenFail: null;
   };
   events: { changed: { count: number } };
-  queries: { state: { params: null; result: TState }; notifications: { params: null; result: string[] } };
+  queries: {
+    state: { params: null; result: TState };
+    notifications: { params: null; result: string[] };
+  };
 };
 
 /** Observations made by handlers, outside the Feature (no mutable field in a component, A0.c). */
@@ -67,71 +70,139 @@ let handlerBehaviour: "ok" | "throw" | "loop" = "ok";
 type TContext = TFeatureContext<TChannel, CounterEntity>;
 
 class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
-  static readonly channel: TChannelToken<TChannel, "counter"> = { namespace: "counter", events: ["changed"] };
-  get listens() { return [] as const; }
-  get queries() { return [] as const; }
-  protected get Entity() { return CounterEntity; }
+  static readonly channel: TChannelToken<TChannel, "counter"> = {
+    namespace: "counter",
+    events: ["changed"]
+  };
+  get listens() {
+    return [] as const;
+  }
+  get queries() {
+    return [] as const;
+  }
+  protected get Entity() {
+    return CounterEntity;
+  }
 
   onIncCommand(payload: { by: number }, context: TContext): void {
-    const event = context.mutate("inc", (draft) => { draft.count += payload.by; });
+    const event = context.mutate("inc", (draft) => {
+      draft.count += payload.by;
+    });
     if (event !== null) events.push(event);
   }
   onSetLabelCommand(payload: { label: string }, context: TContext): void {
-    events.push(context.mutate("setLabel", (draft) => { draft.label = payload.label; })!);
+    events.push(
+      context.mutate("setLabel", (draft) => {
+        draft.label = payload.label;
+      })!
+    );
   }
   onNoopCommand(_params: null, context: TContext): void {
-    log.push(`noop returned ${String(context.mutate("noop", (draft) => { draft.label = draft.label; }))}`);
+    log.push(`noop returned ${
+      String(context.mutate("noop", (draft) => {
+        draft.label = draft.label;
+      }))
+    }`);
   }
   onNoopWithPayloadCommand(_params: null, context: TContext): void {
-    context.mutate("noop", { payload: 1 }, () => undefined);
+    context.mutate(
+      "noop",
+      { payload: 1 },
+      () => undefined
+    );
   }
   onTagTwiceCommand(_params: null, context: TContext): void {
-    context.mutate("tag", (draft) => { draft.tags.push("a"); });
-    context.mutate("tag", (draft) => { draft.tags.push("b"); });
+    context.mutate("tag", (draft) => {
+      draft.tags.push("a");
+    });
+    context.mutate("tag", (draft) => {
+      draft.tags.push("b");
+    });
   }
   onExplodeCommand(_params: null, context: TContext): void {
-    context.mutate("explode", (draft) => { draft.count = 99; throw new Error("recipe failed"); });
+    context.mutate("explode", (draft) => {
+      draft.count = 99;
+      throw new Error("recipe failed");
+    });
   }
   onBreakAndRepairCommand(_params: null, context: TContext): void {
     // Intermediate violation, repaired before the end of the unit (A4.a).
-    context.mutate("break", (draft) => { draft.count = -5; });
-    context.mutate("repair", (draft) => { draft.count = 5; });
+    context.mutate("break", (draft) => {
+      draft.count = -5;
+    });
+    context.mutate("repair", (draft) => {
+      draft.count = 5;
+    });
   }
   onBreakCountCommand(_params: null, context: TContext): void {
-    context.mutate("break", (draft) => { draft.count = -1; });
+    context.mutate("break", (draft) => {
+      draft.count = -1;
+    });
   }
   onWithPayloadCommand(payloadValue: { payload: unknown }, context: TContext): void {
     causes.push(context.cause);
-    events.push(context.mutate("withPayload", { payload: payloadValue.payload }, (draft) => { draft.count += 1; })!);
+    events.push(
+      context.mutate(
+        "withPayload",
+        { payload: payloadValue.payload },
+        (draft) => {
+          draft.count += 1;
+        }
+      )!
+    );
   }
   onSetBothCommand(_params: null, context: TContext): void {
     // label is written before count: changedKeys follow the patches, handlers follow the alphabet.
-    context.mutate("both", (draft) => { draft.label = "both"; draft.count = 9; });
+    context.mutate("both", (draft) => {
+      draft.label = "both";
+      draft.count = 9;
+    });
   }
   onLoopCommand(_params: null, context: TContext): void {
     handlerBehaviour = "loop";
-    context.mutate("loop", (draft) => { draft.count += 1; });
+    context.mutate("loop", (draft) => {
+      draft.count += 1;
+    });
   }
   onEmitThenFailCommand(_params: null, context: TContext): void {
-    context.mutate("x", (draft) => { draft.count = 7; });
+    context.mutate("x", (draft) => {
+      draft.count = 7;
+    });
     context.emit("changed", { count: 7 });
     throw new Error("late failure");
   }
 
   // I96 — notifications
-  onCountEntityUpdated(prev: number, next: number, patches: unknown[], _context: TContext): void {
+  onCountEntityUpdated(
+    prev: number,
+    next: number,
+    patches: unknown[],
+    _context: TContext
+  ): void {
     log.push(`count ${prev}->${next} patches=${patches.length}`);
     if (handlerBehaviour === "throw") throw new Error("handler failed");
   }
-  onLabelEntityUpdated(prev: string, next: string): void { log.push(`label ${prev}->${next}`); }
-  onTagsEntityUpdated(prev: string[], next: string[]): void { log.push(`tags ${prev.length}->${next.length}`); }
+  onLabelEntityUpdated(prev: string, next: string): void {
+    log.push(`label ${prev}->${next}`);
+  }
+  onTagsEntityUpdated(prev: string[], next: string[]): void {
+    log.push(`tags ${prev.length}->${next.length}`);
+  }
   onAnyEntityUpdated(event: TEntityEvent<TState>, context: TContext): void {
     log.push(`any ${event.intent} [${event.changedKeys.join(",")}]`);
-    if (handlerBehaviour === "loop") context.mutate("loop", (draft) => { draft.count += 1; });
+    if (handlerBehaviour === "loop") {
+      context.mutate("loop", (draft) => {
+        draft.count += 1;
+      });
+    }
   }
 
-  onStateQuery(_params: null, _context: TFeatureQueryContext): TState { return this.entity.state; }
-  onNotificationsQuery(): string[] { return [...log]; }
+  onStateQuery(_params: null, _context: TFeatureQueryContext): TState {
+    return this.entity.state;
+  }
+  onNotificationsQuery(): string[] {
+    return [...log];
+  }
 }
 
 const features = { counter: CounterFeature };
@@ -149,13 +220,21 @@ describe("Entity on the kernel — lot M6.1", () => {
   describe("initial state and ownership (I6)", () => {
     it("the kernel creates the state from defineInitialState", () => {
       const driver = drive(features);
-      expect(driver.ask<TState>("counter", "state", null)).toEqual({ count: 0, label: "start", tags: [] });
+      expect(driver.ask<TState>(
+        "counter",
+        "state",
+        null
+      )).toEqual({ count: 0, label: "start", tags: [] });
     });
 
     it("the Entity exposes the initial state, unchanged by mutations", () => {
       const entity = new CounterEntity();
       const driver = drive(features);
-      driver.send("counter", "inc", { by: 3 });
+      driver.send(
+        "counter",
+        "inc",
+        { by: 3 }
+      );
       expect(entity.initialState).toEqual({ count: 0, label: "start", tags: [] });
     });
 
@@ -174,14 +253,28 @@ describe("Entity on the kernel — lot M6.1", () => {
   describe("context.mutate — immutable update (ADR-10)", () => {
     it("applies the recipe and returns the notification event", () => {
       const driver = drive(features);
-      driver.send("counter", "inc", { by: 2 });
-      expect(driver.ask<TState>("counter", "state", null).count).toBe(2);
+      driver.send(
+        "counter",
+        "inc",
+        { by: 2 }
+      );
+      expect(
+        driver.ask<TState>(
+          "counter",
+          "state",
+          null
+        ).count
+      ).toBe(2);
       expect(events[0]!.intent).toBe("inc");
     });
 
     it("produces a new state reference and keeps the previous one intact", () => {
       const driver = drive(features);
-      driver.send("counter", "inc", { by: 1 });
+      driver.send(
+        "counter",
+        "inc",
+        { by: 1 }
+      );
       const [event] = events;
       expect(event!.nextState).not.toBe(event!.previousState);
       expect(event!.previousState.count).toBe(0);
@@ -191,13 +284,21 @@ describe("Entity on the kernel — lot M6.1", () => {
 
     it("a recipe without effect returns null and notifies nobody", () => {
       const driver = drive(features);
-      driver.send("counter", "noop", null);
+      driver.send(
+        "counter",
+        "noop",
+        null
+      );
       expect(log).toEqual(["noop returned null"]);
     });
 
     it("a no-op carrying a payload is still a no-op", () => {
       const driver = drive(features);
-      driver.send("counter", "noopWithPayload", null);
+      driver.send(
+        "counter",
+        "noopWithPayload",
+        null
+      );
       expect(log).toEqual([]);
     });
   });
@@ -205,7 +306,11 @@ describe("Entity on the kernel — lot M6.1", () => {
   describe("I97 — patches and changedKeys", () => {
     it("the event carries patches, inverse patches and the changed keys", () => {
       const driver = drive(features);
-      driver.send("counter", "inc", { by: 4 });
+      driver.send(
+        "counter",
+        "inc",
+        { by: 4 }
+      );
       const [event] = events;
       expect(event!.patches).toEqual([{ op: "replace", path: ["count"], value: 4 }]);
       expect(event!.inversePatches).toEqual([{ op: "replace", path: ["count"], value: 0 }]);
@@ -214,10 +319,14 @@ describe("Entity on the kernel — lot M6.1", () => {
 
     it("the event carries the payload and the causal context of the mutating unit (I54, ADR-04)", () => {
       const driver = drive(features);
-      driver.send("counter", "withPayload", { payload: { id: 1 } });
+      driver.send(
+        "counter",
+        "withPayload",
+        { payload: { id: 1 } }
+      );
       expect(events[0]!.payload).toEqual({ id: 1 });
-      expect(events[0]!.context).toBe(causes[0]);                 // the kernel's context, as read by context.cause
-      expect(events[0]!.context.depth).toBe(1);                   // continuation of the probe's independent fact
+      expect(events[0]!.context).toBe(causes[0]); // the kernel's context, as read by context.cause
+      expect(events[0]!.context.depth).toBe(1); // continuation of the probe's independent fact
       expect(events[0]!.context.originKind).toBe("spontaneous");
     });
   });
@@ -225,7 +334,11 @@ describe("Entity on the kernel — lot M6.1", () => {
   describe("I96 / I51 — notifications are deferred messages (G5)", () => {
     it("arrive after the unit, per key in alphabetical order, then the catch-all", () => {
       const driver = drive(features);
-      driver.send("counter", "tagTwice", null);
+      driver.send(
+        "counter",
+        "tagTwice",
+        null
+      );
       // Two mutations of the same key in one unit → two notifications, in order of the mutations.
       expect(log).toEqual(["tags 0->1", "any tag [tags]", "tags 1->2", "any tag [tags]"]);
       expect(driver.failures()).toEqual([]);
@@ -233,28 +346,55 @@ describe("Entity on the kernel — lot M6.1", () => {
 
     it("a single mutation notifies its keys alphabetically, then the catch-all", () => {
       const driver = drive(features);
-      driver.send("counter", "inc", { by: 1 });
-      driver.send("counter", "setLabel", { label: "x" });
-      expect(log).toEqual(["count 0->1 patches=1", "any inc [count]", "label start->x", "any setLabel [label]"]);
+      driver.send(
+        "counter",
+        "inc",
+        { by: 1 }
+      );
+      driver.send(
+        "counter",
+        "setLabel",
+        { label: "x" }
+      );
+      expect(log).toEqual([
+        "count 0->1 patches=1",
+        "any inc [count]",
+        "label start->x",
+        "any setLabel [label]"
+      ]);
     });
 
     it("several keys changed by one mutation: per-key handlers in alphabetical order, whatever the patch order", () => {
       const driver = drive(features);
-      driver.send("counter", "setBoth", null);
+      driver.send(
+        "counter",
+        "setBoth",
+        null
+      );
       expect(log).toEqual(["count 0->9 patches=1", "label start->both", "any both [label,count]"]);
     });
 
     it("a throwing notification handler fails its own unit; the mutation stays", () => {
       const driver = drive(features);
       handlerBehaviour = "throw";
-      driver.send("counter", "inc", { by: 2 });
+      driver.send(
+        "counter",
+        "inc",
+        { by: 2 }
+      );
       expect(driver.failures()).toHaveLength(1);
-      expect(driver.ask<TState>("counter", "state", null).count).toBe(2);
+      expect(
+        driver.ask<TState>(
+          "counter",
+          "state",
+          null
+        ).count
+      ).toBe(2);
     });
 
     it("an unknown key in on<Key>EntityUpdated is refused before any unit runs (I53, I96)", () => {
       class Bad extends CounterFeature {
-        onNothingEntityUpdated(): void { /* no such key */ }
+        onNothingEntityUpdated(): void {/* no such key */}
       }
       expect(() => drive({ counter: Bad })).toThrow(/I96.*unknown key "nothing"/);
     });
@@ -263,44 +403,100 @@ describe("Entity on the kernel — lot M6.1", () => {
   describe("G7 — a failed unit leaves the state exactly as it was", () => {
     it("a recipe that throws rolls back the unit", () => {
       const driver = drive(features);
-      driver.send("counter", "inc", { by: 1 });
-      driver.send("counter", "explode", null);
+      driver.send(
+        "counter",
+        "inc",
+        { by: 1 }
+      );
+      driver.send(
+        "counter",
+        "explode",
+        null
+      );
       expect(driver.failures()).toHaveLength(1);
-      expect(driver.ask<TState>("counter", "state", null).count).toBe(1);
+      expect(
+        driver.ask<TState>(
+          "counter",
+          "state",
+          null
+        ).count
+      ).toBe(1);
     });
 
     it("an Event emitted in a failed unit is never delivered", () => {
       const driver = drive(features, { listen: [{ namespace: "counter", event: "changed" }] });
-      driver.send("counter", "emitThenFail", null);
+      driver.send(
+        "counter",
+        "emitThenFail",
+        null
+      );
       expect(driver.received).toEqual([]);
-      expect(driver.ask<TState>("counter", "state", null).count).toBe(0);
+      expect(
+        driver.ask<TState>(
+          "counter",
+          "state",
+          null
+        ).count
+      ).toBe(0);
     });
   });
 
   describe("A4.a — invariants at the end of the unit", () => {
     it("an invariant violated at the end fails the unit and restores the state", () => {
       const driver = drive(features);
-      driver.send("counter", "breakCount", null);
+      driver.send(
+        "counter",
+        "breakCount",
+        null
+      );
       expect(driver.failures()).toHaveLength(1);
       expect(String(driver.failures()[0]!.error)).toMatch(/count-never-negative/);
-      expect(driver.ask<TState>("counter", "state", null).count).toBe(0);
+      expect(
+        driver.ask<TState>(
+          "counter",
+          "state",
+          null
+        ).count
+      ).toBe(0);
     });
 
     it("a violation repaired before the end of the unit is accepted", () => {
       const driver = drive(features);
-      driver.send("counter", "breakAndRepair", null);
+      driver.send(
+        "counter",
+        "breakAndRepair",
+        null
+      );
       expect(driver.failures()).toEqual([]);
-      expect(driver.ask<TState>("counter", "state", null).count).toBe(5);
+      expect(
+        driver.ask<TState>(
+          "counter",
+          "state",
+          null
+        ).count
+      ).toBe(5);
     });
   });
 
   describe("D9, I98 — a notification loop is bounded", () => {
     it("a handler that mutates on every notification stops at the causal bound", () => {
       const driver = drive(features, { causalBound: 5 });
-      driver.send("counter", "loop", null);
+      driver.send(
+        "counter",
+        "loop",
+        null
+      );
       // The chain is cut by a single failed unit; everything before it stays applied.
-      expect(driver.failures().map((context) => String(context.error))).toEqual([expect.stringMatching(/CAUSAL_BOUND.*exceeds bound 5/)]);
-      expect(driver.ask<TState>("counter", "state", null).count).toBe(4);
+      expect(driver.failures().map((context) => String(context.error))).toEqual([
+        expect.stringMatching(/CAUSAL_BOUND.*exceeds bound 5/)
+      ]);
+      expect(
+        driver.ask<TState>(
+          "counter",
+          "state",
+          null
+        ).count
+      ).toBe(4);
     });
   });
 });

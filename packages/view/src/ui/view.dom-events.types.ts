@@ -9,7 +9,6 @@
  *   I89–I91 — events belong to TEventsFor<TElement> ⊆ keyof HTMLElementEventMap (ADR-15)
  */
 
-
 /**
  * Pointer events: mouse, touch, pointer API, wheel.
  * Universal — available on every interactive HTMLElement.
@@ -158,43 +157,35 @@ export type TUIToggleEvents = "beforetoggle" | "cancel" | "close" | "toggle";
  */
 export type TEventsFor<TElement extends HTMLElement> =
   // ── Value elements ────────────────────────────────────────────────────────
-  TElement extends HTMLInputElement | HTMLTextAreaElement
-    ? TUIBaseEvents | TUIFormValueEvents
-    : TElement extends HTMLSelectElement
-      ? TUIBaseEvents | "change" | "input" | "invalid"
-      : // ── Form container ───────────────────────────────────────────────────
-        TElement extends HTMLFormElement
-        ? TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents
-        : // ── Interactive elements without a value ─────────────────────────
-          TElement extends HTMLButtonElement | HTMLAnchorElement
-          ? TUIBaseEvents
-          : // ── Media elements ───────────────────────────────────────────────
-            TElement extends HTMLVideoElement
-            ?
-                | TUIBaseEvents
-                | TUIMediaEvents
-                | TUIScrollEvents
-                | "enterpictureinpicture"
-                | "leavepictureinpicture"
-            : TElement extends HTMLAudioElement
-              ? TUIBaseEvents | TUIMediaEvents
-              : // ── Toggle elements ───────────────────────────────────────────
-                TElement extends HTMLDetailsElement
-                ? TUIBaseEvents | "toggle" | "beforetoggle"
-                : TElement extends HTMLDialogElement
-                  ? TUIBaseEvents | TUIToggleEvents
-                  : // ── Known scrollable containers ───────────────────────────
-                    TElement extends
-                        | HTMLDivElement
-                        | HTMLElement // matches every element — makes the fallback below unreachable (ADR-15)
-                        | HTMLUListElement
-                        | HTMLOListElement
-                        | HTMLTableElement
-                    ? TUIBaseEvents | TUIScrollEvents
-                    : // ── Fallback: generic HTMLElement — broad union ────────────
-                        | TUIBaseEvents
-                        | TUIFormValueEvents
-                        | TUIFormContainerEvents
-                        | TUIScrollEvents
-                        | TUIMediaEvents
-                        | TUIToggleEvents;
+  TElement extends HTMLInputElement | HTMLTextAreaElement ? TUIBaseEvents | TUIFormValueEvents
+    : TElement extends HTMLSelectElement ? TUIBaseEvents | "change" | "input" | "invalid"
+    // ── Form container ───────────────────────────────────────────────────
+    : TElement extends HTMLFormElement ? TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents
+    // ── Interactive elements without a value ─────────────────────────
+    : TElement extends HTMLButtonElement | HTMLAnchorElement ? TUIBaseEvents
+    // ── Media elements ───────────────────────────────────────────────
+    : TElement extends HTMLVideoElement ?
+        | TUIBaseEvents
+        | TUIMediaEvents
+        | TUIScrollEvents
+        | "enterpictureinpicture"
+        | "leavepictureinpicture"
+    : TElement extends HTMLAudioElement ? TUIBaseEvents | TUIMediaEvents
+    // ── Toggle elements ───────────────────────────────────────────
+    : TElement extends HTMLDetailsElement ? TUIBaseEvents | "toggle" | "beforetoggle"
+    : TElement extends HTMLDialogElement ? TUIBaseEvents | TUIToggleEvents
+    // ── Known scrollable containers ───────────────────────────
+    : TElement extends
+      | HTMLDivElement
+      | HTMLElement // matches every element — makes the fallback below unreachable (ADR-15)
+      | HTMLUListElement
+      | HTMLOListElement
+      | HTMLTableElement ? TUIBaseEvents | TUIScrollEvents
+    // ── Fallback: generic HTMLElement — broad union ────────────
+    :
+      | TUIBaseEvents
+      | TUIFormValueEvents
+      | TUIFormContainerEvents
+      | TUIScrollEvents
+      | TUIMediaEvents
+      | TUIToggleEvents;

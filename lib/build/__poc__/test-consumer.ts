@@ -11,12 +11,7 @@
  */
 
 // --- VC6 : types utilitaires ---
-import type {
-  TJsonObject,
-  TDictionary,
-  AnyFunction,
-  TConstructor
-} from "@bonsai/core";
+import type { AnyFunction, TConstructor, TDictionary, TJsonObject } from "@bonsai/core";
 
 const jsonObj: TJsonObject = { key: "value", nested: { count: 42 } };
 const dict: TDictionary<number> = { alpha: 1, beta: 2 };
@@ -49,7 +44,11 @@ import { Valibot } from "@bonsai/core";
 // Le développeur utilise Valibot.* — pas de pollution du top-level
 const userSchema = Valibot.object({
   name: Valibot.string(),
-  age: Valibot.pipe(Valibot.number(), Valibot.integer(), Valibot.minValue(0))
+  age: Valibot.pipe(
+    Valibot.number(),
+    Valibot.integer(),
+    Valibot.minValue(0)
+  )
 });
 type User = Valibot.InferOutput<typeof userSchema>;
 

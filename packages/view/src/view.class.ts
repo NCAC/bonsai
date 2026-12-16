@@ -1,22 +1,22 @@
+import { BonsaiError } from "@bonsai/error";
+import type { TFeatureContract } from "@bonsai/feature";
 import {
   DESCRIBE,
   type TComponentSpec,
   type TResourceHandle,
   type TUnitContext
 } from "@bonsai/kernel";
-import type { TFeatureContract } from "@bonsai/feature";
-import { BonsaiError } from "@bonsai/error";
-import type { TUIContract, TUIElements, ExtractEl } from "./ui/view.ui-contract.types";
-import type { TViewContract, TViewSlotDeclaration } from "./view.contract.types";
-import { describeView } from "./view.description";
 import { eventContextOf, factContextOf } from "./handlers/view.handler-contexts";
-import type { TEventContext, TFactContext } from "./handlers/view.handlers.types";
 import { declaredMethodNames } from "./handlers/view.handler-names";
-import { projectBindings } from "./render/view.template-project";
-import { checkTemplates, type TDeclaredTemplates } from "./render/view.template-check";
-import type { TCheckedBinding } from "./render/view.template-check.types";
+import type { TEventContext, TFactContext } from "./handlers/view.handlers.types";
 import type { TProjectionNode } from "./projection/view.projection.types";
 import type { TViewTemplates } from "./render/view.template-bindings.types";
+import { checkTemplates, type TDeclaredTemplates } from "./render/view.template-check";
+import type { TCheckedBinding } from "./render/view.template-check.types";
+import { projectBindings } from "./render/view.template-project";
+import type { ExtractEl, TUIContract, TUIElements } from "./ui/view.ui-contract.types";
+import type { TViewContract, TViewSlotDeclaration } from "./view.contract.types";
+import { describeView } from "./view.description";
 
 /**
  * View — presentation layer parameterised by a single generic: `TViewContract`.
@@ -95,39 +95,74 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
 
   /** Creation parameters given by the Composer, frozen (6.2). Only inside a handler. */
   protected get params(): Readonly<TContract["params"]> {
-    return (this.#unit("params").params<TContract["params"]>() ?? {}) as Readonly<TContract["params"]>;
+    return (this.#unit("params").params<TContract["params"]>() ?? {}) as Readonly<
+      TContract["params"]
+    >;
   }
 
   /**
    * I39 — typed projection on a UI key. Every operation is *prepared*: it is
    * engaged after the unit validates (C.3). Only inside a handler.
    */
-  getUI<TKey extends keyof TContract["ui"] & string>(key: TKey): TProjectionNode<ExtractEl<TContract["ui"][TKey]>> {
+  getUI<TKey extends keyof TContract["ui"] & string>(
+    key: TKey
+  ): TProjectionNode<ExtractEl<TContract["ui"][TKey]>> {
     const context = this.#unit(`getUI("${key}")`);
     if (this.#templated.has(key) || this.#templated.has("root")) {
-      throw new BonsaiError("TEMPLATE_OWNED_KEY", `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`, {
-        component: this.constructor.name,
-        suggestion: "Project this zone through its template, or remove the binding."
-      });
+      throw new BonsaiError(
+        "TEMPLATE_OWNED_KEY",
+        `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`,
+        {
+          component: this.constructor.name,
+          suggestion: "Project this zone through its template, or remove the binding."
+        }
+      );
     }
     const selector = this.#selectors[key];
     if (selector === undefined) {
-      throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(this.#selectors).join(", ")}`);
+      throw new BonsaiError(
+        "UNKNOWN_UI_KEY",
+        `Unknown UI key "${key}". Declared keys: ${Object.keys(this.#selectors).join(", ")}`
+      );
     }
     const part = context.resolve(context.designation()!);
     const write = (label: string, apply: (element: HTMLElement) => void): void => {
-      context.project(part, `${key}.${label}`, (root) => {
-        const element = root.querySelector(selector) as HTMLElement | null;
-        if (element === null) throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-        apply(element);
-      });
+      context.project(
+        part,
+        `${key}.${label}`,
+        (root) => {
+          const element = root.querySelector(selector) as HTMLElement | null;
+          if (element === null) {
+            throw new BonsaiError(
+              "UI_ELEMENT_NOT_FOUND",
+              `UI element "${key}" not found with selector "${selector}" in the part`
+            );
+          }
+          apply(element);
+        }
+      );
     };
     return {
-      text: (value) => write("text", (element) => { element.textContent = value; }),
-      attr: (name, value) => write(`attr:${name}`, (element) => { element.setAttribute(name, value); }),
-      toggleClass: (className, force) => write(`class:${className}`, (element) => { element.classList.toggle(className, force); }),
-      visible: (show) => write("visible", (element) => { element.style.display = show ? "" : "none"; }),
-      style: (property, value) => write(`style:${property}`, (element) => { element.style.setProperty(property, value); })
+      text: (value) =>
+        write("text", (element) => {
+          element.textContent = value;
+        }),
+      attr: (name, value) =>
+        write(`attr:${name}`, (element) => {
+          element.setAttribute(name, value);
+        }),
+      toggleClass: (className, force) =>
+        write(`class:${className}`, (element) => {
+          element.classList.toggle(className, force);
+        }),
+      visible: (show) =>
+        write("visible", (element) => {
+          element.style.display = show ? "" : "none";
+        }),
+      style: (property, value) =>
+        write(`style:${property}`, (element) => {
+          element.style.setProperty(property, value);
+        })
     };
   }
 
@@ -140,7 +175,11 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
     const selectors = this.uiElements as Readonly<Record<string, string>>;
     this.#selectors = selectors;
     const initial = this.template;
-    const bindings = this.#checkTemplates(features, selectors, initial);
+    const bindings = this.#checkTemplates(
+      features,
+      selectors,
+      initial
+    );
     return describeView({
       component: this.constructor.name,
       features,
@@ -154,14 +193,29 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
       run: (context, action) => this.#run(context, action),
       eventContext: (context) => this.#eventContext(context),
       factContext: (context) => this.#factContext(context),
-      projectBindings: (context, checked, creation, part) => this.#projectBindings(context, checked, creation, part)
+      projectBindings: (
+        context,
+        checked,
+        creation,
+        part
+      ) =>
+        this.#projectBindings(
+          context,
+          checked,
+          creation,
+          part
+        )
     });
   }
 
   // ─── Private ───────────────────────────────────────────────────────
 
   /** Reads `templates` once, checks it against the contract and records the keys it covers (I41). */
-  #checkTemplates(features: TFeatureContract, selectors: Readonly<Record<string, string>>, initial: string): TCheckedBinding[] {
+  #checkTemplates(
+    features: TFeatureContract,
+    selectors: Readonly<Record<string, string>>,
+    initial: string
+  ): TCheckedBinding[] {
     const checked = checkTemplates({
       declared: this.templates as TDeclaredTemplates | null,
       features,
@@ -174,7 +228,12 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
   }
 
   /** One projection pass on bindings, over the View's confined state. */
-  #projectBindings(context: TUnitContext, bindings: readonly TCheckedBinding[], creation: boolean, part?: TResourceHandle): void {
+  #projectBindings(
+    context: TUnitContext,
+    bindings: readonly TCheckedBinding[],
+    creation: boolean,
+    part?: TResourceHandle
+  ): void {
     projectBindings({
       context,
       bindings,
@@ -186,7 +245,10 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
 
   #unit(operation: string): TUnitContext {
     if (this.#current === null) {
-      throw new BonsaiError("OUTSIDE_HANDLER", `${operation} is usable only inside a handler of the View (C.3)`);
+      throw new BonsaiError(
+        "OUTSIDE_HANDLER",
+        `${operation} is usable only inside a handler of the View (C.3)`
+      );
     }
     return this.#current;
   }

@@ -1,5 +1,5 @@
-import type { Draft, Patch } from "immer";
 import type { TCausalContext } from "@bonsai/kernel";
+import type { Draft, Patch } from "immer";
 import type { TJsonSerializable } from "./entity.state.types";
 
 /**

@@ -14,15 +14,15 @@ export type {
   TTokenDef
 } from "./types/kernel.channel-contract.types";
 
-export { Root } from "./root/root.class";
-export type { TRootOptions } from "./root/root.options.types";
 export { capture } from "./kernel.capture";
+export { DESCRIBE, describeComponent } from "./kernel.component-description";
+export type { TDescribable } from "./kernel.component-description";
 export { reportToConsole } from "./kernel.console-report";
 export type { TTraceConsole } from "./kernel.console-report";
-export { TransportError, StartupError, InvariantError, ManifestError } from "./kernel.errors";
-export type { TTransportErrorCode, TManifestErrorCode } from "./kernel.errors";
+export { InvariantError, ManifestError, StartupError, TransportError } from "./kernel.errors";
+export type { TManifestErrorCode, TTransportErrorCode } from "./kernel.errors";
+export { Root } from "./root/root.class";
+export type { TRootOptions } from "./root/root.options.types";
 export type * from "./types/kernel.component.types";
 export type * from "./types/kernel.contexts.types";
 export type * from "./types/kernel.trace.types";
-export { DESCRIBE, describeComponent } from "./kernel.component-description";
-export type { TDescribable } from "./kernel.component-description";

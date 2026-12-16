@@ -1,3 +1,4 @@
+import { BonsaiError } from "@bonsai/error";
 import {
   DESCRIBE,
   type TAdmission,
@@ -9,7 +10,6 @@ import {
 import { canonicalLocation, serializeRoute } from "../router.location";
 import type { TNavigationMode, TRoute } from "../router.location.types";
 import type { THistoryAdapterOptions, THistoryObservation } from "./router.history-adapter.types";
-import { BonsaiError } from "@bonsai/error";
 
 /**
  * HistoryAdapter — the adapter of the address and of the session history
@@ -78,19 +78,44 @@ export class HistoryAdapter {
     const { root, document: doc, signal } = options;
     const timeout = options.traversalTimeoutMs ?? 2000;
     const view = doc.defaultView;
-    if (view === null) throw new BonsaiError("HOST_UNAVAILABLE", "the document has no window: the history is not reachable");
+    if (view === null) {
+      throw new BonsaiError(
+        "HOST_UNAVAILABLE",
+        "the document has no window: the history is not reachable"
+      );
+    }
     const host = view;
     const canonical = (location: string): string => this.normalize(canonicalLocation(location));
-    const readHost = (): string => canonical(host.location.pathname + host.location.search + host.location.hash);
+    const readHost = (): string =>
+      canonical(host.location.pathname + host.location.search + host.location.hash);
 
     let handle: TComponentHandle | null = null;
-    let observation: THistoryObservation = Object.freeze({ location: "/", mode: "initial", sequence: 0 });
+    let observation: THistoryObservation = Object.freeze({
+      location: "/",
+      mode: "initial",
+      sequence: 0
+    });
     const traversals: TTraversal[] = [];
 
-    const admit = (local: string, payload: unknown, admission: TAdmission): void => {
-      if (handle !== null) root.admit(handle, local, payload, admission);
+    const admit = (
+      local: string,
+      payload: unknown,
+      admission: TAdmission
+    ): void => {
+      if (handle !== null) {
+        root.admit(
+          handle,
+          local,
+          payload,
+          admission
+        );
+      }
     };
-    const observe = (context: TUnitContext, location: string, mode: THistoryObservation["mode"]): void => {
+    const observe = (
+      context: TUnitContext,
+      location: string,
+      mode: THistoryObservation["mode"]
+    ): void => {
       const previous = observation;
       observation = Object.freeze({ location, mode, sequence: previous.sequence + 1 });
       context.journal(() => {
@@ -99,18 +124,39 @@ export class HistoryAdapter {
     };
 
     // ── Writing an entry: an effect engaged after validation (C.3), its result a continuation (G8) ──
-    const write = (context: TUnitContext, operation: "push" | "replace", location: string): void => {
+    const write = (
+      context: TUnitContext,
+      operation: "push" | "replace",
+      location: string
+    ): void => {
       const target = canonical(location);
       const token = context.correlate();
       context.prepareEffect(`history.${operation}`, () => {
         try {
-          if (operation === "push") host.history.pushState(null, "", target);
-          else host.history.replaceState(null, "", target);
+          if (operation === "push") {
+            host.history.pushState(
+              null,
+              "",
+              target
+            );
+          } else {host.history.replaceState(
+              null,
+              "",
+              target
+            );}
         } catch (error) {
-          admit("result", { operation, ok: false, reason: String((error as Error).message) }, { kind: "correlated", token });
+          admit(
+            "result",
+            { operation, ok: false, reason: String((error as Error).message) },
+            { kind: "correlated", token }
+          );
           return;
         }
-        admit("result", { operation, ok: true, location: readHost() }, { kind: "correlated", token });
+        admit(
+          "result",
+          { operation, ok: true, location: readHost() },
+          { kind: "correlated", token }
+        );
       });
     };
 
@@ -128,7 +174,11 @@ export class HistoryAdapter {
           const index = traversals.indexOf(entry);
           if (index < 0) return;
           traversals.splice(index, 1);
-          admit("result", { operation, ok: false, reason: "no traversal was notified by the host" }, { kind: "correlated", token });
+          admit(
+            "result",
+            { operation, ok: false, reason: "no traversal was notified by the host" },
+            { kind: "correlated", token }
+          );
         }, timeout);
         try {
           if (operation === "back") host.history.back();
@@ -136,7 +186,11 @@ export class HistoryAdapter {
         } catch (error) {
           host.clearTimeout(entry.timer);
           traversals.splice(traversals.indexOf(entry), 1);
-          admit("result", { operation, ok: false, reason: String((error as Error).message) }, { kind: "correlated", token });
+          admit(
+            "result",
+            { operation, ok: false, reason: String((error as Error).message) },
+            { kind: "correlated", token }
+          );
         }
       });
     };
@@ -146,15 +200,27 @@ export class HistoryAdapter {
       const location = readHost();
       const entry = traversals.shift();
       if (entry === undefined) {
-        admit("popped", { location, classification: "independent" satisfies TClassification }, { kind: "independent" });
+        admit(
+          "popped",
+          { location, classification: "independent" satisfies TClassification },
+          { kind: "independent" }
+        );
         return;
       }
       if (entry.timer !== null) host.clearTimeout(entry.timer);
       if (entry.tainted) {
-        admit("popped", { location, classification: "unknown" satisfies TClassification }, { kind: "unknown" });
+        admit(
+          "popped",
+          { location, classification: "unknown" satisfies TClassification },
+          { kind: "unknown" }
+        );
         return;
       }
-      admit("popped", { location, classification: "correlated" satisfies TClassification }, { kind: "correlated", token: entry.token });
+      admit(
+        "popped",
+        { location, classification: "correlated" satisfies TClassification },
+        { kind: "correlated", token: entry.token }
+      );
     };
 
     return {
@@ -164,14 +230,28 @@ export class HistoryAdapter {
         namespace: "history",
         events: ["navigated", "requestResult", "refreshed", "failed"],
         commands: {
-          push: (payload, context) => write(context, "push", (payload as { location: string }).location),
-          replace: (payload, context) => write(context, "replace", (payload as { location: string }).location),
+          push: (payload, context) =>
+            write(
+              context,
+              "push",
+              (payload as { location: string }).location
+            ),
+          replace: (payload, context) =>
+            write(
+              context,
+              "replace",
+              (payload as { location: string }).location
+            ),
           back: (_payload, context) => traverse(context, "back"),
           forward: (_payload, context) => traverse(context, "forward"),
           refresh: (_payload, context) => {
             const token = context.correlate();
             context.prepareEffect("history.refresh", () => {
-              admit("result", { operation: "refresh", ok: true, location: readHost() }, { kind: "correlated", token });
+              admit(
+                "result",
+                { operation: "refresh", ok: true, location: readHost() },
+                { kind: "correlated", token }
+              );
             });
           }
         },
@@ -188,8 +268,19 @@ export class HistoryAdapter {
             const { route, mode } = payload as { route: TRoute; mode: TNavigationMode };
             const desired = canonical(serializeRoute(route));
             const satisfied = desired === observation.location;
-            if (mode === "push") write(context, "push", desired); // a new entry may be the requested effect, even at the same address
-            else if (!satisfied) write(context, "replace", desired); // replace, or a redirection after a traversal
+            if (mode === "push") {
+              write(
+                context,
+                "push",
+                desired
+              ); // a new entry may be the requested effect, even at the same address
+            } else if (!satisfied) {
+              write(
+                context,
+                "replace",
+                desired
+              ); // replace, or a redirection after a traversal
+            }
           }
         }
       ],
@@ -198,41 +289,96 @@ export class HistoryAdapter {
         initial: (payload, context) => {
           const { location } = payload as { location: string };
           context.emit("navigated", { location, mode: "initial", classification: "independent" });
-          context.trigger("router", "navigate", { location, mode: "replace" satisfies TNavigationMode });
+          context.trigger(
+            "router",
+            "navigate",
+            { location, mode: "replace" satisfies TNavigationMode }
+          );
         },
         // A traversal notified by the host.
         popped: (payload, context) => {
-          const { location, classification } = payload as { location: string; classification: TClassification };
-          observe(context, location, "pop");
+          const { location, classification } = payload as {
+            location: string;
+            classification: TClassification;
+          };
+          observe(
+            context,
+            location,
+            "pop"
+          );
           context.emit("navigated", { location, mode: "pop", classification });
           // Relayed to the domain only if the right to command exists (D18, C.4): an independent traversal
           // has it, the result of a traversal requested by a reaction that had it continues it, and a
           // notification with an unknown antecedent never has it.
-          if (context.mayCommand()) context.trigger("router", "navigate", { location, mode: "pop" satisfies TNavigationMode });
+          if (context.mayCommand()) {
+            context.trigger(
+              "router",
+              "navigate",
+              { location, mode: "pop" satisfies TNavigationMode }
+            );
+          }
         },
         // The result of an operation the adapter performed.
         result: (payload, context) => {
-          const result = payload as { operation: TOperation; ok: boolean; location?: string; reason?: string };
+          const result = payload as {
+            operation: TOperation;
+            ok: boolean;
+            location?: string;
+            reason?: string;
+          };
           if (!result.ok) {
-            context.emit("failed", { operation: result.operation, reason: result.reason ?? "unknown" });
+            context.emit("failed", {
+              operation: result.operation,
+              reason: result.reason ?? "unknown"
+            });
             return;
           }
-          if (result.operation === "push" || result.operation === "replace") observe(context, result.location!, result.operation);
-          else if (result.operation === "refresh") observe(context, result.location!, observation.mode);
-          context.emit("requestResult", { operation: result.operation, location: result.location ?? observation.location });
-          if (result.operation === "refresh") context.emit("refreshed", { location: result.location! });
+          if (result.operation === "push" || result.operation === "replace") {
+            observe(
+              context,
+              result.location!,
+              result.operation
+            );
+          } else if (result.operation === "refresh") {
+            observe(
+              context,
+              result.location!,
+              observation.mode
+            );
+          }
+          context.emit("requestResult", {
+            operation: result.operation,
+            location: result.location ?? observation.location
+          });
+          if (result.operation === "refresh") {
+            context.emit("refreshed", { location: result.location! });
+          }
         }
       },
       init: (context) => {
         handle = context.self;
         // The address is resolved at creation (9.10); the observation is published only if startup validates.
-        observe(context, readHost(), "initial");
+        observe(
+          context,
+          readHost(),
+          "initial"
+        );
         context.prepareEffect("history.observe", () => {
-          host.addEventListener("popstate", onPopState, signal === undefined ? undefined : { signal });
+          host.addEventListener(
+            "popstate",
+            onPopState,
+            signal === undefined ? undefined : { signal }
+          );
           signal?.addEventListener("abort", () => {
-            traversals.splice(0).forEach((entry) => entry.timer !== null && host.clearTimeout(entry.timer));
+            traversals.splice(0).forEach((entry) =>
+              entry.timer !== null && host.clearTimeout(entry.timer)
+            );
           });
-          admit("initial", { location: observation.location }, { kind: "independent" });
+          admit(
+            "initial",
+            { location: observation.location },
+            { kind: "independent" }
+          );
         });
       }
     };

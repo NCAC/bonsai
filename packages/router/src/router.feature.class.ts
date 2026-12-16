@@ -1,8 +1,13 @@
+import {
+  Feature,
+  type TFeatureCallbacks,
+  type TFeatureContext,
+  type TFeatureQueryContext
+} from "@bonsai/feature";
 import type { TChannelToken } from "@bonsai/kernel";
-import { Feature, type TFeatureCallbacks, type TFeatureContext, type TFeatureQueryContext } from "@bonsai/feature";
+import type { TRouterChannel } from "./router.channel.types";
 import { parseLocation } from "./router.location";
 import type { TNavigationMode, TRoute } from "./router.location.types";
-import type { TRouterChannel } from "./router.channel.types";
 import { RouteEntity } from "./router.route-entity.class";
 
 /**
@@ -25,8 +30,7 @@ import { RouteEntity } from "./router.route-entity.class";
  */
 const routerListens = [] as const;
 
-export class RouterFeature
-  extends Feature<RouteEntity, TRouterChannel, "router">
+export class RouterFeature extends Feature<RouteEntity, TRouterChannel, "router">
   implements TFeatureCallbacks<TRouterChannel, typeof routerListens, RouteEntity>
 {
   /** Framework class: may take the reserved namespace `router` (I71). */

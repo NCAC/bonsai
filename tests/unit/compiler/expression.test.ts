@@ -5,7 +5,7 @@
  * scope variables to unique names without touching anything else.
  */
 
-import { describe, it, expect } from "@jest/globals";
+import { describe, expect, it } from "@jest/globals";
 import { analyzeExpression, staticValue } from "@tools/pug-compiler/src/expression";
 
 const free = (source: string): string[] => [...analyzeExpression(source)!.free].sort();
@@ -42,7 +42,7 @@ describe("analyzeExpression", () => {
 describe("staticValue", () => {
   it("constants are static, anything else dynamic", () => {
     expect(staticValue("'a'")).toBe("a");
-    expect(staticValue('"b"')).toBe("b");
+    expect(staticValue("\"b\"")).toBe("b");
     expect(staticValue("`c`")).toBe("c");
     expect(staticValue("3.50")).toBe("3.5");
     expect(staticValue("true")).toBe(true);

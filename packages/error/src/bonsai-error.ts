@@ -13,4 +13,4 @@ export { BonsaiError } from "./error.class";
 export type { TBonsaiErrorOptions } from "./error.options.types";
 
 // ── Validation functions ────────────────────────────────────────
-export { invariant, hardInvariant, warning, isDev } from "./error.invariant";
+export { hardInvariant, invariant, isDev, warning } from "./error.invariant";

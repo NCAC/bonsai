@@ -4,22 +4,34 @@
  * @jest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach, afterEach, jest } from "@jest/globals";
-import { drive } from "../../helpers/drive";
-import { resetDOM } from "../../helpers/dom-setup";
+import {
+  Composer,
+  type TComposeContext,
+  type TComposerContract,
+  type TComposition
+} from "@bonsai/composer";
 import { Entity } from "@bonsai/entity";
-import { Feature, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/feature";
-import { DESCRIBE, type TCausalContext, type TChannelToken, type TUnitContext } from "@bonsai/kernel";
-import { Composer, type TComposerContract, type TComposeContext, type TComposition } from "@bonsai/composer";
-import { Foundation } from "@bonsai/foundation";
 import { BonsaiError } from "@bonsai/error";
-import { View, type TViewContract } from "@bonsai/view";
+import { Feature, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/feature";
+import { Foundation } from "@bonsai/foundation";
+import {
+  DESCRIBE,
+  type TCausalContext,
+  type TChannelToken,
+  type TUnitContext
+} from "@bonsai/kernel";
+import { type TViewContract, View } from "@bonsai/view";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { resetDOM } from "../../helpers/dom-setup";
+import { drive } from "../../helpers/drive";
 
 // ─── Domain: an ordered list of names, with a "variant" per name ────────────
 
 type TRow = { id: string; variant: string };
 class ListEntity extends Entity<{ rows: TRow[] }> {
-  protected defineInitialState() { return { rows: [{ id: "a", variant: "x" }, { id: "b", variant: "x" }] }; }
+  protected defineInitialState() {
+    return { rows: [{ id: "a", variant: "x" }, { id: "b", variant: "x" }] };
+  }
 }
 type TListChannel = {
   commands: { set: TRow[]; setTwice: TRow[] };
@@ -27,36 +39,62 @@ type TListChannel = {
   queries: { rows: { params: null; result: TRow[] } };
 };
 const listListens = [] as const;
-class ListFeature
-  extends Feature<ListEntity, TListChannel, "list">
+class ListFeature extends Feature<ListEntity, TListChannel, "list">
   implements TFeatureCallbacks<TListChannel, typeof listListens, ListEntity>
 {
-  static readonly channel: TChannelToken<TListChannel, "list"> = { namespace: "list", events: ["changed"] };
-  get listens() { return listListens; }
-  get queries() { return [] as const; }
-  protected get Entity() { return ListEntity; }
+  static readonly channel: TChannelToken<TListChannel, "list"> = {
+    namespace: "list",
+    events: ["changed"]
+  };
+  get listens() {
+    return listListens;
+  }
+  get queries() {
+    return [] as const;
+  }
+  protected get Entity() {
+    return ListEntity;
+  }
   onSetCommand(rows: TRow[], context: TFeatureContext<TListChannel, ListEntity>): void {
-    context.mutate("set", (draft) => { draft.rows = rows; });
+    context.mutate("set", (draft) => {
+      draft.rows = rows;
+    });
     context.emit("changed", null);
   }
   /** Two Events in one unit: both are reserved before the first is delivered (C.6). */
   onSetTwiceCommand(rows: TRow[], context: TFeatureContext<TListChannel, ListEntity>): void {
-    context.mutate("set", (draft) => { draft.rows = rows; });
+    context.mutate("set", (draft) => {
+      draft.rows = rows;
+    });
     context.emit("changed", null);
     context.emit("changed", null);
   }
-  onRowsQuery(): TRow[] { return this.entity.state.rows; }
+  onRowsQuery(): TRow[] {
+    return this.entity.state.rows;
+  }
 }
 
 // ─── Views: one element per row, marked with the variant it was created with ─
 
-type TRowContract = TViewContract<Record<string, never>, Record<string, never>, Readonly<Record<string, string>>>;
+type TRowContract = TViewContract<
+  Record<string, never>,
+  Record<string, never>,
+  Readonly<Record<string, string>>
+>;
 const created: string[] = [];
 class RowView extends View<TRowContract> {
-  get features() { return {}; }
-  get uiEvents() { return {}; }
-  get uiElements() { return {}; }
-  get template() { return "row"; }
+  get features() {
+    return {};
+  }
+  get uiEvents() {
+    return {};
+  }
+  get uiElements() {
+    return {};
+  }
+  get template() {
+    return "row";
+  }
 }
 /** When set, creating an OtherView fails inside the Composer's unit (C.1). */
 let failOther = false;
@@ -67,7 +105,9 @@ class OtherView extends RowView {
   }
 }
 
-const features = { list: { feature: ListFeature, listens: ["changed"] as const, queries: ["rows"] as const } };
+const features = {
+  list: { feature: ListFeature, listens: ["changed"] as const, queries: ["rows"] as const }
+};
 const views = { row: RowView, other: OtherView };
 type TSlotContract = TComposerContract<typeof features, typeof views>;
 
@@ -75,19 +115,30 @@ let viewOf: (row: TRow) => "row" | "other" = () => "row";
 let paramsOf: (row: TRow) => Record<string, string> = (row) => ({ variant: row.variant });
 const causes: TCausalContext[] = [];
 class ListComposer extends Composer<TSlotContract> {
-  get features() { return features; }
-  get views() { return views; }
+  get features() {
+    return features;
+  }
+  get views() {
+    return views;
+  }
   resolve(context: TComposeContext<TSlotContract>): TComposition<TSlotContract> {
     causes.push(context.cause);
-    return context.query("list:rows", null).map((row) => ({ view: viewOf(row), key: row.id, params: paramsOf(row) }));
+    return context.query("list:rows", null).map((row) => ({
+      view: viewOf(row),
+      key: row.id,
+      params: paramsOf(row)
+    }));
   }
 }
 class Page extends Foundation {
-  get composers() { return { main: { slot: "#main", composer: ListComposer } } as const; }
+  get composers() {
+    return { main: { slot: "#main", composer: ListComposer } } as const;
+  }
 }
 
 const setup = () => drive({ list: ListFeature }, { foundation: Page, document });
-const parts = () => Array.from(document.querySelectorAll("#main > [data-bonsai-part]")) as HTMLElement[];
+const parts = () =>
+  Array.from(document.querySelectorAll("#main > [data-bonsai-part]")) as HTMLElement[];
 const keys = () => parts().map((element) => element.getAttribute("data-bonsai-part"));
 
 describe("Composer on the kernel", () => {
@@ -104,9 +155,13 @@ describe("Composer on the kernel", () => {
   it("I54 / ADR-04 — resolve reads the causal context: startup, then a continuation of the Event", () => {
     const driver = setup();
     expect(causes[0]!.originKind).toBe("startup");
-    driver.send("list", "set", [{ id: "a", variant: "x" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }]
+    );
     const last = causes[causes.length - 1]!;
-    expect(last.originKind).toBe("spontaneous");                   // the probe's fact → Command → Event
+    expect(last.originKind).toBe("spontaneous"); // the probe's fact → Command → Event
     expect(last.depth).toBeGreaterThanOrEqual(2);
     expect(Object.isFrozen(last)).toBe(true);
   });
@@ -119,7 +174,11 @@ describe("Composer on the kernel", () => {
 
   it("recomputes from the domain when a declared Event is delivered", () => {
     const driver = setup();
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
+    );
     expect(keys()).toEqual(["a", "b", "c"]);
     expect(driver.failures()).toEqual([]);
   });
@@ -127,20 +186,32 @@ describe("Composer on the kernel", () => {
   it("keeps the instance of a View whose key, View and params are unchanged", () => {
     const driver = setup();
     const [a, b] = parts();
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
+    );
     expect(parts()[0]).toBe(a);
     expect(parts()[1]).toBe(b);
   });
 
   it("places a new View in the middle where the composition says (explicit order)", () => {
     const driver = setup();
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "n", variant: "x" }, { id: "b", variant: "x" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "n", variant: "x" }, { id: "b", variant: "x" }]
+    );
     expect(keys()).toEqual(["a", "n", "b"]);
   });
 
   it("I19, I20 — destroys a View whose key disappeared, with its part", () => {
     const driver = setup();
-    driver.send("list", "set", [{ id: "b", variant: "x" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "b", variant: "x" }]
+    );
     expect(keys()).toEqual(["b"]);
     expect(driver.failures()).toEqual([]);
   });
@@ -148,7 +219,11 @@ describe("Composer on the kernel", () => {
   it("destroys then creates again when the params change", () => {
     const driver = setup();
     const [a, b] = parts();
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "b", variant: "y" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "b", variant: "y" }]
+    );
     expect(parts()[0]).toBe(a);
     expect(parts()[1]).not.toBe(b);
     expect(keys()).toEqual(["a", "b"]);
@@ -158,21 +233,33 @@ describe("Composer on the kernel", () => {
     const driver = setup();
     const [, b] = parts();
     viewOf = (row) => (row.id === "b" ? "other" : "row");
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "b", variant: "x" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "b", variant: "x" }]
+    );
     expect(parts()[1]).not.toBe(b);
     expect(parts()[1]!.textContent).toBe("other");
   });
 
   it("a duplicate key fails the unit and leaves the slot as it was (G7)", () => {
     const driver = setup();
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "a", variant: "y" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "a", variant: "y" }]
+    );
     expect(driver.failures().length).toBeGreaterThan(0);
     expect(keys()).toEqual(["a", "b"]);
   });
 
   it("ADR-05, I102 — a framework error is a BonsaiError with a stable code, dated by its unit (ADR-04)", () => {
     const driver = setup();
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "a", variant: "y" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "a", variant: "y" }]
+    );
     const failure = driver.failures().at(-1)!;
     expect(failure.error).toBeInstanceOf(BonsaiError);
     expect((failure.error as BonsaiError).code).toBe("DUPLICATE_KEY");
@@ -182,15 +269,29 @@ describe("Composer on the kernel", () => {
   it("a View outside the catalogue fails the unit", () => {
     const driver = setup();
     viewOf = () => "ghost" as never;
-    driver.send("list", "set", [{ id: "a", variant: "x" }]);
-    expect(String((driver.failures().at(-1)!.error as Error).message)).toMatch(/not in the catalogue/);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }]
+    );
+    expect(String((driver.failures().at(-1)!.error as Error).message)).toMatch(
+      /not in the catalogue/
+    );
     expect(keys()).toEqual(["a", "b"]);
   });
 
   it("I35 — the bookkeeping is rolled back with the unit: the next composition reconciles against what exists", () => {
     const driver = setup();
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "a", variant: "y" }]); // fails
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "a", variant: "y" }]
+    ); // fails
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
+    );
     expect(keys()).toEqual(["a", "b", "c"]);
   });
 
@@ -200,19 +301,40 @@ describe("Composer on the kernel", () => {
     failOther = true;
     viewOf = (row) => (row.id === "c" ? "other" : "row");
     // b changes variant (destroyed, then created again), n is new, c fails to render: the unit fails.
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "b", variant: "y" }, { id: "n", variant: "x" }, { id: "c", variant: "x" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "b", variant: "y" }, { id: "n", variant: "x" }, {
+        id: "c",
+        variant: "x"
+      }]
+    );
     const failed = driver.failures().length;
     expect(failed).toBeGreaterThan(0);
     expect(parts()).toEqual([a, b]);
     // Reconciled against what really exists: a and b unchanged are kept, n and c are created for real.
     failOther = false;
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "n", variant: "x" }, { id: "c", variant: "x" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "n", variant: "x" }, {
+        id: "c",
+        variant: "x"
+      }]
+    );
     expect(driver.failures()).toHaveLength(failed);
     expect(keys()).toEqual(["a", "b", "n", "c"]);
     expect(parts()[0]).toBe(a);
     expect(parts()[1]).toBe(b);
     // And b changing variant now is a plain replacement.
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "b", variant: "y" }, { id: "n", variant: "x" }, { id: "c", variant: "x" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "b", variant: "y" }, { id: "n", variant: "x" }, {
+        id: "c",
+        variant: "x"
+      }]
+    );
     expect(driver.failures()).toHaveLength(failed);
     expect(keys()).toEqual(["a", "b", "n", "c"]);
     expect(parts()[1]).not.toBe(b);
@@ -220,11 +342,17 @@ describe("Composer on the kernel", () => {
 
   it("compares params by value: the same params with keys in another order keep the View", () => {
     let flip = false;
-    paramsOf = (row) => (flip ? { variant: row.variant, id: row.id } : { id: row.id, variant: row.variant });
+    paramsOf = (
+      row
+    ) => (flip ? { variant: row.variant, id: row.id } : { id: row.id, variant: row.variant });
     const driver = setup();
     const [a, b] = parts();
     flip = true;
-    driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "b", variant: "x" }]);
+    driver.send(
+      "list",
+      "set",
+      [{ id: "a", variant: "x" }, { id: "b", variant: "x" }]
+    );
     expect(parts()[0]).toBe(a);
     expect(parts()[1]).toBe(b);
     expect(driver.failures()).toEqual([]);
@@ -234,27 +362,51 @@ describe("Composer on the kernel", () => {
     /** Makes the next insertion of the part of `key` throw, as a host refusing it would. */
     const refuseNext = (key: string): void => {
       const insert = Node.prototype.insertBefore;
-      jest.spyOn(Node.prototype, "insertBefore").mockImplementation(function (this: Node, node, child) {
-        if (node instanceof Element && node.getAttribute("data-bonsai-part") === key) {
-          (Node.prototype.insertBefore as jest.Mock).mockRestore();
-          throw new Error(`host refused ${key}`);
-        }
-        return insert.call(this, node, child) as never;
-      } as typeof Node.prototype.insertBefore);
+      jest.spyOn(Node.prototype, "insertBefore").mockImplementation(
+        function(
+          this: Node,
+          node,
+          child
+        ) {
+          if (node instanceof Element && node.getAttribute("data-bonsai-part") === key) {
+            (Node.prototype.insertBefore as jest.Mock).mockRestore();
+            throw new Error(`host refused ${key}`);
+          }
+          return insert.call(
+            this,
+            node,
+            child
+          ) as never;
+        } as typeof Node.prototype.insertBefore
+      );
     };
     const lines = (driver: ReturnType<typeof setup>, key: string) =>
-      driver.root.trace.flatMap((entry) => (entry.type === "effects" ? entry.report : [])).filter((line) => line.label === `materialize body/main/${key}`);
-    afterEach(() => { jest.restoreAllMocks(); });
+      driver.root.trace.flatMap((entry) => (entry.type === "effects" ? entry.report : [])).filter((
+        line
+      ) => line.label === `materialize body/main/${key}`);
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
 
     it("is destroyed by its Composer, which received the failure; the next declared Event creates it again", () => {
       const driver = setup();
       refuseNext("c");
-      driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]);
-      expect(lines(driver, "c")).toEqual([expect.objectContaining({ outcome: "failed", admitted: true })]);
+      driver.send(
+        "list",
+        "set",
+        [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
+      );
+      expect(lines(driver, "c")).toEqual([
+        expect.objectContaining({ outcome: "failed", admitted: true })
+      ]);
       expect(keys()).toEqual(["a", "b"]);
       expect(driver.failures()).toEqual([]);
       // No retry of its own: the composition is recomputed from the domain on the next declared Event.
-      driver.send("list", "set", [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]);
+      driver.send(
+        "list",
+        "set",
+        [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
+      );
       expect(keys()).toEqual(["a", "b", "c"]);
       expect(lines(driver, "c").map((line) => line.outcome)).toEqual(["failed", "engaged"]);
     });
@@ -267,7 +419,11 @@ describe("Composer on the kernel", () => {
       // First Event: c created, its materialization refused. Second Event, already reserved:
       // c gets other params, so it is destroyed and created again, for real this time.
       // Only then is the report of the first one admitted to the Composer.
-      driver.send("list", "setTwice", [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]);
+      driver.send(
+        "list",
+        "setTwice",
+        [{ id: "a", variant: "x" }, { id: "b", variant: "x" }, { id: "c", variant: "x" }]
+      );
       expect(lines(driver, "c").map((line) => line.outcome)).toEqual(["failed", "engaged"]);
       expect(keys()).toEqual(["a", "b", "c"]);
       expect(driver.failures()).toEqual([]);
@@ -278,18 +434,21 @@ describe("Composer on the kernel", () => {
       const rollback: Array<() => void> = [];
       const destroyed: string[] = [];
       let refuse = "";
-      const unit = (id: string, parentId: string | null) => ({
-        cause: { id, parentId, originId: "o", originKind: "startup", depth: 0 } as TCausalContext,
-        designation: () => ({}),
-        resolve: () => ({ id: "slot", label: "body/main" }),
-        query: () => [{ id: "a", variant: "x" }, { id: "b", variant: "x" }],
-        create: (_spec: unknown, options: { part: { portion: string } }) => options.part.portion,
-        destroy: (handle: string) => {
-          if (handle === refuse) throw new Error(`cannot destroy ${handle}`);
-          destroyed.push(handle);
-        },
-        journal: (undo: () => void) => { rollback.push(undo); }
-      }) as unknown as TUnitContext;
+      const unit = (id: string, parentId: string | null) =>
+        ({
+          cause: { id, parentId, originId: "o", originKind: "startup", depth: 0 } as TCausalContext,
+          designation: () => ({}),
+          resolve: () => ({ id: "slot", label: "body/main" }),
+          query: () => [{ id: "a", variant: "x" }, { id: "b", variant: "x" }],
+          create: (_spec: unknown, options: { part: { portion: string } }) => options.part.portion,
+          destroy: (handle: string) => {
+            if (handle === refuse) throw new Error(`cannot destroy ${handle}`);
+            destroyed.push(handle);
+          },
+          journal: (undo: () => void) => {
+            rollback.push(undo);
+          }
+        }) as unknown as TUnitContext;
       spec.init!(unit("u1", null));
       const report = [
         { label: "materialize body/main/a", outcome: "failed" },
@@ -298,11 +457,11 @@ describe("Composer on the kernel", () => {
       rollback.length = 0;
       refuse = "b";
       expect(() => spec.locals!["$effects"]!(report, unit("r1", "u1"))).toThrow("cannot destroy b");
-      for (const undo of rollback.reverse()) undo();       // the kernel rolls the unit back (G7)
+      for (const undo of rollback.reverse()) undo(); // the kernel rolls the unit back (G7)
       destroyed.length = 0;
       refuse = "";
       spec.locals!["$effects"]!(report, unit("r2", "u1"));
-      expect(destroyed).toEqual(["a", "b"]);                 // a was known again: the bookkeeping was restored
+      expect(destroyed).toEqual(["a", "b"]); // a was known again: the bookkeeping was restored
     });
   });
 

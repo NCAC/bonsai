@@ -1,18 +1,18 @@
-import { rollup, RollupOptions } from "rollup";
-import fs from "fs-extra";
-import { join, dirname, relative } from "node:path";
-import { execSync } from "node:child_process";
+import { TFramework, TPackage } from "@build/build.type";
+import { PathManager } from "@build/core/path-manager.class";
 import { Logger } from "@build/monitoring/logger.class";
 import { BuildOptions } from "@lib/build/initializing/build-options.class";
-import { PathManager } from "@build/core/path-manager.class";
-import { TFramework, TPackage } from "@build/build.type";
 import { ComponentsRegistry } from "@lib/build/initializing/components-registry";
+import fs from "fs-extra";
+import { execSync } from "node:child_process";
+import { dirname, join, relative } from "node:path";
+import { rollup, RollupOptions } from "rollup";
 
-import nodeResolve from "@rollup/plugin-node-resolve";
+import { define } from "@build/plugins/rollup-plugin-define";
 import commonjs from "@rollup/plugin-commonjs";
+import nodeResolve from "@rollup/plugin-node-resolve";
 import typescript from "rollup-plugin-typescript2";
 import { createDtsRollupConfig, postProcessDts } from "./dts-config";
-import { define } from "@build/plugins/rollup-plugin-define";
 
 /**
  * Classe principale pour le build des composants
@@ -326,10 +326,12 @@ export class Builder {
 
       // ── Passe 1 : JS — bundles ESM (ADR-29), development then production (ADR-06) ──
       const prodJsFile = framework.outJsFile.replace(/\.js$/, ".prod.js");
-      for (const { dev, file } of [
-        { dev: true, file: framework.outJsFile },
-        { dev: false, file: prodJsFile }
-      ]) {
+      for (
+        const { dev, file } of [
+          { dev: true, file: framework.outJsFile },
+          { dev: false, file: prodJsFile }
+        ]
+      ) {
         const jsRollupConfig: RollupOptions = {
           input: framework.srcFile,
           output: {
@@ -369,7 +371,9 @@ export class Builder {
         };
 
         this.logger.info(
-          `Passe JS — Génération du bundle ESM ${dev ? "de développement" : "de production"} pour ${frameworkName}...`
+          `Passe JS — Génération du bundle ESM ${
+            dev ? "de développement" : "de production"
+          } pour ${frameworkName}...`
         );
         const jsBundle = await rollup(jsRollupConfig);
         await jsBundle.write(jsRollupConfig.output as any);
@@ -455,7 +459,11 @@ export class Builder {
         include: includes
       };
 
-      await fs.writeJson(tempTsconfig, tsconfigContent, { spaces: 2 });
+      await fs.writeJson(
+        tempTsconfig,
+        tsconfigContent,
+        { spaces: 2 }
+      );
 
       // ── 3. tsc --emitDeclarationOnly ──────────────────────
       this.logger.debug("Génération des .d.ts individuels (tsc)...");
@@ -524,7 +532,9 @@ export class Builder {
       // Ex : ["RXJS", "Valibot"] — utilisé pour renommer les alias rollup internes
       const knownNamespaces = allPackages
         .map((packageInfo) => packageInfo.namespace)
-        .filter((namespace): namespace is string => typeof namespace === "string" && namespace.length > 0);
+        .filter((namespace): namespace is string =>
+          typeof namespace === "string" && namespace.length > 0
+        );
 
       const { removedRefs, renamedNamespaces } = postProcessDts(
         framework.outDtsFile,
@@ -537,11 +547,13 @@ export class Builder {
       }
       if (Object.keys(renamedNamespaces).length > 0) {
         this.logger.info(
-          `Post-processing : namespaces renommés — ${Object.entries(
-            renamedNamespaces
-          )
-            .map(([key, value]) => `${key} → ${value}`)
-            .join(", ")}`
+          `Post-processing : namespaces renommés — ${
+            Object.entries(
+              renamedNamespaces
+            )
+              .map(([key, value]) => `${key} → ${value}`)
+              .join(", ")
+          }`
         );
       }
 

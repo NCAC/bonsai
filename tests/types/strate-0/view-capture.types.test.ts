@@ -7,27 +7,36 @@
  * @jest-environment node
  */
 
-import { describe, it } from "@jest/globals";
-import { type TChannelToken } from "@bonsai/kernel";
 import type { TFeatureContract } from "@bonsai/feature";
+import { type TChannelToken } from "@bonsai/kernel";
 import {
-  View,
-  ui,
   ProjectionList,
-  type TViewContract,
-  type TViewCallbacks,
+  type TFact,
   type TUIContract,
   type TUIElements,
   type TUIEntryHandlers,
-  type TFact
+  type TViewCallbacks,
+  type TViewContract,
+  ui,
+  View
 } from "@bonsai/view";
+import { describe, it } from "@jest/globals";
 
-type TChannel = { readonly commands: { remove: { id: string } }; readonly events: {}; readonly queries: {} };
+type TChannel = {
+  readonly commands: { remove: { id: string } };
+  readonly events: {};
+  readonly queries: {};
+};
 class ListFeature {
   static readonly channel: TChannelToken<TChannel, "list"> = { namespace: "list" };
 }
 const features = {
-  list: { feature: ListFeature, listens: [] as const, triggers: ["remove"] as const, queries: [] as const }
+  list: {
+    feature: ListFeature,
+    listens: [] as const,
+    triggers: ["remove"] as const,
+    queries: [] as const
+  }
 } satisfies TFeatureContract;
 
 const uiEvents = {
@@ -41,14 +50,18 @@ type TSlotContract = TViewContract<typeof features, typeof uiEvents>;
 const _names: readonly "itemId"[] | undefined = uiEvents.remove.data;
 
 // The handler receives the typed data: string | null.
-type TRemoveFact = Parameters<TUIEntryHandlers<"remove", typeof uiEvents.remove, TSlotContract>["onRemoveClick"]>[0];
+type TRemoveFact = Parameters<
+  TUIEntryHandlers<"remove", typeof uiEvents.remove, TSlotContract>["onRemoveClick"]
+>[0];
 const _read = (fact: TRemoveFact): string | null => fact.data.itemId;
 // @ts-expect-error — a name the key does not capture
 const _readUnknown = (fact: TRemoveFact): unknown => fact.data.rowId;
 // `null` cannot be rejected here: no tsconfig enables strictNullChecks (CLAUDE.md).
 
 // A key without capture: data is empty.
-type TPlainFact = Parameters<TUIEntryHandlers<"plain", typeof uiEvents.plain, TSlotContract>["onPlainClick"]>[0];
+type TPlainFact = Parameters<
+  TUIEntryHandlers<"plain", typeof uiEvents.plain, TSlotContract>["onPlainClick"]
+>[0];
 // @ts-expect-error — nothing captured on "plain"
 const _readPlain = (fact: TPlainFact): unknown => fact.data.itemId;
 
@@ -56,9 +69,15 @@ const _readPlain = (fact: TPlainFact): unknown => fact.data.itemId;
 const _ko_names = ui<HTMLButtonElement>()(["click"], { data: [1] });
 
 class ListView extends View<TSlotContract> implements TViewCallbacks<TSlotContract> {
-  get features() { return features; }
-  get uiEvents() { return uiEvents; }
-  get uiElements() { return uiElements; }
+  get features() {
+    return features;
+  }
+  get uiEvents() {
+    return uiEvents;
+  }
+  get uiElements() {
+    return uiElements;
+  }
   onRemoveClick(_fact: TFact<"itemId">): void {}
   onPlainClick(_fact: TFact): void {}
 }

@@ -15,19 +15,19 @@
  *   I88 — Contract/Callbacks symmetry
  */
 
+import type {
+  TChannelHandlerName,
+  TCommandPayloadFor,
+  TEventPayloadFor,
+  TFlatQueries,
+  TFlatTriggers,
+  TQueryParamsFor,
+  TQueryResultFor
+} from "@bonsai/feature";
 import type { TCausalContext } from "@bonsai/kernel";
 import type { UnionToIntersection } from "@bonsai/types";
-import type {
-  TFlatTriggers,
-  TFlatQueries,
-  TCommandPayloadFor,
-  TQueryParamsFor,
-  TQueryResultFor,
-  TEventPayloadFor,
-  TChannelHandlerName
-} from "@bonsai/feature";
-import type { TViewContract } from "../view.contract.types";
 import type { ExtractData, TUIContract, TUIEntry } from "../ui/view.ui-contract.types";
+import type { TViewContract } from "../view.contract.types";
 
 /** A fact of the host admitted in the View's part, as data (A3.d). */
 export type TFact<TData extends string = never> = {
@@ -58,19 +58,23 @@ export type TQueryContext<TContract extends TViewContract> = {
  * Context of the reaction to a fact of the host. It offers `trigger`: the
  * right to command is checked at run time (D18, C.4).
  */
-export type TFactContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract> & {
-  /** Addresses a Command of a declared Feature; delivered after the unit validates (G5). */
-  trigger<TKey extends TFlatTriggers<TContract["features"]> & string>(
-    key: TKey,
-    payload: TCommandPayloadFor<TContract["features"], TKey>
-  ): void;
-};
+export type TFactContext<TContract extends TViewContract = TViewContract> =
+  & TQueryContext<TContract>
+  & {
+    /** Addresses a Command of a declared Feature; delivered after the unit validates (G5). */
+    trigger<TKey extends TFlatTriggers<TContract["features"]> & string>(
+      key: TKey,
+      payload: TCommandPayloadFor<TContract["features"], TKey>
+    ): void;
+  };
 
 /**
  * Context of the reaction to an Event. No `trigger`: an Event, its local relay
  * or an effect correlated to it grants no right to command (D18).
  */
-export type TEventContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract>;
+export type TEventContext<TContract extends TViewContract = TViewContract> = TQueryContext<
+  TContract
+>;
 
 // ─── Handlers required by the contract ─────────────────────────────────────
 
@@ -90,15 +94,13 @@ export type TUIEntryHandlers<
   TKey extends string,
   TEntry extends TUIEntry,
   TContract extends TViewContract = TViewContract
-> =
-  TEntry extends TUIEntry<infer _TElement, infer TEvents, infer _TData>
-    ? {
-        [EventName in TEvents[number] as `on${Capitalize<TKey>}${Capitalize<EventName & string>}`]: (
-          fact: TFact<ExtractData<TEntry>>,
-          context: TFactContext<TContract>
-        ) => void;
-      }
-    : never;
+> = TEntry extends TUIEntry<infer _TElement, infer TEvents, infer _TData> ? {
+    [EventName in TEvents[number] as `on${Capitalize<TKey>}${Capitalize<EventName & string>}`]: (
+      fact: TFact<ExtractData<TEntry>>,
+      context: TFactContext<TContract>
+    ) => void;
+  }
+  : never;
 
 /**
  * Intersection of every DOM handler required by a `TUIContract`.
@@ -114,7 +116,11 @@ export type TUICallbacks<
 >;
 
 /** Handler of the Event `TNamespace:TEventName` of a View. */
-type TEventHandler<TContract extends TViewContract, TNamespace extends string, TEventName extends string> = (
+type TEventHandler<
+  TContract extends TViewContract,
+  TNamespace extends string,
+  TEventName extends string
+> = (
   payload: TEventPayloadFor<TContract["features"], `${TNamespace}:${TEventName}`>,
   context: TEventContext<TContract>
 ) => void;
@@ -124,16 +130,25 @@ type TEventHandler<TContract extends TViewContract, TNamespace extends string, T
  * REQUIRED, except for an Event of `TOn`, which re-runs a template binding and
  * whose handler is optional (I82 amended, ADR-26).
  */
-export type TEventCallbacks<TContract extends TViewContract, TOn extends string = never> = UnionToIntersection<
-  {
-    [Namespace in keyof TContract["features"] & string]: {
-      [EventName in TContract["features"][Namespace]["listens"][number] as `${Namespace}:${EventName & string}` extends TOn
-        ? never
-        : TChannelHandlerName<Namespace, EventName & string>]: TEventHandler<TContract, Namespace, EventName & string>;
-    } & {
-      [EventName in TContract["features"][Namespace]["listens"][number] as `${Namespace}:${EventName & string}` extends TOn
-        ? TChannelHandlerName<Namespace, EventName & string>
-        : never]?: TEventHandler<TContract, Namespace, EventName & string>;
-    };
-  }[keyof TContract["features"] & string]
->;
+export type TEventCallbacks<TContract extends TViewContract, TOn extends string = never> =
+  UnionToIntersection<
+    {
+      [Namespace in keyof TContract["features"] & string]:
+        & {
+          [
+            EventName in TContract["features"][Namespace]["listens"][number] as `${Namespace}:${
+              & EventName
+              & string}` extends TOn ? never
+              : TChannelHandlerName<Namespace, EventName & string>
+          ]: TEventHandler<TContract, Namespace, EventName & string>;
+        }
+        & {
+          [
+            EventName in TContract["features"][Namespace]["listens"][number] as `${Namespace}:${
+              & EventName
+              & string}` extends TOn ? TChannelHandlerName<Namespace, EventName & string>
+              : never
+          ]?: TEventHandler<TContract, Namespace, EventName & string>;
+        };
+    }[keyof TContract["features"] & string]
+  >;

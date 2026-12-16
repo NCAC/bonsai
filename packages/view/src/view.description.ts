@@ -1,12 +1,17 @@
 import { BonsaiError } from "@bonsai/error";
 import type { TFeatureContract } from "@bonsai/feature";
-import { describeComponent, type TComponentSpec, type TResourceHandle, type TUnitContext } from "@bonsai/kernel";
-import type { TUIContract } from "./ui/view.ui-contract.types";
-import type { TViewSlotDeclaration } from "./view.contract.types";
-import { admitDomEvents } from "./view.dom-admission";
+import {
+  describeComponent,
+  type TComponentSpec,
+  type TResourceHandle,
+  type TUnitContext
+} from "@bonsai/kernel";
 import { channelHandlerName, uiHandlerName } from "./handlers/view.handler-names";
 import type { TFact } from "./handlers/view.handlers.types";
 import type { TCheckedBinding } from "./render/view.template-check.types";
+import type { TUIContract } from "./ui/view.ui-contract.types";
+import type { TViewSlotDeclaration } from "./view.contract.types";
+import { admitDomEvents } from "./view.dom-admission";
 
 /**
  * Builds the description given to the kernel (I48): the DOM admissions, one
@@ -30,9 +35,28 @@ export function describeView(parameters: {
   /** Contexts given to the handlers, typed by the View's contract. */
   eventContext: (context: TUnitContext) => unknown;
   factContext: (context: TUnitContext) => unknown;
-  projectBindings: (context: TUnitContext, bindings: readonly TCheckedBinding[], creation: boolean, part?: TResourceHandle) => void;
+  projectBindings: (
+    context: TUnitContext,
+    bindings: readonly TCheckedBinding[],
+    creation: boolean,
+    part?: TResourceHandle
+  ) => void;
 }): TComponentSpec {
-  const { component, features, uiEvents, selectors, initial, bindings, composers, methods, receiver, run, eventContext, factContext, projectBindings } = parameters;
+  const {
+    component,
+    features,
+    uiEvents,
+    selectors,
+    initial,
+    bindings,
+    composers,
+    methods,
+    receiver,
+    run,
+    eventContext,
+    factContext,
+    projectBindings
+  } = parameters;
 
   // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
   const dom = admitDomEvents({ uiEvents, selectors, methods, component });
@@ -47,10 +71,11 @@ export function describeView(parameters: {
       const rerun = bindings.filter((binding) => binding.on.includes(`${namespace}:${event}`));
       const handler = typeof receiver[handlerName] === "function" ? receiver[handlerName] : null;
       if (handler === null && rerun.length === 0) {
-        throw new BonsaiError("MISSING_HANDLER",
-          `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
-            `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, ` +
-            `or remove "${event}" from features.${namespace}.listens.`
+        throw new BonsaiError(
+          "MISSING_HANDLER",
+          `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". `
+            + `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, `
+            + `or remove "${event}" from features.${namespace}.listens.`
         );
       }
       listens.push({
@@ -58,8 +83,20 @@ export function describeView(parameters: {
         event,
         handler: (payload, context) =>
           run(context, () => {
-            if (handler !== null) handler.call(receiver, payload, eventContext(context));
-            if (rerun.length > 0) projectBindings(context, rerun, false);
+            if (handler !== null) {
+              handler.call(
+                receiver,
+                payload,
+                eventContext(context)
+              );
+            }
+            if (rerun.length > 0) {
+              projectBindings(
+                context,
+                rerun,
+                false
+              );
+            }
           })
       });
     }
@@ -81,12 +118,34 @@ export function describeView(parameters: {
     init: (context) => {
       run(context, () => {
         const part = context.resolve(context.designation()!);
-        if (initial !== "") context.project(part, "template", (element) => { element.innerHTML = initial; });
-        if (bindings.length > 0) projectBindings(context, bindings, true, part);
+        if (initial !== "") {
+          context.project(
+            part,
+            "template",
+            (element) => {
+              element.innerHTML = initial;
+            }
+          );
+        }
+        if (bindings.length > 0) {
+          projectBindings(
+            context,
+            bindings,
+            true,
+            part
+          );
+        }
         for (const [key, { slot, composer }] of Object.entries(composers())) {
-          if (key in uiEvents) throw new BonsaiError("SLOT_KEY_COLLISION", `slot key "${key}" collides with a UI key (D13)`);
-          const ComposerClass = composer as unknown as new () => object;
-          context.create(describeComponent(new ComposerClass()), { part: { resource: part, portion: key, host: slot } });
+          if (key in uiEvents) {
+            throw new BonsaiError(
+              "SLOT_KEY_COLLISION",
+              `slot key "${key}" collides with a UI key (D13)`
+            );
+          }
+          const ComposerClass = composer as unknown as new() => object;
+          context.create(describeComponent(new ComposerClass()), {
+            part: { resource: part, portion: key, host: slot }
+          });
         }
       });
     }

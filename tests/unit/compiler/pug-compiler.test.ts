@@ -10,8 +10,8 @@
  * @jest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach } from "@jest/globals";
-import { load, mount, mutations, html, compile } from "../../helpers/pug";
+import { beforeEach, describe, expect, it } from "@jest/globals";
+import { compile, html, load, mount, mutations } from "../../helpers/pug";
 
 beforeEach(() => {
   document.body.innerHTML = "";
@@ -29,8 +29,8 @@ describe("Static content", () => {
   br`);
     const { container, nodes } = mount(template, undefined);
     expect(container.innerHTML).toBe(
-      '<div class="Card" id="main" role="note" data-n="3" hidden=""><h2 class="Card-title is">Hello &amp; welcome</h2>' +
-        '<p>first\nsecond</p><input type="checkbox" checked=""><br></div>'
+      "<div class=\"Card\" id=\"main\" role=\"note\" data-n=\"3\" hidden=\"\"><h2 class=\"Card-title is\">Hello &amp; welcome</h2>"
+        + "<p>first\nsecond</p><input type=\"checkbox\" checked=\"\"><br></div>"
     );
     expect(nodes).toEqual({});
   });
@@ -56,7 +56,7 @@ span= count * 2`;
     const template = load<TData>(source);
     const { container } = mount(template, { name: "Ana", count: 2, state: "open", flag: true });
     expect(container.innerHTML).toBe(
-      '<p class="greeting" data-state="open" title="Ana" aria-hidden="">Hello Ana, you have 2 items</p><span>4</span>'
+      "<p class=\"greeting\" data-state=\"open\" title=\"Ana\" aria-hidden=\"\">Hello Ana, you have 2 items</p><span>4</span>"
     );
   });
 
@@ -64,13 +64,28 @@ span= count * 2`;
     const template = load<TData>(source);
     const mounted = mount(template, { name: "Ana", count: 2, state: "open", flag: true });
     const element = mounted.container.querySelector("p")!;
-    expect(mutations(mounted.container, () => mounted.project({ name: "Ana", count: 2, state: "open", flag: true }))).toEqual([]);
+    expect(
+      mutations(
+        mounted.container,
+        () => mounted.project({ name: "Ana", count: 2, state: "open", flag: true })
+      )
+    ).toEqual([]);
 
-    const records = mutations(mounted.container, () => mounted.project({ name: "Ana", count: 3, state: null, flag: false }));
+    const records = mutations(
+      mounted.container,
+      () => mounted.project({ name: "Ana", count: 3, state: null, flag: false })
+    );
     expect(mounted.container.querySelector("p")).toBe(element);
-    expect(element.outerHTML).toBe('<p class="greeting" title="Ana">Hello Ana, you have 3 items</p>');
+    expect(element.outerHTML).toBe(
+      "<p class=\"greeting\" title=\"Ana\">Hello Ana, you have 3 items</p>"
+    );
     expect(mounted.container.querySelector("span")!.textContent).toBe("6");
-    expect(records.map((record) => record.attributeName ?? record.type).sort()).toEqual(["aria-hidden", "childList", "childList", "data-state"]);
+    expect(records.map((record) => record.attributeName ?? record.type).sort()).toEqual([
+      "aria-hidden",
+      "childList",
+      "childList",
+      "data-state"
+    ]);
 
     mounted.project({ name: "Bo", count: 3, state: "closed", flag: false });
     expect(element.getAttribute("data-state")).toBe("closed");
@@ -92,7 +107,7 @@ p Hi #{who}, #[b bold #{n}] and #{n} more
   it("globals are not data fields; arrow parameters are local", () => {
     const template = load<{ xs: number[] }>(`//- @data { xs: number[] }
 p= Math.max(...xs.map((x) => x * 2)) + " " + JSON.stringify({ xs })`);
-    expect(mount(template, { xs: [1, 3] }).container.textContent).toBe('6 {"xs":[1,3]}');
+    expect(mount(template, { xs: [1, 3] }).container.textContent).toBe("6 {\"xs\":[1,3]}");
   });
 });
 
@@ -104,13 +119,24 @@ ul.list
     li(data-item-id=item.id data-pos=i)
       span.label= item.label
       span.unit= unit`;
-  const data = (ids: string, unit = "€") => ({ items: ids.split("").map((id): TItem => ({ id, label: id.toUpperCase() })), unit });
+  const data = (ids: string, unit = "€") => ({
+    items: ids.split("").map((id): TItem => ({ id, label: id.toUpperCase() })),
+    unit
+  });
   const listItems = (element: Element) => Array.from(element.querySelectorAll("li"));
 
   it("creates one keyed element per item", () => {
     const mounted = mount(load(source), data("abc"));
-    expect(listItems(mounted.container).map((item) => item.getAttribute("data-item-id"))).toEqual(["a", "b", "c"]);
-    expect(listItems(mounted.container).map((item) => item.textContent)).toEqual(["A€", "B€", "C€"]);
+    expect(listItems(mounted.container).map((item) => item.getAttribute("data-item-id"))).toEqual([
+      "a",
+      "b",
+      "c"
+    ]);
+    expect(listItems(mounted.container).map((item) => item.textContent)).toEqual([
+      "A€",
+      "B€",
+      "C€"
+    ]);
   });
 
   it("reorders, inserts and removes while keeping the elements of kept items", () => {
@@ -141,23 +167,35 @@ ul.list
 each x in xs
   i(data-key=x.k)= x.k`);
     const mounted = mount(template, { xs: [{ k: 1 }, { k: 2 }] });
-    expect(mounted.container.innerHTML).toBe('<i data-key="1">1</i><i data-key="2">2</i>');
+    expect(mounted.container.innerHTML).toBe("<i data-key=\"1\">1</i><i data-key=\"2\">2</i>");
     mounted.project({ xs: [{ k: 2 }, { k: 3 }] });
-    expect(mounted.container.innerHTML).toBe('<i data-key="2">2</i><i data-key="3">3</i>');
+    expect(mounted.container.innerHTML).toBe("<i data-key=\"2\">2</i><i data-key=\"3\">3</i>");
   });
 
   it("nested lists reconcile at each level, the inner one reading the outer item", () => {
     type TCat = { id: string; products: { id: number; name: string }[] };
-    const template = load<{ cats: TCat[] }>(`//- @data { cats: { id: string; products: { id: number; name: string }[] }[] }
+    const template = load<{ cats: TCat[] }>(
+      `//- @data { cats: { id: string; products: { id: number; name: string }[] }[] }
 each cat in cats
   section(data-item-id=cat.id)
     ul
       each p in cat.products
-        li(data-item-id=p.id) #{cat.id}/#{p.name}`);
-    const mounted = mount(template, { cats: [{ id: "c1", products: [{ id: 1, name: "a" }, { id: 2, name: "b" }] }, { id: "c2", products: [] }] });
+        li(data-item-id=p.id) #{cat.id}/#{p.name}`
+    );
+    const mounted = mount(template, {
+      cats: [{ id: "c1", products: [{ id: 1, name: "a" }, { id: 2, name: "b" }] }, {
+        id: "c2",
+        products: []
+      }]
+    });
     expect(mounted.container.textContent).toBe("c1/ac1/b");
     const secondItem = mounted.container.querySelector("li[data-item-id='2']");
-    mounted.project({ cats: [{ id: "c2", products: [{ id: 9, name: "z" }] }, { id: "c1", products: [{ id: 2, name: "B" }] }] });
+    mounted.project({
+      cats: [{ id: "c2", products: [{ id: 9, name: "z" }] }, {
+        id: "c1",
+        products: [{ id: 2, name: "B" }]
+      }]
+    });
     expect(mounted.container.textContent).toBe("c2/zc1/B");
     expect(mounted.container.querySelector("li[data-item-id='2']")).toBe(secondItem);
   });
@@ -182,20 +220,22 @@ div
 
   it("creates the active branch between markers", () => {
     const mounted = mount(load(source), { n: 5, label: "x" });
-    expect(mounted.container.innerHTML).toBe('<div><!--bonsai-if:1-->small x<em>!</em><!--/bonsai-if--><span class="after">x</span></div>');
+    expect(mounted.container.innerHTML).toBe(
+      "<div><!--bonsai-if:1-->small x<em>!</em><!--/bonsai-if--><span class=\"after\">x</span></div>"
+    );
   });
 
   it("switches branches, projects the kept branch, and keeps locating what follows", () => {
     const mounted = mount(load(source), { n: 5, label: "x" });
     const div = mounted.container.firstElementChild!;
     mounted.project({ n: 6, label: "y" });
-    expect(html(div)).toBe('small y<em>!</em><span class="after">y</span>');
+    expect(html(div)).toBe("small y<em>!</em><span class=\"after\">y</span>");
     mounted.project({ n: 50, label: "z" });
-    expect(html(div)).toBe('<strong>big z</strong><span class="after">z</span>');
+    expect(html(div)).toBe("<strong>big z</strong><span class=\"after\">z</span>");
     mounted.project({ n: 0, label: "w" });
-    expect(html(div)).toBe('<i>none</i><span class="after">w</span>');
+    expect(html(div)).toBe("<i>none</i><span class=\"after\">w</span>");
     mounted.project({ n: 20, label: "v" });
-    expect(html(div)).toBe('<strong>big v</strong><span class="after">v</span>');
+    expect(html(div)).toBe("<strong>big v</strong><span class=\"after\">v</span>");
   });
 
   it("keeping the branch and the data produces no mutation", () => {
@@ -237,18 +277,24 @@ if b
   });
 
   it("a zone inside a list item follows its item", () => {
-    const template = load<{ xs: { id: number; done: boolean }[] }>(`//- @data { xs: { id: number; done: boolean }[] }
+    const template = load<{ xs: { id: number; done: boolean }[] }>(
+      `//- @data { xs: { id: number; done: boolean }[] }
 ul
   each x in xs
     li(data-item-id=x.id)
       if x.done
         s= x.id
       else
-        b= x.id`);
+        b= x.id`
+    );
     const mounted = mount(template, { xs: [{ id: 1, done: false }, { id: 2, done: true }] });
-    expect(html(mounted.container)).toBe('<ul><li data-item-id="1"><b>1</b></li><li data-item-id="2"><s>2</s></li></ul>');
+    expect(html(mounted.container)).toBe(
+      "<ul><li data-item-id=\"1\"><b>1</b></li><li data-item-id=\"2\"><s>2</s></li></ul>"
+    );
     mounted.project({ xs: [{ id: 2, done: false }, { id: 1, done: true }] });
-    expect(html(mounted.container)).toBe('<ul><li data-item-id="2"><b>2</b></li><li data-item-id="1"><s>1</s></li></ul>');
+    expect(html(mounted.container)).toBe(
+      "<ul><li data-item-id=\"2\"><b>2</b></li><li data-item-id=\"1\"><s>1</s></li></ul>"
+    );
   });
 
   it("a list inside a branch is set up when the branch appears", () => {
@@ -262,7 +308,7 @@ else
     const mounted = mount(template, { xs: [] });
     expect(html(mounted.container)).toBe("<p>empty</p>");
     mounted.project({ xs: [{ id: 1 }] });
-    expect(html(mounted.container)).toBe('<ol><li data-item-id="1">1</li></ol>');
+    expect(html(mounted.container)).toBe("<ol><li data-item-id=\"1\">1</li></ol>");
     const item = mounted.container.querySelector("li");
     mounted.project({ xs: [{ id: 1 }, { id: 2 }] });
     expect(mounted.container.querySelector("li")).toBe(item);
@@ -273,7 +319,8 @@ else
 describe("Mixins — inlined at compile time", () => {
   it("parameters are evaluated in the caller's scope, block in the caller's", () => {
     type TData = { items: { id: number; price: number }[]; currency: string };
-    const template = load<TData>(`//- @data { items: { id: number; price: number }[]; currency: string }
+    const template = load<TData>(
+      `//- @data { items: { id: number; price: number }[]; currency: string }
 mixin price(amount, unit)
   span.price #{amount.toFixed(2)} #{unit}
   block
@@ -285,14 +332,20 @@ mixin row(it)
 
 ul
   each item in items
-    +row(item)`);
-    const mounted = mount(template, { items: [{ id: 1, price: 2 }, { id: 2, price: 3.5 }], currency: "€" });
+    +row(item)`
+    );
+    const mounted = mount(template, {
+      items: [{ id: 1, price: 2 }, { id: 2, price: 3.5 }],
+      currency: "€"
+    });
     expect(mounted.container.innerHTML).toBe(
-      '<ul><li data-item-id="1"><span class="price">2.00 €</span><small>1</small></li>' +
-        '<li data-item-id="2"><span class="price">3.50 €</span><small>2</small></li></ul>'
+      "<ul><li data-item-id=\"1\"><span class=\"price\">2.00 €</span><small>1</small></li>"
+        + "<li data-item-id=\"2\"><span class=\"price\">3.50 €</span><small>2</small></li></ul>"
     );
     mounted.project({ items: [{ id: 2, price: 4 }], currency: "$" });
-    expect(mounted.container.innerHTML).toBe('<ul><li data-item-id="2"><span class="price">4.00 $</span><small>2</small></li></ul>');
+    expect(mounted.container.innerHTML).toBe(
+      "<ul><li data-item-id=\"2\"><span class=\"price\">4.00 $</span><small>2</small></li></ul>"
+    );
   });
 
   it("a variable of the caller shadowed by a parameter stays distinct", () => {
@@ -315,13 +368,15 @@ mixin m(x)
 
 describe("Setup on an existing DOM", () => {
   it("setup locates the nodes of a DOM built by create without changing it", () => {
-    const template = load<{ a: string; xs: { id: number }[] }>(`//- @data { a: string; xs: { id: number }[] }
+    const template = load<{ a: string; xs: { id: number }[] }>(
+      `//- @data { a: string; xs: { id: number }[] }
 p= a
 if a
   b= a
 ul
   each x in xs
-    li(data-item-id=x.id)= x.id`);
+    li(data-item-id=x.id)= x.id`
+    );
     const container = document.createElement("div");
     container.append(template.create({ a: "1", xs: [{ id: 1 }] }));
     const before = container.innerHTML;
@@ -346,9 +401,11 @@ if a
 describe("Generated module", () => {
   it("exports the template under a name derived from the file, and its data type", () => {
     const code = compile(`//- @data { a: string }\np= a`, "src/cart-items.template.pug");
-    expect(code).toContain("export const CartItemsTemplate: TProjectionTemplate<TData, ReturnType<typeof $s0>>");
+    expect(code).toContain(
+      "export const CartItemsTemplate: TProjectionTemplate<TData, ReturnType<typeof $s0>>"
+    );
     expect(code).toContain("export type TCartItemsTemplateData = { a: string };");
-    expect(code).toContain('from "@bonsai/view"');
+    expect(code).toContain("from \"@bonsai/view\"");
   });
 
   it("a multi-line @data block comment declares the type", () => {

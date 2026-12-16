@@ -42,21 +42,21 @@
  * @jest-environment node
  */
 
-import { describe, it } from "@jest/globals";
-import { type TChannelToken, type TChannelDefinition } from "@bonsai/kernel";
 import type { TFeatureContract } from "@bonsai/feature";
+import { type TChannelDefinition, type TChannelToken } from "@bonsai/kernel";
 import {
-  View,
-  ui,
-  type TViewContract,
-  type TViewCallbacks,
-  type TUIContract,
-  type TUIEntry,
-  type TUIElements,
+  type TEventContext,
   type TFact,
   type TFactContext,
-  type TEventContext
+  type TUIContract,
+  type TUIElements,
+  type TUIEntry,
+  type TViewCallbacks,
+  type TViewContract,
+  ui,
+  View
 } from "@bonsai/view";
+import { describe, it } from "@jest/globals";
 
 // ─── Fixtures : deux Features factices avec leurs TChannel ───────────────
 
@@ -108,10 +108,7 @@ type TCartOnlyContract = TViewContract<
   typeof cartOnlyUiEvents
 >;
 
-class CartOnlyView
-  extends View<TCartOnlyContract>
-  implements TViewCallbacks<TCartOnlyContract>
-{
+class CartOnlyView extends View<TCartOnlyContract> implements TViewCallbacks<TCartOnlyContract> {
   get features() {
     return cartOnlyFeatures;
   }
@@ -163,7 +160,10 @@ class CartOnlyView
   }
 
   // ── handler channel — payload inféré depuis TCartChannel.events.itemAdded ─
-  onCartItemAddedEvent(payload: { productId: string }, _context: TEventContext<TCartOnlyContract>): void {
+  onCartItemAddedEvent(
+    payload: { productId: string },
+    _context: TEventContext<TCartOnlyContract>
+  ): void {
     this.getUI("count").text(payload.productId);
   }
 }
@@ -189,8 +189,7 @@ type TListenOnlyContract = TViewContract<
   typeof listenOnlyUiEvents
 >;
 
-class ListenOnlyView
-  extends View<TListenOnlyContract>
+class ListenOnlyView extends View<TListenOnlyContract>
   implements TViewCallbacks<TListenOnlyContract>
 {
   get features() {
@@ -208,7 +207,10 @@ class ListenOnlyView
     context.trigger("cart:addItem", { productId: "x", qty: 1 });
   }
 
-  onCartItemAddedEvent(_payload: { productId: string }, _context: TEventContext<TListenOnlyContract>): void {}
+  onCartItemAddedEvent(
+    _payload: { productId: string },
+    _context: TEventContext<TListenOnlyContract>
+  ): void {}
 }
 
 // ─── Handler payload mismatch détecté par implements TViewCallbacks ───────
@@ -233,10 +235,7 @@ type THandlerContract = TViewContract<
 >;
 
 // DOIT compiler — payload typé par implements.
-class CartHandlerOK
-  extends View<THandlerContract>
-  implements TViewCallbacks<THandlerContract>
-{
+class CartHandlerOK extends View<THandlerContract> implements TViewCallbacks<THandlerContract> {
   get features() {
     return handlerFeatures;
   }
@@ -253,10 +252,7 @@ class CartHandlerOK
 }
 
 // Régression : payload mal typé → l'implements rejette la signature.
-class CartHandlerKO
-  extends View<THandlerContract>
-  implements TViewCallbacks<THandlerContract>
-{
+class CartHandlerKO extends View<THandlerContract> implements TViewCallbacks<THandlerContract> {
   get features() {
     return handlerFeatures;
   }
@@ -275,8 +271,7 @@ class CartHandlerKO
 
 // Régression : handler manquant pour clé déclarée → l'implements rejette la classe.
 // @ts-expect-error — onCartItemAddedEvent absent alors qu'il est requis par TViewCallbacks.
-class CartHandlerMissing
-  extends View<THandlerContract>
+class CartHandlerMissing extends View<THandlerContract>
   implements TViewCallbacks<THandlerContract>
 {
   get features() {
@@ -307,10 +302,7 @@ type TUIHandlerContract = TViewContract<
 >;
 
 // DOIT compiler — handler DOM présent.
-class UIHandlerOK
-  extends View<TUIHandlerContract>
-  implements TViewCallbacks<TUIHandlerContract>
-{
+class UIHandlerOK extends View<TUIHandlerContract> implements TViewCallbacks<TUIHandlerContract> {
   get features() {
     return uiHandlerFeatures;
   }
@@ -326,8 +318,7 @@ class UIHandlerOK
 
 // Régression : handler DOM manquant alors que events: ["click"] déclaré → rejet compile (I84/I88).
 // @ts-expect-error — onSaveBtnClick absent alors qu'il est requis par TUICallbacks (events: ["click"]).
-class UIHandlerMissing
-  extends View<TUIHandlerContract>
+class UIHandlerMissing extends View<TUIHandlerContract>
   implements TViewCallbacks<TUIHandlerContract>
 {
   get features() {

@@ -1,10 +1,10 @@
+import { BonsaiError } from "@bonsai/error";
 import {
   DESCRIBE,
   describeComponent,
   type TComponentSpec,
   type TUnitContext
 } from "@bonsai/kernel";
-import { BonsaiError } from "@bonsai/error";
 import type {
   TComposeContext,
   TComposerContract,
@@ -24,13 +24,24 @@ type TPresent = {
 };
 
 /** One line of an engagement report admitted to its owner (C.3). */
-type TEffectLine = { readonly label: string; readonly outcome: "engaged" | "failed" | "not-attempted" };
+type TEffectLine = {
+  readonly label: string;
+  readonly outcome: "engaged" | "failed" | "not-attempted";
+};
 
-const stable = (value: unknown): string => JSON.stringify(value ?? null, (_key, nested: unknown) =>
-  nested !== null && typeof nested === "object" && !Array.isArray(nested)
-    ? Object.fromEntries(Object.entries(nested as Record<string, unknown>).sort(([left], [right]) => (left < right ? -1 : 1)))
-    : nested
-);
+const stable = (value: unknown): string =>
+  JSON.stringify(
+    value ?? null,
+    (_key, nested: unknown) =>
+      nested !== null && typeof nested === "object" && !Array.isArray(nested)
+        ? Object.fromEntries(
+          Object.entries(nested as Record<string, unknown>).sort((
+            [left],
+            [right]
+          ) => (left < right ? -1 : 1))
+        )
+        : nested
+  );
 
 export abstract class Composer<TContract extends TComposerContract = TComposerContract> {
   /** Features it listens to and queries (no `triggers`, D12). */
@@ -58,38 +69,61 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
         cause: context.cause,
         query: ((key: string, params: unknown) => {
           const separatorIndex = key.indexOf(":");
-          return context.query(key.slice(0, separatorIndex), key.slice(separatorIndex + 1), params);
+          return context.query(
+            key.slice(0, separatorIndex),
+            key.slice(separatorIndex + 1),
+            params
+          );
         }) as TComposeContext<TContract>["query"]
       });
 
       const keys = new Set<string>();
       for (const entry of composition) {
-        if (keys.has(entry.key)) throw new BonsaiError("DUPLICATE_KEY", `duplicate key "${entry.key}" in a composition (T3)`);
+        if (keys.has(entry.key)) {
+          throw new BonsaiError(
+            "DUPLICATE_KEY",
+            `duplicate key "${entry.key}" in a composition (T3)`
+          );
+        }
         keys.add(entry.key);
-        if (views[entry.view] === undefined) throw new BonsaiError("UNKNOWN_VIEW", `View "${entry.view}" is not in the catalogue of ${this.constructor.name}`);
+        if (views[entry.view] === undefined) {
+          throw new BonsaiError(
+            "UNKNOWN_VIEW",
+            `View "${entry.view}" is not in the catalogue of ${this.constructor.name}`
+          );
+        }
       }
 
       // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
       const kept = new Set<string>();
       for (const [key, current] of [...present]) {
         const wanted = composition.find((composed) => composed.key === key);
-        if (wanted !== undefined && wanted.view === current.view && stable(wanted.params) === current.params) {
+        if (
+          wanted !== undefined && wanted.view === current.view
+          && stable(wanted.params) === current.params
+        ) {
           kept.add(key);
           continue;
         }
         context.destroy(current.handle);
         present.delete(key);
-        context.journal(() => { present.set(key, current); });
+        context.journal(() => {
+          present.set(key, current);
+        });
       }
 
       // Create what is new, placing each View before the next one that already stays (explicit order).
       composition.forEach((entry, index) => {
         if (kept.has(entry.key)) return;
         const next = composition.slice(index + 1).find((composed) => kept.has(composed.key));
-        const ViewClass = views[entry.view] as unknown as new () => object;
+        const ViewClass = views[entry.view] as unknown as new() => object;
         const handle = context.create(describeComponent(new ViewClass()), {
           params: entry.params,
-          part: { resource: slot, portion: entry.key, ...(next === undefined ? {} : { before: next.key }) }
+          part: {
+            resource: slot,
+            portion: entry.key,
+            ...(next === undefined ? {} : { before: next.key })
+          }
         });
         const created: TPresent = {
           handle,
@@ -99,7 +133,9 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
           createdBy: context.cause.id
         };
         present.set(entry.key, created);
-        context.journal(() => { present.delete(entry.key); });
+        context.journal(() => {
+          present.delete(entry.key);
+        });
       });
     };
 
@@ -117,10 +153,14 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
       for (const line of lines as readonly TEffectLine[]) {
         if (line.outcome === "engaged") continue;
         for (const [key, current] of [...present]) {
-          if (current.materialize !== line.label || current.createdBy !== context.cause.parentId) continue;
+          if (current.materialize !== line.label || current.createdBy !== context.cause.parentId) {
+            continue;
+          }
           context.destroy(current.handle);
           present.delete(key);
-          context.journal(() => { present.set(key, current); });
+          context.journal(() => {
+            present.set(key, current);
+          });
         }
       }
     };

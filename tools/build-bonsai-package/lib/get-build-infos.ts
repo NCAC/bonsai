@@ -1,19 +1,18 @@
-import { join, relative, dirname, basename } from "node:path";
-import slash from "slash";
 import fileSystem from "fs-extra";
+import { basename, dirname, join, relative } from "node:path";
+import slash from "slash";
 
-import { FSWatcher, WatchOptions, watch } from "chokidar";
-import { IPackageJson } from "package-json-type";
-import { load as yamlLoad } from "js-yaml";
-import { InputOptions, OutputOptions, RollupOptions, RollupLog } from "rollup";
-import rollupTypescript from "rollup-plugin-ts";
-import { nodeResolve } from "@rollup/plugin-node-resolve";
 import alias, { RollupAliasOptions } from "@rollup/plugin-alias";
 import commonJs from "@rollup/plugin-commonjs";
 import json from "@rollup/plugin-json";
+import { nodeResolve } from "@rollup/plugin-node-resolve";
+import { FSWatcher, watch, WatchOptions } from "chokidar";
+import { load as yamlLoad } from "js-yaml";
+import { IPackageJson } from "package-json-type";
+import { InputOptions, OutputOptions, RollupLog, RollupOptions } from "rollup";
+import rollupTypescript from "rollup-plugin-ts";
 
 import { isDefined } from "remeda";
-
 
 function onwarn({ loc, frame, message }: RollupLog) {
   if (loc) {
@@ -24,7 +23,7 @@ function onwarn({ loc, frame, message }: RollupLog) {
   }
 }
 
-//#region types
+// #region types
 export type TPaths = {
   root: string;
   dist: string;
@@ -32,8 +31,6 @@ export type TPaths = {
   outDts: string;
   src: string;
 };
-
-
 
 export type TBaseBuildInfo = {
   name: string;
@@ -68,38 +65,45 @@ export type TBuildInfos = {
   filesToBuild: TFilesToBuild;
   paths: TPaths;
 };
-//#endregion
+// #endregion
 
-//#region paths
+// #region paths
 export async function getPaths(): Promise<TPaths> {
   const root = process.cwd();
   try {
-    const packageJsonFile = await fileSystem.readJson(join(rootPath, "package.json")) as IPackageJson;
+    const packageJsonFile = await fileSystem.readJson(
+      join(rootPath, "package.json")
+    ) as IPackageJson;
     const dist = join(root, "dist");
-    const outJs = join(root, <string>packageJsonFile.main);
-    const outDts = join(root, <string>packageJsonFile.types);
-    const source = join(root, <string>packageJsonFile.src);
+    const outJs = join(root, <string> packageJsonFile.main);
+    const outDts = join(root, <string> packageJsonFile.types);
+    const source = join(root, <string> packageJsonFile.src);
     return {
       root,
       dist,
       outJs,
       outDts,
       src: source
-    }
+    };
   } catch (error) {
     throw error;
   }
 }
-//#endregion
+// #endregion
 
-//#region filesToBuild
+// #region filesToBuild
 export async function getFilesToBuild(paths: TPaths): Promise<{
   css: TBuildInfo[];
   js: Partial<{ frontEnd: TBuildInfo; ambianceur: TBuildInfo }>;
 }> {
   try {
     const buildYamlFile = await fileSystem.readFile(
-      join(paths.root, "dev-tools", "cuisine", "build.yaml"),
+      join(
+        paths.root,
+        "dev-tools",
+        "cuisine",
+        "build.yaml"
+      ),
       "utf-8"
     );
     const buildJson = yamlLoad(buildYamlFile) as {
@@ -157,15 +161,27 @@ export function getFrontEndJsFilesToBuild(paths: TPaths, jsData: TBuildInfo) {
     entries: [
       {
         find: "window",
-        replacement: join(themeComponentsPath, "@types", "window.d.ts")
+        replacement: join(
+          themeComponentsPath,
+          "@types",
+          "window.d.ts"
+        )
       },
       {
         find: "IScroll",
-        replacement: join(themeComponentsPath, "IScroll", "IScroll.js")
+        replacement: join(
+          themeComponentsPath,
+          "IScroll",
+          "IScroll.js"
+        )
       },
       {
         find: /^@cuisine_app\/(.+)$/,
-        replacement: join(themeComponentsPath, "App", "$1")
+        replacement: join(
+          themeComponentsPath,
+          "App",
+          "$1"
+        )
       },
       {
         find: /^@cuisine_root\/(.+)$/,
@@ -174,7 +190,7 @@ export function getFrontEndJsFilesToBuild(paths: TPaths, jsData: TBuildInfo) {
       {
         find: /^@cuisine_home\/(.+)$/,
         replacement: join(
-          <string>moduleCustomPath.get("cuisine_homepage"),
+          <string> moduleCustomPath.get("cuisine_homepage"),
           "components",
           "$1"
         )
@@ -182,7 +198,7 @@ export function getFrontEndJsFilesToBuild(paths: TPaths, jsData: TBuildInfo) {
       {
         find: /^@cuisine_gem\/(.+)$/,
         replacement: join(
-          <string>moduleCustomPath.get("cuisine_blocks"),
+          <string> moduleCustomPath.get("cuisine_blocks"),
           "modules",
           "gem_block",
           "components",
@@ -191,53 +207,85 @@ export function getFrontEndJsFilesToBuild(paths: TPaths, jsData: TBuildInfo) {
       },
       {
         find: /^@cuisine_body(.+)$/,
-        replacement: join(themeComponentsPath, "Body", "$1")
+        replacement: join(
+          themeComponentsPath,
+          "Body",
+          "$1"
+        )
       },
       {
         find: /^@cuisine_fiche\/(.+)$/,
         replacement: join(
-          <string>moduleCustomPath.get("cuisine_fiche"),
+          <string> moduleCustomPath.get("cuisine_fiche"),
           "components",
           "$1"
         )
       },
       {
         find: /^@cuisine_diapo\/(.+)$/,
-        replacement: join(themeComponentsPath, "Diapo", "$1")
+        replacement: join(
+          themeComponentsPath,
+          "Diapo",
+          "$1"
+        )
       },
 
       {
         find: /^@cuisine_header\/(.+)/,
         replacement: join(
-          <string>moduleCustomPath.get("cuisine_header"),
+          <string> moduleCustomPath.get("cuisine_header"),
           "components",
           "$1"
         )
       },
       {
         find: /^@cuisine_iScroll\/(.+)/,
-        replacement: join(themeComponentsPath, "IScroll", "$1")
+        replacement: join(
+          themeComponentsPath,
+          "IScroll",
+          "$1"
+        )
       },
       {
         find: /^@cuisine_listeCuisines\/(.+)/,
-        replacement: join(themeComponentsPath, "ListeCuisines", "$1")
+        replacement: join(
+          themeComponentsPath,
+          "ListeCuisines",
+          "$1"
+        )
       },
       {
         find: /^@cuisine_main\/(.+)/,
-        replacement: join(themeComponentsPath, "Main", "$1")
+        replacement: join(
+          themeComponentsPath,
+          "Main",
+          "$1"
+        )
       },
       {
         find: /^@cuisine_opSpeciale\/(.+)/,
-        replacement: join(themeComponentsPath, "OperationSpeciale", "$1")
+        replacement: join(
+          themeComponentsPath,
+          "OperationSpeciale",
+          "$1"
+        )
       },
       {
         find: /^@cuisine_page\/(.+)/,
-        replacement: join(themeComponentsPath, "Page", "$1")
+        replacement: join(
+          themeComponentsPath,
+          "Page",
+          "$1"
+        )
       },
 
       {
         find: /^@cuisine_userActions\/(.+)/,
-        replacement: join(themeComponentsPath, "UserActions", "$1")
+        replacement: join(
+          themeComponentsPath,
+          "UserActions",
+          "$1"
+        )
       },
       {
         find: /^breakpointsDatas/,
@@ -346,14 +394,12 @@ export function getAmbianceurJsFilesToBuild(paths: TPaths, jsData: TBuildInfo) {
     }
   };
 }
-//#endregion
+// #endregion
 
-//#region filesToWatch
+// #region filesToWatch
 export type TFilesToWatch = {
   css: FSWatcher;
   frontEndJs: FSWatcher;
-
-
 };
 
 export function getFilesToWatch(
@@ -388,9 +434,11 @@ export function getFilesToWatch(
     phpTwigPaths.push(`${baseModulePath}/**/*.{module,php,inc,twig}`);
   });
   phpTwigPaths.push(
-    `${slash(
-      relative(paths.root, paths.frontTheme.components)
-    )}/**/*.{theme,php,inc,twig}`
+    `${
+      slash(
+        relative(paths.root, paths.frontTheme.components)
+      )
+    }/**/*.{theme,php,inc,twig}`
   );
   phpTwigPaths.push("sites/default/*.{php,sh,yml}");
   const phpTwigPathsToWatch = watch(phpTwigPaths, watcherOptions);
@@ -402,14 +450,19 @@ export function getFilesToWatch(
     twigPhp: phpTwigPathsToWatch
   };
 }
-//#endregion
+// #endregion
 
-//#region buildInfos
+// #region buildInfos
 export async function getBuildInfos(): Promise<TBuildInfos> {
   try {
     const paths = await getPaths();
     const buildYamlFile = await fileSystem.readFile(
-      join(paths.root, "dev-tools", "cuisine", "build.yaml"),
+      join(
+        paths.root,
+        "dev-tools",
+        "cuisine",
+        "build.yaml"
+      ),
       "utf-8"
     );
     const buildJson = yamlLoad(buildYamlFile) as {
@@ -428,4 +481,4 @@ export async function getBuildInfos(): Promise<TBuildInfos> {
     throw error;
   }
 }
-//#endregion
+// #endregion

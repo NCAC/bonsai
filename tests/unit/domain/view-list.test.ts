@@ -9,35 +9,47 @@
  * @jest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach } from "@jest/globals";
-import { drive } from "../../helpers/drive";
-import { resetDOM } from "../../helpers/dom-setup";
-import { Entity } from "@bonsai/entity";
-import { Feature, type TFeatureContract, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/feature";
-import type { TChannelToken } from "@bonsai/kernel";
-import { BonsaiError } from "@bonsai/error";
-import { Composer, type TComposerContract, type TComposeContext, type TComposition } from "@bonsai/composer";
-import { Foundation } from "@bonsai/foundation";
 import {
-  View,
-  ui,
+  Composer,
+  type TComposeContext,
+  type TComposerContract,
+  type TComposition
+} from "@bonsai/composer";
+import { Entity } from "@bonsai/entity";
+import { BonsaiError } from "@bonsai/error";
+import {
+  Feature,
+  type TFeatureCallbacks,
+  type TFeatureContext,
+  type TFeatureContract
+} from "@bonsai/feature";
+import { Foundation } from "@bonsai/foundation";
+import type { TChannelToken } from "@bonsai/kernel";
+import {
   bind,
   ProjectionList,
-  type TViewContract,
-  type TViewCallbacks,
-  type TViewTemplates,
-  type TUIContract,
-  type TUIElements,
   type TFact,
   type TFactContext,
-  type TProjectionTemplate
+  type TProjectionTemplate,
+  type TUIContract,
+  type TUIElements,
+  type TViewCallbacks,
+  type TViewContract,
+  type TViewTemplates,
+  ui,
+  View
 } from "@bonsai/view";
+import { beforeEach, describe, expect, it } from "@jest/globals";
+import { resetDOM } from "../../helpers/dom-setup";
+import { drive } from "../../helpers/drive";
 
 type TTodo = { id: string; title: string };
 
 class TodoEntity extends Entity<{ todos: TTodo[] }> {
   protected defineInitialState() {
-    return { todos: [{ id: "t1", title: "one" }, { id: "t2", title: "two" }, { id: "t3", title: "three" }] };
+    return {
+      todos: [{ id: "t1", title: "one" }, { id: "t2", title: "two" }, { id: "t3", title: "three" }]
+    };
   }
 }
 type TTodoChannel = {
@@ -46,27 +58,49 @@ type TTodoChannel = {
   queries: { todos: { params: null; result: readonly TTodo[] } };
 };
 const todoListens = [] as const;
-class TodoFeature
-  extends Feature<TodoEntity, TTodoChannel, "todo">
+class TodoFeature extends Feature<TodoEntity, TTodoChannel, "todo">
   implements TFeatureCallbacks<TTodoChannel, typeof todoListens, TodoEntity>
 {
-  static readonly channel: TChannelToken<TTodoChannel, "todo"> = { namespace: "todo", events: ["changed"] };
-  get listens() { return todoListens; }
-  get queries() { return [] as const; }
-  protected get Entity() { return TodoEntity; }
-  onRemoveCommand(payload: { id: string }, context: TFeatureContext<TTodoChannel, TodoEntity>): void {
-    context.mutate("remove", (draft) => { draft.todos = draft.todos.filter((todo) => todo.id !== payload.id); });
+  static readonly channel: TChannelToken<TTodoChannel, "todo"> = {
+    namespace: "todo",
+    events: ["changed"]
+  };
+  get listens() {
+    return todoListens;
+  }
+  get queries() {
+    return [] as const;
+  }
+  protected get Entity() {
+    return TodoEntity;
+  }
+  onRemoveCommand(
+    payload: { id: string },
+    context: TFeatureContext<TTodoChannel, TodoEntity>
+  ): void {
+    context.mutate("remove", (draft) => {
+      draft.todos = draft.todos.filter((todo) => todo.id !== payload.id);
+    });
     context.emit("changed", null);
   }
   onReverseCommand(_payload: null, context: TFeatureContext<TTodoChannel, TodoEntity>): void {
-    context.mutate("reverse", (draft) => { draft.todos.reverse(); });
+    context.mutate("reverse", (draft) => {
+      draft.todos.reverse();
+    });
     context.emit("changed", null);
   }
-  onTodosQuery(): readonly TTodo[] { return this.entity.state.todos; }
+  onTodosQuery(): readonly TTodo[] {
+    return this.entity.state.todos;
+  }
 }
 
 const features = {
-  todo: { feature: TodoFeature, listens: ["changed"] as const, triggers: ["remove", "reverse"] as const, queries: ["todos"] as const }
+  todo: {
+    feature: TodoFeature,
+    listens: ["changed"] as const,
+    triggers: ["remove", "reverse"] as const,
+    queries: ["todos"] as const
+  }
 } satisfies TFeatureContract;
 const uiEvents = {
   list: ui<HTMLUListElement>()([]),
@@ -99,23 +133,40 @@ const TodoListTemplate: TProjectionTemplate<readonly TTodo[], ProjectionList<TTo
       key: (todo) => todo.id,
       create: row,
       setup: (element) => ({ title: element.querySelector(".title") as HTMLElement }),
-      update: (nodes, todo) => { if (nodes.title.textContent !== todo.title) nodes.title.textContent = todo.title; }
+      update: (nodes, todo) => {
+        if (nodes.title.textContent !== todo.title) nodes.title.textContent = todo.title;
+      }
     }),
   project: (list, todos) => list.reconcile(todos)
 };
 
 const templates = {
-  list: bind<TContract>()({ template: TodoListTemplate, query: "todo:todos", params: null, on: ["todo:changed"] })
+  list: bind<TContract>()({
+    template: TodoListTemplate,
+    query: "todo:todos",
+    params: null,
+    on: ["todo:changed"]
+  })
 } as const;
 
 const facts: TFact<"todoId" | "missing">[] = [];
 
 class TodoView extends View<TContract> implements TViewCallbacks<TContract, typeof templates> {
-  get features() { return features; }
-  get uiEvents() { return uiEvents; }
-  get uiElements() { return uiElements; }
-  get template() { return `<div data-ui="list"></div><button data-ui="reverse">⇅</button>`; }
-  override get templates(): TViewTemplates<TContract> { return templates; }
+  get features() {
+    return features;
+  }
+  get uiEvents() {
+    return uiEvents;
+  }
+  get uiElements() {
+    return uiElements;
+  }
+  get template() {
+    return `<div data-ui="list"></div><button data-ui="reverse">⇅</button>`;
+  }
+  override get templates(): TViewTemplates<TContract> {
+    return templates;
+  }
 
   onRemoveClick(fact: TFact<"todoId" | "missing">, context: TFactContext<TContract>): void {
     facts.push(fact);
@@ -127,22 +178,36 @@ class TodoView extends View<TContract> implements TViewCallbacks<TContract, type
 }
 
 const mount = (ViewClass: typeof TodoView = TodoView) => {
-  const composerFeatures = { todo: { feature: TodoFeature, listens: [] as const, queries: [] as const } };
+  const composerFeatures = {
+    todo: { feature: TodoFeature, listens: [] as const, queries: [] as const }
+  };
   const composerViews = { todo: ViewClass };
   type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
   class Host extends Composer<TSlotContract> {
-    get features() { return composerFeatures; }
-    get views() { return composerViews; }
-    resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> { return [{ view: "todo", key: "t" }]; }
+    get features() {
+      return composerFeatures;
+    }
+    get views() {
+      return composerViews;
+    }
+    resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> {
+      return [{ view: "todo", key: "t" }];
+    }
   }
   class Page extends Foundation {
-    get composers() { return { main: { slot: "#main", composer: Host } } as const; }
+    get composers() {
+      return { main: { slot: "#main", composer: Host } } as const;
+    }
   }
   return drive({ todo: TodoFeature }, { foundation: Page, document });
 };
 
-const ids = (): (string | null)[] => Array.from(document.querySelectorAll("li[data-todo-id]")).map((element) => element.getAttribute("data-todo-id"));
-const removeButton = (id: string): HTMLElement => document.querySelector(`[data-todo-id='${id}'] .remove`) as HTMLElement;
+const ids = (): (string | null)[] =>
+  Array.from(document.querySelectorAll("li[data-todo-id]")).map((element) =>
+    element.getAttribute("data-todo-id")
+  );
+const removeButton = (id: string): HTMLElement =>
+  document.querySelector(`[data-todo-id='${id}'] .remove`) as HTMLElement;
 
 describe("Interactive list: ProjectionList + captured item key (ADR-23)", () => {
   beforeEach(() => {
@@ -154,7 +219,11 @@ describe("Interactive list: ProjectionList + captured item key (ADR-23)", () => 
   it("C.5, I39 — the fact carries the key of the row, captured at admission; null for an absent attribute", () => {
     const driver = mount();
     removeButton("t2").click();
-    expect(facts[0]).toEqual({ type: "click", ui: "remove", data: { todoId: "t2", missing: null } });
+    expect(facts[0]).toEqual({
+      type: "click",
+      ui: "remove",
+      data: { todoId: "t2", missing: null }
+    });
     expect(Object.isFrozen(facts[0]!.data)).toBe(true);
     expect(ids()).toEqual(["t1", "t3"]);
     expect(driver.failures()).toEqual([]);
@@ -170,16 +239,24 @@ describe("Interactive list: ProjectionList + captured item key (ADR-23)", () => 
 
   it("reconciles in place: kept rows keep their element, a reversal moves them", () => {
     const driver = mount();
-    const before = new Map(Array.from(document.querySelectorAll("li")).map((item) => [item.getAttribute("data-todo-id"), item]));
+    const before = new Map(
+      Array.from(document.querySelectorAll("li")).map((
+        item
+      ) => [item.getAttribute("data-todo-id"), item])
+    );
     (document.querySelector("[data-ui='reverse']") as HTMLElement).click();
     expect(ids()).toEqual(["t3", "t2", "t1"]);
-    for (const item of Array.from(document.querySelectorAll("li"))) expect(item).toBe(before.get(item.getAttribute("data-todo-id")));
+    for (const item of Array.from(document.querySelectorAll("li"))) {
+      expect(item).toBe(before.get(item.getAttribute("data-todo-id")));
+    }
     expect(driver.failures()).toEqual([]);
   });
 
   it("a carrier outside the part is not read: the value is null", () => {
     class Bare extends TodoView {
-      override get template() { return `<div data-ui="list"></div><button data-ui="reverse">⇅</button><button class="remove">x</button>`; }
+      override get template() {
+        return `<div data-ui="list"></div><button data-ui="reverse">⇅</button><button class="remove">x</button>`;
+      }
     }
     mount(Bare);
     (document.querySelector("#main [data-bonsai-part] > .remove") as HTMLElement).click();
@@ -189,22 +266,34 @@ describe("Interactive list: ProjectionList + captured item key (ADR-23)", () => 
   describe("O2 — captures checked when the View is described", () => {
     const refused = (entries: TUIContract): BonsaiError | undefined => {
       class Bad extends TodoView {
-        override get uiEvents() { return { ...uiEvents, ...entries } as typeof uiEvents; }
+        override get uiEvents() {
+          return { ...uiEvents, ...entries } as typeof uiEvents;
+        }
       }
-      try { mount(Bad); } catch (error) { return ((error as { cause?: unknown }).cause ?? error) as BonsaiError; }
+      try {
+        mount(Bad);
+      } catch (error) {
+        return ((error as { cause?: unknown }).cause ?? error) as BonsaiError;
+      }
       return undefined;
     };
 
     it("DATA_WITHOUT_EVENT — a capture on a key that declares no event", () => {
-      expect(refused({ list: ui<HTMLUListElement>()([], { data: ["todoId"] }) })!.code).toBe("DATA_WITHOUT_EVENT");
+      expect(refused({ list: ui<HTMLUListElement>()([], { data: ["todoId"] }) })!.code).toBe(
+        "DATA_WITHOUT_EVENT"
+      );
     });
 
     it.each(["todo-id", "TodoId", "item1", ""])("MALFORMED_DATA_NAME — %j", (name) => {
-      expect(refused({ remove: ui<HTMLButtonElement>()(["click"], { data: [name] }) })!.code).toBe("MALFORMED_DATA_NAME");
+      expect(refused({ remove: ui<HTMLButtonElement>()(["click"], { data: [name] }) })!.code).toBe(
+        "MALFORMED_DATA_NAME"
+      );
     });
   });
 
   it("ui() keeps no empty option", () => {
-    expect(ui<HTMLButtonElement>()(["click"], { data: [], cancelDefault: [] })).toEqual({ events: ["click"] });
+    expect(ui<HTMLButtonElement>()(["click"], { data: [], cancelDefault: [] })).toEqual({
+      events: ["click"]
+    });
   });
 });

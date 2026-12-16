@@ -34,12 +34,21 @@ export function ui<TElement extends HTMLElement = HTMLElement>(): <
   events: HasNoDuplicates<TEvents> extends true ? TEvents : never,
   options?: TUIEntryOptions<NoInfer<TEvents[number]>, TData>
 ) => TUIEntry<TElement, TEvents, TData> {
-  return <const TEvents extends ReadonlyArray<TEventsFor<TElement>>, const TData extends string = never>(
+  return <
+    const TEvents extends ReadonlyArray<TEventsFor<TElement>>,
+    const TData extends string = never
+  >(
     events: TEvents,
     options?: TUIEntryOptions<TEvents[number], TData>
   ) => {
-    const entry: { events: TEvents; cancelDefault?: ReadonlyArray<TEvents[number]>; data?: ReadonlyArray<TData> } = { events };
-    if (options?.cancelDefault !== undefined && options.cancelDefault.length > 0) entry.cancelDefault = options.cancelDefault;
+    const entry: {
+      events: TEvents;
+      cancelDefault?: ReadonlyArray<TEvents[number]>;
+      data?: ReadonlyArray<TData>;
+    } = { events };
+    if (options?.cancelDefault !== undefined && options.cancelDefault.length > 0) {
+      entry.cancelDefault = options.cancelDefault;
+    }
     if (options?.data !== undefined && options.data.length > 0) entry.data = options.data;
     return entry as TUIEntry<TElement, TEvents, TData>;
   };

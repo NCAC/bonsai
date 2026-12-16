@@ -1,9 +1,57 @@
 /** A single ASCII letter. */
 type TLetter =
-  | "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m"
-  | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z"
-  | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M"
-  | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z";
+  | "a"
+  | "b"
+  | "c"
+  | "d"
+  | "e"
+  | "f"
+  | "g"
+  | "h"
+  | "i"
+  | "j"
+  | "k"
+  | "l"
+  | "m"
+  | "n"
+  | "o"
+  | "p"
+  | "q"
+  | "r"
+  | "s"
+  | "t"
+  | "u"
+  | "v"
+  | "w"
+  | "x"
+  | "y"
+  | "z"
+  | "A"
+  | "B"
+  | "C"
+  | "D"
+  | "E"
+  | "F"
+  | "G"
+  | "H"
+  | "I"
+  | "J"
+  | "K"
+  | "L"
+  | "M"
+  | "N"
+  | "O"
+  | "P"
+  | "Q"
+  | "R"
+  | "S"
+  | "T"
+  | "U"
+  | "V"
+  | "W"
+  | "X"
+  | "Y"
+  | "Z";
 
 /** A single lowercase ASCII letter. */
 type TLowercaseLetter = Lowercase<TLetter>;
@@ -12,13 +60,10 @@ type TLowercaseLetter = Lowercase<TLetter>;
  * True if `TText` consists only of letters (a–z or A–Z).
  * `""` is considered valid (terminal case of the recursion).
  */
-type AllLetters<TText extends string> = TText extends ""
-  ? true
-  : TText extends `${infer Head}${infer Tail}`
-    ? Head extends TLetter
-      ? AllLetters<Tail>
-      : false
-    : false;
+type AllLetters<TText extends string> = TText extends "" ? true
+  : TText extends `${infer Head}${infer Tail}` ? Head extends TLetter ? AllLetters<Tail>
+    : false
+  : false;
 
 /**
  * Flat camelCase — lowercase first letter, letters only afterwards.
@@ -41,11 +86,8 @@ type AllLetters<TText extends string> = TText extends ""
  * variant (`CamelCaseAlphanumeric<TName>`) rather than widening this type, to
  * keep the "letters only" guarantee for existing callers.
  */
-export type CamelCase<TName extends string> =
-  TName extends `${infer First}${infer Rest}`
-    ? First extends TLowercaseLetter
-      ? AllLetters<Rest> extends true
-        ? TName
-        : never
-      : never
-    : never;
+export type CamelCase<TName extends string> = TName extends `${infer First}${infer Rest}`
+  ? First extends TLowercaseLetter ? AllLetters<Rest> extends true ? TName
+    : never
+  : never
+  : never;

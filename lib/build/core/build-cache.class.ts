@@ -1,8 +1,8 @@
+import { PathManager } from "@build/core/path-manager.class";
+import { Logger } from "@build/monitoring/logger.class";
+import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { join } from "node:path";
-import { createHash } from "node:crypto";
-import { Logger } from "@build/monitoring/logger.class";
-import { PathManager } from "@build/core/path-manager.class";
 
 /**
  * Structure d'une entrée de cache
@@ -106,7 +106,14 @@ export class BuildCache {
     try {
       // Convertir la Map en objet pour le JSON
       const cacheObject = Object.fromEntries(this.cache.entries());
-      await fs.writeFile(this.cachePath, JSON.stringify(cacheObject, null, 2));
+      await fs.writeFile(
+        this.cachePath,
+        JSON.stringify(
+          cacheObject,
+          null,
+          2
+        )
+      );
       this.logger.debug(`Cache sauvegardé avec ${this.cache.size} entrées`);
     } catch (error) {
       this.logger.error(`Erreur lors de la sauvegarde du cache: ${error}`);

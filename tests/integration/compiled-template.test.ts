@@ -10,31 +10,41 @@
  * @jest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach } from "@jest/globals";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { drive } from "../helpers/drive";
-import { resetDOM } from "../helpers/dom-setup";
-import { Entity } from "@bonsai/entity";
-import { Feature, type TFeatureContract, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/feature";
-import type { TChannelToken } from "@bonsai/kernel";
-import { Composer, type TComposerContract, type TComposeContext, type TComposition } from "@bonsai/composer";
-import { Foundation } from "@bonsai/foundation";
 import {
-  View,
-  ui,
+  Composer,
+  type TComposeContext,
+  type TComposerContract,
+  type TComposition
+} from "@bonsai/composer";
+import { Entity } from "@bonsai/entity";
+import {
+  Feature,
+  type TFeatureCallbacks,
+  type TFeatureContext,
+  type TFeatureContract
+} from "@bonsai/feature";
+import { Foundation } from "@bonsai/foundation";
+import type { TChannelToken } from "@bonsai/kernel";
+import {
   bind,
-  type TViewContract,
-  type TViewCallbacks,
-  type TViewTemplates,
+  type TFact,
+  type TFactContext,
   type TUIContract,
   type TUIElements,
-  type TFact,
-  type TFactContext
+  type TViewCallbacks,
+  type TViewContract,
+  type TViewTemplates,
+  ui,
+  View
 } from "@bonsai/view";
+import { beforeEach, describe, expect, it } from "@jest/globals";
 import { compilePug } from "@tools/pug-compiler/src/bonsai-pug";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { TodoListTemplate } from "../fixtures/templates/todo-list.template";
 import type { TTodo } from "../fixtures/templates/todo.types";
+import { resetDOM } from "../helpers/dom-setup";
+import { drive } from "../helpers/drive";
 
 const FIXTURE = join(__dirname, "../fixtures/templates/todo-list.template.pug");
 
@@ -54,37 +64,64 @@ type TTodoChannel = {
   events: { changed: null };
   queries: { todos: { params: null; result: readonly TTodo[] } };
 };
-class TodoFeature
-  extends Feature<TodoEntity, TTodoChannel, "todo">
+class TodoFeature extends Feature<TodoEntity, TTodoChannel, "todo">
   implements TFeatureCallbacks<TTodoChannel, readonly [], TodoEntity>
 {
-  static readonly channel: TChannelToken<TTodoChannel, "todo"> = { namespace: "todo", events: ["changed"] };
-  get listens() { return [] as const; }
-  get queries() { return [] as const; }
-  protected get Entity() { return TodoEntity; }
-  onRemoveCommand(payload: { id: string }, context: TFeatureContext<TTodoChannel, TodoEntity>): void {
-    context.mutate("remove", (draft) => { draft.todos = draft.todos.filter((todo) => todo.id !== payload.id); });
+  static readonly channel: TChannelToken<TTodoChannel, "todo"> = {
+    namespace: "todo",
+    events: ["changed"]
+  };
+  get listens() {
+    return [] as const;
+  }
+  get queries() {
+    return [] as const;
+  }
+  protected get Entity() {
+    return TodoEntity;
+  }
+  onRemoveCommand(
+    payload: { id: string },
+    context: TFeatureContext<TTodoChannel, TodoEntity>
+  ): void {
+    context.mutate("remove", (draft) => {
+      draft.todos = draft.todos.filter((todo) => todo.id !== payload.id);
+    });
     context.emit("changed", null);
   }
-  onToggleCommand(payload: { id: string }, context: TFeatureContext<TTodoChannel, TodoEntity>): void {
+  onToggleCommand(
+    payload: { id: string },
+    context: TFeatureContext<TTodoChannel, TodoEntity>
+  ): void {
     context.mutate("toggle", (draft) => {
       const todo = draft.todos.find((todo) => todo.id === payload.id);
       if (todo !== undefined) todo.done = !todo.done;
     });
     context.emit("changed", null);
   }
-  onTodosQuery(): readonly TTodo[] { return this.entity.state.todos; }
+  onTodosQuery(): readonly TTodo[] {
+    return this.entity.state.todos;
+  }
 }
 
 const features = {
-  todo: { feature: TodoFeature, listens: ["changed"] as const, triggers: ["remove", "toggle"] as const, queries: ["todos"] as const }
+  todo: {
+    feature: TodoFeature,
+    listens: ["changed"] as const,
+    triggers: ["remove", "toggle"] as const,
+    queries: ["todos"] as const
+  }
 } satisfies TFeatureContract;
 const uiEvents = {
   list: ui<HTMLDivElement>()([]),
   remove: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }),
   title: ui<HTMLElement>()(["click"], { data: ["itemId"] })
 } satisfies TUIContract;
-const uiElements = { list: "[data-ui='list']", remove: ".remove", title: ".title" } satisfies TUIElements<typeof uiEvents>;
+const uiElements = {
+  list: "[data-ui='list']",
+  remove: ".remove",
+  title: ".title"
+} satisfies TUIElements<typeof uiEvents>;
 type TContract = TViewContract<typeof features, typeof uiEvents>;
 
 const templates = {
@@ -98,11 +135,21 @@ const templates = {
 } as const;
 
 class TodoView extends View<TContract> implements TViewCallbacks<TContract, typeof templates> {
-  get features() { return features; }
-  get uiEvents() { return uiEvents; }
-  get uiElements() { return uiElements; }
-  get template() { return `<div data-ui="list"></div>`; }
-  override get templates(): TViewTemplates<TContract> { return templates; }
+  get features() {
+    return features;
+  }
+  get uiEvents() {
+    return uiEvents;
+  }
+  get uiElements() {
+    return uiElements;
+  }
+  get template() {
+    return `<div data-ui="list"></div>`;
+  }
+  override get templates(): TViewTemplates<TContract> {
+    return templates;
+  }
 
   onRemoveClick(fact: TFact<"itemId">, context: TFactContext<TContract>): void {
     if (fact.data.itemId !== null) context.trigger("todo:remove", { id: fact.data.itemId });
@@ -113,22 +160,36 @@ class TodoView extends View<TContract> implements TViewCallbacks<TContract, type
 }
 
 const mount = () => {
-  const composerFeatures = { todo: { feature: TodoFeature, listens: [] as const, queries: [] as const } };
+  const composerFeatures = {
+    todo: { feature: TodoFeature, listens: [] as const, queries: [] as const }
+  };
   const composerViews = { todo: TodoView };
   type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
   class Host extends Composer<TSlotContract> {
-    get features() { return composerFeatures; }
-    get views() { return composerViews; }
-    resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> { return [{ view: "todo", key: "t" }]; }
+    get features() {
+      return composerFeatures;
+    }
+    get views() {
+      return composerViews;
+    }
+    resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> {
+      return [{ view: "todo", key: "t" }];
+    }
   }
   class Page extends Foundation {
-    get composers() { return { main: { slot: "#main", composer: Host } } as const; }
+    get composers() {
+      return { main: { slot: "#main", composer: Host } } as const;
+    }
   }
   return drive({ todo: TodoFeature }, { foundation: Page, document });
 };
 
 const rows = () =>
-  Array.from(document.querySelectorAll("li")).map((item) => `${item.getAttribute("data-item-id")}:${item.getAttribute("data-state")}:${item.querySelector("s") === null ? "" : "~"}${item.querySelector(".title")!.textContent}`);
+  Array.from(document.querySelectorAll("li")).map((item) =>
+    `${item.getAttribute("data-item-id")}:${item.getAttribute("data-state")}:${
+      item.querySelector("s") === null ? "" : "~"
+    }${item.querySelector(".title")!.textContent}`
+  );
 const row = (id: string) => document.querySelector(`li[data-item-id='${id}']`) as HTMLElement;
 
 describe("A View rendered by a compiled Pug template", () => {

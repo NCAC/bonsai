@@ -8,10 +8,10 @@
  * @module dts-config
  */
 
-import { RollupOptions, OutputOptions } from "rollup";
-import dts from "rollup-plugin-dts";
-import { readFileSync, writeFileSync } from "node:fs";
 import { Logger } from "@build/monitoring/logger.class";
+import { readFileSync, writeFileSync } from "node:fs";
+import { OutputOptions, RollupOptions } from "rollup";
+import dts from "rollup-plugin-dts";
 
 /**
  * Résultat du post-processing d'un .d.ts
@@ -155,8 +155,8 @@ export function postProcessDts(
       while ((pairMatch = pairPattern.exec(body)) !== null) {
         const [, internalName, publicName] = pairMatch;
         if (
-          knownNamespaces.includes(publicName) &&
-          internalName !== publicName
+          knownNamespaces.includes(publicName)
+          && internalName !== publicName
         ) {
           aliasMap.set(internalName, publicName);
         }
@@ -185,7 +185,9 @@ export function postProcessDts(
 
       writeFileSync(dtsPath, content);
       logger.info(
-        `Post-processing : ${aliasMap.size} namespace(s) renommé(s) → ${[...aliasMap.values()].join(", ")}`
+        `Post-processing : ${aliasMap.size} namespace(s) renommé(s) → ${
+          [...aliasMap.values()].join(", ")
+        }`
       );
     }
   }

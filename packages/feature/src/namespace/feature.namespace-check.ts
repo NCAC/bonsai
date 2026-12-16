@@ -1,6 +1,6 @@
-import { RESERVED_NAMESPACES } from "./feature.reserved-namespaces.constants";
-import { BonsaiNamespaceError } from "./feature.namespace.errors";
 import type { ReservedNamespace } from "./feature.manifest.types";
+import { BonsaiNamespaceError } from "./feature.namespace.errors";
+import { RESERVED_NAMESPACES } from "./feature.reserved-namespaces.constants";
 
 const CAMEL_CASE_REGEX = /^[a-z][a-zA-Z]*$/;
 
@@ -21,7 +21,10 @@ export function isReservedNamespace(namespace: string): namespace is ReservedNam
  * `Application.start()` (whole-manifest validation). Throws
  * `BonsaiNamespaceError` with a stable code.
  */
-export function assertValidNamespace(namespace: string, options?: { readonly framework?: boolean }): void {
+export function assertValidNamespace(
+  namespace: string,
+  options?: { readonly framework?: boolean }
+): void {
   if (typeof namespace !== "string" || namespace.length === 0) {
     throw new BonsaiNamespaceError(
       "NAMESPACE_INVALID_FORMAT",

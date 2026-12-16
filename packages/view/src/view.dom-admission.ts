@@ -1,7 +1,7 @@
 import { BonsaiError } from "@bonsai/error";
 import type { TDomAdmission } from "@bonsai/kernel";
-import type { TUIContract } from "./ui/view.ui-contract.types";
 import { uiHandlerName } from "./handlers/view.handler-names";
+import type { TUIContract } from "./ui/view.ui-contract.types";
 
 /**
  * Builds the DOM admissions given to the kernel from the declared `uiEvents`
@@ -25,26 +25,40 @@ export function admitDomEvents(parameters: {
     const data = entry.data ?? [];
     for (const name of data) {
       if (!/^[a-z][a-zA-Z]*$/.test(name)) {
-        throw new BonsaiError("MALFORMED_DATA_NAME", `ui.${uiKey} captures "${name}"; a captured name is camelCase letters (itemId → data-item-id).`, { component });
+        throw new BonsaiError(
+          "MALFORMED_DATA_NAME",
+          `ui.${uiKey} captures "${name}"; a captured name is camelCase letters (itemId → data-item-id).`,
+          { component }
+        );
       }
     }
     if (data.length > 0) {
       if (entry.events.length === 0) {
-        throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${data.join(", ")} but declares no event: no fact would carry them.`, { component });
+        throw new BonsaiError(
+          "DATA_WITHOUT_EVENT",
+          `ui.${uiKey} captures ${
+            data.join(", ")
+          } but declares no event: no fact would carry them.`,
+          { component }
+        );
       }
       captured[uiKey] = [...data];
     }
     if (entry.events.length === 0) continue;
     const selector = selectors[uiKey];
     if (selector === undefined) {
-      throw new BonsaiError("MISSING_UI_ELEMENT", `UI key "${uiKey}" declared in uiEvents but missing in uiElements.`);
+      throw new BonsaiError(
+        "MISSING_UI_ELEMENT",
+        `UI key "${uiKey}" declared in uiEvents but missing in uiElements.`
+      );
     }
     for (const domEvent of entry.events) {
       const handlerName = uiHandlerName(uiKey, domEvent);
       if (!methods.includes(handlerName)) {
-        throw new BonsaiError("MISSING_HANDLER",
-          `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. ` +
-            `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`
+        throw new BonsaiError(
+          "MISSING_HANDLER",
+          `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. `
+            + `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`
         );
       }
       const keys = domTypes.get(domEvent) ?? {};
@@ -54,7 +68,8 @@ export function admitDomEvents(parameters: {
     // D20 — the default action is cancelled by declaration only, for a declared event.
     for (const domEvent of entry.cancelDefault ?? []) {
       if (!entry.events.includes(domEvent)) {
-        throw new BonsaiError("UNDECLARED_DEFAULT_CANCEL",
+        throw new BonsaiError(
+          "UNDECLARED_DEFAULT_CANCEL",
           `ui.${uiKey} cancels the default action of "${domEvent}", which it does not declare in events (D20).`
         );
       }
@@ -66,7 +81,9 @@ export function admitDomEvents(parameters: {
   const dom: Record<string, TDomAdmission> = {};
   for (const [type, keys] of domTypes) {
     const cancelDefault = cancelled.get(type);
-    dom[type] = cancelDefault === undefined ? { local: "fact", keys, data: captured } : { local: "fact", keys, cancelDefault, data: captured };
+    dom[type] = cancelDefault === undefined
+      ? { local: "fact", keys, data: captured }
+      : { local: "fact", keys, cancelDefault, data: captured };
   }
   return dom;
 }

@@ -41,4 +41,8 @@
  */
 
 export { Application } from "./application.class";
-export type { TFeaturesManifest, TApplicationOptions, TAdapterClass } from "./application.options.types";
+export type {
+  TAdapterClass,
+  TApplicationOptions,
+  TFeaturesManifest
+} from "./application.options.types";

@@ -1,7 +1,7 @@
 /**
  * @bonsai/entity - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-15T20:20:29.199Z
+ * Date: 2026-12-16T08:34:58.151Z
  */
 import { BonsaiError } from '@bonsai/error';
 
@@ -98,8 +98,8 @@ class Entity {
     get state() {
         const source = boundStateSource(this);
         if (source === undefined) {
-            throw new BonsaiError("OUTSIDE_HANDLER", `"${this.constructor.name}".state is readable only inside a handler of its Feature. ` +
-                "Observe the current state through a Query (G5, I6).");
+            throw new BonsaiError("OUTSIDE_HANDLER", `"${this.constructor.name}".state is readable only inside a handler of its Feature. `
+                + "Observe the current state through a Query (G5, I6).");
         }
         return source();
     }

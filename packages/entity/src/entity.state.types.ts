@@ -17,8 +17,8 @@ export type TJsonSerializable =
  * @example
  *   type TCartState = TEntityState<CartEntity>;  // = { items: [...]; total: number }
  */
-export type TEntityState<TEntity extends Entity<TJsonSerializable>> =
-  TEntity extends Entity<infer State> ? State : never;
+export type TEntityState<TEntity extends Entity<TJsonSerializable>> = TEntity extends
+  Entity<infer State> ? State : never;
 
 /**
  * A business invariant: `check` returns `true` when the state satisfies it.

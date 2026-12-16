@@ -5,21 +5,23 @@
  * No DOM: parts are modelled abstractly (6.3–6.6).
  */
 
-import { describe, expect, it } from "@jest/globals";
 import {
   Root,
-  TransportError,
   type TComponentHandle,
   type TComponentSpec,
   type TCorrelationToken,
   type TDesignation,
+  TransportError,
   type TResourceHandle
 } from "@bonsai/kernel";
+import { describe, expect, it } from "@jest/globals";
 
 const click = { kind: "independent" } as const;
 
 function failures(root: Root): TransportError[] {
-  return root.trace.filter((entry) => entry.type === "unit-failed").map((context) => (context as { error: unknown }).error as TransportError);
+  return root.trace.filter((entry) => entry.type === "unit-failed").map((context) =>
+    (context as { error: unknown }).error as TransportError
+  );
 }
 
 /**
@@ -31,7 +33,12 @@ function setup() {
   const log: string[] = [];
   const designations: Record<string, TDesignation> = {};
   const tokens: Record<string, TCorrelationToken> = {};
-  const handles: { foundation?: TComponentHandle; composer?: TComponentHandle; a?: TComponentHandle; b?: TComponentHandle } = {};
+  const handles: {
+    foundation?: TComponentHandle;
+    composer?: TComponentHandle;
+    a?: TComponentHandle;
+    b?: TComponentHandle;
+  } = {};
   let slot!: TResourceHandle;
 
   const view = (name: string, withSubComposer = false): TComponentSpec => ({
@@ -40,13 +47,28 @@ function setup() {
       designations[name] = viewContext.designation()!;
       const part = viewContext.resolve(viewContext.designation()!);
       log.push(`${name} resolves ${part.label}`);
-      if (withSubComposer) viewContext.create({ name: `${name}-sub`, init: (subComposerContext) => { subComposerContext.resolve(subComposerContext.designation()!); } }, { part: { resource: part, portion: "slot" } });
+      if (withSubComposer) {
+        viewContext.create({
+          name: `${name}-sub`,
+          init: (subComposerContext) => {
+            subComposerContext.resolve(subComposerContext.designation()!);
+          }
+        }, { part: { resource: part, portion: "slot" } });
+      }
     },
     locals: {
-      probe: (_payload, context) => { log.push(`${name} probe ${context.resolve(context.designation()!).label}`); },
-      steal: (payload, context) => { context.resolve(payload as TDesignation); },
-      arm: (_payload, context) => { tokens[name] = context.correlate(); },
-      result: () => { log.push(`${name} result`); }
+      probe: (_payload, context) => {
+        log.push(`${name} probe ${context.resolve(context.designation()!).label}`);
+      },
+      steal: (payload, context) => {
+        context.resolve(payload as TDesignation);
+      },
+      arm: (_payload, context) => {
+        tokens[name] = context.correlate();
+      },
+      result: () => {
+        log.push(`${name} result`);
+      }
     }
   });
 
@@ -54,17 +76,28 @@ function setup() {
     name: "composer",
     init: (composerContext) => {
       slot = composerContext.resolve(composerContext.designation()!);
-      handles.a = composerContext.create(view("view-a"), { part: { resource: slot, portion: "a" } });
-      handles.b = composerContext.create(view("view-b", true), { part: { resource: slot, portion: "b" } });
+      handles.a = composerContext.create(view("view-a"), {
+        part: { resource: slot, portion: "a" }
+      });
+      handles.b = composerContext.create(view("view-b", true), {
+        part: { resource: slot, portion: "b" }
+      });
     },
     locals: {
-      overlap: (_payload, context) => { context.create(view("intruder"), { part: { resource: slot, portion: "a" } }); },
+      overlap: (_payload, context) => {
+        context.create(view("intruder"), { part: { resource: slot, portion: "a" } });
+      },
       swap: (_payload, context) => {
         context.destroy(handles.a!);
         handles.a = context.create(view("view-a2"), { part: { resource: slot, portion: "a" } });
       },
-      destroyThenFail: (_payload, context) => { context.destroy(handles.a!); throw new Error("cancel"); },
-      list: (_payload, context) => { log.push(`attributed ${context.attributed(slot).join(",")}`); }
+      destroyThenFail: (_payload, context) => {
+        context.destroy(handles.a!);
+        throw new Error("cancel");
+      },
+      list: (_payload, context) => {
+        log.push(`attributed ${context.attributed(slot).join(",")}`);
+      }
     }
   };
 
@@ -74,9 +107,15 @@ function setup() {
       name: "foundation",
       init: (foundationContext) => {
         const body = foundationContext.admitDistributable("body");
-        handles.composer = foundationContext.create(composer, { part: { resource: body, portion: "main" } });
+        handles.composer = foundationContext.create(composer, {
+          part: { resource: body, portion: "main" }
+        });
       },
-      locals: { drop: (_payload, context) => { context.destroy(handles.composer!); } }
+      locals: {
+        drop: (_payload, context) => {
+          context.destroy(handles.composer!);
+        }
+      }
     });
   });
   return { root, log, designations, tokens, h: handles };
@@ -90,9 +129,19 @@ describe("M3, I37 — parts and attribution (6.5, T7, A1.b)", () => {
 
   it("refuses to attribute a portion already attributed (T7)", () => {
     const { root, log, h } = setup();
-    root.admit(h.composer!, "overlap", {}, click);
+    root.admit(
+      h.composer!,
+      "overlap",
+      {},
+      click
+    );
     expect(failures(root)[0]!.code).toBe("PORTION_TAKEN");
-    root.admit(h.composer!, "list", {}, click);
+    root.admit(
+      h.composer!,
+      "list",
+      {},
+      click
+    );
     expect(log.at(-1)).toBe("attributed a,b");
   });
 
@@ -101,10 +150,27 @@ describe("M3, I37 — parts and attribution (6.5, T7, A1.b)", () => {
     let stolen!: TResourceHandle;
     let thief!: TComponentHandle;
     root.start((context) => {
-      context.create({ name: "owner", init: (ownerContext) => { stolen = ownerContext.admitDistributable("body"); } });
-      thief = context.create({ name: "thief", locals: { go: (_payload, context) => { context.create({ name: "x" }, { part: { resource: stolen, portion: "p" } }); } } });
+      context.create({
+        name: "owner",
+        init: (ownerContext) => {
+          stolen = ownerContext.admitDistributable("body");
+        }
+      });
+      thief = context.create({
+        name: "thief",
+        locals: {
+          go: (_payload, context) => {
+            context.create({ name: "x" }, { part: { resource: stolen, portion: "p" } });
+          }
+        }
+      });
     });
-    root.admit(thief, "go", {}, click);
+    root.admit(
+      thief,
+      "go",
+      {},
+      click
+    );
     expect(failures(root)[0]!.code).toBe("NOT_OWNER");
   });
 });
@@ -112,17 +178,32 @@ describe("M3, I37 — parts and attribution (6.5, T7, A1.b)", () => {
 describe("M3, I31, I58 — designations (8.5, 9.10)", () => {
   it("refuses to resolve another component's designation", () => {
     const { root, designations, h } = setup();
-    root.admit(h.a!, "steal", designations["view-b"], click);
+    root.admit(
+      h.a!,
+      "steal",
+      designations["view-b"],
+      click
+    );
     expect(failures(root)[0]!.code).toBe("INVALID_DESIGNATION");
   });
 
   it("does not reactivate an old designation when the same portion is attributed again", () => {
     const { root, log, designations, h } = setup();
     const old = designations["view-a"]!;
-    root.admit(h.composer!, "swap", {}, click);
+    root.admit(
+      h.composer!,
+      "swap",
+      {},
+      click
+    );
     expect(log.at(-1)).toBe("view-a2 resolves body/main/a");
     expect(designations["view-a2"]!.attribution).not.toBe(old.attribution);
-    root.admit(h.a!, "steal", old, click);                    // h.a is now view-a2
+    root.admit(
+      h.a!,
+      "steal",
+      old,
+      click
+    ); // h.a is now view-a2
     expect(failures(root)[0]!.code).toBe("INVALID_DESIGNATION");
   });
 });
@@ -130,8 +211,15 @@ describe("M3, I31, I58 — designations (8.5, 9.10)", () => {
 describe("M3, I20, I58 — cascade and restitutions (T3, §2.5)", () => {
   it("returns portions bottom-up, each imputed to the container's owner still present", () => {
     const { root, h } = setup();
-    root.admit(h.foundation!, "drop", {}, click);
-    const restitutions = root.trace.filter((entry) => entry.type === "restitution").map((entry) => entry.type === "restitution" && `${entry.endedOwner} → ${entry.imputedTo}`);
+    root.admit(
+      h.foundation!,
+      "drop",
+      {},
+      click
+    );
+    const restitutions = root.trace.filter((entry) => entry.type === "restitution").map((entry) =>
+      entry.type === "restitution" && `${entry.endedOwner} → ${entry.imputedTo}`
+    );
     expect(restitutions).toEqual([
       "view-a → composer",
       "view-b-sub → view-b",
@@ -145,11 +233,26 @@ describe("M3 — cancellation keeps the same structure (C.2, C.7)", () => {
   it("keeps the same occurrence, part and designation after a cancelled destruction", () => {
     const { root, log, h } = setup();
     const before = h.a!;
-    root.admit(h.composer!, "destroyThenFail", {}, click);
+    root.admit(
+      h.composer!,
+      "destroyThenFail",
+      {},
+      click
+    );
     expect(failures(root)).toHaveLength(1);
-    root.admit(before, "probe", {}, click);                     // same occurrence still alive
-    expect(log.at(-1)).toBe("view-a probe body/main/a");        // same part, designation still valid
-    root.admit(h.composer!, "list", {}, click);
+    root.admit(
+      before,
+      "probe",
+      {},
+      click
+    ); // same occurrence still alive
+    expect(log.at(-1)).toBe("view-a probe body/main/a"); // same part, designation still valid
+    root.admit(
+      h.composer!,
+      "list",
+      {},
+      click
+    );
     expect(log.at(-1)).toBe("attributed a,b");
     expect(root.trace.some((entry) => entry.type === "restitution")).toBe(false); // provisional restitutions never published
   });
@@ -159,12 +262,36 @@ describe("M3 — late callbacks (C.2)", () => {
   it("neither revives a destroyed View nor redirects its result to the new View at the same portion", () => {
     const { root, log, tokens, h } = setup();
     const old = h.a!;
-    root.admit(old, "arm", {}, click);
-    root.admit(h.composer!, "swap", {}, click);
-    root.admit(old, "result", {}, { kind: "correlated", token: tokens["view-a"]! });
-    root.admit(h.a!, "result", {}, { kind: "correlated", token: tokens["view-a"]! });
+    root.admit(
+      old,
+      "arm",
+      {},
+      click
+    );
+    root.admit(
+      h.composer!,
+      "swap",
+      {},
+      click
+    );
+    root.admit(
+      old,
+      "result",
+      {},
+      { kind: "correlated", token: tokens["view-a"]! }
+    );
+    root.admit(
+      h.a!,
+      "result",
+      {},
+      { kind: "correlated", token: tokens["view-a"]! }
+    );
     expect(log.filter((line) => line.endsWith("result"))).toEqual([]);
-    expect(root.trace.filter((entry) => entry.type === "admission-abandoned").map((entry) => entry.type === "admission-abandoned" && entry.reason)).toEqual([
+    expect(
+      root.trace.filter((entry) => entry.type === "admission-abandoned").map((entry) =>
+        entry.type === "admission-abandoned" && entry.reason
+      )
+    ).toEqual([
       "occurrence no longer alive",
       "result routed to another occurrence"
     ]);
@@ -179,13 +306,29 @@ describe("M3 — creation parameters (6.2, A3.d)", () => {
     root.start((context) => {
       parent = context.create({
         name: "parent",
-        init: (parentContext) => { parentContext.create({ name: "child", init: (childContext) => { received = childContext.params(); } }, { params: { productId: 42 } }); },
-        locals: { bad: (_payload, context) => { context.create({ name: "child2" }, { params: { onDone: () => 0 } }); } }
+        init: (parentContext) => {
+          parentContext.create({
+            name: "child",
+            init: (childContext) => {
+              received = childContext.params();
+            }
+          }, { params: { productId: 42 } });
+        },
+        locals: {
+          bad: (_payload, context) => {
+            context.create({ name: "child2" }, { params: { onDone: () => 0 } });
+          }
+        }
       });
     });
     expect(received).toEqual({ productId: 42 });
     expect(Object.isFrozen(received)).toBe(true);
-    root.admit(parent, "bad", {}, click);
+    root.admit(
+      parent,
+      "bad",
+      {},
+      click
+    );
     expect(failures(root)[0]!.code).toBe("NOT_CAPTURABLE");
   });
 });

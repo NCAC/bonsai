@@ -1,12 +1,12 @@
 /**
  * @bonsai/router - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-15T20:20:34.046Z
+ * Date: 2026-12-16T08:35:02.190Z
  */
-import { Feature } from '@bonsai/feature';
 import { BonsaiError } from '@bonsai/error';
-import { Entity } from '@bonsai/entity';
 import { DESCRIBE } from '@bonsai/kernel';
+import { Feature } from '@bonsai/feature';
+import { Entity } from '@bonsai/entity';
 
 /**
  * Locations and routes of the navigation (D15).
@@ -42,67 +42,6 @@ function canonicalLocation(location) {
     return serializeRoute(parseLocation(location));
 }
 
-/** The navigation state: the parsed address (D15). */
-class RouteEntity extends Entity {
-    defineInitialState() {
-        return { path: "/", query: {}, hash: "" };
-    }
-}
-
-/**
- * RouterFeature — the Feature of navigation provided by the framework (D15).
- *
- * Namespace `router`, reserved (I71): the Application instantiates it when
- * its Manifest activates navigation; it is not declared among the application
- * Features. It owns the navigation state only. The address belongs to the
- * history adapter (D7): this Feature never touches the host.
- *
- * Contract (the one the history adapter projects, B.5):
- *   - Command `router:navigate { location, mode }`
- *   - Event   `router:routeChanged { route, mode }`
- *   - Query   `router:currentRoute`
- *
- * A return or an advance is requested from the history adapter by a View
- * (`history:back`, `history:forward`, A4.b); the adapter then relays the
- * traversal here as `navigate` with the mode `"pop"`, when it is established
- * independent (C.4).
- */
-const routerListens = [];
-class RouterFeature extends Feature {
-    get listens() {
-        return routerListens;
-    }
-    get queries() {
-        return [];
-    }
-    get Entity() {
-        return RouteEntity;
-    }
-    /**
-     * Updates the navigation state, then announces it with the mode of the
-     * navigation. The Event goes out even when the route is unchanged: a push
-     * to the current address is a request for a new entry (B.5).
-     */
-    onNavigateCommand(payload, context) {
-        const route = parseLocation(payload.location);
-        context.mutate("navigate", (draft) => {
-            draft.path = route.path;
-            draft.query = route.query;
-            draft.hash = route.hash;
-        });
-        context.emit("routeChanged", { route, mode: payload.mode });
-    }
-    onCurrentRouteQuery(_params, _context) {
-        return this.entity.state;
-    }
-}
-/** Framework class: may take the reserved namespace `router` (I71). */
-RouterFeature.framework = true;
-RouterFeature.channel = {
-    namespace: "router",
-    events: ["routeChanged"]
-};
-
 class HistoryAdapter {
     /**
      * The only extension point: puts a location, already detached from the
@@ -117,17 +56,23 @@ class HistoryAdapter {
         const { root, document: doc, signal } = options;
         const timeout = options.traversalTimeoutMs ?? 2000;
         const view = doc.defaultView;
-        if (view === null)
+        if (view === null) {
             throw new BonsaiError("HOST_UNAVAILABLE", "the document has no window: the history is not reachable");
+        }
         const host = view;
         const canonical = (location) => this.normalize(canonicalLocation(location));
         const readHost = () => canonical(host.location.pathname + host.location.search + host.location.hash);
         let handle = null;
-        let observation = Object.freeze({ location: "/", mode: "initial", sequence: 0 });
+        let observation = Object.freeze({
+            location: "/",
+            mode: "initial",
+            sequence: 0
+        });
         const traversals = [];
         const admit = (local, payload, admission) => {
-            if (handle !== null)
+            if (handle !== null) {
                 root.admit(handle, local, payload, admission);
+            }
         };
         const observe = (context, location, mode) => {
             const previous = observation;
@@ -142,10 +87,12 @@ class HistoryAdapter {
             const token = context.correlate();
             context.prepareEffect(`history.${operation}`, () => {
                 try {
-                    if (operation === "push")
+                    if (operation === "push") {
                         host.history.pushState(null, "", target);
-                    else
+                    }
+                    else {
                         host.history.replaceState(null, "", target);
+                    }
                 }
                 catch (error) {
                     admit("result", { operation, ok: false, reason: String(error.message) }, { kind: "correlated", token });
@@ -231,10 +178,12 @@ class HistoryAdapter {
                         const { route, mode } = payload;
                         const desired = canonical(serializeRoute(route));
                         const satisfied = desired === observation.location;
-                        if (mode === "push")
+                        if (mode === "push") {
                             write(context, "push", desired); // a new entry may be the requested effect, even at the same address
-                        else if (!satisfied)
+                        }
+                        else if (!satisfied) {
                             write(context, "replace", desired); // replace, or a redirection after a traversal
+                        }
                     }
                 }
             ],
@@ -253,23 +202,33 @@ class HistoryAdapter {
                     // Relayed to the domain only if the right to command exists (D18, C.4): an independent traversal
                     // has it, the result of a traversal requested by a reaction that had it continues it, and a
                     // notification with an unknown antecedent never has it.
-                    if (context.mayCommand())
+                    if (context.mayCommand()) {
                         context.trigger("router", "navigate", { location, mode: "pop" });
+                    }
                 },
                 // The result of an operation the adapter performed.
                 result: (payload, context) => {
                     const result = payload;
                     if (!result.ok) {
-                        context.emit("failed", { operation: result.operation, reason: result.reason ?? "unknown" });
+                        context.emit("failed", {
+                            operation: result.operation,
+                            reason: result.reason ?? "unknown"
+                        });
                         return;
                     }
-                    if (result.operation === "push" || result.operation === "replace")
+                    if (result.operation === "push" || result.operation === "replace") {
                         observe(context, result.location, result.operation);
-                    else if (result.operation === "refresh")
+                    }
+                    else if (result.operation === "refresh") {
                         observe(context, result.location, observation.mode);
-                    context.emit("requestResult", { operation: result.operation, location: result.location ?? observation.location });
-                    if (result.operation === "refresh")
+                    }
+                    context.emit("requestResult", {
+                        operation: result.operation,
+                        location: result.location ?? observation.location
+                    });
+                    if (result.operation === "refresh") {
                         context.emit("refreshed", { location: result.location });
+                    }
                 }
             },
             init: (context) => {
@@ -291,5 +250,66 @@ class HistoryAdapter {
 HistoryAdapter.category = "history";
 /** Namespaces of Features that must be active for this adapter. */
 HistoryAdapter.requires = ["router"];
+
+/** The navigation state: the parsed address (D15). */
+class RouteEntity extends Entity {
+    defineInitialState() {
+        return { path: "/", query: {}, hash: "" };
+    }
+}
+
+/**
+ * RouterFeature — the Feature of navigation provided by the framework (D15).
+ *
+ * Namespace `router`, reserved (I71): the Application instantiates it when
+ * its Manifest activates navigation; it is not declared among the application
+ * Features. It owns the navigation state only. The address belongs to the
+ * history adapter (D7): this Feature never touches the host.
+ *
+ * Contract (the one the history adapter projects, B.5):
+ *   - Command `router:navigate { location, mode }`
+ *   - Event   `router:routeChanged { route, mode }`
+ *   - Query   `router:currentRoute`
+ *
+ * A return or an advance is requested from the history adapter by a View
+ * (`history:back`, `history:forward`, A4.b); the adapter then relays the
+ * traversal here as `navigate` with the mode `"pop"`, when it is established
+ * independent (C.4).
+ */
+const routerListens = [];
+class RouterFeature extends Feature {
+    get listens() {
+        return routerListens;
+    }
+    get queries() {
+        return [];
+    }
+    get Entity() {
+        return RouteEntity;
+    }
+    /**
+     * Updates the navigation state, then announces it with the mode of the
+     * navigation. The Event goes out even when the route is unchanged: a push
+     * to the current address is a request for a new entry (B.5).
+     */
+    onNavigateCommand(payload, context) {
+        const route = parseLocation(payload.location);
+        context.mutate("navigate", (draft) => {
+            draft.path = route.path;
+            draft.query = route.query;
+            draft.hash = route.hash;
+        });
+        context.emit("routeChanged", { route, mode: payload.mode });
+    }
+    onCurrentRouteQuery(_params, _context) {
+        return this.entity.state;
+    }
+}
+/** Framework class: may take the reserved namespace `router` (I71). */
+RouterFeature.framework = true;
+RouterFeature.channel = {
+    namespace: "router",
+    events: ["routeChanged"]
+};
 
 export { HistoryAdapter, RouteEntity, RouterFeature, canonicalLocation, parseLocation, serializeRoute };

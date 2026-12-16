@@ -10,10 +10,24 @@ import { describe, expect, it } from "@jest/globals";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const root = join(__dirname, "..", "..");
-const read = (file: string): string => readFileSync(join(root, "core", "dist", file), "utf8");
+const root = join(
+  __dirname,
+  "..",
+  ".."
+);
+const read = (file: string): string =>
+  readFileSync(
+    join(
+      root,
+      "core",
+      "dist",
+      file
+    ),
+    "utf8"
+  );
 /** Code without its comments, which may still name `__DEV__`. */
-const code = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const code = (source: string): string =>
+  source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 describe("ADR-06 — development and production bundles", () => {
   it("leaves no free `__DEV__` in either bundle", () => {
@@ -28,7 +42,14 @@ describe("ADR-06 — development and production bundles", () => {
   });
 
   it("selects the production bundle by the `production` condition of `exports`", () => {
-    const packageJson = JSON.parse(readFileSync(join(root, "core", "package.json"), "utf8")) as {
+    const packageJson = JSON.parse(readFileSync(
+      join(
+        root,
+        "core",
+        "package.json"
+      ),
+      "utf8"
+    )) as {
       exports: { ".": Record<string, string> };
     };
     expect(packageJson.exports["."]).toEqual({

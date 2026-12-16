@@ -1,5 +1,5 @@
-import { join, dirname } from "node:path";
 import fileSystem from "fs-extra";
+import { dirname, join } from "node:path";
 
 /**
  * Gestionnaire de chemins pour l'application Bonsai.
@@ -77,9 +77,9 @@ export class PathManager {
     while (currentDir !== "/") {
       // Vérifier si c'est le dossier racine de bonsai en cherchant des fichiers/dossiers caractéristiques
       if (
-        fileSystem.existsSync(join(currentDir, "bonsai-components.yaml")) &&
-        fileSystem.existsSync(join(currentDir, "packages")) &&
-        fileSystem.existsSync(join(currentDir, "lib"))
+        fileSystem.existsSync(join(currentDir, "bonsai-components.yaml"))
+        && fileSystem.existsSync(join(currentDir, "packages"))
+        && fileSystem.existsSync(join(currentDir, "lib"))
       ) {
         return currentDir;
       }

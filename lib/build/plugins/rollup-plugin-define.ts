@@ -23,24 +23,50 @@ export function define(constants: TDefineOptions): Plugin {
     transform(code) {
       if (![...names].some((name) => code.includes(name))) return null;
       const output = new MagicString(code);
-      const visit = (node: TNode, parent: TNode | null, key: string | null): void => {
+      const visit = (
+        node: TNode,
+        parent: TNode | null,
+        key: string | null
+      ): void => {
         if (node.type === "Identifier" && names.has(node.name as string)) {
-          const isProperty =
-            parent !== null &&
-            ((parent.type === "MemberExpression" && key === "property" && parent.computed !== true) ||
-              (parent.type === "Property" && key === "key" && parent.computed !== true));
-          if (!isProperty) output.overwrite(node.start, node.end, JSON.stringify(constants[node.name as string]));
+          const isProperty = parent !== null
+            && ((parent.type === "MemberExpression" && key === "property"
+              && parent.computed !== true)
+              || (parent.type === "Property" && key === "key" && parent.computed !== true));
+          if (!isProperty) {
+            output.overwrite(
+              node.start,
+              node.end,
+              JSON.stringify(constants[node.name as string])
+            );
+          }
           return;
         }
         for (const [childKey, child] of Object.entries(node)) {
           if (Array.isArray(child)) {
-            for (const item of child) if (isNode(item)) visit(item, node, childKey);
+            for (const item of child) {
+              if (isNode(item)) {
+                visit(
+                  item,
+                  node,
+                  childKey
+                );
+              }
+            }
           } else if (isNode(child)) {
-            visit(child, node, childKey);
+            visit(
+              child,
+              node,
+              childKey
+            );
           }
         }
       };
-      visit(this.parse(code) as unknown as TNode, null, null);
+      visit(
+        this.parse(code) as unknown as TNode,
+        null,
+        null
+      );
       return { code: output.toString(), map: null };
     }
   };

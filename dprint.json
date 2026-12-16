@@ -5,7 +5,7 @@
   "newLineKind": "lf",
   "typescript": {
     "quoteStyle": "alwaysDouble",
-    "semiColons": "always",
+    "semiColons": "prefer",
     "trailingCommas": "never",
     "arrowFunction.useParentheses": "force",
     "parameters.preferHanging": "never",

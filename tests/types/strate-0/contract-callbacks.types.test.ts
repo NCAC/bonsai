@@ -15,17 +15,17 @@
  * @jest-environment node
  */
 
-import { describe, it } from "@jest/globals";
-import type { TChannelToken } from "@bonsai/kernel";
 import type { TFeatureCallbacks, TFeatureContract } from "@bonsai/feature";
+import type { TChannelToken } from "@bonsai/kernel";
 import {
-  ui,
   type TFact,
   type TFactContext,
   type TUIContract,
   type TViewCallbacks,
-  type TViewContract
+  type TViewContract,
+  ui
 } from "@bonsai/view";
+import { describe, it } from "@jest/globals";
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 

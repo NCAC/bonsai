@@ -35,11 +35,11 @@
 
 export { Composer } from "./composer.class";
 export type {
-  TComposerFeatures,
-  TViewCatalog,
-  TComposerContract,
   TComposeContext,
   TComposed,
+  TComposerClass,
+  TComposerContract,
+  TComposerFeatures,
   TComposition,
-  TComposerClass
+  TViewCatalog
 } from "./composer.contract.types";

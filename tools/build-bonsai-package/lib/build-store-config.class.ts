@@ -1,17 +1,17 @@
-import { join, basename } from "node:path";
-import fileSystem from "fs-extra";
 import chalk from "chalk";
+import fileSystem from "fs-extra";
+import { basename, join } from "node:path";
 
 import { BuildEventManager } from "./BuildEventManager.js";
 
+import { isNonNull } from "remeda";
 import {
   getBuildInfos,
   TBuildInfos,
+  TJsBuildInfo,
   // TBuildInfo,
-  TPaths,
-  TJsBuildInfo
+  TPaths
 } from "./get-build-infos.js";
-import { isNonNull } from "remeda";
 
 export class BuildStoreConfig {
   private static _instance: BuildStoreConfig;
@@ -97,7 +97,6 @@ export class BuildStoreConfig {
         this._events.emit("js:ambianceur:updated", updatedPath);
       });
     }
-
   }
 
   public log(...messages: string[]) {

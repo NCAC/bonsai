@@ -15,14 +15,19 @@ export type TProjectionState = {
 /** Shallow equality of two projected outputs (5-rendu §7bis R4). */
 function shallowEqual(first: unknown, second: unknown): boolean {
   if (Object.is(first, second)) return true;
-  if (typeof first !== "object" || typeof second !== "object" || first === null || second === null) return false;
+  if (
+    typeof first !== "object" || typeof second !== "object" || first === null || second === null
+  ) return false;
   if (Array.isArray(first) !== Array.isArray(second)) return false;
   const firstKeys = Object.keys(first);
   const secondKeys = Object.keys(second);
   if (firstKeys.length !== secondKeys.length) return false;
   const firstRecord = first as Record<string, unknown>;
   const secondRecord = second as Record<string, unknown>;
-  return firstKeys.every((key) => Object.prototype.hasOwnProperty.call(secondRecord, key) && Object.is(firstRecord[key], secondRecord[key]));
+  return firstKeys.every((key) =>
+    Object.prototype.hasOwnProperty.call(secondRecord, key)
+    && Object.is(firstRecord[key], secondRecord[key])
+  );
 }
 
 /** Identity of a Query asked with its parameters, for one pass; `null` when not comparable. */
@@ -35,7 +40,12 @@ function queryIdentity(query: string, parameters: unknown): string | null {
 }
 
 /** Records the last projected output of a binding, undone if the unit fails (G7). */
-function remember(context: TUnitContext, projected: Map<string, unknown>, key: string, data: unknown): void {
+function remember(
+  context: TUnitContext,
+  projected: Map<string, unknown>,
+  key: string,
+  data: unknown
+): void {
   const had = projected.has(key);
   const previous = projected.get(key);
   projected.set(key, data);
@@ -46,11 +56,20 @@ function remember(context: TUnitContext, projected: Map<string, unknown>, key: s
 }
 
 /** Container of a binding at engagement: the part itself, or its UI key element. */
-function containerOf(root: Element, key: string, selectors: Readonly<Record<string, string>>): HTMLElement {
+function containerOf(
+  root: Element,
+  key: string,
+  selectors: Readonly<Record<string, string>>
+): HTMLElement {
   if (key === "root") return root as HTMLElement;
   const selector = selectors[key]!;
   const element = root.querySelector(selector) as HTMLElement | null;
-  if (element === null) throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
+  if (element === null) {
+    throw new BonsaiError(
+      "UI_ELEMENT_NOT_FOUND",
+      `UI element "${key}" not found with selector "${selector}" in the part`
+    );
+  }
   return element;
 }
 
@@ -73,36 +92,54 @@ export function projectBindings(parameters: {
     let data: unknown = undefined;
     if (binding.query !== null) {
       const { namespace, name, key } = binding.query;
-      const queryParameters =
-        typeof binding.params === "function"
-          ? (binding.params as (viewParameters: Readonly<Record<string, unknown>>) => unknown)(context.params<Readonly<Record<string, unknown>>>() ?? {})
-          : binding.params;
+      const queryParameters = typeof binding.params === "function"
+        ? (binding.params as (viewParameters: Readonly<Record<string, unknown>>) => unknown)(
+          context.params<Readonly<Record<string, unknown>>>() ?? {}
+        )
+        : binding.params;
       const identity = queryIdentity(key, queryParameters);
       let result: unknown;
       if (identity !== null && results.has(identity)) {
         result = results.get(identity);
       } else {
-        result = context.query(namespace, name, queryParameters);
+        result = context.query(
+          namespace,
+          name,
+          queryParameters
+        );
         if (identity !== null) results.set(identity, result);
       }
       data = binding.select === null ? result : binding.select(result);
     }
     if (!creation && shallowEqual(state.projected.get(binding.key), data)) continue;
-    remember(context, state.projected, binding.key, data);
+    remember(
+      context,
+      state.projected,
+      binding.key,
+      data
+    );
     const { template } = binding;
-    context.project(part, `templates.${binding.key}`, (root) => {
-      const container = containerOf(root, binding.key, state.selectors);
-      if (creation) {
-        container.replaceChildren(template.create(data));
-        state.nodes.set(container, template.setup(container));
-        return;
+    context.project(
+      part,
+      `templates.${binding.key}`,
+      (root) => {
+        const container = containerOf(
+          root,
+          binding.key,
+          state.selectors
+        );
+        if (creation) {
+          container.replaceChildren(template.create(data));
+          state.nodes.set(container, template.setup(container));
+          return;
+        }
+        let nodes = state.nodes.get(container);
+        if (nodes === undefined) {
+          nodes = template.setup(container);
+          state.nodes.set(container, nodes);
+        }
+        template.project(nodes, data);
       }
-      let nodes = state.nodes.get(container);
-      if (nodes === undefined) {
-        nodes = template.setup(container);
-        state.nodes.set(container, nodes);
-      }
-      template.project(nodes, data);
-    });
+    );
   }
 }

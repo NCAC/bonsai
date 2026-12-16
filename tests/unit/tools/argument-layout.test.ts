@@ -3,7 +3,7 @@
  * arguments, each one stands on its own line (tools/argument-layout).
  */
 
-import { describe, it, expect } from "@jest/globals";
+import { describe, expect, it } from "@jest/globals";
 import {
   findArgumentLayoutViolations,
   fixArgumentLayout

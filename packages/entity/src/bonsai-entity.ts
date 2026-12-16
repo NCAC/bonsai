@@ -24,7 +24,7 @@
  */
 
 export { Entity } from "./entity.class";
-export type { TJsonSerializable, TEntityState, TEntityInvariant } from "./entity.state.types";
-export type { TMutationParams, TEntityEvent, TEntityRecipe } from "./entity.mutation.types";
-export { bindEntityState } from "./entity.state-binding";
 export { describeEntity } from "./entity.description";
+export type { TEntityEvent, TEntityRecipe, TMutationParams } from "./entity.mutation.types";
+export { bindEntityState } from "./entity.state-binding";
+export type { TEntityInvariant, TEntityState, TJsonSerializable } from "./entity.state.types";

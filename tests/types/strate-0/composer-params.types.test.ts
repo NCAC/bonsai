@@ -9,42 +9,79 @@
  * @jest-environment node
  */
 
-import { describe, it } from "@jest/globals";
-import { type TChannelToken } from "@bonsai/kernel";
+import {
+  Composer,
+  type TComposeContext,
+  type TComposerContract,
+  type TComposition
+} from "@bonsai/composer";
 import type { TFeatureContract } from "@bonsai/feature";
-import { Composer, type TComposerContract, type TComposeContext, type TComposition } from "@bonsai/composer";
-import { View, ui, bind, type TViewContract, type TUIContract, type TViewParamsOf, type TProjectionTemplate } from "@bonsai/view";
+import { type TChannelToken } from "@bonsai/kernel";
+import {
+  bind,
+  type TProjectionTemplate,
+  type TUIContract,
+  type TViewContract,
+  type TViewParamsOf,
+  ui,
+  View
+} from "@bonsai/view";
+import { describe, it } from "@jest/globals";
 
 type TCatalogChannel = {
   readonly commands: Record<string, never>;
   readonly events: { changed: null };
-  readonly queries: { ids: { params: null; result: readonly string[] }; name: { params: { id: string }; result: string } };
+  readonly queries: {
+    ids: { params: null; result: readonly string[] };
+    name: { params: { id: string }; result: string };
+  };
 };
 class CatalogFeature {
   static readonly channel: TChannelToken<TCatalogChannel, "catalog"> = { namespace: "catalog" };
 }
 const features = {
-  catalog: { feature: CatalogFeature, listens: ["changed"] as const, triggers: [] as const, queries: ["ids", "name"] as const }
+  catalog: {
+    feature: CatalogFeature,
+    listens: ["changed"] as const,
+    triggers: [] as const,
+    queries: ["ids", "name"] as const
+  }
 } satisfies TFeatureContract;
 const uiEvents = { name: ui<HTMLElement>()([]) } satisfies TUIContract;
 
-type TProductContract = TViewContract<typeof features, typeof uiEvents, { readonly productId: string }>;
-type TFilterContract = TViewContract<typeof features, typeof uiEvents, { readonly query?: string }>;
+type TProductContract = TViewContract<
+  typeof features,
+  typeof uiEvents,
+  { readonly productId: string }
+>;
+type TFilterContract = TViewContract<
+  typeof features,
+  typeof uiEvents,
+  { readonly query?: string }
+>;
 type TEmptyContract = TViewContract<typeof features, typeof uiEvents>;
 
 declare const NameTemplate: TProjectionTemplate<string>;
 
 class ProductView extends View<TProductContract> {
-  get features() { return features; }
-  get uiEvents() { return uiEvents; }
-  get uiElements() { return { name: ".name" }; }
-  get template() { return `<span class="name"></span>`; }
+  get features() {
+    return features;
+  }
+  get uiEvents() {
+    return uiEvents;
+  }
+  get uiElements() {
+    return { name: ".name" };
+  }
+  get template() {
+    return `<span class="name"></span>`;
+  }
   override get templates() {
     return {
       name: bind<TProductContract>()({
         template: NameTemplate,
         query: "catalog:name",
-        params: (item) => ({ id: item.productId }),   // p is typed by the contract
+        params: (item) => ({ id: item.productId }), // p is typed by the contract
         on: ["catalog:changed"]
       })
     };
@@ -57,31 +94,66 @@ class ProductView extends View<TProductContract> {
   }
 }
 class FilterView extends View<TFilterContract> {
-  get features() { return features; }
-  get uiEvents() { return uiEvents; }
-  get uiElements() { return { name: ".name" }; }
-  get template() { return `<span class="name"></span>`; }
+  get features() {
+    return features;
+  }
+  get uiEvents() {
+    return uiEvents;
+  }
+  get uiElements() {
+    return { name: ".name" };
+  }
+  get template() {
+    return `<span class="name"></span>`;
+  }
 }
 class EmptyView extends View<TEmptyContract> {
-  get features() { return features; }
-  get uiEvents() { return uiEvents; }
-  get uiElements() { return { name: ".name" }; }
-  get template() { return `<span class="name"></span>`; }
+  get features() {
+    return features;
+  }
+  get uiEvents() {
+    return uiEvents;
+  }
+  get uiElements() {
+    return { name: ".name" };
+  }
+  get template() {
+    return `<span class="name"></span>`;
+  }
 }
 
 const views = { product: ProductView, filter: FilterView, empty: EmptyView };
-type TSlotContract = TComposerContract<{ catalog: { feature: typeof CatalogFeature; listens: readonly ["changed"]; queries: readonly ["ids"] } }, typeof views>;
+type TSlotContract = TComposerContract<
+  {
+    catalog: {
+      feature: typeof CatalogFeature;
+      listens: readonly ["changed"];
+      queries: readonly ["ids"];
+    };
+  },
+  typeof views
+>;
 
 // The params of a View class are those of its contract.
 const _productParams: TViewParamsOf<typeof ProductView> = { productId: "p" };
 
 class _Composer extends Composer<TSlotContract> {
-  get features() { return { catalog: { feature: CatalogFeature, listens: ["changed"] as const, queries: ["ids"] as const } }; }
-  get views() { return views; }
+  get features() {
+    return {
+      catalog: { feature: CatalogFeature, listens: ["changed"] as const, queries: ["ids"] as const }
+    };
+  }
+  get views() {
+    return views;
+  }
   resolve(context: TComposeContext<TSlotContract>): TComposition<TSlotContract> {
     return [
-      ...context.query("catalog:ids", null).map((id) => ({ view: "product" as const, key: id, params: { productId: id } })),
-      { view: "filter", key: "f" },                          // nothing required: params may be omitted
+      ...context.query("catalog:ids", null).map((id) => ({
+        view: "product" as const,
+        key: id,
+        params: { productId: id }
+      })),
+      { view: "filter", key: "f" }, // nothing required: params may be omitted
       { view: "filter", key: "g", params: { query: "a" } },
       { view: "empty", key: "e" }
     ];
@@ -90,10 +162,18 @@ class _Composer extends Composer<TSlotContract> {
 
 // @ts-expect-error — the params of ProductView are required
 const _missing: TComposition<TSlotContract> = [{ view: "product", key: "p" }];
-// @ts-expect-error — unknown property
-const _unknown: TComposition<TSlotContract> = [{ view: "product", key: "p", params: { productID: "p" } }];
-// @ts-expect-error — wrong type
-const _wrong: TComposition<TSlotContract> = [{ view: "product", key: "p", params: { productId: 42 } }];
+const _unknown: TComposition<TSlotContract> = [{
+  view: "product",
+  key: "p",
+  // @ts-expect-error — unknown property
+  params: { productID: "p" }
+}];
+const _wrong: TComposition<TSlotContract> = [{
+  view: "product",
+  key: "p",
+  // @ts-expect-error — wrong type
+  params: { productId: 42 }
+}];
 // @ts-expect-error — EmptyView declares no params
 const _none: TComposition<TSlotContract> = [{ view: "empty", key: "e", params: { x: 1 } }];
 

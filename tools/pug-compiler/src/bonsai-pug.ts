@@ -13,10 +13,10 @@
  * @packageDocumentation
  */
 import { basename } from "node:path";
+import { generate } from "./generate";
+import { buildIR } from "./ir";
 import { lex } from "./pug/lexer";
 import { parse } from "./pug/parser";
-import { buildIR } from "./ir";
-import { generate } from "./generate";
 
 export { PugError } from "./pug/error";
 

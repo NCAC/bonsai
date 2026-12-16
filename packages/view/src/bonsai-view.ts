@@ -50,69 +50,69 @@
  * @packageDocumentation
  */
 
-export { View } from "./view.class";
 export { ProjectionList } from "./projection/view.projection-list.class";
 export type { TProjectionListOptions } from "./projection/view.projection-list.types";
 export { ProjectionSwitch } from "./projection/view.projection-switch.class";
 export type { TSwitchCreate, TSwitchSetup } from "./projection/view.projection-switch.types";
+export { View } from "./view.class";
 
 // ─── UI contract module (ADR-14) ───────────────────────────────────────────
 
 export type {
-  TUIPointerEvents,
-  TUIFocusEvents,
-  TUIKeyboardEvents,
-  TUIClipboardEvents,
-  TUIDragEvents,
+  TEventsFor,
   TUIAnimationEvents,
   TUIBaseEvents,
-  TUIFormValueEvents,
+  TUIClipboardEvents,
+  TUIDragEvents,
+  TUIFocusEvents,
   TUIFormContainerEvents,
-  TUIScrollEvents,
+  TUIFormValueEvents,
+  TUIKeyboardEvents,
   TUIMediaEvents,
-  TUIToggleEvents,
-  TEventsFor
+  TUIPointerEvents,
+  TUIScrollEvents,
+  TUIToggleEvents
 } from "./ui/view.dom-events.types";
 
 export type {
-  HasNoDuplicates,
-  TUIEntry,
-  TUIEntryOptions,
-  TUIContract,
-  TUIElements,
-  ExtractEl,
-  ExtractData
-} from "./ui/view.ui-contract.types";
+  TDOMEventFor,
+  TEventCallbacks,
+  TEventContext,
+  TFact,
+  TFactContext,
+  TQueryContext,
+  TUICallbacks,
+  TUIEntryHandlers
+} from "./handlers/view.handlers.types";
 export { ui } from "./ui/view.ui-builder";
 export type {
-  TFact,
-  TQueryContext,
-  TFactContext,
-  TEventContext,
-  TDOMEventFor,
-  TUIEntryHandlers,
-  TUICallbacks,
-  TEventCallbacks
-} from "./handlers/view.handlers.types";
+  ExtractData,
+  ExtractEl,
+  HasNoDuplicates,
+  TUIContract,
+  TUIElements,
+  TUIEntry,
+  TUIEntryOptions
+} from "./ui/view.ui-contract.types";
 export type {
-  TViewParams,
-  TViewContract,
-  TViewParamsOf,
   TViewClass,
+  TViewContract,
+  TViewParams,
+  TViewParamsOf,
   TViewSlotDeclaration
 } from "./view.contract.types";
 
 // ─── Projection (ADR-14, C.3) ───────────────────────────────────────────────
 export type { TProjectionNode } from "./projection/view.projection.types";
+export { bind } from "./render/view.template-bind";
 export type {
+  TBind,
+  TBindingEvents,
   TProjectionTemplate,
   TQueryBinding,
-  TBindingEvents,
   TStaticBinding,
   TTemplateBinding,
-  TViewTemplates,
   TTemplateEvents,
-  TBind,
-  TViewCallbacks
+  TViewCallbacks,
+  TViewTemplates
 } from "./render/view.template-bindings.types";
-export { bind } from "./render/view.template-bind";

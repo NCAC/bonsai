@@ -1,5 +1,5 @@
-import vinylFileSystem from "vinyl-fs";
 import prettier from "gulp-prettier";
+import vinylFileSystem from "vinyl-fs";
 
 export function prettyDtsFile(
   outDtsFile: string,

@@ -7,16 +7,9 @@
  * Sources : docs/invariants/principes.yaml et docs/invariants/P*.yaml.
  * Les citations `I<n>` sont détectées dans tous les fichiers *.test.ts / *.test-d.ts du dépôt.
  */
-import {
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-  mkdirSync,
-  existsSync,
-  statSync
-} from "node:fs";
-import { join, relative, dirname } from "node:path";
 import yaml from "js-yaml";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 
 const ROOT = process.cwd();
 const DIR = join(ROOT, "docs/invariants");
@@ -108,9 +101,11 @@ const RAW_KEYS: ReadonlyArray<keyof TRawLine> = [
 ];
 
 const toLine = (raw: TRawLine, file: string): TLine => {
-  for (const key of Object.keys(raw))
-    if (!RAW_KEYS.includes(key as keyof TRawLine))
+  for (const key of Object.keys(raw)) {
+    if (!RAW_KEYS.includes(key as keyof TRawLine)) {
       errors.push(`${raw.id ?? "?"} (${file}) : clé inconnue "${key}"`);
+    }
+  }
   return {
     id: raw.id,
     nature: raw.nature,
@@ -139,8 +134,9 @@ for (const branchFile of branches) {
     const match = /^- id: (I\d+)$/.exec(raw);
     if (match) id = match[1];
     else if (/^\S/.test(raw)) id = null;
-    else if (id && /^\s+# ?/.test(raw))
+    else if (id && /^\s+# ?/.test(raw)) {
       remarks.set(id, [...(remarks.get(id) ?? []), raw.replace(/^\s+# ?/, "")]);
+    }
   }
 }
 
@@ -154,36 +150,46 @@ for (const line of lines) {
 for (const line of lines) {
   for (const alias of line.alias ?? []) {
     if (!/^I\d+$/.test(alias)) errors.push(`${line.id} : alias invalide "${alias}"`);
-    if (ids.has(alias))
+    if (ids.has(alias)) {
       errors.push(
         `${line.id} : alias ${alias} entre en collision avec un identifiant existant`
       );
+    }
     ids.add(alias);
   }
 }
 for (const line of lines) {
   const at = `${line.id} :`;
-  if (!NATURES.includes(line.nature))
+  if (!NATURES.includes(line.nature)) {
     errors.push(`${at} nature invalide "${line.nature}"`);
+  }
   if (!line.parents?.length) errors.push(`${at} aucun parent`);
-  for (const parent of line.parents ?? [])
+  for (const parent of line.parents ?? []) {
     if (!ids.has(parent)) errors.push(`${at} parent inconnu ${parent}`);
+  }
   if (!line.enonce) errors.push(`${at} énoncé manquant`);
   if (!line.roles?.length) errors.push(`${at} aucun rôle`);
-  else if (line.roles.includes("*") && line.roles.length > 1)
+  else if (line.roles.includes("*") && line.roles.length > 1) {
     errors.push(`${at} "*" ne se combine pas avec d'autres rôles`);
-  for (const role of line.roles ?? [])
-    if (role !== "*" && !(ROLES as readonly string[]).includes(role))
+  }
+  for (const role of line.roles ?? []) {
+    if (role !== "*" && !(ROLES as readonly string[]).includes(role)) {
       errors.push(`${at} rôle inconnu "${role}"`);
+    }
+  }
   if (line.nature === "D" && !line.why) errors.push(`${at} décision sans "pourquoi"`);
-  if (line.why?.startsWith("À compléter"))
+  if (line.why?.startsWith("À compléter")) {
     warnings.push(`${at} "pourquoi" à compléter`);
-  if (line.mode !== null && !MODES.includes(line.mode))
+  }
+  if (line.mode !== null && !MODES.includes(line.mode)) {
     errors.push(`${at} mode invalide "${line.mode}"`);
-  if (line.state !== null && !STATES.includes(line.state))
+  }
+  if (line.state !== null && !STATES.includes(line.state)) {
     errors.push(`${at} état invalide "${line.state}"`);
-  if (line.mode === null || line.state === null)
+  }
+  if (line.mode === null || line.state === null) {
     warnings.push(`${at} mode/état non qualifiés`);
+  }
 }
 
 // ---------- citations dans les tests ----------
@@ -199,8 +205,8 @@ function walk(dir: string, collected: string[] = []): string[] {
 }
 /** Test de type : fichier *.test-d.ts ou situé sous un dossier contenant "type". */
 const isTypeTest = (file: string) =>
-  /\.test-d\.tsx?$/.test(file) ||
-  /(^|\/)[^/]*types?[^/]*\//.test(relative(ROOT, file));
+  /\.test-d\.tsx?$/.test(file)
+  || /(^|\/)[^/]*types?[^/]*\//.test(relative(ROOT, file));
 
 const citations = new Map<string, { T: Set<string>; R: Set<string> }>();
 for (const file of TEST_ROOTS.flatMap((testRoot) => walk(join(ROOT, testRoot)))) {
@@ -218,7 +224,9 @@ for (const line of lines) {
     const aliasCitation = citations.get(alias);
     if (!aliasCitation) continue;
     warnings.push(
-      `${alias} : alias de ${line.id} encore cité (${[...aliasCitation.T, ...aliasCitation.R].join(", ")}) — citer ${line.id}`
+      `${alias} : alias de ${line.id} encore cité (${
+        [...aliasCitation.T, ...aliasCitation.R].join(", ")
+      }) — citer ${line.id}`
     );
     const citation = citations.get(line.id) ?? { T: new Set(), R: new Set() };
     aliasCitation.T.forEach((file) => citation.T.add(file));
@@ -243,16 +251,19 @@ for (const line of lines) {
 for (const line of lines) {
   const citation = citations.get(line.id);
   const total = (citation?.T.size ?? 0) + (citation?.R.size ?? 0);
-  if (line.state === "livre" && line.mode !== "revue" && total === 0)
+  if (line.state === "livre" && line.mode !== "revue" && total === 0) {
     errors.push(`${line.id} : déclaré livré sans aucun test qui le cite`);
-  if (line.state === "livre" && line.mode === "type" && !citation?.T.size)
+  }
+  if (line.state === "livre" && line.mode === "type" && !citation?.T.size) {
     warnings.push(`${line.id} : mode "type" sans test de type`);
+  }
   if (
-    (line.mode === "boot" || line.mode === "run") &&
-    line.state === "livre" &&
-    !citation?.R.size
-  )
+    (line.mode === "boot" || line.mode === "run")
+    && line.state === "livre"
+    && !citation?.R.size
+  ) {
     warnings.push(`${line.id} : mode "${line.mode}" sans test runtime`);
+  }
 }
 
 // ---------- génération ----------
@@ -260,18 +271,22 @@ const children = (id: string) => lines.filter((line) => line.parents[0] === id);
 const tag = (line: TLine) => {
   const citation = citations.get(line.id);
   const citationSummary =
-    [citation?.R.size ? "R" : "", citation?.T.size ? "T" : ""].filter(Boolean).join(" ") ||
-    "·";
-  return `⟨${line.mode ?? "—"} · ${line.state ? STATE_ICON[line.state] : "∅"} · ${citationSummary}⟩`;
+    [citation?.R.size ? "R" : "", citation?.T.size ? "T" : ""].filter(Boolean).join(" ")
+    || "·";
+  return `⟨${line.mode ?? "—"} · ${
+    line.state ? STATE_ICON[line.state] : "∅"
+  } · ${citationSummary}⟩`;
 };
 const render = (id: string, depth: number): string[] =>
   children(id).flatMap((line) => [
-    `${"  ".repeat(depth)}- \`${line.nature}\` ${[line.id, ...(line.alias ?? [])].join(" = ")} — ${line.enonce}` +
-      line.parents
-        .slice(1)
-        .map((parent) => ` ↔ ${parent}`)
-        .join("") +
-      ` ${tag(line)}`,
+    `${"  ".repeat(depth)}- \`${line.nature}\` ${
+      [line.id, ...(line.alias ?? [])].join(" = ")
+    } — ${line.enonce}`
+    + line.parents
+      .slice(1)
+      .map((parent) => ` ↔ ${parent}`)
+      .join("")
+    + ` ${tag(line)}`,
     ...render(line.id, depth + 1)
   ]);
 
@@ -330,8 +345,8 @@ for (const role of ROLES) {
     .filter((line) => line.state === "partiel" || line.state === "cible")
     .sort(
       (left, right) =>
-        STATES.indexOf(left.state!) - STATES.indexOf(right.state!) ||
-        num(left.id) - num(right.id)
+        STATES.indexOf(left.state!) - STATES.indexOf(right.state!)
+        || num(left.id) - num(right.id)
     );
   views.set(
     fileOf(role),
@@ -353,9 +368,9 @@ for (const role of ROLES) {
       "",
       ...(ecarts.length
         ? ecarts.flatMap((line) => [
-            item(line),
-            ...(remarks.get(line.id) ?? []).map((remark) => `  > ${remark}`)
-          ])
+          item(line),
+          ...(remarks.get(line.id) ?? []).map((remark) => `  > ${remark}`)
+        ])
         : ["*Aucun écart.*"]),
       "",
       "## Invariants par principe",
@@ -388,10 +403,14 @@ views.set(
     ...ROLES.map((role) => {
       const own = lines.filter((line) => line.roles?.includes(role));
       const counts = count(own);
-      return `| [${role}](${fileOf(role)}) | ${own.length} | ${counts.livre} | ${counts.partiel} | ${counts.cible} | ${counts.convention} |`;
+      return `| [${role}](${
+        fileOf(role)
+      }) | ${own.length} | ${counts.livre} | ${counts.partiel} | ${counts.cible} | ${counts.convention} |`;
     }),
     "",
-    `Règles transversales (\`*\`, reprises dans chaque vue) : ${transversal.map((line) => line.id).join(", ")}.`,
+    `Règles transversales (\`*\`, reprises dans chaque vue) : ${
+      transversal.map((line) => line.id).join(", ")
+    }.`,
     ""
   ].join("\n")
 );
@@ -401,24 +420,31 @@ const outputs = new Map<string, string>([[OUT, md]]);
 for (const [fileName, content] of views) outputs.set(join(ROLES_DIR, fileName), content);
 
 if (process.argv.includes("--check")) {
-  for (const [path, content] of outputs)
-    if (!existsSync(path) || readFileSync(path, "utf8") !== content)
+  for (const [path, content] of outputs) {
+    if (!existsSync(path) || readFileSync(path, "utf8") !== content) {
       errors.push(
         `${relative(ROOT, path)} n'est pas à jour : lancer "pnpm invariants"`
       );
-  if (existsSync(ROLES_DIR))
-    for (const fileName of readdirSync(ROLES_DIR))
-      if (!views.has(fileName))
+    }
+  }
+  if (existsSync(ROLES_DIR)) {
+    for (const fileName of readdirSync(ROLES_DIR)) {
+      if (!views.has(fileName)) {
         errors.push(
           `${relative(ROOT, join(ROLES_DIR, fileName))} n'est plus généré : le supprimer`
         );
+      }
+    }
+  }
 } else {
   for (const [path, content] of outputs) {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
   }
   console.log(
-    `✔ ${relative(ROOT, OUT)} + ${views.size} vue(s) par rôle (${lines.length} lignes, ${branches.length} branche(s))`
+    `✔ ${
+      relative(ROOT, OUT)
+    } + ${views.size} vue(s) par rôle (${lines.length} lignes, ${branches.length} branche(s))`
   );
 }
 

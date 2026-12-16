@@ -23,7 +23,8 @@ export type CamelCaseNamespace<TName extends string> = CamelCase<TName>;
  * application Feature takes a framework namespace.
  */
 export type ValidatedManifest<TManifest> = {
-  [Namespace in keyof TManifest as Namespace extends ReservedNamespace ? never : Namespace]: TManifest[Namespace];
+  [Namespace in keyof TManifest as Namespace extends ReservedNamespace ? never : Namespace]:
+    TManifest[Namespace];
 };
 
 /**
@@ -52,11 +53,13 @@ export type ValidatedManifest<TManifest> = {
 export type TStrictFeatureClass<
   TNamespace extends string,
   TChannel extends TChannelDefinition = TChannelDefinition
-> = (new (
-  namespace: TNamespace
-) => Feature<Entity<TJsonSerializable>, TChannel, TNamespace>) & {
-  readonly channel: TChannelToken<TChannel, TNamespace>;
-};
+> =
+  & (new(
+    namespace: TNamespace
+  ) => Feature<Entity<TJsonSerializable>, TChannel, TNamespace>)
+  & {
+    readonly channel: TChannelToken<TChannel, TNamespace>;
+  };
 
 /**
  * Structural type of the application value-manifest.
@@ -82,9 +85,8 @@ export type TStrictFeatureClass<
  */
 export type StrictManifest<TManifest> = {
   [Namespace in keyof TManifest & string]: Namespace extends CamelCaseNamespace<Namespace>
-    ? Namespace extends ReservedNamespace
-      ? never
-      : TStrictFeatureClass<Namespace, TChannelDefinition>
+    ? Namespace extends ReservedNamespace ? never
+    : TStrictFeatureClass<Namespace, TChannelDefinition>
     : never;
 };
 
@@ -99,4 +101,4 @@ export type TFeatureClass<
   TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>,
   TChannel extends TChannelDefinition = TChannelDefinition,
   TSelfNamespace extends string = string
-> = new (namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;
+> = new(namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;

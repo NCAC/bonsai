@@ -1,11 +1,5 @@
-import {
-  rollup,
-  InputOptions,
-  OutputOptions,
-  RollupBuild,
-  Plugin
-} from "rollup";
 import fileSystem from "fs-extra";
+import { InputOptions, OutputOptions, Plugin, rollup, RollupBuild } from "rollup";
 import { BuildTool, BuildToolTest } from "./build-tool-class";
 
 export async function bundle(

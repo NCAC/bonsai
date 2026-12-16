@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-15T20:20:31.305Z
+ * Date: 2026-12-16T08:34:59.981Z
  */
 import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';
@@ -55,17 +55,6 @@ function describeFeature(feature) {
 }
 
 /**
- * Namespaces reserved by the framework — forbidden to application Features.
- *
- *   - `local`  : localState key in namespaced data (I57, ADR-17)
- *   - `router` : framework navigation Feature, instantiated by Application (I28, ADR-13)
- *
- * Non-configurable framework constant. Any future extension changes this
- * constant and propagates through the derived types (I71).
- */
-const RESERVED_NAMESPACES = ["local", "router"];
-
-/**
  * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
  *
  * A `BonsaiError` (ADR-05): codes are stable and meant to be matched by consumers.
@@ -76,6 +65,17 @@ class BonsaiNamespaceError extends BonsaiError {
         this.name = "BonsaiNamespaceError";
     }
 }
+
+/**
+ * Namespaces reserved by the framework — forbidden to application Features.
+ *
+ *   - `local`  : localState key in namespaced data (I57, ADR-17)
+ *   - `router` : framework navigation Feature, instantiated by Application (I28, ADR-13)
+ *
+ * Non-configurable framework constant. Any future extension changes this
+ * constant and propagates through the derived types (I71).
+ */
+const RESERVED_NAMESPACES = ["local", "router"];
 
 const CAMEL_CASE_REGEX = /^[a-z][a-zA-Z]*$/;
 /** Runtime camelCase format check. */
@@ -159,7 +159,9 @@ class Feature {
         _Feature_entity.set(this, null);
         // A class provided by the framework (static `framework`, e.g. the router) may take a reserved namespace.
         // The Application manifest still refuses a reserved key: only the Application instantiates it (I71).
-        assertValidNamespace(namespace, { framework: new.target.framework === true });
+        assertValidNamespace(namespace, {
+            framework: new.target.framework === true
+        });
         __classPrivateFieldSet(this, _Feature_namespace, namespace, "f");
     }
     // ─── Public API ────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
-import type { Draft, Patch } from "immer";
 import type { TCausalContext } from "@bonsai/types";
+import type { Draft, Patch } from "immer";
 import type {
   TComponentHandle,
   TComponentSpec,
@@ -33,14 +33,22 @@ export interface TStateChange<TState = unknown> {
 export interface TReadContext {
   readonly self: TComponentHandle;
   readonly cause: TCausalContext;
-  query<TResult = unknown>(namespace: string, name: string, params?: unknown): TResult;
+  query<TResult = unknown>(
+    namespace: string,
+    name: string,
+    params?: unknown
+  ): TResult;
   /** Current state of the component's own Entity, frozen. */
   state<TState = unknown>(): TState;
 }
 
 /** Context offered during a validation unit (treatment or initialisation). */
 export interface TUnitContext extends TReadContext {
-  trigger(namespace: string, command: string, payload?: unknown): void;
+  trigger(
+    namespace: string,
+    command: string,
+    payload?: unknown
+  ): void;
   emit(event: string, payload?: unknown): void;
   local(name: string, payload?: unknown): void;
   create(spec: TComponentSpec, options?: TCreateOptions): TComponentHandle;
@@ -58,7 +66,11 @@ export interface TUnitContext extends TReadContext {
    * The element is given to `write` only at engagement, after validation (C.3);
    * a part not yet materialized makes the effect fail.
    */
-  project(resource: TResourceHandle, label: string, write: (element: Element) => void): void;
+  project(
+    resource: TResourceHandle,
+    label: string,
+    write: (element: Element) => void
+  ): void;
   /**
    * Instrumented simulation of a host event on a resource owned by self (C.4):
    * engaged after validation; the occurrence it produces is correlated with
@@ -92,7 +104,11 @@ export interface TUnitContext extends TReadContext {
    * engaged. Each request to an external system takes its own target. Without
    * `target`, every effect of the component aims at one and the same resource.
    */
-  prepareEffect(label: string, run: () => void, options?: { readonly target?: string }): void;
+  prepareEffect(
+    label: string,
+    run: () => void,
+    options?: { readonly target?: string }
+  ): void;
   /** Captures the current causal context for a later provoked fact (G8). */
   correlate(): TCorrelationToken;
 }

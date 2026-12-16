@@ -1,15 +1,15 @@
+import { BuildOrchestrator } from "@build/building/build-orchestrator.class";
+import { BuildCache } from "@build/cache/build-cache.class";
+import { buildCache } from "@build/core/build-cache.class";
 import { PathManager } from "@build/core/path-manager.class";
-import { Logger, LogLevel } from "@build/monitoring/logger.class";
 import { BuildOptions } from "@build/initializing/build-options.class";
+import { Logger, LogLevel } from "@build/monitoring/logger.class";
+import { cleanAllDistFromComponents } from "@build/utils/clean-dist.utils";
 import {
   componentsRegistry,
   TOrganizedComponents
 } from "@lib/build/initializing/components-registry";
 import chalk from "chalk";
-import { buildCache } from "@build/core/build-cache.class";
-import { BuildOrchestrator } from "@build/building/build-orchestrator.class";
-import { cleanAllDistFromComponents } from "@build/utils/clean-dist.utils";
-import { BuildCache } from "@build/cache/build-cache.class";
 
 /**
  * Main entry point for the new Bonsai build system (v2)
@@ -43,9 +43,7 @@ function displayPathsInfo() {
   paths.forEach(({ name, path }) => {
     const exists = pathManager.exists(path);
     console.log(
-      `  ${name}: ${path} ${
-        exists ? chalk.green("✓") : chalk.red("✗ (not found)")
-      }`
+      `  ${name}: ${path} ${exists ? chalk.green("✓") : chalk.red("✗ (not found)")}`
     );
     if (!exists) allPathsValid = false;
   });
@@ -107,9 +105,7 @@ async function main() {
         logger.debug("Library details:");
         components.libraries.forEach((lib) => {
           logger.debug(
-            `- ${lib.name}${
-              lib.namespace ? ` (namespace: ${lib.namespace})` : ""
-            }`
+            `- ${lib.name}${lib.namespace ? ` (namespace: ${lib.namespace})` : ""}`
           );
         });
 

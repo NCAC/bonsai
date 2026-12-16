@@ -13,5 +13,9 @@ export type TProjectionListOptions<TItem, TItemNodes> = {
    * reconciliation, changed or not: it must guard each node
    * (`if (node.textContent !== value)`) and never create nor remove nodes (R5).
    */
-  readonly update: (nodes: TItemNodes, item: TItem, index: number) => void;
+  readonly update: (
+    nodes: TItemNodes,
+    item: TItem,
+    index: number
+  ) => void;
 };

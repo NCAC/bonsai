@@ -5,12 +5,16 @@
  * @internal
  */
 
-import type { TComponentRecord } from "../root.records.types";
 import type { TAdmission } from "../../types/kernel.contexts.types";
+import type { TComponentRecord } from "../root.records.types";
 import type { TRootState } from "../root.state";
 import { admit } from "../units/root.admission";
 
-export function registerHostSources(state: TRootState, record: TComponentRecord, element: Element): void {
+export function registerHostSources(
+  state: TRootState,
+  record: TComponentRecord,
+  element: Element
+): void {
   for (const [type, declaration] of Object.entries(record.spec.dom ?? {})) {
     const local = typeof declaration === "string" ? declaration : declaration.local;
     const keys = typeof declaration === "string" ? undefined : declaration.keys;
@@ -24,28 +28,42 @@ export function registerHostSources(state: TRootState, record: TComponentRecord,
         ui = null;
         for (const [key, selector] of Object.entries(keys)) {
           const hit = target.closest(selector);
-          if (hit !== null && element.contains(hit)) { ui = key; break; }
+          if (hit !== null && element.contains(hit)) {
+            ui = key;
+            break;
+          }
         }
       }
       // D20: cancelled at capture by declaration, never by the treatment, whatever its outcome.
       if (ui !== null && cancelDefault?.includes(ui) === true) event.preventDefault();
       const pending = state.simulating;
       // Closed world (C.4): an occurrence no instrumented operation could have produced is independent.
-      const admission: TAdmission = pending !== null && pending.element === element && pending.type === type
-        ? { kind: "correlated", token: pending.token }
-        : { kind: "independent" };
+      const admission: TAdmission =
+        pending !== null && pending.element === element && pending.type === type
+          ? { kind: "correlated", token: pending.token }
+          : { kind: "independent" };
       // C.5: values are captured in the preamble, detached from the host; never re-read at delivery.
       let payload: Record<string, unknown> = { type, ui };
       if (captured !== undefined) {
         const data: Record<string, string | null> = {};
         for (const name of (ui === null ? undefined : captured[ui]) ?? []) {
-          const attribute = `data-${name.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)}`;
+          const attribute = `data-${
+            name.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)
+          }`;
           const carrier = target.closest(`[${attribute}]`);
-          data[name] = carrier !== null && element.contains(carrier) ? carrier.getAttribute(attribute) : null;
+          data[name] = carrier !== null && element.contains(carrier)
+            ? carrier.getAttribute(attribute)
+            : null;
         }
         payload = { type, ui, data };
       }
-      admit(state, record.handle, local, payload, admission);
+      admit(
+        state,
+        record.handle,
+        local,
+        payload,
+        admission
+      );
     });
   }
 }

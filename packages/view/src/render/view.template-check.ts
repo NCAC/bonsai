@@ -24,40 +24,82 @@ export function checkTemplates(parameters: {
 }): TCheckedBinding[] {
   const { declared, features, selectors, initial, component } = parameters;
   if (declared === null) return [];
-  const fail = (code: string, message: string, suggestion?: string): never => {
-    throw new BonsaiError(code, message, suggestion === undefined ? { component } : { component, suggestion });
+  const fail = (
+    code: string,
+    message: string,
+    suggestion?: string
+  ): never => {
+    throw new BonsaiError(
+      code,
+      message,
+      suggestion === undefined ? { component } : { component, suggestion }
+    );
   };
   const keys = Object.keys(declared);
   if (keys.includes("root")) {
-    if (keys.length > 1) fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((key) => key !== "root").join(", ")}.`);
-    if (initial !== "") fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
+    if (keys.length > 1) {
+      fail(
+        "ROOT_TEMPLATE_EXCLUSIVE",
+        `templates.root covers the whole part; it excludes the keys ${
+          keys.filter((key) => key !== "root").join(", ")
+        }.`
+      );
+    }
+    if (initial !== "") {
+      fail(
+        "ROOT_TEMPLATE_EXCLUSIVE",
+        "templates.root covers the whole part; `template` must stay empty."
+      );
+    }
   }
   return keys.map((key): TCheckedBinding => {
     const binding = declared[key]!;
     if (key !== "root" && selectors[key] === undefined) {
-      fail("UNKNOWN_TEMPLATE_KEY", `templates.${key} is neither a UI key nor "root".`, `Declare "${key}" in uiEvents and uiElements.`);
+      fail(
+        "UNKNOWN_TEMPLATE_KEY",
+        `templates.${key} is neither a UI key nor "root".`,
+        `Declare "${key}" in uiEvents and uiElements.`
+      );
     }
     if (typeof binding.template?.create !== "function") {
       fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
     }
     if (binding.query === undefined) {
-      if (binding.on !== undefined || binding.select !== undefined || binding.params !== undefined) {
-        fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query.`, "Add the Query that feeds it, or make it static.");
+      if (
+        binding.on !== undefined || binding.select !== undefined || binding.params !== undefined
+      ) {
+        fail(
+          "MISSING_QUERY",
+          `templates.${key} declares on, select or params without a query.`,
+          "Add the Query that feeds it, or make it static."
+        );
       }
       return { key, template: binding.template!, query: null, params: null, on: [], select: null };
     }
     const query = parseNamespacedKey(binding.query);
     if (!features[query.namespace]?.queries.includes(query.name)) {
-      fail("UNDECLARED_QUERY", `templates.${key} reads "${binding.query}", which is not declared.`, `Add "${query.name}" to features.${query.namespace}.queries.`);
+      fail(
+        "UNDECLARED_QUERY",
+        `templates.${key} reads "${binding.query}", which is not declared.`,
+        `Add "${query.name}" to features.${query.namespace}.queries.`
+      );
     }
     const on = (binding.on ?? []) as readonly string[];
     if (on.length === 0) {
-      fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event re-runs it.`, "List in `on` the Events that change its result.");
+      fail(
+        "MISSING_ON",
+        `templates.${key} reads "${binding.query}" but no Event re-runs it.`,
+        "List in `on` the Events that change its result."
+      );
     }
     for (const eventKey of on) {
       const event = parseNamespacedKey(eventKey);
       if (!features[event.namespace]?.listens.includes(event.name)) {
-        fail("UNDECLARED_LISTEN", `templates.${key} is re-run by "${eventKey}", which is not listened to.`, `Add "${event.name}" to features.${event.namespace}.listens.`);
+        fail(
+          "UNDECLARED_LISTEN",
+          `templates.${key} is re-run by "${eventKey}", which is not listened to.`,
+          `Add "${event.name}" to features.${event.namespace}.listens.`
+        );
       }
     }
     return {

@@ -4,9 +4,9 @@
  * @jest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach } from "@jest/globals";
 import { BonsaiError } from "@bonsai/error";
 import { ProjectionList, type TProjectionListOptions } from "@bonsai/view";
+import { beforeEach, describe, expect, it } from "@jest/globals";
 
 type TRow = { id: string; label: string };
 type TNodes = { label: HTMLElement };
@@ -23,14 +23,19 @@ const options: TProjectionListOptions<TRow, TNodes> = {
     return item;
   },
   setup: (element) => ({ label: element.querySelector(".label") as HTMLElement }),
-  update: (nodes, row, index) => {
+  update: (
+    nodes,
+    row,
+    index
+  ) => {
     log.push(`update:${row.id}@${index}`);
     if (nodes.label.textContent !== row.label) nodes.label.textContent = row.label;
   }
 };
 
 const rows = (...ids: string[]): TRow[] => ids.map((id) => ({ id, label: id.toUpperCase() }));
-const keys = (elementValue: HTMLElement): (string | null)[] => Array.from(elementValue.children).map((element) => element.getAttribute("data-item-id"));
+const keys = (elementValue: HTMLElement): (string | null)[] =>
+  Array.from(elementValue.children).map((element) => element.getAttribute("data-item-id"));
 
 let listValue: HTMLUListElement;
 
@@ -52,7 +57,8 @@ describe("ProjectionList (ADR-23)", () => {
   });
 
   it("adopts the children carrying keyAttr, without recreating them (ADR-24 H3)", () => {
-    listValue.innerHTML = `<li data-item-id="a"><span class="label">A</span></li>\n  <li data-item-id="b"><span class="label">B</span></li>`;
+    listValue.innerHTML =
+      `<li data-item-id="a"><span class="label">A</span></li>\n  <li data-item-id="b"><span class="label">B</span></li>`;
     const [a, b] = Array.from(listValue.children);
     const list = new ProjectionList(listValue, options);
     list.reconcile(rows("a", "b"));
@@ -62,10 +68,20 @@ describe("ProjectionList (ADR-23)", () => {
 
   it("keeps the elements of known items: reorder, insert, remove", () => {
     const list = new ProjectionList(listValue, options);
-    list.reconcile(rows("a", "b", "c", "d"));
+    list.reconcile(rows(
+      "a",
+      "b",
+      "c",
+      "d"
+    ));
     const [a, b, , d] = Array.from(listValue.children);
     log.length = 0;
-    list.reconcile(rows("d", "a", "e", "b"));
+    list.reconcile(rows(
+      "d",
+      "a",
+      "e",
+      "b"
+    ));
     expect(keys(listValue)).toEqual(["d", "a", "e", "b"]);
     const after = Array.from(listValue.children);
     expect([after[0], after[1], after[3]]).toEqual([d, a, b]);
@@ -75,16 +91,28 @@ describe("ProjectionList (ADR-23)", () => {
 
   it("moves only misplaced elements", () => {
     const list = new ProjectionList(listValue, options);
-    list.reconcile(rows("a", "b", "c"));
+    list.reconcile(rows(
+      "a",
+      "b",
+      "c"
+    ));
     const moves: string[] = [];
     const insertBefore = listValue.insertBefore.bind(listValue);
     listValue.insertBefore = (<TNode extends Node>(node: TNode, child: Node | null): TNode => {
       moves.push((node as unknown as Element).getAttribute("data-item-id")!);
       return insertBefore(node, child);
     }) as typeof listValue.insertBefore;
-    list.reconcile(rows("a", "b", "c")); // unchanged order: no move
+    list.reconcile(rows(
+      "a",
+      "b",
+      "c"
+    )); // unchanged order: no move
     expect(moves).toEqual([]);
-    list.reconcile(rows("c", "a", "b")); // c to the front
+    list.reconcile(rows(
+      "c",
+      "a",
+      "b"
+    )); // c to the front
     expect(moves).toEqual(["c"]);
   });
 
@@ -99,15 +127,24 @@ describe("ProjectionList (ADR-23)", () => {
 
   it("DUPLICATE_KEY — in the items, or among the adopted children", () => {
     const list = new ProjectionList(listValue, options);
-    const inItems = (() => { try { list.reconcile(rows("a", "a")); } catch (error) { return error; } })() as BonsaiError;
+    const inItems = (() => {
+      try {
+        list.reconcile(rows("a", "a"));
+      } catch (error) {
+        return error;
+      }
+    })() as BonsaiError;
     expect(inItems).toBeInstanceOf(BonsaiError);
     expect(inItems.code).toBe("DUPLICATE_KEY");
     listValue.innerHTML = `<li data-item-id="x"></li><li data-item-id="x"></li>`;
-    expect(() => new ProjectionList(listValue, options)).toThrow(/\[DUPLICATE_KEY\] ProjectionList/);
+    expect(() => new ProjectionList(listValue, options)).toThrow(
+      /\[DUPLICATE_KEY\] ProjectionList/
+    );
   });
 
   it("ignores children without keyAttr at adoption", () => {
-    listValue.innerHTML = `<li data-item-id="a"><span class="label">A</span></li><li class="other"></li>`;
+    listValue.innerHTML =
+      `<li data-item-id="a"><span class="label">A</span></li><li class="other"></li>`;
     const list = new ProjectionList(listValue, options);
     list.reconcile(rows("a"));
     expect(log).toEqual(["update:a@0"]);

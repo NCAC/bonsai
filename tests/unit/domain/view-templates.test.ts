@@ -8,29 +8,39 @@
  * @jest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach } from "@jest/globals";
-import { drive } from "../../helpers/drive";
-import { resetDOM } from "../../helpers/dom-setup";
-import { Entity } from "@bonsai/entity";
-import { Feature, type TFeatureContract, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/feature";
-import type { TChannelToken } from "@bonsai/kernel";
-import { BonsaiError } from "@bonsai/error";
-import { Composer, type TComposerContract, type TComposeContext, type TComposition } from "@bonsai/composer";
-import { Foundation } from "@bonsai/foundation";
 import {
-  View,
-  ui,
+  Composer,
+  type TComposeContext,
+  type TComposerContract,
+  type TComposition
+} from "@bonsai/composer";
+import { Entity } from "@bonsai/entity";
+import { BonsaiError } from "@bonsai/error";
+import {
+  Feature,
+  type TFeatureCallbacks,
+  type TFeatureContext,
+  type TFeatureContract
+} from "@bonsai/feature";
+import { Foundation } from "@bonsai/foundation";
+import type { TChannelToken } from "@bonsai/kernel";
+import {
   bind,
-  type TViewContract,
-  type TViewCallbacks,
-  type TViewTemplates,
-  type TUIContract,
-  type TUIElements,
+  type TEventContext,
   type TFact,
   type TFactContext,
-  type TEventContext,
-  type TProjectionTemplate
+  type TProjectionTemplate,
+  type TUIContract,
+  type TUIElements,
+  type TViewCallbacks,
+  type TViewContract,
+  type TViewTemplates,
+  ui,
+  View
 } from "@bonsai/view";
+import { beforeEach, describe, expect, it } from "@jest/globals";
+import { resetDOM } from "../../helpers/dom-setup";
+import { drive } from "../../helpers/drive";
 
 // ─── A small domain: a list of items with a label ───────────────────────────
 
@@ -51,20 +61,32 @@ type TListChannel = {
   };
 };
 const listListens = [] as const;
-class ListFeature
-  extends Feature<ListEntity, TListChannel, "list">
+class ListFeature extends Feature<ListEntity, TListChannel, "list">
   implements TFeatureCallbacks<TListChannel, typeof listListens, ListEntity>
 {
-  static readonly channel: TChannelToken<TListChannel, "list"> = { namespace: "list", events: ["added", "renamed", "touched"] };
-  get listens() { return listListens; }
-  get queries() { return [] as const; }
-  protected get Entity() { return ListEntity; }
+  static readonly channel: TChannelToken<TListChannel, "list"> = {
+    namespace: "list",
+    events: ["added", "renamed", "touched"]
+  };
+  get listens() {
+    return listListens;
+  }
+  get queries() {
+    return [] as const;
+  }
+  protected get Entity() {
+    return ListEntity;
+  }
   onAddCommand(item: TItem, context: TFeatureContext<TListChannel, ListEntity>): void {
-    context.mutate("add", (draft) => { draft.items.push(item); });
+    context.mutate("add", (draft) => {
+      draft.items.push(item);
+    });
     context.emit("added", { id: item.id });
   }
   onRenameCommand(label: string, context: TFeatureContext<TListChannel, ListEntity>): void {
-    context.mutate("rename", (draft) => { draft.label = label; });
+    context.mutate("rename", (draft) => {
+      draft.label = label;
+    });
     context.emit("renamed", null);
   }
   /** Emits without changing anything: the projected output stays equal. */
@@ -72,7 +94,10 @@ class ListFeature
     context.emit("touched", null);
   }
   onFailCommand(): void {}
-  onItemsQuery(): readonly TItem[] { counts.items++; return this.entity.state.items; }
+  onItemsQuery(): readonly TItem[] {
+    counts.items++;
+    return this.entity.state.items;
+  }
   onLabelQuery(params: { upper: boolean }): string {
     counts.label++;
     return params.upper ? this.entity.state.label.toUpperCase() : this.entity.state.label;
@@ -141,9 +166,18 @@ const TextTemplate = (name: string): TProjectionTemplate<string, { text: Text }>
 });
 
 const FooterTemplate: TProjectionTemplate<undefined> = {
-  create() { calls.push("footer.create"); const element = document.createElement("b"); element.textContent = "static"; return element; },
-  setup() { return null; },
-  project() { calls.push("footer.project"); }
+  create() {
+    calls.push("footer.create");
+    const element = document.createElement("b");
+    element.textContent = "static";
+    return element;
+  },
+  setup() {
+    return null;
+  },
+  project() {
+    calls.push("footer.project");
+  }
 };
 
 const templates = {
@@ -166,13 +200,21 @@ const templates = {
 const seen: { handled: string[] } = { handled: [] };
 
 class ListView extends View<TContract> implements TViewCallbacks<TContract, typeof templates> {
-  get features() { return features; }
-  get uiEvents() { return uiEvents; }
-  get uiElements() { return uiElements; }
+  get features() {
+    return features;
+  }
+  get uiEvents() {
+    return uiEvents;
+  }
+  get uiElements() {
+    return uiElements;
+  }
   get template() {
     return `<div data-ui="items"></div><h1 data-ui="title"></h1><p data-ui="flash"></p><footer data-ui="footer"></footer><button data-ui="add">+</button>`;
   }
-  override get templates(): TViewTemplates<TContract> { return templates; }
+  override get templates(): TViewTemplates<TContract> {
+    return templates;
+  }
 
   onAddClick(_fact: TFact, context: TFactContext<TContract>): void {
     context.trigger("list:add", { id: "b", qty: 2 });
@@ -194,25 +236,40 @@ class HandledView extends ListView {
 // ─── Harness ─────────────────────────────────────────────────────────────────
 
 const mount = (ViewClass: typeof ListView, params: { upper?: boolean } = { upper: true }) => {
-  const composerFeatures = { list: { feature: ListFeature, listens: [] as const, queries: [] as const } };
+  const composerFeatures = {
+    list: { feature: ListFeature, listens: [] as const, queries: [] as const }
+  };
   const composerViews = { list: ViewClass };
   type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
   class Host extends Composer<TSlotContract> {
-    get features() { return composerFeatures; }
-    get views() { return composerViews; }
-    resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> { return [{ view: "list", key: "l", params }]; }
+    get features() {
+      return composerFeatures;
+    }
+    get views() {
+      return composerViews;
+    }
+    resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> {
+      return [{ view: "list", key: "l", params }];
+    }
   }
   class Page extends Foundation {
-    get composers() { return { main: { slot: "#main", composer: Host } } as const; }
+    get composers() {
+      return { main: { slot: "#main", composer: Host } } as const;
+    }
   }
   return drive({ list: ListFeature }, { foundation: Page, document });
 };
 
-const text = (key: string): string => document.querySelector(`[data-ui='${key}']`)!.textContent ?? "";
+const text = (key: string): string =>
+  document.querySelector(`[data-ui='${key}']`)!.textContent ?? "";
 
 /** Startup wraps the cause of a refused description (§2.5). */
 const startupError = (run: () => unknown): BonsaiError | undefined => {
-  try { run(); } catch (error) { return ((error as { cause?: unknown }).cause ?? error) as BonsaiError; }
+  try {
+    run();
+  } catch (error) {
+    return ((error as { cause?: unknown }).cause ?? error) as BonsaiError;
+  }
   return undefined;
 };
 
@@ -248,7 +305,11 @@ describe("View template bindings (ADR-26)", () => {
   it("I82 amended — an Event cited in an `on` needs no handler", () => {
     const driver = mount(ListView);
     calls.length = 0;
-    driver.send("list", "rename", "next");
+    driver.send(
+      "list",
+      "rename",
+      "next"
+    );
     expect(calls).toEqual(["title.project:NEXT"]);
     expect(text("title")).toBe("NEXT");
     expect(driver.failures()).toEqual([]);
@@ -257,7 +318,11 @@ describe("View template bindings (ADR-26)", () => {
   it("L2 — a shallow-equal output is not projected", () => {
     const driver = mount(ListView);
     calls.length = 0;
-    driver.send("list", "touch", null); // re-runs items and title, nothing changed
+    driver.send(
+      "list",
+      "touch",
+      null
+    ); // re-runs items and title, nothing changed
     expect(calls).toEqual([]);
     expect(counts).toEqual({ items: 2, label: 2 }); // asked at creation, then once in the pass
   });
@@ -267,7 +332,13 @@ describe("View template bindings (ADR-26)", () => {
       override get templates() {
         return {
           items: templates.items,
-          footer: bind<TContract>()({ template: TextTemplate("count"), query: "list:items", params: null, on: ["list:added"], select: (items) => String(items.length) })
+          footer: bind<TContract>()({
+            template: TextTemplate("count"),
+            query: "list:items",
+            params: null,
+            on: ["list:added"],
+            select: (items) => String(items.length)
+          })
         };
       }
     }
@@ -300,38 +371,66 @@ describe("View template bindings (ADR-26)", () => {
     }
     const driver = mount(Failing);
     fail = true;
-    driver.send("list", "add", { id: "b", qty: 1 });
+    driver.send(
+      "list",
+      "add",
+      { id: "b", qty: 1 }
+    );
     expect(driver.failures()).toHaveLength(1);
     expect(text("items")).toBe("a");
     // The memory of items was restored to "a": the output "a,b" is projected, not skipped.
     fail = false;
     calls.length = 0;
-    driver.send("list", "touch", null);
+    driver.send(
+      "list",
+      "touch",
+      null
+    );
     expect(calls).toEqual(["items.project:a,b"]);
     expect(text("items")).toBe("a,b");
   });
 
   it("templates.root covers the whole part (mode B)", () => {
     class Whole extends HandledView {
-      override get template() { return ""; }
+      override get template() {
+        return "";
+      }
       override get templates(): TViewTemplates<TContract> {
-        return { root: bind<TContract>()({ template: ItemsTemplate, query: "list:items", params: null, on: ["list:added"], select: (items) => items.map((item) => item.id) }) };
+        return {
+          root: bind<TContract>()({
+            template: ItemsTemplate,
+            query: "list:items",
+            params: null,
+            on: ["list:added"],
+            select: (items) => items.map((item) => item.id)
+          })
+        };
       }
       override onListAddedEvent(): void {}
     }
     const driver = mount(Whole);
     expect(document.querySelector("#main [data-bonsai-part]")!.innerHTML).toBe("<ul>a</ul>");
-    driver.send("list", "add", { id: "z", qty: 1 });
+    driver.send(
+      "list",
+      "add",
+      { id: "z", qty: 1 }
+    );
     expect(document.querySelector("#main [data-bonsai-part]")!.innerHTML).toBe("<ul>a,z</ul>");
     expect(driver.failures()).toEqual([]);
   });
 
   it("I41 — getUI() refuses a key covered by a template", () => {
     class Writer extends ListView {
-      override onListAddedEvent(): void { this.getUI("items").text("x"); }
+      override onListAddedEvent(): void {
+        this.getUI("items").text("x");
+      }
     }
     const driver = mount(Writer);
-    driver.send("list", "add", { id: "b", qty: 1 });
+    driver.send(
+      "list",
+      "add",
+      { id: "b", qty: 1 }
+    );
     const error = driver.failures()[0]!.error as BonsaiError;
     expect(error).toBeInstanceOf(BonsaiError);
     expect(error.code).toBe("TEMPLATE_OWNED_KEY");
@@ -340,36 +439,64 @@ describe("View template bindings (ADR-26)", () => {
 
   it("I41 — under templates.root, getUI() refuses every key", () => {
     class Writer extends HandledView {
-      override get template() { return ""; }
-      override get templates(): TViewTemplates<TContract> { return { root: { template: FooterTemplate } }; }
-      override onListAddedEvent(): void { this.getUI("flash").text("x"); }
+      override get template() {
+        return "";
+      }
+      override get templates(): TViewTemplates<TContract> {
+        return { root: { template: FooterTemplate } };
+      }
+      override onListAddedEvent(): void {
+        this.getUI("flash").text("x");
+      }
     }
     const driver = mount(Writer);
-    driver.send("list", "add", { id: "b", qty: 1 });
+    driver.send(
+      "list",
+      "add",
+      { id: "b", qty: 1 }
+    );
     expect((driver.failures()[0]!.error as BonsaiError).code).toBe("TEMPLATE_OWNED_KEY");
   });
 
   it("C.3 — a container missing at engagement fails that effect only, after validation", () => {
     class Missing extends ListView {
-      override get template() { return `<h1 data-ui="title"></h1><footer data-ui="footer"></footer><button data-ui="add">+</button>`; }
+      override get template() {
+        return `<h1 data-ui="title"></h1><footer data-ui="footer"></footer><button data-ui="add">+</button>`;
+      }
     }
     const lines: Array<{ label: string; outcome: string }> = [];
-    const composerFeatures = { list: { feature: ListFeature, listens: [] as const, queries: [] as const } };
+    const composerFeatures = {
+      list: { feature: ListFeature, listens: [] as const, queries: [] as const }
+    };
     const composerViews = { list: Missing };
     type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
     class Host extends Composer<TSlotContract> {
-      get features() { return composerFeatures; }
-      get views() { return composerViews; }
-      resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> { return [{ view: "list", key: "l", params: { upper: true } }]; }
+      get features() {
+        return composerFeatures;
+      }
+      get views() {
+        return composerViews;
+      }
+      resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> {
+        return [{ view: "list", key: "l", params: { upper: true } }];
+      }
     }
     class Page extends Foundation {
-      get composers() { return { main: { slot: "#main", composer: Host } } as const; }
+      get composers() {
+        return { main: { slot: "#main", composer: Host } } as const;
+      }
     }
     const driver = drive({ list: ListFeature }, {
       foundation: Page,
       document,
       onTrace: (entry) => {
-        if (entry.type === "effects") for (const line of entry.report) if (line.owner === "Missing") lines.push({ label: line.label, outcome: line.outcome });
+        if (entry.type === "effects") {
+          for (const line of entry.report) {
+            if (line.owner === "Missing") {
+              lines.push({ label: line.label, outcome: line.outcome });
+            }
+          }
+        }
       }
     });
     expect(driver.failures()).toEqual([]); // the unit validated
@@ -379,21 +506,48 @@ describe("View template bindings (ADR-26)", () => {
   });
 
   it("L2 — shallowEqual compares own keys and values, arrays apart from objects", () => {
-    const outputs: unknown[] = [{ a: 1 }, { a: 1 }, { b: 1 }, { a: 1, b: 1 }, { 0: 1 }, [1], 5, 5, null, null];
+    const outputs: unknown[] = [
+      { a: 1 },
+      { a: 1 },
+      { b: 1 },
+      { a: 1, b: 1 },
+      { 0: 1 },
+      [1],
+      5,
+      5,
+      null,
+      null
+    ];
     let next = 0;
     const projected: unknown[] = [];
     const Probe: TProjectionTemplate<unknown> = {
       create: () => document.createTextNode(""),
       setup: () => null,
-      project: (_node, data) => { projected.push(data); }
+      project: (_node, data) => {
+        projected.push(data);
+      }
     };
     class Shapes extends HandledView {
       override get templates(): TViewTemplates<TContract> {
-        return { footer: bind<TContract>()({ template: Probe, query: "list:items", params: null, on: ["list:touched"], select: () => outputs[next++] }) };
+        return {
+          footer: bind<TContract>()({
+            template: Probe,
+            query: "list:items",
+            params: null,
+            on: ["list:touched"],
+            select: () => outputs[next++]
+          })
+        };
       }
     }
     const driver = mount(Shapes);
-    for (let index = 1; index < outputs.length; index++) driver.send("list", "touch", null);
+    for (let index = 1; index < outputs.length; index++) {
+      driver.send(
+        "list",
+        "touch",
+        null
+      );
+    }
     // { a: 1 } created; equal { a: 1 } skipped; the second 5 and the second null skipped.
     expect(projected).toEqual([{ b: 1 }, { a: 1, b: 1 }, { 0: 1 }, [1], 5, null]);
     expect(driver.failures()).toEqual([]);
@@ -404,8 +558,18 @@ describe("View template bindings (ADR-26)", () => {
       override get templates(): TViewTemplates<TContract> {
         const params = () => ({ upper: false, big: BigInt(1) }) as unknown as { upper: boolean };
         return {
-          title: bind<TContract>()({ template: TextTemplate("a"), query: "list:label", params, on: ["list:renamed"] }),
-          footer: bind<TContract>()({ template: TextTemplate("b"), query: "list:label", params, on: ["list:renamed"] })
+          title: bind<TContract>()({
+            template: TextTemplate("a"),
+            query: "list:label",
+            params,
+            on: ["list:renamed"]
+          }),
+          footer: bind<TContract>()({
+            template: TextTemplate("b"),
+            query: "list:label",
+            params,
+            on: ["list:renamed"]
+          })
         };
       }
     }
@@ -421,7 +585,14 @@ describe("View template bindings (ADR-26)", () => {
           received.push(viewParams);
           return { upper: false };
         };
-        return { title: bind<TContract>()({ template: TextTemplate("a"), query: "list:label", params, on: ["list:renamed"] }) };
+        return {
+          title: bind<TContract>()({
+            template: TextTemplate("a"),
+            query: "list:label",
+            params,
+            on: ["list:renamed"]
+          })
+        };
       }
     }
     mount(Parameterised, null as never);
@@ -439,20 +610,34 @@ describe("View template bindings (ADR-26)", () => {
     };
     class Recovering extends HandledView {
       override get templates(): TViewTemplates<TContract> {
-        return { items: bind<TContract>()({ template: Fragile, query: "list:items", params: null, on: ["list:added"], select: (items) => items.map((item) => item.id) }) };
+        return {
+          items: bind<TContract>()({
+            template: Fragile,
+            query: "list:items",
+            params: null,
+            on: ["list:added"],
+            select: (items) => items.map((item) => item.id)
+          })
+        };
       }
     }
     const driver = mount(Recovering);
     broken = false;
     calls.length = 0;
-    driver.send("list", "add", { id: "b", qty: 1 });
+    driver.send(
+      "list",
+      "add",
+      { id: "b", qty: 1 }
+    );
     expect(calls).toEqual(["handler.added", "items.setup", "items.project:a,b"]);
     expect(text("items")).toBe("a,b");
   });
 
   it("G7 — a creation that fails after its bindings leaves no projected output", () => {
     class Colliding extends ListView {
-      override get composers() { return { items: { slot: "[data-ui='items']", composer: Composer as never } }; }
+      override get composers() {
+        return { items: { slot: "[data-ui='items']", composer: Composer as never } };
+      }
     }
     expect(startupError(() => mount(Colliding))!.code).toBe("SLOT_KEY_COLLISION");
   });
@@ -460,8 +645,12 @@ describe("View template bindings (ADR-26)", () => {
   describe("O2 — checks when the View is described", () => {
     const refused = (declared: unknown, template?: string): BonsaiError | undefined => {
       class Bad extends ListView {
-        override get template() { return template ?? super.template; }
-        override get templates() { return declared as TViewTemplates<TContract>; }
+        override get template() {
+          return template ?? super.template;
+        }
+        override get templates() {
+          return declared as TViewTemplates<TContract>;
+        }
       }
       return startupError(() => mount(Bad));
     };
@@ -470,13 +659,24 @@ describe("View template bindings (ADR-26)", () => {
       ["UNKNOWN_TEMPLATE_KEY", { nope: { template: FooterTemplate } }],
       ["MISSING_TEMPLATE", { footer: {} }],
       ["MISSING_QUERY", { footer: { template: FooterTemplate, on: ["list:added"] } }],
-      ["UNDECLARED_QUERY", { footer: { template: FooterTemplate, query: "list:other", on: ["list:added"] } }],
-      ["UNDECLARED_QUERY", { footer: { template: FooterTemplate, query: "shop:items", on: ["list:added"] } }],
+      ["UNDECLARED_QUERY", {
+        footer: { template: FooterTemplate, query: "list:other", on: ["list:added"] }
+      }],
+      ["UNDECLARED_QUERY", {
+        footer: { template: FooterTemplate, query: "shop:items", on: ["list:added"] }
+      }],
       ["MISSING_ON", { footer: { template: FooterTemplate, query: "list:items", on: [] } }],
       ["MISSING_ON", { footer: { template: FooterTemplate, query: "list:items" } }],
-      ["UNDECLARED_LISTEN", { footer: { template: FooterTemplate, query: "list:items", on: ["list:removed"] } }],
-      ["MALFORMED_KEY", { footer: { template: FooterTemplate, query: "items", on: ["list:added"] } }],
-      ["ROOT_TEMPLATE_EXCLUSIVE", { root: { template: FooterTemplate }, footer: { template: FooterTemplate } }]
+      ["UNDECLARED_LISTEN", {
+        footer: { template: FooterTemplate, query: "list:items", on: ["list:removed"] }
+      }],
+      ["MALFORMED_KEY", {
+        footer: { template: FooterTemplate, query: "items", on: ["list:added"] }
+      }],
+      ["ROOT_TEMPLATE_EXCLUSIVE", {
+        root: { template: FooterTemplate },
+        footer: { template: FooterTemplate }
+      }]
     ])("%s", (code, declared) => {
       const error = refused(declared);
       expect(error).toBeInstanceOf(BonsaiError);

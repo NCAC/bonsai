@@ -1,11 +1,11 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-15T20:20:48.257Z
+ * Date: 2026-12-16T08:35:13.618Z
  */
 import { isDev, BonsaiError } from '@bonsai/error';
-import { reportToConsole, Root, describeComponent } from '@bonsai/kernel';
 import { BonsaiNamespaceError, describeFeature, assertValidNamespace } from '@bonsai/feature';
+import { reportToConsole, Root, describeComponent } from '@bonsai/kernel';
 import { RouterFeature } from '@bonsai/router';
 
 /******************************************************************************
@@ -64,7 +64,9 @@ class Application {
         __classPrivateFieldSet(this, _Application_manifest, options?.features ?? {}, "f");
         __classPrivateFieldSet(this, _Application_components, options?.components ?? [], "f");
         __classPrivateFieldSet(this, _Application_causalBound, options?.causalBound ?? 50, "f");
-        __classPrivateFieldSet(this, _Application_onTrace, options?.onTrace === undefined ? (isDev() ? (entry) => reportToConsole(entry) : null) : options.onTrace, "f");
+        __classPrivateFieldSet(this, _Application_onTrace, options?.onTrace === undefined
+            ? (isDev() ? (entry) => reportToConsole(entry) : null)
+            : options.onTrace, "f");
         __classPrivateFieldSet(this, _Application_foundation, options?.foundation ?? null, "f");
         __classPrivateFieldSet(this, _Application_document, options?.document, "f");
         __classPrivateFieldSet(this, _Application_anchor, options?.anchor, "f");
@@ -131,8 +133,8 @@ class Application {
             const references = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((token) => token.namespace);
             for (const reference of references) {
                 if (!known.has(reference)) {
-                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +
-                        `Known namespaces: ${[...known].join(", ")}`);
+                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". `
+                        + `Known namespaces: ${[...known].join(", ")}`);
                 }
             }
         }
@@ -186,20 +188,20 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
     for (const [ownNamespace, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
         const cls = FeatureClass;
         const token = cls.channel;
-        if (token === undefined ||
-            token === null ||
-            typeof token !== "object" ||
-            typeof token.namespace !== "string") {
-            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
-                `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
-                `\`static readonly channel = { namespace: "${ownNamespace}" }\` ` +
-                `to the class.`);
+        if (token === undefined
+            || token === null
+            || typeof token !== "object"
+            || typeof token.namespace !== "string") {
+            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: `
+                + `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add `
+                + `\`static readonly channel = { namespace: "${ownNamespace}" }\` `
+                + `to the class.`);
         }
         if (token.namespace !== ownNamespace) {
-            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares ` +
-                `channel.namespace="${token.namespace}" — must match the manifest ` +
-                `key (I22, I73). The channel token namespace and the manifest key ` +
-                `are the authoritative identity of the Feature.`);
+            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares `
+                + `channel.namespace="${token.namespace}" — must match the manifest `
+                + `key (I22, I73). The channel token namespace and the manifest key `
+                + `are the authoritative identity of the Feature.`);
         }
     }
 };

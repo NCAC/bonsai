@@ -8,5 +8,9 @@ import type { TCausalContext } from "@bonsai/types";
  */
 export function attachContext(error: unknown, context: TCausalContext): void {
   if (!(error instanceof BonsaiError) || error.context !== undefined) return;
-  Object.defineProperty(error, "context", { value: context, enumerable: true, writable: false, configurable: false });
+  Object.defineProperty(
+    error,
+    "context",
+    { value: context, enumerable: true, writable: false, configurable: false }
+  );
 }

@@ -13,14 +13,14 @@
  *   Handler absent → TS2420. Signature incorrecte → TS2416.
  */
 
-import { describe, it } from "@jest/globals";
 import type {
+  TCommandCallbacks,
   TFeatureCallbacks,
   TListenCallbacks,
-  TCommandCallbacks,
   TQueryCallbacks
 } from "@bonsai/feature";
 import type { TChannelToken } from "@bonsai/kernel";
+import { describe, it } from "@jest/globals";
 
 // ─── ChannelDef concrets ──────────────────────────────────────────────────
 

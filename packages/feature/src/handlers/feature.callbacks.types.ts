@@ -56,15 +56,17 @@ export type TListenCallbacks<
   TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>
 > = UnionToIntersection<
   TListens[number] extends infer Token
-    ? Token extends TChannelToken<infer Definition, infer Namespace>
-      ? {
-          [EventName in keyof Definition["events"] &
-            string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`]: (
-            payload: Definition["events"][EventName],
-            context: TFeatureContext<TChannel, TEntity>
-          ) => void;
-        }
-      : never
+    ? Token extends TChannelToken<infer Definition, infer Namespace> ? {
+        [
+          EventName in
+            & keyof Definition["events"]
+            & string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`
+        ]: (
+          payload: Definition["events"][EventName],
+          context: TFeatureContext<TChannel, TEntity>
+        ) => void;
+      }
+    : never
     : never
 >;
 
@@ -90,9 +92,9 @@ export type TListenCallbacks<
  */
 export type TFeatureCallbacks<
   TChannel extends TChannelDefinition,
-  TListens extends readonly TChannelToken<TChannelDefinition, string>[] =
-    readonly [],
+  TListens extends readonly TChannelToken<TChannelDefinition, string>[] = readonly [],
   TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>
-> = TCommandCallbacks<TChannel, TEntity> &
-  TQueryCallbacks<TChannel> &
-  TListenCallbacks<TListens, TChannel, TEntity>;
+> =
+  & TCommandCallbacks<TChannel, TEntity>
+  & TQueryCallbacks<TChannel>
+  & TListenCallbacks<TListens, TChannel, TEntity>;

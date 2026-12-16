@@ -1,6 +1,6 @@
-import * as v from "valibot";
-import minimist from "minimist";
 import { Logger } from "@build/monitoring/logger.class";
+import minimist from "minimist";
+import * as v from "valibot";
 
 /**
  * Schéma de validation pour les options de build
@@ -136,9 +136,7 @@ export class BuildOptions {
 
     // Surveillance des fichiers
     this.logger.info(
-      `Surveillance des fichiers pour rebuild: ${
-        this.options.watch ? "Activée" : "Désactivée"
-      }`
+      `Surveillance des fichiers pour rebuild: ${this.options.watch ? "Activée" : "Désactivée"}`
     );
   }
 }

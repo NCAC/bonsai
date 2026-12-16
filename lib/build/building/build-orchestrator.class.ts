@@ -1,10 +1,10 @@
-import { Logger } from "@build/monitoring/logger.class";
-import { Builder } from "./builder.class";
 import { TFramework, TPackage } from "@build/build.type";
-import { TOrganizedComponents } from "@lib/build/initializing/components-registry";
 import { CacheStrategyFactory } from "@build/cache/cache-strategy.factory";
+import { Logger } from "@build/monitoring/logger.class";
+import { TOrganizedComponents } from "@lib/build/initializing/components-registry";
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
+import { Builder } from "./builder.class";
 
 /**
  * The artefact a component's build leaves on disk. A cache entry only proves the
@@ -82,8 +82,7 @@ export class BuildOrchestrator {
         return false;
       }
 
-      const overallSuccess =
-        frameworkSuccess && librariesSuccess && packagesSuccess;
+      const overallSuccess = frameworkSuccess && librariesSuccess && packagesSuccess;
 
       if (overallSuccess) {
         this.logger.success("Build complet terminé avec succès!");
@@ -154,8 +153,8 @@ export class BuildOrchestrator {
       }
     } catch (error) {
       this.logger.warn(
-        "[CACHE] Erreur lors de la sauvegarde du cache library-cache.json : " +
-          error
+        "[CACHE] Erreur lors de la sauvegarde du cache library-cache.json : "
+          + error
       );
     }
 
@@ -200,7 +199,9 @@ export class BuildOrchestrator {
       const target = { packageRoot: packageInfo.rootPath };
       const staleDependency = packageInfo.dependencies.find((dep) => this.rebuilt.has(dep));
       if (staleDependency) {
-        this.logger.info(`${packageInfo.name} : dépendance ${staleDependency} reconstruite, cache ignoré.`);
+        this.logger.info(
+          `${packageInfo.name} : dépendance ${staleDependency} reconstruite, cache ignoré.`
+        );
       } else if (existsSync(builtArtifact(packageInfo, false)) && (await cache.isValid(target))) {
         this.logger.info(
           `Cache valide pour le package ${packageInfo.name}, build ignoré.`
@@ -307,9 +308,11 @@ export class BuildOrchestrator {
     });
 
     this.logger.info(
-      `Ordre de construction des packages: ${sorted
-        .map((packageInfo) => packageInfo.name)
-        .join(" → ")}`
+      `Ordre de construction des packages: ${
+        sorted
+          .map((packageInfo) => packageInfo.name)
+          .join(" → ")
+      }`
     );
     return sorted;
   }

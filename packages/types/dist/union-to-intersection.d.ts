@@ -8,6 +8,5 @@
  */
 export type UnionToIntersection<TUnion> = (
   TUnion extends unknown ? (member: TUnion) => void : never
-) extends (member: infer Intersection) => void
-  ? Intersection
+) extends (member: infer Intersection) => void ? Intersection
   : never;

@@ -24,4 +24,8 @@
  */
 
 export { Foundation } from "./foundation.class";
-export type { TSlotDeclaration, TFoundationSlots, TFoundationOptions } from "./foundation.slots.types";
+export type {
+  TFoundationOptions,
+  TFoundationSlots,
+  TSlotDeclaration
+} from "./foundation.slots.types";

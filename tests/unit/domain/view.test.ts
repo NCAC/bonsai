@@ -4,25 +4,35 @@
  * @jest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach } from "@jest/globals";
-import { drive } from "../../helpers/drive";
-import { resetDOM } from "../../helpers/dom-setup";
-import { Entity } from "@bonsai/entity";
-import { Feature, type TFeatureContract, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/feature";
-import type { TCausalContext, TChannelToken } from "@bonsai/kernel";
-import { Composer, type TComposerContract, type TComposeContext, type TComposition } from "@bonsai/composer";
-import { Foundation } from "@bonsai/foundation";
 import {
-  View,
-  ui,
-  type TViewContract,
-  type TViewCallbacks,
-  type TUIContract,
-  type TUIElements,
+  Composer,
+  type TComposeContext,
+  type TComposerContract,
+  type TComposition
+} from "@bonsai/composer";
+import { Entity } from "@bonsai/entity";
+import {
+  Feature,
+  type TFeatureCallbacks,
+  type TFeatureContext,
+  type TFeatureContract
+} from "@bonsai/feature";
+import { Foundation } from "@bonsai/foundation";
+import type { TCausalContext, TChannelToken } from "@bonsai/kernel";
+import {
+  type TEventContext,
   type TFact,
   type TFactContext,
-  type TEventContext
+  type TUIContract,
+  type TUIElements,
+  type TViewCallbacks,
+  type TViewContract,
+  ui,
+  View
 } from "@bonsai/view";
+import { beforeEach, describe, expect, it } from "@jest/globals";
+import { resetDOM } from "../../helpers/dom-setup";
+import { drive } from "../../helpers/drive";
 
 // ─── A small domain: a counter ──────────────────────────────────────────────
 
@@ -37,23 +47,40 @@ type TCounterChannel = {
   queries: { get: { params: null; result: number } };
 };
 const counterListens = [] as const;
-class CounterFeature
-  extends Feature<CounterEntity, TCounterChannel, "counter">
+class CounterFeature extends Feature<CounterEntity, TCounterChannel, "counter">
   implements TFeatureCallbacks<TCounterChannel, typeof counterListens, CounterEntity>
 {
-  static readonly channel: TChannelToken<TCounterChannel, "counter"> = { namespace: "counter", events: ["changed"] };
-  get listens() { return counterListens; }
-  get queries() { return [] as const; }
-  protected get Entity() { return CounterEntity; }
+  static readonly channel: TChannelToken<TCounterChannel, "counter"> = {
+    namespace: "counter",
+    events: ["changed"]
+  };
+  get listens() {
+    return counterListens;
+  }
+  get queries() {
+    return [] as const;
+  }
+  protected get Entity() {
+    return CounterEntity;
+  }
   onIncCommand(_payload: null, context: TFeatureContext<TCounterChannel, CounterEntity>): void {
-    context.mutate("inc", (draft) => { draft.n += 1; });
+    context.mutate("inc", (draft) => {
+      draft.n += 1;
+    });
     context.emit("changed", { n: this.entity.state.n });
   }
-  onGetQuery(): number { return this.entity.state.n; }
+  onGetQuery(): number {
+    return this.entity.state.n;
+  }
 }
 
 const features = {
-  counter: { feature: CounterFeature, listens: ["changed"] as const, triggers: ["inc"] as const, queries: ["get"] as const }
+  counter: {
+    feature: CounterFeature,
+    listens: ["changed"] as const,
+    triggers: ["inc"] as const,
+    queries: ["get"] as const
+  }
 } satisfies TFeatureContract;
 const uiEvents = {
   label: ui<HTMLElement>()([]),
@@ -66,16 +93,35 @@ const uiElements = {
 type TContract = TViewContract<typeof features, typeof uiEvents>;
 
 /** Observation points of the Views under test, reset per test. */
-const seen: { fact?: TFact; contextKeys?: string[]; eventContextKeys?: string[]; factCause?: TCausalContext; eventCause?: TCausalContext; paramsRead?: unknown; outside?: unknown } = {};
+const seen: {
+  fact?: TFact;
+  contextKeys?: string[];
+  eventContextKeys?: string[];
+  factCause?: TCausalContext;
+  eventCause?: TCausalContext;
+  paramsRead?: unknown;
+  outside?: unknown;
+} = {};
 
 /** Reads of the declaration getters of CounterView (I81). */
 const declarationReads = { features: 0, uiEvents: 0, uiElements: 0 };
 
 class CounterView extends View<TContract> implements TViewCallbacks<TContract> {
-  get features() { declarationReads.features++; return features; }
-  get uiEvents() { declarationReads.uiEvents++; return uiEvents; }
-  get uiElements() { declarationReads.uiElements++; return uiElements; }
-  get template() { return `<b data-ui="label">0</b><button data-ui="button">+</button>`; }
+  get features() {
+    declarationReads.features++;
+    return features;
+  }
+  get uiEvents() {
+    declarationReads.uiEvents++;
+    return uiEvents;
+  }
+  get uiElements() {
+    declarationReads.uiElements++;
+    return uiElements;
+  }
+  get template() {
+    return `<b data-ui="label">0</b><button data-ui="button">+</button>`;
+  }
 
   onButtonClick(fact: TFact, context: TFactContext<TContract>): void {
     seen.fact = fact;
@@ -95,21 +141,35 @@ class CounterView extends View<TContract> implements TViewCallbacks<TContract> {
   }
 }
 
-const composerFeatures = { counter: { feature: CounterFeature, listens: [] as const, queries: [] as const } };
+const composerFeatures = {
+  counter: { feature: CounterFeature, listens: [] as const, queries: [] as const }
+};
 const composerViews = { counter: CounterView };
 type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
 class HostComposer extends Composer<TSlotContract> {
-  get features() { return composerFeatures; }
-  get views() { return composerViews; }
-  resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> { return [{ view: "counter", key: "c" }]; }
+  get features() {
+    return composerFeatures;
+  }
+  get views() {
+    return composerViews;
+  }
+  resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> {
+    return [{ view: "counter", key: "c" }];
+  }
 }
 class Page extends Foundation {
-  get composers() { return { main: { slot: "#main", composer: HostComposer } } as const; }
+  get composers() {
+    return { main: { slot: "#main", composer: HostComposer } } as const;
+  }
 }
 
 /** Startup wraps the cause of a refused description (§2.5). */
 const startupCause = (run: () => unknown): string => {
-  try { run(); } catch (error) { return String(((error as { cause?: Error }).cause ?? (error as Error)).message); }
+  try {
+    run();
+  } catch (error) {
+    return String(((error as { cause?: Error }).cause ?? (error as Error)).message);
+  }
   return "no error";
 };
 
@@ -123,7 +183,9 @@ describe("View on the kernel", () => {
   });
 
   it("I81 — reads features, uiEvents and uiElements once, when the View is described to the kernel", () => {
-    for (const key of Object.keys(declarationReads)) declarationReads[key as keyof typeof declarationReads] = 0;
+    for (const key of Object.keys(declarationReads)) {
+      declarationReads[key as keyof typeof declarationReads] = 0;
+    }
     page();
     expect(declarationReads).toEqual({ features: 1, uiEvents: 1, uiElements: 1 });
     const button = document.querySelector("[data-ui='button']") as HTMLElement;
@@ -146,7 +208,11 @@ describe("View on the kernel", () => {
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
     expect(seen.fact).toEqual({ type: "click", ui: "button", data: {} });
     expect(seen.contextKeys).toEqual(["cause", "query", "trigger"]);
-    expect(driver.ask<number>("counter", "get", null)).toBe(1);
+    expect(driver.ask<number>(
+      "counter",
+      "get",
+      null
+    )).toBe(1);
     expect(document.querySelector("[data-ui='label']")!.textContent).toBe("1");
     expect(driver.failures()).toEqual([]);
   });
@@ -160,7 +226,11 @@ describe("View on the kernel", () => {
   it("I54 / ADR-04 — context.cause: a click is a spontaneous origin, the Event continues its chain", () => {
     page();
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
-    expect([seen.factCause!.originKind, seen.factCause!.parentId, seen.factCause!.depth]).toEqual(["spontaneous", null, 0]);
+    expect([seen.factCause!.originKind, seen.factCause!.parentId, seen.factCause!.depth]).toEqual([
+      "spontaneous",
+      null,
+      0
+    ]);
     // click → Command inc (depth 1) → Event changed (depth 2)
     expect(seen.eventCause!.originId).toBe(seen.factCause!.id);
     expect(seen.eventCause!.depth).toBe(2);
@@ -192,21 +262,32 @@ describe("View on the kernel", () => {
     const driver = page();
     document.body.insertAdjacentHTML("beforeend", `<button data-ui="button" id="stray">x</button>`);
     document.getElementById("stray")!.click();
-    expect(driver.ask<number>("counter", "get", null)).toBe(0);
+    expect(driver.ask<number>(
+      "counter",
+      "get",
+      null
+    )).toBe(0);
   });
 
   it("a projection prepared in a unit that fails is never engaged (C.3, G7)", () => {
     class Failing extends CounterView {
-      override onCounterChangedEvent(payload: { n: number }, context: TEventContext<TContract>): void {
+      override onCounterChangedEvent(
+        payload: { n: number },
+        context: TEventContext<TContract>
+      ): void {
         super.onCounterChangedEvent(payload, context);
         throw new Error("boom");
       }
     }
     class FailComposer extends HostComposer {
-      override get views() { return { counter: Failing }; }
+      override get views() {
+        return { counter: Failing };
+      }
     }
     class FailPage extends Foundation {
-      get composers() { return { main: { slot: "#main", composer: FailComposer } } as const; }
+      get composers() {
+        return { main: { slot: "#main", composer: FailComposer } } as const;
+      }
     }
     const driver = drive({ counter: CounterFeature }, { foundation: FailPage, document });
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
@@ -216,19 +297,29 @@ describe("View on the kernel", () => {
 
   it("without a template the part starts empty; a key without namespace fails the unit", () => {
     class BareView extends View<TContract> implements TViewCallbacks<TContract> {
-      get features() { return features; }
-      get uiEvents() { return uiEvents; }
-      get uiElements() { return uiElements; }
+      get features() {
+        return features;
+      }
+      get uiEvents() {
+        return uiEvents;
+      }
+      get uiElements() {
+        return uiElements;
+      }
       onButtonClick(_fact: TFact, context: TFactContext<TContract>): void {
         (context.trigger as (key: string, payload: unknown) => void)("inc", null);
       }
       onCounterChangedEvent(): void {}
     }
     class BareComposer extends HostComposer {
-      override get views() { return { counter: BareView }; }
+      override get views() {
+        return { counter: BareView };
+      }
     }
     class BarePage extends Foundation {
-      get composers() { return { main: { slot: "#main", composer: BareComposer } } as const; }
+      get composers() {
+        return { main: { slot: "#main", composer: BareComposer } } as const;
+      }
     }
     const driver = drive({ counter: CounterFeature }, { foundation: BarePage, document });
     const part = document.querySelector("#main > [data-bonsai-part]") as HTMLElement;
@@ -236,13 +327,21 @@ describe("View on the kernel", () => {
     part.insertAdjacentHTML("beforeend", `<button data-ui="button">+</button>`);
     (part.querySelector("[data-ui='button']") as HTMLElement).click();
     expect(String(driver.failures()[0]!.error)).toMatch(/Malformed namespaced key "inc"/);
-    expect(driver.ask<number>("counter", "get", null)).toBe(0);
+    expect(driver.ask<number>(
+      "counter",
+      "get",
+      null
+    )).toBe(0);
   });
 
   it("getUI and params are usable only inside a handler", () => {
     class Probe extends CounterView {
-      read() { return this.getUI("label"); }
-      readParams() { return this.params; }
+      read() {
+        return this.getUI("label");
+      }
+      readParams() {
+        return this.params;
+      }
     }
     const view = new Probe();
     expect(() => view.read()).toThrow(/only inside a handler/);
@@ -251,56 +350,125 @@ describe("View on the kernel", () => {
 
   it("has no emit, no trigger, no request, no element() (I4, I39)", () => {
     const view = new CounterView() as unknown as Record<string, unknown>;
-    for (const name of ["emit", "trigger", "request", "mount", "onAttach"]) expect(view[name]).toBeUndefined();
+    for (const name of ["emit", "trigger", "request", "mount", "onAttach"]) {
+      expect(view[name]).toBeUndefined();
+    }
   });
 
   it("I84 — a declared host event without handler is refused when the View is described", () => {
     class NoHandler extends View<TContract> {
-      get features() { return features; }
-      get uiEvents() { return uiEvents; }
-      get uiElements() { return uiElements; }
+      get features() {
+        return features;
+      }
+      get uiEvents() {
+        return uiEvents;
+      }
+      get uiElements() {
+        return uiElements;
+      }
     }
-    class TestComposer extends HostComposer { override get views() { return { counter: NoHandler as never }; } }
-    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
-    expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: TestFoundation, document }))).toMatch(/Missing handler "onButtonClick"/);
+    class TestComposer extends HostComposer {
+      override get views() {
+        return { counter: NoHandler as never };
+      }
+    }
+    class TestFoundation extends Foundation {
+      get composers() {
+        return { main: { slot: "#main", composer: TestComposer } } as const;
+      }
+    }
+    expect(
+      startupCause(() =>
+        drive({ counter: CounterFeature }, { foundation: TestFoundation, document })
+      )
+    ).toMatch(/Missing handler "onButtonClick"/);
   });
 
   it("I82 — a listened Event without handler is refused when the View is described", () => {
     class NoEvent extends View<TContract> {
-      get features() { return features; }
-      get uiEvents() { return { label: uiEvents.label, button: ui<HTMLButtonElement>()([]) } as never; }
-      get uiElements() { return uiElements; }
+      get features() {
+        return features;
+      }
+      get uiEvents() {
+        return { label: uiEvents.label, button: ui<HTMLButtonElement>()([]) } as never;
+      }
+      get uiElements() {
+        return uiElements;
+      }
     }
-    class TestComposer extends HostComposer { override get views() { return { counter: NoEvent as never }; } }
-    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
-    expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: TestFoundation, document }))).toMatch(/Missing handler "onCounterChangedEvent"/);
+    class TestComposer extends HostComposer {
+      override get views() {
+        return { counter: NoEvent as never };
+      }
+    }
+    class TestFoundation extends Foundation {
+      get composers() {
+        return { main: { slot: "#main", composer: TestComposer } } as const;
+      }
+    }
+    expect(
+      startupCause(() =>
+        drive({ counter: CounterFeature }, { foundation: TestFoundation, document })
+      )
+    ).toMatch(/Missing handler "onCounterChangedEvent"/);
   });
 
   it("a UI key declared with events but absent from uiElements is refused", () => {
     class NoSelector extends CounterView {
-      override get uiElements() { return { label: uiElements.label } as never; }
+      override get uiElements() {
+        return { label: uiElements.label } as never;
+      }
     }
-    class TestComposer extends HostComposer { override get views() { return { counter: NoSelector as never }; } }
-    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
-    expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: TestFoundation, document }))).toMatch(/missing in uiElements/);
+    class TestComposer extends HostComposer {
+      override get views() {
+        return { counter: NoSelector as never };
+      }
+    }
+    class TestFoundation extends Foundation {
+      get composers() {
+        return { main: { slot: "#main", composer: TestComposer } } as const;
+      }
+    }
+    expect(
+      startupCause(() =>
+        drive({ counter: CounterFeature }, { foundation: TestFoundation, document })
+      )
+    ).toMatch(/missing in uiElements/);
   });
 
   describe("D20 — the default action of a fact is cancelled by declaration", () => {
     const clickButton = (): boolean =>
-      !document.querySelector("[data-ui='button']")!.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+      !document.querySelector("[data-ui='button']")!.dispatchEvent(
+        new window.MouseEvent("click", { bubbles: true, cancelable: true })
+      );
 
     it("a key declaring cancelDefault has the default action of its event cancelled; the handler still receives the fact", () => {
       class Cancelling extends CounterView {
         override get uiEvents() {
-          return { label: uiEvents.label, button: ui<HTMLButtonElement>()(["click"], { cancelDefault: ["click"] }) } as never;
+          return {
+            label: uiEvents.label,
+            button: ui<HTMLButtonElement>()(["click"], { cancelDefault: ["click"] })
+          } as never;
         }
       }
-      class TestComposer extends HostComposer { override get views() { return { counter: Cancelling as never }; } }
-      class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
+      class TestComposer extends HostComposer {
+        override get views() {
+          return { counter: Cancelling as never };
+        }
+      }
+      class TestFoundation extends Foundation {
+        get composers() {
+          return { main: { slot: "#main", composer: TestComposer } } as const;
+        }
+      }
       const driver = drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
       expect(clickButton()).toBe(true);
       expect(seen.fact).toEqual({ type: "click", ui: "button", data: {} });
-      expect(driver.ask<number>("counter", "get", null)).toBe(1);
+      expect(driver.ask<number>(
+        "counter",
+        "get",
+        null
+      )).toBe(1);
     });
 
     it("without the declaration, the default action is left to the host", () => {
@@ -311,11 +479,28 @@ describe("View on the kernel", () => {
 
     it("cancelling the default action of an undeclared event is refused when the View is described (O2)", () => {
       class Undeclared extends CounterView {
-        override get uiEvents() { return { label: uiEvents.label, button: { events: ["click"], cancelDefault: ["keydown"] } } as never; }
+        override get uiEvents() {
+          return {
+            label: uiEvents.label,
+            button: { events: ["click"], cancelDefault: ["keydown"] }
+          } as never;
+        }
       }
-      class TestComposer extends HostComposer { override get views() { return { counter: Undeclared as never }; } }
-      class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
-      expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: TestFoundation, document }))).toMatch(
+      class TestComposer extends HostComposer {
+        override get views() {
+          return { counter: Undeclared as never };
+        }
+      }
+      class TestFoundation extends Foundation {
+        get composers() {
+          return { main: { slot: "#main", composer: TestComposer } } as const;
+        }
+      }
+      expect(
+        startupCause(() =>
+          drive({ counter: CounterFeature }, { foundation: TestFoundation, document })
+        )
+      ).toMatch(
         /ui\.button cancels the default action of "keydown", which it does not declare in events \(D20\)/
       );
     });
@@ -323,13 +508,27 @@ describe("View on the kernel", () => {
 
   it("an unknown UI key in getUI is an error", () => {
     class Bad extends CounterView {
-      override onCounterChangedEvent(): void { (this as unknown as { getUI(key: string): unknown }).getUI("nope"); }
+      override onCounterChangedEvent(): void {
+        (this as unknown as { getUI(key: string): unknown }).getUI("nope");
+      }
     }
-    class TestComposer extends HostComposer { override get views() { return { counter: Bad }; } }
-    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
+    class TestComposer extends HostComposer {
+      override get views() {
+        return { counter: Bad };
+      }
+    }
+    class TestFoundation extends Foundation {
+      get composers() {
+        return { main: { slot: "#main", composer: TestComposer } } as const;
+      }
+    }
     const driver = drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
-    expect(driver.failures().some((context) => /Unknown UI key "nope"/.test(String((context.error as Error).message)))).toBe(true);
+    expect(
+      driver.failures().some((context) =>
+        /Unknown UI key "nope"/.test(String((context.error as Error).message))
+      )
+    ).toBe(true);
   });
 
   it("a UI element missing from the part fails its projection, not the unit (TestComposer.3)", () => {
@@ -337,25 +536,53 @@ describe("View on the kernel", () => {
     document.querySelector("[data-ui='label']")!.remove();
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
     expect(driver.failures()).toEqual([]);
-    expect(driver.ask<number>("counter", "get", null)).toBe(1); // the validated state stays (TestComposer.3)
-    const lines = driver.root.trace.flatMap((entry) => (entry.type === "effects" ? entry.report : []));
+    expect(driver.ask<number>(
+      "counter",
+      "get",
+      null
+    )).toBe(1); // the validated state stays (TestComposer.3)
+    const lines = driver.root.trace.flatMap((
+      entry
+    ) => (entry.type === "effects" ? entry.report : []));
     const failed = lines.find((line) => line.outcome === "failed")!;
     expect(failed.label).toBe("label.text");
-    expect(String(failed.error)).toMatch(/UI element "label" not found with selector "\[data-ui='label'\]" in the part/);
+    expect(String(failed.error)).toMatch(
+      /UI element "label" not found with selector "\[data-ui='label'\]" in the part/
+    );
   });
 
   it("D13 — a slot key that is also a UI key is refused when the View is created", () => {
     class Empty extends Composer<TComposerContract<Record<string, never>, Record<string, never>>> {
-      get features() { return {}; }
-      get views() { return {}; }
-      resolve() { return []; }
+      get features() {
+        return {};
+      }
+      get views() {
+        return {};
+      }
+      resolve() {
+        return [];
+      }
     }
     class Colliding extends CounterView {
-      override get composers() { return { label: { slot: "[data-ui='label']", composer: Empty } } as const; }
+      override get composers() {
+        return { label: { slot: "[data-ui='label']", composer: Empty } } as const;
+      }
     }
-    class TestComposer extends HostComposer { override get views() { return { counter: Colliding }; } }
-    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
-    expect(startupCause(() => drive({ counter: CounterFeature }, { foundation: TestFoundation, document }))).toMatch(
+    class TestComposer extends HostComposer {
+      override get views() {
+        return { counter: Colliding };
+      }
+    }
+    class TestFoundation extends Foundation {
+      get composers() {
+        return { main: { slot: "#main", composer: TestComposer } } as const;
+      }
+    }
+    expect(
+      startupCause(() =>
+        drive({ counter: CounterFeature }, { foundation: TestFoundation, document })
+      )
+    ).toMatch(
       /slot key "label" collides with a UI key \(D13\)/
     );
   });
@@ -363,14 +590,26 @@ describe("View on the kernel", () => {
   it("creation params are readable in handlers", () => {
     const got: unknown[] = [];
     class WithParams extends CounterView {
-      override onCounterChangedEvent(): void { got.push(this.params); }
+      override onCounterChangedEvent(): void {
+        got.push(this.params);
+      }
     }
     class TestComposer extends Composer<TSlotContract> {
-      get features() { return composerFeatures; }
-      get views() { return { counter: WithParams }; }
-      resolve(): TComposition<TSlotContract> { return [{ view: "counter", key: "c", params: { label: "A" } } as never]; }
+      get features() {
+        return composerFeatures;
+      }
+      get views() {
+        return { counter: WithParams };
+      }
+      resolve(): TComposition<TSlotContract> {
+        return [{ view: "counter", key: "c", params: { label: "A" } } as never];
+      }
     }
-    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
+    class TestFoundation extends Foundation {
+      get composers() {
+        return { main: { slot: "#main", composer: TestComposer } } as const;
+      }
+    }
     // the Composer listens to nothing: the View still receives counter Events
     drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
@@ -380,14 +619,26 @@ describe("View on the kernel", () => {
   it("creation params are an empty object when the Composer gives none", () => {
     const got: unknown[] = [];
     class WithoutParams extends CounterView {
-      override onCounterChangedEvent(): void { got.push(this.params); }
+      override onCounterChangedEvent(): void {
+        got.push(this.params);
+      }
     }
     class TestComposer extends Composer<TSlotContract> {
-      get features() { return composerFeatures; }
-      get views() { return { counter: WithoutParams }; }
-      resolve(): TComposition<TSlotContract> { return [{ view: "counter", key: "c" } as never]; }
+      get features() {
+        return composerFeatures;
+      }
+      get views() {
+        return { counter: WithoutParams };
+      }
+      resolve(): TComposition<TSlotContract> {
+        return [{ view: "counter", key: "c" } as never];
+      }
     }
-    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: TestComposer } } as const; } }
+    class TestFoundation extends Foundation {
+      get composers() {
+        return { main: { slot: "#main", composer: TestComposer } } as const;
+      }
+    }
     drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
     (document.querySelector("[data-ui='button']") as HTMLElement).click();
     expect(got).toEqual([{}]);
@@ -395,29 +646,67 @@ describe("View on the kernel", () => {
 
   it("I36 — a View may declare slots filled by nested Composers", () => {
     class InnerView extends View<TViewContract<Record<string, never>, Record<string, never>>> {
-      get features() { return {}; }
-      get uiEvents() { return {}; }
-      get uiElements() { return {}; }
-      get template() { return "inner"; }
+      get features() {
+        return {};
+      }
+      get uiEvents() {
+        return {};
+      }
+      get uiElements() {
+        return {};
+      }
+      get template() {
+        return "inner";
+      }
     }
-    class InnerComposer extends Composer<TComposerContract<Record<string, never>, { inner: typeof InnerView }>> {
-      get features() { return {}; }
-      get views() { return { inner: InnerView }; }
-      resolve() { return [{ view: "inner" as const, key: "i" }]; }
+    class InnerComposer
+      extends Composer<TComposerContract<Record<string, never>, { inner: typeof InnerView }>>
+    {
+      get features() {
+        return {};
+      }
+      get views() {
+        return { inner: InnerView };
+      }
+      resolve() {
+        return [{ view: "inner" as const, key: "i" }];
+      }
     }
     class Outer extends View<TViewContract<Record<string, never>, Record<string, never>>> {
-      get features() { return {}; }
-      get uiEvents() { return {}; }
-      get uiElements() { return {}; }
-      get template() { return `<section class="slot"></section>`; }
-      override get composers() { return { body: { slot: ".slot", composer: InnerComposer } } as const; }
+      get features() {
+        return {};
+      }
+      get uiEvents() {
+        return {};
+      }
+      get uiElements() {
+        return {};
+      }
+      get template() {
+        return `<section class="slot"></section>`;
+      }
+      override get composers() {
+        return { body: { slot: ".slot", composer: InnerComposer } } as const;
+      }
     }
-    class OuterComposer extends Composer<TComposerContract<Record<string, never>, { outer: typeof Outer }>> {
-      get features() { return {}; }
-      get views() { return { outer: Outer }; }
-      resolve() { return [{ view: "outer" as const, key: "o" }]; }
+    class OuterComposer
+      extends Composer<TComposerContract<Record<string, never>, { outer: typeof Outer }>>
+    {
+      get features() {
+        return {};
+      }
+      get views() {
+        return { outer: Outer };
+      }
+      resolve() {
+        return [{ view: "outer" as const, key: "o" }];
+      }
     }
-    class TestFoundation extends Foundation { get composers() { return { main: { slot: "#main", composer: OuterComposer } } as const; } }
+    class TestFoundation extends Foundation {
+      get composers() {
+        return { main: { slot: "#main", composer: OuterComposer } } as const;
+      }
+    }
     const driver = drive({}, { foundation: TestFoundation, document });
     expect(document.querySelector("#main .slot")!.textContent).toBe("inner");
     expect(driver.failures()).toEqual([]);
@@ -434,9 +723,15 @@ describe("View on the kernel", () => {
     const probingViews = { counter: Probing };
     type TProbing = TComposerContract<typeof composerFeatures, typeof probingViews>;
     class ProbingComposer extends Composer<TProbing> {
-      get features() { return composerFeatures; }
-      get views() { return probingViews; }
-      resolve(_context: TComposeContext<TProbing>): TComposition<TProbing> { return [{ view: "counter", key: "c" }]; }
+      get features() {
+        return composerFeatures;
+      }
+      get views() {
+        return probingViews;
+      }
+      resolve(_context: TComposeContext<TProbing>): TComposition<TProbing> {
+        return [{ view: "counter", key: "c" }];
+      }
     }
     class TwoSlots extends Foundation {
       get composers() {
@@ -448,20 +743,29 @@ describe("View on the kernel", () => {
     }
     const failedMessages = (driver: ReturnType<typeof drive>): string[] =>
       driver.root.trace.flatMap((entry) =>
-        entry.type === "effects" ? entry.report.filter((line) => line.outcome === "failed").map((line) => String((line.error as Error).message)) : []
+        entry.type === "effects"
+          ? entry.report.filter((line) => line.outcome === "failed").map((line) =>
+            String((line.error as Error).message)
+          )
+          : []
       );
 
     it("the Composer destroys it on its engagement report; no unit fails", () => {
       Probing.reactions = 0;
       const driver = drive({ counter: CounterFeature }, { foundation: TwoSlots, document });
-      expect(failedMessages(driver).join()).toMatch(/matches 0 elements/);   // the slot was never found
-      const lines = driver.root.trace.flatMap((entry) => (entry.type === "effects" ? entry.report : []));
-      expect(lines.find((line) => line.label === "materialize body/lost/c")).toMatchObject({ outcome: "not-attempted", admitted: true });
+      expect(failedMessages(driver).join()).toMatch(/matches 0 elements/); // the slot was never found
+      const lines = driver.root.trace.flatMap((
+        entry
+      ) => (entry.type === "effects" ? entry.report : []));
+      expect(lines.find((line) => line.label === "materialize body/lost/c")).toMatchObject({
+        outcome: "not-attempted",
+        admitted: true
+      });
       driver.send("counter", "inc");
-      expect(Probing.reactions).toBe(1);                                // only the View of #main is alive
+      expect(Probing.reactions).toBe(1); // only the View of #main is alive
       driver.send("counter", "inc");
-      expect(Probing.reactions).toBe(2);                                // recomposed, created again, destroyed again: never reacts
-      expect(driver.failures()).toEqual([]);                                 // effects failed, no unit did
+      expect(Probing.reactions).toBe(2); // recomposed, created again, destroyed again: never reacts
+      expect(driver.failures()).toEqual([]); // effects failed, no unit did
     });
 
     class MainFirst extends Foundation {
@@ -478,10 +782,15 @@ describe("View on the kernel", () => {
         resetDOM();
         document.body.innerHTML = `<div id="main"></div>`;
         const driver = drive({ counter: CounterFeature }, { foundation, document });
-        const outcomes = driver.root.trace.flatMap((entry) => (entry.type === "effects" ? entry.report.map((line) => `${line.label}:${line.outcome}`) : []));
+        const outcomes = driver.root.trace.flatMap((
+          entry
+        ) => (entry.type === "effects"
+          ? entry.report.map((line) => `${line.label}:${line.outcome}`)
+          : [])
+        );
         expect(outcomes).toEqual(expect.arrayContaining([
           "materialize body/lost:failed",
-          "materialize body/lost/c:not-attempted",   // the View of the failing slot lies below it
+          "materialize body/lost/c:not-attempted", // the View of the failing slot lies below it
           "materialize body/main:engaged",
           "materialize body/main/c:engaged"
         ]));

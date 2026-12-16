@@ -62,9 +62,27 @@ export type TSubscriptionRecord = {
 };
 
 export type TDelivery =
-  | { readonly kind: "command"; readonly channel: TChannelRecord; readonly name: string; readonly payload: unknown; readonly context: TCausalContext }
-  | { readonly kind: "event"; readonly subscription: TSubscriptionRecord; readonly name: string; readonly payload: unknown; readonly context: TCausalContext }
-  | { readonly kind: "local"; readonly target: TComponentRecord; readonly name: string; readonly payload: unknown; readonly context: TCausalContext };
+  | {
+    readonly kind: "command";
+    readonly channel: TChannelRecord;
+    readonly name: string;
+    readonly payload: unknown;
+    readonly context: TCausalContext;
+  }
+  | {
+    readonly kind: "event";
+    readonly subscription: TSubscriptionRecord;
+    readonly name: string;
+    readonly payload: unknown;
+    readonly context: TCausalContext;
+  }
+  | {
+    readonly kind: "local";
+    readonly target: TComponentRecord;
+    readonly name: string;
+    readonly payload: unknown;
+    readonly context: TCausalContext;
+  };
 
 /**
  * What an effect aims at (C.3, 11.8): a part it materializes or writes into,

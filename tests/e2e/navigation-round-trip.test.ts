@@ -11,27 +11,37 @@
  * @jest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach } from "@jest/globals";
 import { Application } from "@bonsai/application";
-import { HistoryAdapter, RouterFeature } from "@bonsai/router";
-import { Composer, type TComposerContract, type TComposeContext, type TComposition } from "@bonsai/composer";
-import { Foundation } from "@bonsai/foundation";
 import {
-  View,
-  ui,
-  type TViewContract,
-  type TViewCallbacks,
-  type TUIContract,
-  type TUIElements,
+  Composer,
+  type TComposeContext,
+  type TComposerContract,
+  type TComposition
+} from "@bonsai/composer";
+import type { TFeatureContract } from "@bonsai/feature";
+import { Foundation } from "@bonsai/foundation";
+import { HistoryAdapter, RouterFeature } from "@bonsai/router";
+import {
+  type TEventContext,
   type TFact,
   type TFactContext,
-  type TEventContext
+  type TUIContract,
+  type TUIElements,
+  type TViewCallbacks,
+  type TViewContract,
+  ui,
+  View
 } from "@bonsai/view";
-import type { TFeatureContract } from "@bonsai/feature";
+import { beforeEach, describe, expect, it } from "@jest/globals";
 import { resetDOM, until } from "../helpers/dom-setup";
 
 const features = {
-  router: { feature: RouterFeature, listens: ["routeChanged"] as const, triggers: ["navigate"] as const, queries: ["currentRoute"] as const }
+  router: {
+    feature: RouterFeature,
+    listens: ["routeChanged"] as const,
+    triggers: ["navigate"] as const,
+    queries: ["currentRoute"] as const
+  }
 } satisfies TFeatureContract;
 const uiEvents = {
   current: ui<HTMLElement>()([]),
@@ -46,9 +56,15 @@ const uiElements = {
 type TContract = TViewContract<typeof features, typeof uiEvents>;
 
 class NavView extends View<TContract> implements TViewCallbacks<TContract> {
-  get features() { return features; }
-  get uiEvents() { return uiEvents; }
-  get uiElements() { return uiElements; }
+  get features() {
+    return features;
+  }
+  get uiEvents() {
+    return uiEvents;
+  }
+  get uiElements() {
+    return uiElements;
+  }
   get template() {
     return `<a href="/a" data-ui="toA">A</a><a href="/b?x=1" data-ui="toB">B</a><span data-ui="current"></span>`;
   }
@@ -64,16 +80,26 @@ class NavView extends View<TContract> implements TViewCallbacks<TContract> {
   }
 }
 
-const composerFeatures = { router: { feature: RouterFeature, listens: [] as const, queries: [] as const } };
+const composerFeatures = {
+  router: { feature: RouterFeature, listens: [] as const, queries: [] as const }
+};
 const views = { nav: NavView };
 type TSlotContract = TComposerContract<typeof composerFeatures, typeof views>;
 class NavComposer extends Composer<TSlotContract> {
-  get features() { return composerFeatures; }
-  get views() { return views; }
-  resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> { return [{ view: "nav", key: "nav" }]; }
+  get features() {
+    return composerFeatures;
+  }
+  get views() {
+    return views;
+  }
+  resolve(_context: TComposeContext<TSlotContract>): TComposition<TSlotContract> {
+    return [{ view: "nav", key: "nav" }];
+  }
 }
 class Page extends Foundation {
-  get composers() { return { main: { slot: "#main", composer: NavComposer } } as const; }
+  get composers() {
+    return { main: { slot: "#main", composer: NavComposer } } as const;
+  }
 }
 
 const here = (): string => window.location.pathname + window.location.search;
@@ -82,16 +108,28 @@ describe("Navigation — from the click to the address and back", () => {
   beforeEach(() => {
     resetDOM();
     document.body.innerHTML = `<div id="main"></div>`;
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(
+      null,
+      "",
+      "/"
+    );
   });
 
   it("a click writes an entry and the View shows the route; the user going back is followed", async () => {
-    const app = new Application({ document, foundation: Page, router: true, adapters: [HistoryAdapter] });
+    const app = new Application({
+      document,
+      foundation: Page,
+      router: true,
+      adapters: [HistoryAdapter]
+    });
     app.start();
-    const select = <TElement extends Element>(selector: string): TElement => document.querySelector(selector) as TElement;
+    const select = <TElement extends Element>(selector: string): TElement =>
+      document.querySelector(selector) as TElement;
     /** Clicks a link as the user does; true when the host's default action was cancelled (D20). */
     const follow = (selector: string): boolean =>
-      !select(selector).dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+      !select(selector).dispatchEvent(
+        new window.MouseEvent("click", { bubbles: true, cancelable: true })
+      );
 
     expect(follow("[data-ui='toA']")).toBe(true);
     expect(here()).toBe("/a");

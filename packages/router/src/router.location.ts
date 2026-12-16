@@ -18,7 +18,10 @@ const BASE = "http://bonsai.invalid";
  */
 export function parseLocation(location: string): TRoute {
   if (typeof location !== "string" || !location.startsWith("/") || location.startsWith("//")) {
-    throw new BonsaiError("INVALID_LOCATION", `"${String(location)}" is not a location of the application (expected "/path?query#hash")`);
+    throw new BonsaiError(
+      "INVALID_LOCATION",
+      `"${String(location)}" is not a location of the application (expected "/path?query#hash")`
+    );
   }
   const url = new URL(location, BASE);
   const query: Record<string, string> = {};
@@ -31,7 +34,9 @@ export function parseLocation(location: string): TRoute {
 /** Writes a route as a location, in the one canonical form. */
 export function serializeRoute(route: TRoute): string {
   const search = new URLSearchParams(route.query).toString();
-  return `${route.path}${search === "" ? "" : `?${search}`}${route.hash === "" || route.hash === "#" ? "" : route.hash}`;
+  return `${route.path}${search === "" ? "" : `?${search}`}${
+    route.hash === "" || route.hash === "#" ? "" : route.hash
+  }`;
 }
 
 /** Canonical form of a location: parse, then write. Two equal addresses have one form. */

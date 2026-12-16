@@ -39,10 +39,10 @@
  * @jest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach } from "@jest/globals";
-import { resetDOM } from "../helpers/dom-setup";
 import { Application } from "@bonsai/application";
-import { CartFeature, AppFoundation } from "../fixtures/cart-feature.fixture";
+import { beforeEach, describe, expect, it } from "@jest/globals";
+import { AppFoundation, CartFeature } from "../fixtures/cart-feature.fixture";
+import { resetDOM } from "../helpers/dom-setup";
 
 describe("🚪 GATE Strate 0 — Cart round-trip E2E [ADR-31]", () => {
   beforeEach(() => {

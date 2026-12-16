@@ -24,15 +24,27 @@ export class BonsaiError extends Error {
   /** Causal context where the error was born; set once by the kernel (ADR-04). */
   declare readonly context?: TCausalContext;
 
-  constructor(code: string, message: string, options: TBonsaiErrorOptions = {}) {
+  constructor(
+    code: string,
+    message: string,
+    options: TBonsaiErrorOptions = {}
+  ) {
     const component = options.component ?? "";
     const suggestion = options.suggestion ?? "";
-    super(`[${code}]${component ? ` ${component}` : ""} — ${message}${suggestion ? `\n  → ${suggestion}` : ""}`);
+    super(
+      `[${code}]${component ? ` ${component}` : ""} — ${message}${
+        suggestion ? `\n  → ${suggestion}` : ""
+      }`
+    );
     this.code = code;
     this.component = component;
     this.suggestion = suggestion;
     if (options.cause !== undefined) {
-      Object.defineProperty(this, "cause", { value: options.cause, enumerable: false, writable: false, configurable: true });
+      Object.defineProperty(
+        this,
+        "cause",
+        { value: options.cause, enumerable: false, writable: false, configurable: true }
+      );
     }
   }
 }

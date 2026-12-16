@@ -20,18 +20,22 @@
  * @see ADR-32 — Statut `Tested` comme gate de preuve d'architecture
  */
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, dirname, resolve } from "node:path";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(__filename), "..");
-const ADR_DIR = join(ROOT, "docs", "adr");
+const ADR_DIR = join(
+  ROOT,
+  "docs",
+  "adr"
+);
 const TESTS_DIR = join(ROOT, "tests");
 
 type AdrInfo = {
-  id: string;          // "0042"
-  file: string;        // "ADR-14-...md"
+  id: string; // "0042"
+  file: string; // "ADR-14-...md"
   status: "Proposed" | "Accepted" | "Tested" | "Suspended" | "Superseded" | "Unknown";
   invariants: number[];
   hasInvariantsLine: boolean;
@@ -80,13 +84,17 @@ function readAllAdrs(): AdrInfo[] {
 
     const statusLine = content.match(/\*\*Statut\*\*\s*\|\s*([^\n|]+)\|?/);
     const rawStatus = statusLine ? statusLine[1].trim() : "";
-    const status: AdrInfo["status"] =
-      rawStatus.includes("Tested")     ? "Tested"
-    : rawStatus.includes("Accepted")   ? "Accepted"
-    : rawStatus.includes("Proposed")   ? "Proposed"
-    : rawStatus.includes("Suspended")  ? "Suspended"
-    : rawStatus.includes("Superseded") ? "Superseded"
-    : "Unknown";
+    const status: AdrInfo["status"] = rawStatus.includes("Tested")
+      ? "Tested"
+      : rawStatus.includes("Accepted")
+      ? "Accepted"
+      : rawStatus.includes("Proposed")
+      ? "Proposed"
+      : rawStatus.includes("Suspended")
+      ? "Suspended"
+      : rawStatus.includes("Superseded")
+      ? "Superseded"
+      : "Unknown";
 
     const invLine = content.match(/\*\*Invariants impactés\*\*\s*\|\s*([^\n]+)/);
     const rawInv = invLine ? invLine[1].replace(/\|\s*$/, "").trim() : "";
@@ -139,8 +147,8 @@ function main(): void {
   const cited = findCitedInvariants(tests);
 
   const candidates: AdrInfo[] = [];
-  const partial:    { adr: AdrInfo; missing: number[] }[] = [];
-  const uncovered:  AdrInfo[] = [];
+  const partial: { adr: AdrInfo; missing: number[] }[] = [];
+  const uncovered: AdrInfo[] = [];
   const tested: AdrInfo[] = adrs.filter((adr) => adr.status === "Tested");
 
   for (const adr of adrs) {

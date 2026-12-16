@@ -22,9 +22,8 @@ export type HasNoDuplicates<
   TItems extends readonly unknown[],
   TSeen extends readonly unknown[] = readonly []
 > = TItems extends readonly [infer Head, ...infer Rest extends readonly unknown[]]
-  ? Head extends TSeen[number]
-    ? false
-    : HasNoDuplicates<Rest, readonly [Head, ...TSeen]>
+  ? Head extends TSeen[number] ? false
+  : HasNoDuplicates<Rest, readonly [Head, ...TSeen]>
   : true;
 
 /**
@@ -83,9 +82,10 @@ export type TUIElements<TUI extends TUIContract> = {
 };
 
 /** Extracts the HTMLElement subtype of a TUIEntry through the phantom. */
-export type ExtractEl<TEntry extends TUIEntry> =
-  TEntry extends TUIEntry<infer TElement, infer _TEvents, infer _TData> ? TElement : HTMLElement;
+export type ExtractEl<TEntry extends TUIEntry> = TEntry extends
+  TUIEntry<infer TElement, infer _TEvents, infer _TData> ? TElement : HTMLElement;
 
 /** Names of the values a UI entry captures with its facts (ADR-23). */
-export type ExtractData<TEntry extends TUIEntry> =
-  TEntry extends { readonly data?: ReadonlyArray<infer TData> } ? (string extends TData ? never : TData & string) : never;
+export type ExtractData<TEntry extends TUIEntry> = TEntry extends
+  { readonly data?: ReadonlyArray<infer TData> } ? (string extends TData ? never : TData & string)
+  : never;

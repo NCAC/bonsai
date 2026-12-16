@@ -58,9 +58,15 @@ export class ProjectionList<TItem, TItemNodes> {
         entry = { element, nodes: setup(element) };
         this.#entries.set(itemKey, entry);
       }
-      const expected: Element | null = previous === null ? container.firstElementChild : previous.nextElementSibling;
+      const expected: Element | null = previous === null
+        ? container.firstElementChild
+        : previous.nextElementSibling;
       if (entry.element !== expected) container.insertBefore(entry.element, expected);
-      update(entry.nodes, item, index);
+      update(
+        entry.nodes,
+        item,
+        index
+      );
       previous = entry.element;
     });
     for (const [itemKey, entry] of this.#entries) {
@@ -76,9 +82,13 @@ export class ProjectionList<TItem, TItemNodes> {
   }
 
   static #duplicate(key: string): BonsaiError {
-    return new BonsaiError("DUPLICATE_KEY", `duplicate key "${key}" in a list.`, {
-      component: "ProjectionList",
-      suggestion: "Each item needs a unique key (key / keyAttr)."
-    });
+    return new BonsaiError(
+      "DUPLICATE_KEY",
+      `duplicate key "${key}" in a list.`,
+      {
+        component: "ProjectionList",
+        suggestion: "Each item needs a unique key (key / keyAttr)."
+      }
+    );
   }
 }
