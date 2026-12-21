@@ -4,67 +4,86 @@
  * from a Manifest with initial dependencies.
  */
 
-import { describe, expect, it } from "@jest/globals";
 import {
   InvariantError,
   ManifestError,
   Root,
   StartupError,
-  TransportError,
   type TComponentHandle,
   type TEntityDefinition,
-  type TManifestEntry
-} from "../../../packages/kernel/src/kernel";
+  type TManifestEntry,
+  TransportError
+} from "@bonsai/kernel";
+import { describe, expect, it } from "@jest/globals";
 
 type TCart = { lines: number[]; total: number };
 
 const cartEntity: TEntityDefinition<TCart> = {
   name: "cart",
   initial: { lines: [], total: 0 },
-  invariants: [{ name: "total = somme des lignes", check: (s) => s.total === s.lines.reduce((a, b) => a + b, 0) }]
+  invariants: [{
+    name: "total = somme des lignes",
+    check: (state) => state.total === state.lines.reduce((total, line) => total + line, 0)
+  }]
 };
 
 const click = { kind: "independent" } as const;
 
 function failures(root: Root): unknown[] {
-  return root.trace.filter((e) => e.type === "unit-failed").map((e) => (e as { error: unknown }).error);
+  return root.trace.filter((entry) => entry.type === "unit-failed").map((context) =>
+    (context as { error: unknown }).error
+  );
 }
 
 /** A cart Feature whose commands exercise the Entity. */
-function cartSpec(log: string[] = []): TManifestEntry {
+function cartDeclaration(log: string[] = []): TManifestEntry {
   return {
     name: "cart",
     entity: cartEntity,
     channel: {
       namespace: "cart",
-      events: ["changed"],
-      queries: { total: (_p, c) => c.state<TCart>().total },
+      events: ["linesChanged"],
+      queries: { total: (_payload, context) => context.state<TCart>().total },
       commands: {
         // correct: keeps the invariant
-        add: (p, c) => {
-          c.mutate<TCart>((d) => { d.lines.push(p as number); d.total += p as number; });
-          c.emit("changed");
+        add: (payload, context) => {
+          context.mutate<TCart>((draft) => {
+            draft.lines.push(payload as number);
+            draft.total += payload as number;
+          });
+          context.emit("linesChanged");
         },
         // mutation then exception
-        addThenCrash: (p, c) => {
-          c.mutate<TCart>((d) => { d.lines.push(p as number); d.total += p as number; });
-          c.emit("changed");
+        addThenCrash: (payload, context) => {
+          context.mutate<TCart>((draft) => {
+            draft.lines.push(payload as number);
+            draft.total += payload as number;
+          });
+          context.emit("linesChanged");
           throw new Error("crash after mutation");
         },
         // forgets to update the total: invariant violated at the end
-        addBroken: (p, c) => {
-          c.mutate<TCart>((d) => { d.lines.push(p as number); });
-          c.emit("changed");
+        addBroken: (payload, context) => {
+          context.mutate<TCart>((draft) => {
+            draft.lines.push(payload as number);
+          });
+          context.emit("linesChanged");
         },
         // breaks the invariant temporarily, consults another Feature, then restores it
-        addInTwoSteps: (p, c) => {
-          c.mutate<TCart>((d) => { d.lines.push(p as number); });
-          const rate = c.query<number>("tax", "rate");
+        addInTwoSteps: (payload, context) => {
+          context.mutate<TCart>((draft) => {
+            draft.lines.push(payload as number);
+          });
+          const rate = context.query<number>("tax", "rate");
           log.push(`rate ${rate}`);
-          c.mutate<TCart>((d) => { d.total += p as number; });
+          context.mutate<TCart>((draft) => {
+            draft.total += payload as number;
+          });
         },
         // writes the frozen state directly: refused (garde A0.c / G7)
-        hack: (_p, c) => { (c.state<TCart>() as { total: number }).total = 99; }
+        hack: (_payload, context) => {
+          (context.state<TCart>() as { total: number }).total = 99;
+        }
       }
     }
   };
@@ -75,23 +94,38 @@ function start(log: string[] = []) {
   const root = new Root({ causalBound: 20 });
   const seen: number[] = [];
   let view!: TComponentHandle;
-  root.start((ctx) => {
-    ctx.create({ name: "tax", channel: { namespace: "tax", queries: { rate: () => 20 } } });
-    ctx.create(cartSpec(log));
-    view = ctx.create({
+  root.start((context) => {
+    context.create({ name: "tax", channel: { namespace: "tax", queries: { rate: () => 20 } } });
+    context.create(cartDeclaration(log));
+    view = context.create({
       name: "cartView",
-      listens: [{ namespace: "cart", event: "changed", handler: (_p, c) => { seen.push(c.query<number>("cart", "total")); } }],
+      listens: [{
+        namespace: "cart",
+        event: "linesChanged",
+        handler: (_payload, context) => {
+          seen.push(context.query<number>("cart", "total"));
+        }
+      }],
       locals: {
-        send: (p, c) => { const [cmd, value] = p as [string, number]; c.trigger("cart", cmd, value); },
-        read: (_p, c) => { seen.push(c.query<number>("cart", "total")); }
+        send: (payload, context) => {
+          const [cmd, value] = payload as [string, number];
+          context.trigger(
+            "cart",
+            cmd,
+            value
+          );
+        },
+        read: (_payload, context) => {
+          seen.push(context.query<number>("cart", "total"));
+        }
       }
     });
   });
-  const send = (cmd: string, value = 0) => root.admit(view, "send", [cmd, value], click);
-  const read = () => root.admit(view, "read", {}, click);
+  const send = (command: string, value = 0) =>
+    root.admit(view, { local: "send", payload: [command, value], admission: click });
+  const read = () => root.admit(view, { local: "read", payload: {}, admission: click });
   return { root, seen, send, read };
 }
-
 
 describe("M2 — Entity journaled in the validation unit (G7)", () => {
   it("restores the state when the unit fails after a successful mutation", () => {
@@ -99,7 +133,7 @@ describe("M2 — Entity journaled in the validation unit (G7)", () => {
     send("add", 10);
     send("addThenCrash", 5);
     read();
-    expect(seen).toEqual([10, 10]);           // changed after add; then read: still 10
+    expect(seen).toEqual([10, 10]); // changed after add; then read: still 10
     expect((failures(root)[0] as Error).message).toBe("crash after mutation");
   });
 
@@ -114,15 +148,29 @@ describe("M2 — Entity journaled in the validation unit (G7)", () => {
   it("forbids mutating an Entity while answering a Query (A3.g)", () => {
     const root = new Root({ causalBound: 10 });
     let view!: TComponentHandle;
-    root.start((ctx) => {
-      ctx.create({
+    root.start((context) => {
+      context.create({
         name: "counter",
         entity: { name: "counter", initial: { n: 0 } },
-        channel: { namespace: "counter", queries: { peek: (_p, c) => { (c as unknown as { mutate: (r: (d: { n: number }) => void) => void }).mutate((d) => { d.n++; }); return 0; } } }
+        channel: {
+          namespace: "counter",
+          queries: {
+            peek: (_payload, context) => {
+              (context as unknown as { mutate: (recipe: (draft: { n: number }) => void) => void })
+                .mutate((draft) => {
+                  draft.n++;
+                });
+              return 0;
+            }
+          }
+        }
       });
-      view = ctx.create({ name: "v", locals: { go: (_p, c) => c.query("counter", "peek") } });
+      view = context.create({
+        name: "view",
+        locals: { go: (_payload, context) => context.query("counter", "peek") }
+      });
     });
-    root.admit(view, "go", {}, click);
+    root.admit(view, { local: "go", payload: {}, admission: click });
     expect((failures(root)[0] as TransportError).code).toBe("READ_ONLY");
   });
 });
@@ -132,37 +180,50 @@ describe("M2 — business invariants at the end of each unit (A4.a)", () => {
     const { root, seen, send, read } = start();
     send("addBroken", 7);
     read();
-    expect(seen).toEqual([0]);                // no "changed" delivered; state restored
+    expect(seen).toEqual([0]); // no "linesChanged" delivered; state restored
     const error = failures(root)[0] as InvariantError;
     expect(error).toBeInstanceOf(InvariantError);
     expect(error.invariant).toBe("total = somme des lignes");
     // ADR-04: the kernel attaches the context of the failing unit
-    const entry = root.trace.find((e) => e.type === "unit-failed");
+    const entry = root.trace.find((entry) => entry.type === "unit-failed");
     expect(error.context).toBe(entry && entry.type === "unit-failed" ? entry.context : undefined);
   });
 
   it("an invariant check that throws fails the unit with its own error; the state is restored", () => {
     const fragile: TEntityDefinition<TCart> = {
       ...cartEntity,
-      invariants: [{ name: "short cart", check: (s) => { if (s.lines.length > 1) throw new Error("check crashed"); return true; } }]
+      invariants: [{
+        name: "short cart",
+        check: (state) => {
+          if (state.lines.length > 1) throw new Error("check crashed");
+          return true;
+        }
+      }]
     };
     let total = -1;
     const root = new Root({ causalBound: 10 });
     let cart!: TComponentHandle;
-    root.start((ctx) => {
-      cart = ctx.create({
+    root.start((context) => {
+      cart = context.create({
         name: "cart",
         entity: fragile,
         locals: {
-          add: (p, c) => { c.mutate<TCart>((d) => { d.lines.push(p as number); d.total += p as number; }); },
-          read: (_p, c) => { total = c.state<TCart>().total; }
+          add: (payload, context) => {
+            context.mutate<TCart>((draft) => {
+              draft.lines.push(payload as number);
+              draft.total += payload as number;
+            });
+          },
+          read: (_payload, context) => {
+            total = context.state<TCart>().total;
+          }
         }
       });
     });
-    root.admit(cart, "add", 2, click);
-    root.admit(cart, "add", 3, click);
-    root.admit(cart, "read", {}, click);
-    expect(failures(root).map((e) => (e as Error).message)).toEqual(["check crashed"]);
+    root.admit(cart, { local: "add", payload: 2, admission: click });
+    root.admit(cart, { local: "add", payload: 3, admission: click });
+    root.admit(cart, { local: "read", payload: {}, admission: click });
+    expect(failures(root).map((error) => (error as Error).message)).toEqual(["check crashed"]);
     expect(total).toBe(2);
   });
 
@@ -172,7 +233,7 @@ describe("M2 — business invariants at the end of each unit (A4.a)", () => {
     send("addInTwoSteps", 4);
     expect(log).toEqual(["rate 20"]);
     expect(failures(root)).toHaveLength(0);
-    expect(seen).toEqual([]);                 // addInTwoSteps emits nothing
+    expect(seen).toEqual([]); // addInTwoSteps emits nothing
   });
 });
 
@@ -180,8 +241,11 @@ describe("M2 — startup and publication (§2.5, C.1)", () => {
   it("abandons startup when an initial state violates an invariant", () => {
     const root = new Root({ causalBound: 10 });
     expect(() =>
-      root.start((ctx) => {
-        ctx.create({ name: "bad", entity: { ...cartEntity, initial: { lines: [1], total: 0 } } });
+      root.start((context) => {
+        context.create({
+          name: "bad",
+          entity: { ...cartEntity, initial: { lines: [1], total: 0 } }
+        });
       })
     ).toThrow(StartupError);
   });
@@ -191,23 +255,54 @@ describe("M2 — startup and publication (§2.5, C.1)", () => {
     let first!: TComponentHandle;
     let delivered = false;
     expect(() =>
-      root.start((ctx) => {
-        first = ctx.create({ name: "first", locals: { ping: () => { delivered = true; } } });
-        ctx.create({ name: "second", init: () => { throw new Error("late failure"); } });
+      root.start((context) => {
+        first = context.create({
+          name: "first",
+          locals: {
+            ping: () => {
+              delivered = true;
+            }
+          }
+        });
+        context.create({
+          name: "second",
+          init: () => {
+            throw new Error("late failure");
+          }
+        });
       })
     ).toThrow(StartupError);
-    root.admit(first, "ping", {}, click);
+    root.admit(first, { local: "ping", payload: {}, admission: click });
     expect(delivered).toBe(false);
-    expect(root.trace.some((e) => e.type === "admission-abandoned")).toBe(true);
+    expect(root.trace.some((entry) => entry.type === "admission-abandoned")).toBe(true);
   });
 
   it("orders creation by declared initial dependencies, then by declaration", () => {
     const order: string[] = [];
     const root = new Root({ causalBound: 10 });
     root.startFromManifest([
-      { name: "cart", dependsOn: ["catalog"], channel: { namespace: "cart" }, init: (c) => { order.push(`cart sees ${c.query<number>("catalog", "size")}`); } },
-      { name: "analytics", channel: { namespace: "analytics" }, init: () => { order.push("analytics"); } },
-      { name: "catalog", channel: { namespace: "catalog", queries: { size: () => 3 } }, init: () => { order.push("catalog"); } }
+      {
+        name: "cart",
+        dependsOn: ["catalog"],
+        channel: { namespace: "cart" },
+        init: (cartContext) => {
+          order.push(`cart sees ${cartContext.query<number>("catalog", "size")}`);
+        }
+      },
+      {
+        name: "analytics",
+        channel: { namespace: "analytics" },
+        init: () => {
+          order.push("analytics");
+        }
+      },
+      {
+        name: "catalog",
+        channel: { namespace: "catalog", queries: { size: () => 3 } },
+        init: () => {
+          order.push("catalog");
+        }
+      }
     ]);
     expect(order).toEqual(["analytics", "catalog", "cart sees 3"]);
   });
@@ -220,7 +315,11 @@ describe("M2 — startup and publication (§2.5, C.1)", () => {
       ])
     ).toThrow(ManifestError);
     expect(() =>
-      new Root({ causalBound: 10 }).startFromManifest([{ name: "a", dependsOn: ["ghost"], channel: { namespace: "a" } }])
+      new Root({ causalBound: 10 }).startFromManifest([{
+        name: "a",
+        dependsOn: ["ghost"],
+        channel: { namespace: "a" }
+      }])
     ).toThrow(ManifestError);
   });
 });

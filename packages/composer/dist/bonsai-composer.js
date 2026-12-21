@@ -1,9 +1,35 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-05T15:24:59.155Z
+ * Date: 2026-12-16T15:30:15.738Z
  */
 import { BonsaiError } from '@bonsai/error';
+
+/**
+ * Describing a component to the kernel (migration lot M6.2).
+ *
+ * Feature, Foundation, Composer and View are classes written by developers;
+ * the kernel works on component descriptions (`TComponentDeclaration`). Each class
+ * knows how to describe itself through the shared `DESCRIBE` symbol, so that
+ * the packages need not import one another at run time (a View declares
+ * Composers, a Composer creates Views).
+ */
+/** Registered symbol: the same in every package that holds a copy of this module. */
+const DESCRIBE = Symbol.for("bonsai.component.describe");
+/**
+ * @internal Framework use only.
+ *
+ * Builds the kernel description of a component instance.
+ *
+ * @throws when the instance is not a Bonsai component.
+ */
+function describeComponent(instance, options) {
+    const describe = instance[DESCRIBE];
+    if (typeof describe !== "function") {
+        throw new BonsaiError("NOT_A_COMPONENT", `[Bonsai] ${instance.constructor.name} is not a Bonsai component and cannot be created by the framework`);
+    }
+    return describe.call(instance, options);
+}
 
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
@@ -1201,97 +1227,17 @@ var immer = new Immer2();
 immer.produce;
 
 /**
- * Execution kernel (migration lots M1–M6) — one Root per model.
+ * The context a treatment receives (A5.a): every operation is checked against
+ * the unit it belongs to, journaled for G7, and its messages and effects are
+ * held back until the unit validates (G5, C.3).
  *
- * Realises the guarantees of the communication infrastructure
- * (docs/theorie.md §13 and annex C):
- *
- * - G1  delivery to the Channel owner, to subscription owners, to the author
- *       of a local message; responses to the author only.
- * - G2  values captured by copy at submission, responses at return (C.5).
- * - G3  no delivery to a destroyed Channel, subscription or component;
- *       reservations bound to a determined subscription (C.2, C.6).
- * - G5  deferred messages delivered only after the producing unit validates;
- *       Queries synchronous, refused towards a target not ready or active.
- * - G6  one registry per Root: no message crosses roots.
- * - G7  a failing unit restores what it journaled, drops its creations,
- *       destructions and deferred messages; Query errors poison the unit.
- * - G8  causal contexts created and propagated by the kernel only.
- * - D8  production order; subscription order; rank fixed at emission.
- * - D9  causal depth checked before any submission.
- * - C.3 effects prepared during the unit, engaged in order after it
- *       validates; a synchronous failure closes the resource the effect
- *       aims at (and, for a part, the parts below it), the rest goes on.
- *
- * Later lots added the Entity journal and invariants (M2), structural parts
- * and the host document (M3–M4), closed-world qualification of host sources
- * and D18 (M5).
+ * @internal
  */
 enablePatches();
 
-/**
- * Describing a component to the kernel (migration lot M6.2).
- *
- * Feature, Foundation, Composer and View are classes written by developers;
- * the kernel works on component descriptions (`TComponentSpec`). Each class
- * knows how to describe itself through the shared `DESCRIBE` symbol, so that
- * the packages need not import one another at run time (a View declares
- * Composers, a Composer creates Views).
- */
-/** Registered symbol: the same in every package that holds a copy of this module. */
-const DESCRIBE = Symbol.for("bonsai.component.describe");
-/**
- * @internal Framework use only.
- *
- * Builds the kernel description of a component instance.
- *
- * @throws when the instance is not a Bonsai component.
- */
-function describeComponent(instance, options) {
-    const describe = instance[DESCRIBE];
-    if (typeof describe !== "function") {
-        throw new BonsaiError("NOT_A_COMPONENT", `[Bonsai] ${instance.constructor.name} is not a Bonsai component and cannot be created by the framework`);
-    }
-    return describe.call(instance, options);
-}
-
-/**
- * @bonsai/composer — Composer abstract base class (migration lot M6.2)
- *
- * A Composer decides which Views exist in one slot, and in which order. It is
- * a child of a Foundation or of a View; it is the only creator of Views (D11).
- *
- *   - `get features()` — the Channels it listens to and queries (no `triggers`: D12)
- *   - `get views()`    — the finite catalogue of Views it can create
- *   - `resolve(ctx)`   — one pure decision: the ordered composition, from Queries only
- *
- * `resolve` runs twice at most per cause, only by the framework: during the
- * Composer's initialisation (in its creator's validation unit), then in the
- * unit of each Event declared in `features[NS].listens`. It never receives the
- * triggering Event: the composition is recomputed from the domain's state.
- *
- * Reconciliation (T3): same `key` and same View with equal `params` → the
- * instance is kept; otherwise it is destroyed, then created again; a `key`
- * that disappeared is destroyed with its descendants. The array order is the
- * order in the slot, placed explicitly (no dependence on history).
- *
- * Invariants:
- *   D11  — Views are created and destroyed only by Composers
- *   D12  — no Command, no Channel of its own, no state independent of its Views
- *   I35  — the Composer's structural writes are the attribution of parts
- *   T7   — parts are disjoint
- *
- * The materialization of a View's part is an effect of its Composer (D12):
- * the Composer receives its engagement report (`$effects`, C.3) and destroys
- * logically every View whose element was not created, its materialization
- * failed or not attempted. No retry: the next declared Event runs `resolve`
- * again from the domain's state.
- *
- * @packageDocumentation
- */
-const stable = (value) => JSON.stringify(value ?? null, (_k, v) => v !== null && typeof v === "object" && !Array.isArray(v)
-    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
-    : v);
+const stable = (value) => JSON.stringify(value ?? null, (_key, nested) => nested !== null && typeof nested === "object" && !Array.isArray(nested)
+    ? Object.fromEntries(Object.entries(nested).sort(([left], [right]) => (left < right ? -1 : 1)))
+    : nested);
 class Composer {
     /** @internal Description given to the kernel by the creator (Foundation or View). */
     [DESCRIBE]() {
@@ -1299,75 +1245,89 @@ class Composer {
         const views = this.views;
         // Views present in the slot, by key — structural bookkeeping, rolled back with the unit (G7).
         const present = new Map();
-        const reconcile = (c) => {
-            const slot = c.resolve(c.designation());
+        const reconcile = (context) => {
+            const slot = context.resolve(context.designation());
             const composition = this.resolve({
-                cause: c.cause,
+                cause: context.cause,
                 query: ((key, params) => {
-                    const idx = key.indexOf(":");
-                    return c.query(key.slice(0, idx), key.slice(idx + 1), params);
+                    const separatorIndex = key.indexOf(":");
+                    return context.query(key.slice(0, separatorIndex), key.slice(separatorIndex + 1), params);
                 })
             });
             const keys = new Set();
             for (const entry of composition) {
-                if (keys.has(entry.key))
+                if (keys.has(entry.key)) {
                     throw new BonsaiError("DUPLICATE_KEY", `duplicate key "${entry.key}" in a composition (T3)`);
+                }
                 keys.add(entry.key);
-                if (views[entry.view] === undefined)
+                if (views[entry.view] === undefined) {
                     throw new BonsaiError("UNKNOWN_VIEW", `View "${entry.view}" is not in the catalogue of ${this.constructor.name}`);
+                }
             }
             // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
             const kept = new Set();
             for (const [key, current] of [...present]) {
-                const wanted = composition.find((e) => e.key === key);
-                if (wanted !== undefined && wanted.view === current.view && stable(wanted.params) === current.params) {
+                const wanted = composition.find((composed) => composed.key === key);
+                if (wanted !== undefined && wanted.view === current.view &&
+                    stable(wanted.params) === current.params) {
                     kept.add(key);
                     continue;
                 }
-                c.destroy(current.handle);
+                context.destroy(current.handle);
                 present.delete(key);
-                c.journal(() => { present.set(key, current); });
+                context.journal(() => {
+                    present.set(key, current);
+                });
             }
             // Create what is new, placing each View before the next one that already stays (explicit order).
             composition.forEach((entry, index) => {
                 if (kept.has(entry.key))
                     return;
-                const next = composition.slice(index + 1).find((e) => kept.has(e.key));
+                const next = composition.slice(index + 1).find((composed) => kept.has(composed.key));
                 const ViewClass = views[entry.view];
-                const handle = c.create(describeComponent(new ViewClass()), {
+                const handle = context.create(describeComponent(new ViewClass()), {
                     params: entry.params,
-                    part: { resource: slot, portion: entry.key, ...(next === undefined ? {} : { before: next.key }) }
+                    part: {
+                        resource: slot,
+                        portion: entry.key,
+                        ...(next === undefined ? {} : { before: next.key })
+                    }
                 });
                 const created = {
                     handle,
                     view: entry.view,
                     params: stable(entry.params),
                     materialize: `materialize ${slot.label}/${entry.key}`,
-                    createdBy: c.cause.id
+                    createdBy: context.cause.id
                 };
                 present.set(entry.key, created);
-                c.journal(() => { present.delete(entry.key); });
+                context.journal(() => {
+                    present.delete(entry.key);
+                });
             });
         };
         const listens = [];
         for (const [namespace, entry] of Object.entries(features)) {
             for (const event of entry.listens) {
-                listens.push({ namespace, event, handler: (_payload, c) => reconcile(c) });
+                listens.push({ namespace, event, handler: (_payload, context) => reconcile(context) });
             }
         }
         // C.3, D12: a View whose element was not created is destroyed logically, with its
         // descendants. Only the instance this report is about: a View recreated since
         // under the same key belongs to a later unit, hence to a later report.
-        const engaged = (lines, c) => {
+        const engaged = (lines, context) => {
             for (const line of lines) {
                 if (line.outcome === "engaged")
                     continue;
                 for (const [key, current] of [...present]) {
-                    if (current.materialize !== line.label || current.createdBy !== c.cause.parentId)
+                    if (current.materialize !== line.label || current.createdBy !== context.cause.parentId) {
                         continue;
-                    c.destroy(current.handle);
+                    }
+                    context.destroy(current.handle);
                     present.delete(key);
-                    c.journal(() => { present.set(key, current); });
+                    context.journal(() => {
+                        present.set(key, current);
+                    });
                 }
             }
         };
@@ -1375,7 +1335,7 @@ class Composer {
             name: this.constructor.name,
             listens,
             locals: { $effects: engaged },
-            init: (c) => reconcile(c)
+            init: (context) => reconcile(context)
         };
     }
 }

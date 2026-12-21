@@ -34,7 +34,7 @@
   nature: C
   parents: [I69]
   roles: [Feature, Application]
-  enonce: "`TSelfNS` est la clé de la Feature dans le manifest."
+  enonce: "`TSelfNamespace` est la clé de la Feature dans le manifest."
   mode: type
   etat: livre
 
@@ -92,6 +92,6 @@
   nature: V
   parents: [I69]
   roles: [Application, Feature]
-  enonce: "Chaque entrée du manifest est contrainte par `TStrictFeatureClass<NS>`."
+  enonce: "Chaque entrée du manifest est contrainte par `TStrictFeatureClass<TNamespace>`."
   mode: type
   etat: livre

@@ -2,7 +2,7 @@
 
 > **Conventions d'usage, patterns recommandés et discipline HTML/DOM pour le code applicatif Bonsai**
 
-> 🟢 **Aligné sur la théorie V0.9.5 et sur le code livré (4 novembre 2026).** Les exemples utilisent l'API du noyau : contextes de handler (`ctx.mutate`, `ctx.emit`, `ctx.query`, `ctx.trigger`), handlers `on{Nom}Query`, composition par `resolve(ctx)`. Les mécanismes non livrés sont marqués ⏳. En cas d'écart, la [théorie](../theorie.md) prévaut ([règle de confiance](../README.md#règle-de-confiance-et-dalignement)).
+> 🟢 **Aligné sur la théorie V0.9.5 et sur le code livré (4 novembre 2026).** Les exemples utilisent l'API du noyau : contextes de handler (`context.mutate`, `context.emit`, `context.query`, `context.trigger`), handlers `on{Nom}Query`, composition par `resolve(context)`. Les mécanismes non livrés sont marqués ⏳. En cas d'écart, la [théorie](../theorie.md) prévaut ([règle de confiance](../README.md#règle-de-confiance-et-dalignement)).
 
 ---
 
@@ -17,14 +17,14 @@
 
 > **Patterns courants, en un coup d'œil :**
 >
-> - **Feature** : `class extends Feature<E, TDef, "ns">` avec `static readonly channel: TChannelToken<TDef, "ns">` et `get listens()` / `get queries()` d'instance (ADR-09, I93). Pas de `static namespace` (I68).
+> - **Feature** : `class extends Feature<TEntity, TChannel, "ns">` avec `static readonly channel: TChannelToken<TChannel, "ns">` et `get listens()` / `get queries()` d'instance (ADR-09, I93). Pas de `static namespace` (I68).
 > - **Manifest applicatif** : `new Application({ foundation, features, document }).start()` où `features satisfies StrictManifest<AppManifest>` (ADR-08).
-> - **View** : `extends View<TViewContract<F, U>>` + `implements TViewCallbacks<TVC>` (I88). Trois getters : `features` / `uiEvents` / `uiElements` ; optionnels : `template`, `composers`.
-> - **Helper UI** : `ui<TEl>()(events, options?)` curryfié (I85).
-> - **Query côté Feature** : `ctx.query(OtherFeature.channel, "name", params)` — token typé explicite (ADR-14).
-> - **Query côté View et Composer** : `ctx.query("ns:name", params)` — clé plate namespacée (I80).
+> - **View** : `extends View<TViewContract<TFeatures, TUI>>` + `implements TViewCallbacks<TContract>` (I88). Trois getters : `features` / `uiEvents` / `uiElements` ; optionnels : `template`, `composers`.
+> - **Helper UI** : `ui<TElement>()(events, options?)` curryfié (I85).
+> - **Query côté Feature** : `context.query(OtherFeature.channel, "name", params)` — token typé explicite (ADR-14).
+> - **Query côté View et Composer** : `context.query("ns:name", params)` — clé plate namespacée (I80).
 > - **Une Query est synchrone** et rend une valeur, jamais une `Promise` ni un `null` de substitution ; son échec fait échouer l'unité de l'auteur (G5, G7).
-> - **Command** : seul le handler d'un fait du DOM commande (`ctx.trigger("ns:cmd", payload)`, D18) ; une Feature ne commande jamais (D17).
+> - **Command** : seul le handler d'un fait du DOM commande (`context.trigger("ns:cmd", payload)`, D18) ; une Feature ne commande jamais (D17).
 >
 > ## Périmètre
 >
@@ -66,9 +66,9 @@ Bonsai repose sur un pattern universel, applicable à **chaque composant** du fr
 │       → TUIElements<TUI> : sélecteurs CSS (overridable ADR-21)     │
 │                                                                  │
 │  2. COMPOSER LE CONTRAT DU COMPOSANT (un alias type)            │
-│     View      → type TXxxContract = TViewContract<F, U>         │
-│     Composer  → type TXxxContract = TComposerContract<F, Views> │
-│     Behavior  → ⏳ TBehaviorContract<F, U> (strate 2)           │
+│     View      → type TXxxContract = TViewContract<TFeatures, TUI>         │
+│     Composer  → type TXxxContract = TComposerContract<TFeatures, TViews> │
+│     Behavior  → ⏳ TBehaviorContract<TFeatures, TUI> (strate 2)  │
 │                                                                  │
 │  3. IMPLÉMENTER LA CLASSE — un générique, un implements (C2/C3) │
 │     class XxxView                                               │
@@ -79,7 +79,7 @@ Bonsai repose sur un pattern universel, applicable à **chaque composant** du fr
 │     Feature → handlers onXxxCommand/Event/Query auto-typés      │
 │     View   → onXxxClick/Input requis si events DOM déclarés     │
 │           → onNsEventEvent requis si listens déclarées          │
-│           → ctx.trigger / ctx.query : clés et payloads typés    │
+│           → context.trigger / context.query : clés et payloads typés    │
 │     Tous   → Refactoring : renommer un symbole = erreur partout │
 │           → Zéro runtime surprise : tout vérifié au build       │
 └──────────────────────────────────────────────────────────────────┘
@@ -105,11 +105,11 @@ Bonsai repose sur un pattern universel, applicable à **chaque composant** du fr
 
 | Composant | Contract | Callbacks | État |
 | --- | --- | --- | --- |
-| **Feature** | `TChannelDefinition` + `listens`/`queries` | `TFeatureCallbacks<TDef, Listens, E>` | ✅ |
-| **View** | `TViewContract<F, U, P?>` (P : paramètres de création, ADR-18) | `TViewCallbacks<TVC>` | ✅ |
-| **Composer** | `TComposerContract<F, Views>` | — (un seul point de décision : `resolve(ctx)`, imposé par la classe abstraite) | ✅ |
+| **Feature** | `TChannelDefinition` + `listens`/`queries` | `TFeatureCallbacks<TChannel, TListens, TEntity>` | ✅ |
+| **View** | `TViewContract<TFeatures, TUI, TParams?>` (`TParams` : paramètres de création, ADR-18) | `TViewCallbacks<TContract>` | ✅ |
+| **Composer** | `TComposerContract<TFeatures, TViews>` | — (un seul point de décision : `resolve(context)`, imposé par la classe abstraite) | ✅ |
 | **Foundation** | — (`get composers()` seulement) | — | ✅ |
-| **Behavior** | `TBehaviorContract<F, U>` | `TBehaviorCallbacks<TBC>` | ⏳ strate 2 |
+| **Behavior** | `TBehaviorContract<TFeatures, TUI>` | `TBehaviorCallbacks<TContract>` | ⏳ strate 2 |
 
 La règle vaut là où le composant a des handlers dérivés de son contrat : Feature, View, et plus tard Behavior. Un Composer n'a qu'un point de décision et une Foundation aucun.
 
@@ -165,14 +165,24 @@ Les modules contractuels (`TFeatureContract`, `TUIContract`, `TChannelDefinition
 > celui-ci est le **premier argument** (string), suivi d'un **objet de paramètres**.
 
 ```typescript
-// ✅ PATTERN BONSAI : discriminant + params objet
-method("DISCRIMINANT", { param1, param2, ... }, callback?);
+// ✅ PATTERN BONSAI : discriminant + params objet (callback éventuel en dernier)
+method("DISCRIMINANT", { param1, param2, ... });
+method(
+  "DISCRIMINANT",
+  { param1, param2, ... },
+  callback
+); // trois arguments : un par ligne (S9)
 
 // ❌ ANTI-PATTERN : tout dans un objet
 method({ discriminant: "...", param1, param2, ... });
 
 // ❌ ANTI-PATTERN : arguments positionnels multiples
-method("DISCRIMINANT", param1, param2, param3);
+method(
+  "DISCRIMINANT",
+  param1,
+  param2,
+  param3
+);
 ```
 
 #### Pourquoi ce pattern ?
@@ -188,89 +198,105 @@ method("DISCRIMINANT", param1, param2, param3);
 
 ```typescript
 // ══════════════════════════════════════════════════════════════
-// ctx.mutate() — ADR-10, dans un handler de la Feature
+// context.mutate() — ADR-10, dans un handler de la Feature
 // L'intent est un string libre namespace:verbNoun
 // ══════════════════════════════════════════════════════════════
 
-// Forme complète
-ctx.mutate("cart:addItem", { payload }, (draft) => {
-  draft.items.push(payload.item);
-});
+// Forme complète (trois arguments : un par ligne, S9)
+context.mutate(
+  "cart:addItem",
+  { payload },
+  (draft) => {
+    draft.items.push(payload.item);
+  }
+);
 
 // Forme simplifiée (sans params)
-ctx.mutate("cart:clear", (draft) => {
+context.mutate("cart:clear", (draft) => {
   draft.items = [];
 });
 
 // ══════════════════════════════════════════════════════════════
-// Feature — ctx.emit() et ctx.query() sortants
+// Feature — context.emit() et context.query() sortants
 // Les noms sont des clés NUES de TChannelDefinition
 // ══════════════════════════════════════════════════════════════
 
 // emit() — émet un Event sur le Channel propre de la Feature, délivré après
 // la validation de l'unité (G5). Signature : emit(eventName, payload) ; le
 // contexte causal est rattaché par le noyau, jamais passé en argument (ADR-04).
-ctx.emit("itemAdded", { productId: payload.productId, qty: payload.qty });
+context.emit("itemAdded", { productId: payload.productId, quantity: payload.quantity });
 
 // query() — interroge un Channel déclaré dans `get queries()` (ADR-09, I93)
 // Synchrone (G5) : query(token, name, params) → la valeur typée, jamais null de substitution.
-const total = ctx.query(PricingFeature.channel, "total", { productId });
+const total = context.query(
+  PricingFeature.channel,
+  "total",
+  { productId }
+);
 
 // ══════════════════════════════════════════════════════════════
-// View — ctx.trigger() sortant, depuis le handler d'un fait du DOM
-// Le contexte causal est créé par le noyau (G8) ; lisible par ctx.cause (ADR-04).
+// View — context.trigger() sortant, depuis le handler d'un fait du DOM
+// Le contexte causal est créé par le noyau (G8) ; lisible par context.cause (ADR-04).
 // ══════════════════════════════════════════════════════════════
 
-// Clé namespacée plate (I80), validée compile-time contre TFlatTriggers<F>
+// Clé namespacée plate (I80), validée compile-time contre TFlatTriggers<TContract>
 // dérivé de get features().
-ctx.trigger("cart:addItem", { productId, qty });
+context.trigger("cart:addItem", { productId, quantity });
 
 // ══════════════════════════════════════════════════════════════
-// Handlers — (payload, ctx) ; ctx.cause : contexte causal en lecture seule
+// Handlers — (payload, context) ; context.cause : contexte causal en lecture seule
 // ══════════════════════════════════════════════════════════════
 
-onAddItemCommand(payload: TAddItemPayload, ctx: TFeatureContext<TCartDef, CartEntity>): void {
+onAddItemCommand(payload: TAddItemPayload, context: TFeatureContext<TCartDef, CartEntity>): void {
   // Handler de Command sur le Channel propre (C2)
 }
 
-// Listener cross-Channel : on{NS}{Event}Event — le préfixe NS désigne la
+// Listener cross-Channel : on{NS}{Event}Event — le préfixe de namespace désigne la
 // Feature source. Une Feature ne s'écoute jamais elle-même (get listens()).
-onCartItemAddedEvent(payload: TItemAddedPayload, ctx: TFeatureContext<TPromoDef, PromoEntity>): void {
+onCartItemAddedEvent(payload: TItemAddedPayload, context: TFeatureContext<TPromoDef, PromoEntity>): void {
   // Feature (listens) ou View (features[ns].listens, contexte sans trigger)
 }
 ```
 
-### 2.3 Contexte causal : lu par `ctx.cause`, jamais fourni
+### 2.3 Contexte causal : lu par `context.cause`, jamais fourni
 
-> **Règle** : le contexte causal arrive **explicitement** par le paramètre `ctx`
-> du handler et se lit par `ctx.cause` (lecture seule, ADR-04). Tout ce qui est
-> soumis par `ctx` lui est rattaché par le noyau ; aucune API n'accepte un
+> **Règle** : le contexte causal arrive **explicitement** par le paramètre `context`
+> du handler et se lit par `context.cause` (lecture seule, ADR-04). Tout ce qui est
+> soumis par `context` lui est rattaché par le noyau ; aucune API n'accepte un
 > contexte fourni par l'application. Pas de `this.currentMetas`, pas de
 > `withMetas()`, pas de `emit(name, payload, { metas })`.
 
 ```typescript
 // ✅ BON : tout passe par le contexte reçu en paramètre
-onAddItemCommand(payload: TAddItemPayload, ctx: TFeatureContext<TCartDef, CartEntity>): void {
+onAddItemCommand(payload: TAddItemPayload, context: TFeatureContext<TCartDef, CartEntity>): void {
   // Propager aux mutations — intent "namespace:verbNoun" (ADR-10)
-  ctx.mutate("cart:addItem", { payload }, (draft) => {
-    draft.items.push(payload.item);
-  });
+  context.mutate(
+    "cart:addItem",
+    { payload },
+    (draft) => {
+      draft.items.push(payload.item);
+    }
+  );
 
   // Query synchrone (G5), sans await
-  const total = ctx.query(PricingFeature.channel, "total", { id: payload.id });
+  const total = context.query(
+    PricingFeature.channel,
+    "total",
+    { id: payload.id }
+  );
 
   // Émission — clé nue (keyof TChannel['events']) + payload
-  ctx.emit("itemAdded", { item: payload.item, total });
+  context.emit("itemAdded", { item: payload.item, total });
 }
 
-// ❌ MAUVAIS : getter implicite au lieu de ctx.cause
-onAddItemCommand(payload: TAddItemPayload, ctx: TFeatureContext<TCartDef, CartEntity>): void {
+// ❌ MAUVAIS : getter implicite au lieu de context.cause
+onAddItemCommand(payload: TAddItemPayload, context: TFeatureContext<TCartDef, CartEntity>): void {
   const metas = this.currentMetas; // NON — magie
 }
 
 // ❌ MAUVAIS : contexte conservé hors de son unité
-onAddItemCommand(payload: TAddItemPayload, ctx: TFeatureContext<TCartDef, CartEntity>): void {
-  fetch("/api").then(() => ctx.emit("itemAdded", payload)); // NON — refusé (NO_UNIT, A5.a)
+onAddItemCommand(payload: TAddItemPayload, context: TFeatureContext<TCartDef, CartEntity>): void {
+  fetch("/api").then(() => context.emit("itemAdded", payload)); // NON — refusé (NO_UNIT, A5.a)
 }
 ```
 
@@ -278,11 +304,16 @@ onAddItemCommand(payload: TAddItemPayload, ctx: TFeatureContext<TCartDef, CartEn
 
 > **Règle** : au-delà de **2 arguments**, utiliser un **objet nommé**.
 > Exception : le pattern discriminant + params est toujours OK.
+>
+> Cette règle décide **combien** d'arguments une API expose ; la règle S9 du
+> [guide de style du code](CODE-STYLE-GUIDE.md#4-mise-en-forme) décide de leur
+> **mise en page**. Un appel qui garde trois arguments ou plus (discriminant,
+> params, callback : `context.mutate`, `context.query`) les écrit un par ligne.
 
 ```typescript
 // ✅ BON : 2 arguments (ou discriminant + objet)
-function createEntity(name: string, initialState: State) { }
-function mutate(intent: string, recipe: Recipe) { }
+function createEntity(name: string, initialState: State) {}
+function mutate(intent: string, recipe: Recipe) {}
 
 // ✅ BON : objet pour 3+ paramètres logiques
 function createFeature(config: {
@@ -290,10 +321,15 @@ function createFeature(config: {
   entity: EntityClass;
   channels: ChannelDeclaration;
   handlers?: HandlerMap;
-}) { }
+}) {}
 
 // ❌ MAUVAIS : arguments positionnels multiples
-function createFeature(namespace, entity, channels, handlers) { }
+function createFeature(
+  namespace,
+  entity,
+  channels,
+  handlers
+) {}
 ```
 
 ### 2.5 Types : précision et inférence
@@ -303,8 +339,8 @@ function createFeature(namespace, entity, channels, handlers) { }
 
 ```typescript
 // ✅ BON : types explicites dans l'API publique — forme réelle et complète
-// (packages/entity/src/bonsai-entity.ts) ; `context` est posé par le noyau
-// (ADR-04), jamais fourni à ctx.mutate().
+// (packages/entity/src/entity.mutation.types.ts) ; `context` est posé par le noyau
+// (ADR-04), jamais fourni à context.mutate().
 type TEntityEvent<
   TStructure extends TJsonSerializable = TJsonSerializable
 > = {
@@ -340,15 +376,15 @@ const changedKeys = [...new Set(patches.map(p => String(p.path[0])))];
 **Prérequis** : `"target": "ES2022"` minimum dans `tsconfig.base.json`.
 
 ```typescript
-// ✅ BON : hard private ES natif — Feature<TEntityClass, TChannelDef, TSelfNS>
+// ✅ BON : hard private ES natif — Feature<TEntityClass, TChannel, TSelfNamespace>
 // (3 génériques, ADR-09/ADR-14 — pas Feature<TCartState>, un seul
 // générique appartient à l'ancien pattern, abandonné)
 export class CartFeature extends Feature<CartEntity, TCartDef, "cart"> {
   #computeTotal(): number {
-    return this.entity.state.items.reduce((sum, i) => sum + i.price * i.qty, 0);
+    return this.entity.state.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   }
 
-  onTotalQuery(_params: null, _ctx: TFeatureQueryContext): number {
+  onTotalQuery(_params: null, _context: TFeatureQueryContext): number {
     return this.#computeTotal();
   }
 }
@@ -378,13 +414,13 @@ export class CartFeature extends Feature<CartEntity, TCartDef, "cart"> {
 
 | Pattern | Format | Exemples | Contexte |
 | --- | --- | --- | --- |
-| **Intent mutation** | `namespace:verbNoun` | `"cart:addItem"`, `"user:updateProfile"` | String libre dans `ctx.mutate()` |
+| **Intent mutation** | `namespace:verbNoun` | `"cart:addItem"`, `"user:updateProfile"` | String libre dans `context.mutate()` |
 | **Command name** (clé Channel) | `verbNoun` | `'addItem'`, `'submit'` | `keyof TChannel['commands']` |
 | **Event name** (clé Channel) | `nounVerbed` | `'itemAdded'`, `'submitted'` | `keyof TChannel['events']` |
 | **Query name** (clé Channel) | nominal, pas `getNoun` | `'total'`, `'profile'` | `keyof TChannel['queries']` |
 
 > **Attention** : les intents de mutation sont des strings libres `namespace:verbNoun`
-> (utilisés dans `ctx.mutate()` pour la traçabilité). Les noms de Commands/Events/Queries
+> (utilisés dans `context.mutate()` pour la traçabilité). Les noms de Commands/Events/Queries
 > sont des **clés nues** du `TChannelDefinition` — sans préfixe namespace.
 > Le namespace est porté par le **channel token**, pas par le nom du message.
 > Côté View et Composer, la clé plate `"ns:name"` les réunit (I80).
@@ -396,7 +432,7 @@ export class CartFeature extends Feature<CartEntity, TCartDef, "cart"> {
 | **Classe** | PascalCase | `CartFeature`, `ProductView` |
 | **Type de la surface développeur** (écrit explicitement dans le code applicatif — structurel ou mapped/conditional : `implements TFeatureCallbacks<…>`, `TChannelDefinition`, payloads) | PascalCase, préfixe `T` | `TEntityEvent`, `TChannelDefinition`, `TFeatureCallbacks`, `TCommandCallbacks` |
 | **Type de plomberie interne** (jamais écrit directement par le développeur, uniquement composé par d'autres types exportés) | PascalCase, **sans** préfixe | `StrictManifest`, `CamelCase`, `UnionToIntersection`, `HasNoDuplicates` |
-| **Interface** (si utilisée exceptionnellement) | PascalCase, préfixe `I` | `IProject`, `IConfig` |
+| **Interface** | Jamais dans `packages/` ni `core/` : un `type`, clos, à la place ([conventions-typage §3](../spec/6-transversal/conventions-typage.md#3-type-plutot-que-interface)). Le préfixe `I` ne vaut que pour le code build ([BUILD-CODING-STYLE](BUILD-CODING-STYLE.md)) | — |
 | **Méthode** | camelCase | `resolve()`, `getUI()` |
 | **Handler** | `on` + nom en PascalCase + suffixe | `onAddItemCommand`, `onTotalQuery`, `onCartItemAddedEvent`, `onAddButtonClick` |
 | **Constante** | SCREAMING_SNAKE | `MAX_HOPS`, `DEFAULT_TIMEOUT` |
@@ -538,7 +574,7 @@ cart.init();                    // ❌ Logique exécutée à l'import
 | Déclaration TypeScript | `{nom}.d.ts` | `cart.feature.d.ts` |
 | Source map JS | `{nom}.esm.js.map` | `cart.feature.esm.js.map` |
 | ⏳ Runtime Bonsai ESM (cible ; livré : `core/dist/bonsai.js` et `bonsai.prod.js`) | `bonsai.esm.js` | — |
-| ⏳ Runtime Bonsai IIFE (cible, non produit — `lib/build/building/builder.class.ts` ne génère que `format: "es"`) | `bonsai.iife.js` | — |
+| ⏳ Runtime Bonsai IIFE (cible, non produit — `lib/build/building/build.builder.class.ts` ne génère que `format: "es"`) | `bonsai.iife.js` | — |
 | ⏳ Bundle IIFE applicatif (cible, non produit) | `{app}.bundle.iife.js` | `app.bundle.iife.js` |
 
 > **Règle** : distribuer un `*.esm.js` sans son `*.d.ts` est **interdit**
@@ -662,7 +698,7 @@ la View ne doit pas y projeter (I40 ; ⚠️ le code ne l'empêche pas encore, v
 
 Une View n'a pas d'élément racine à désigner : le noyau crée sa **part**, un
 élément `<div data-bonsai-part="{clé}">` inséré dans le slot de son Composer à
-la position décidée par `resolve(ctx)`, puis y projette son `template`
+la position décidée par `resolve(context)`, puis y projette son `template`
 (I31, I34). Il n'y a donc ni `rootElement`, ni convention `#name-view`.
 
 ```typescript
@@ -672,7 +708,7 @@ class HeaderComposer extends Composer<THeaderComposerContract> {
 
   // Le Composer décide quelles Views occupent son slot, par clé ; il ne
   // désigne aucun élément.
-  resolve(_ctx: TComposeContext<THeaderComposerContract>): TComposition<THeaderComposerContract> {
+  resolve(_context: TComposeContext<THeaderComposerContract>): TComposition<THeaderComposerContract> {
     return [{ view: "header", key: "header" }];
   }
 }
@@ -782,7 +818,7 @@ Foundation(<body>)
 
 Quand un conteneur accueille **N Views de types différents** (formulaire CMS
 dont les champs dépendent du bundle, éditeur de blocs, tableau de bord
-configurable), c'est **un seul slot** et **un seul Composer** : `resolve(ctx)`
+configurable), c'est **un seul slot** et **un seul Composer** : `resolve(context)`
 rend une composition ordonnée de Views, chacune sous une clé stable, d'après
 l'état du domaine. Le noyau ne recrée que ce qui a changé (I35).
 
@@ -816,9 +852,9 @@ class FieldsComposer extends Composer<TFieldsComposerContract> {
   get features() { return fieldsComposerFeatures; }
   get views()    { return fieldsComposerViews; }
 
-  resolve(ctx: TComposeContext<TFieldsComposerContract>): TComposition<TFieldsComposerContract> {
+  resolve(context: TComposeContext<TFieldsComposerContract>): TComposition<TFieldsComposerContract> {
     // Le type de chaque champ vient du domaine, pas d'un attribut du DOM.
-    return ctx.query("nodeEdit:fields", null).map((field) => ({
+    return context.query("nodeEdit:fields", null).map((field) => ({
       view: field.type,                // "editorjs" | "media" | "text" : clé du catalogue views
       key: field.id,                   // clé stable : la View est gardée tant qu'elle ne change pas
       params: { fieldId: field.id }    // paramètres de création, capturés par copie (G2)
@@ -839,7 +875,7 @@ get composers() { return { fields: { slot: "#fields-slot", composer: FieldsCompo
 | Élément | Où | Vérifié |
 | --- | --- | --- |
 | Types de Views possibles | catalogue `get views()` | compile-time : une View hors catalogue est refusée par `TComposition` (I37) |
-| Clé de chaque entrée | `resolve(ctx)` | compile-time (clé requise) ; runtime : une clé dupliquée fait échouer l'unité (G7) |
+| Clé de chaque entrée | `resolve(context)` | compile-time (clé requise) ; runtime : une clé dupliquée fait échouer l'unité (G7) |
 | Combien, dans quel ordre | l'état du domaine, par Query | à chaque résolution |
 
 #### ❌ Anti-pattern — scanner le DOM
@@ -850,7 +886,7 @@ get composers() { return { fields: { slot: "#fields-slot", composer: FieldsCompo
 get composers() {
   return Object.fromEntries(
     [...document.querySelectorAll("[data-field-type]")]
-      .map((el) => [el.id, { slot: `#${el.id}`, composer: resolveComposer(el.dataset.fieldType) }])
+      .map((element) => [element.id, { slot: `#${element.id}`, composer: resolveComposer(element.dataset.fieldType) }])
   );
 }
 
@@ -881,7 +917,13 @@ MetaContext.current();
 
 ```typescript
 // NON — 4+ arguments positionnels
-createView(name, element, template, behaviors, options);
+createView(
+  name,
+  element,
+  template,
+  behaviors,
+  options
+);
 
 // OUI — objet de config
 createView({ name, element, template, behaviors, options });
@@ -891,13 +933,13 @@ createView({ name, element, template, behaviors, options });
 
 ```typescript
 // NON — pas d'intent
-ctx.mutate((draft) => { });
+context.mutate((draft) => { });
 
 // NON — intent générique
-ctx.mutate("update", (draft) => { });
+context.mutate("update", (draft) => { });
 
 // OUI — intent métier explicite
-ctx.mutate("cart:addItem", (draft) => { });
+context.mutate("cart:addItem", (draft) => { });
 ```
 
 ### ❌ Opérations hors du contexte du handler
@@ -907,11 +949,19 @@ ctx.mutate("cart:addItem", (draft) => { });
 this.entity.mutate("cart:addItem", recipe);
 this.emit("itemAdded", payload);
 this.trigger("cart:addItem", payload);
-this.request(PricingFeature.channel, "total", params);
+this.request(
+  PricingFeature.channel,
+  "total",
+  params
+);
 
 // OUI — le contexte de l'unité
-ctx.mutate("cart:addItem", recipe);
-ctx.emit("itemAdded", payload);
-ctx.trigger("cart:addItem", payload);              // View, handler d'un fait seulement (D18)
-ctx.query(PricingFeature.channel, "total", params); // Feature ; "pricing:total" côté View
+context.mutate("cart:addItem", recipe);
+context.emit("itemAdded", payload);
+context.trigger("cart:addItem", payload); // View, handler d'un fait seulement (D18)
+context.query(
+  PricingFeature.channel,
+  "total",
+  params
+); // Feature ; "pricing:total" côté View
 ```

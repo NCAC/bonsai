@@ -34,7 +34,7 @@ bonsai/
 │   ├── foundation/   view/      router/   error/
 │   └── immer/  rxjs/  valibot/  types/    # wrappers de bibliothèques tierces
 ├── lib/                    # pipeline de build (Rollup + rollup-plugin-dts)
-├── tools/                  # pug-compiler, build-bonsai-package, invariants
+├── tools/                  # pug-compiler, invariants, argument-layout
 ├── tests/                  # unit/{kernel,domain,error,strate-0}, types, integration, e2e, fixtures, helpers
 ├── docs/                   # theorie.md (fait autorité), spec (le QUOI), adr (le POURQUOI), guides (le COMMENT)
 └── .github/agents/         # agents conversationnels
@@ -76,34 +76,34 @@ class CartEntity extends Entity<TCartState> {
   }
 }
 
-type TCartChannelDef = {
+type TCartChannel = {
   commands: { addItem: TCartItem };
   events: { itemAdded: { item: TCartItem } };
-  queries: { getItemCount: { params: null; result: number } };
+  queries: { itemCount: { params: null; result: number } };
 };
 
 const cartListens = [] as const;
 
 class CartFeature
-  extends Feature<CartEntity, TCartChannelDef, "cart">
-  implements TFeatureCallbacks<TCartChannelDef, typeof cartListens, CartEntity>
+  extends Feature<CartEntity, TCartChannel, "cart">
+  implements TFeatureCallbacks<TCartChannel, typeof cartListens, CartEntity>
 {
-  static readonly channel: TChannelToken<TCartChannelDef, "cart"> = { namespace: "cart", events: ["itemAdded"] };
+  static readonly channel: TChannelToken<TCartChannel, "cart"> = { namespace: "cart", events: ["itemAdded"] };
   get listens() { return cartListens; }
   get queries() { return [] as const; }
   protected get Entity() { return CartEntity; }
 
   // I48 : handler découvert par son nom → Command "addItem"
-  onAddItemCommand(payload: TCartItem, ctx: TFeatureContext<TCartChannelDef, CartEntity>): void {
-    ctx.mutate("addItem", (draft) => {
+  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
+    context.mutate("addItem", (draft) => {
       draft.items.push(payload);
-      draft.total += payload.price * payload.qty;
+      draft.total += payload.price * payload.quantity;
     });
-    ctx.emit("itemAdded", { item: payload });
+    context.emit("itemAdded", { item: payload });
   }
 
-  // I48 : handler découvert par son nom → Query "getItemCount"
-  onGetItemCountQuery(_params: null, _ctx: TFeatureQueryContext): number {
+  // I48 : handler découvert par son nom → Query "itemCount"
+  onItemCountQuery(_params: null, _context: TFeatureQueryContext): number {
     return this.entity.state.items.length;
   }
 }
@@ -115,15 +115,15 @@ suivent le même principe : voir la fixture et le [README](README.md).
 ## Points d'attention
 
 - **La racine du noyau (`Root`, `@bonsai/kernel`) est interne** (I15) : le code applicatif ne la manipule jamais ;
-  il passe par le contexte reçu par chaque handler : `ctx.mutate()`, `ctx.emit()` et `ctx.query()` côté Feature,
-  `ctx.trigger()` et `ctx.query()` côté View.
+  il passe par le contexte reçu par chaque handler : `context.mutate()`, `context.emit()` et `context.query()` côté Feature,
+  `context.trigger()` et `context.query()` côté View.
 - **Chaque traitement est une unité de validation** : un échec la défait entièrement (G7), et ses effets
   sur le DOM ne sont engagés qu'après validation (C.3).
 - **Une Query est synchrone** (G5) : pas de `Promise`.
 - **Seul le handler d'un fait du DOM commande** : un handler d'Event peut interroger, jamais adresser une Command (D18).
 - **Le namespace vient du manifest applicatif** (`features = { cart: CartFeature } satisfies StrictManifest<…>`,
   ADR-08), jamais d'un `static namespace`.
-- **Mutation** : uniquement `ctx.mutate(intent, recipe)` dans un handler de la Feature propriétaire.
+- **Mutation** : uniquement `context.mutate(intent, recipe)` dans un handler de la Feature propriétaire.
 
 ## Workflow de développement
 

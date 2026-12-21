@@ -20,7 +20,7 @@ ne sont pas générés. Voir la [règle de confiance](../README.md#règle-de-con
 | `docs/invariants/generated/roles/*.md` | une vue par rôle : bilan, écarts (avec les commentaires YAML), invariants par principe | `pnpm invariants:check` | généré — ne jamais éditer |
 | `docs/spec/reference/invariants.md` | liste, matrice (mécanisme, message d'erreur), **prochain numéro libre** | rien | copie manuelle |
 | `docs/spec/6-transversal/conventions-typage.md` §6 | I46–I56 | rien | copie manuelle |
-| ligne **Invariants impactés** d'un ADR | lien décision → invariants | `npx tsx lib/check-adr-tested-status.ts` (informatif) | manuel |
+| ligne **Invariants impactés** d'un ADR | lien décision → invariants | `npx tsx lib/adr-tested-status.cli.ts` (informatif) | manuel |
 | tests, JSDoc de `packages/`, doc | citations `I<n>` | le registre (tests uniquement) | manuel |
 
 > ⚠️ Toute divergence entre le registre et `invariants.md` est un bug de
@@ -41,7 +41,7 @@ ne sont pas générés. Voir la [règle de confiance](../README.md#règle-de-con
 | `pnpm invariants:check` | idem sans écrire ; échoue si un fichier de `generated/` n'est pas à jour ou n'est plus généré | avant commit (lancé par le pre-commit et la CI) |
 | `pnpm test` | suite Jest complète | après toute modification d'un test |
 | `pnpm tsc:check:tests` | type-check de `packages/` et `tests/` (`tsconfig.test.json`) — seul moyen de vérifier les tests de type ; lancé par le pre-commit et la CI | après toute modification d'un test de type ou de `packages/` |
-| `npx tsx lib/check-adr-tested-status.ts` | liste les ADR dont chaque invariant impacté est cité en test | après modification d'une ligne **Invariants impactés** |
+| `npx tsx lib/adr-tested-status.cli.ts` | liste les ADR dont chaque invariant impacté est cité en test | après modification d'une ligne **Invariants impactés** |
 | `pnpm run build:no-watch` | régénère `core/dist` et `packages/*/dist` (versionnés, ADR-30) | après **toute** modification de `packages/*/src`, même un commentaire |
 
 ### Recherches utiles
@@ -182,7 +182,7 @@ Chaque procédure se termine par la [vérification finale](#5-vérification-fina
      sévérité, état, mécanisme, message d'erreur attendu) ;
    - incrémenter le **prochain numéro libre**.
 6. **Si une décision d'ADR est concernée** : ajouter l'ID à sa ligne
-   **Invariants impactés**, puis `npx tsx lib/check-adr-tested-status.ts`.
+   **Invariants impactés**, puis `npx tsx lib/adr-tested-status.cli.ts`.
 7. **Si le code est concerné** : citer l'ID dans la JSDoc en anglais (ADR-34),
    puis `pnpm run build:no-watch`.
 8. Commit : `docs(invariants): énoncer I104 — …` (ou `feat(…)` si du code change).
@@ -247,7 +247,7 @@ L'ancien ID devient un **alias** du nouveau ; il n'est jamais réutilisé.
    Si la ligne de matrice de l'ancien décrivait un mécanisme absent de celle du
    canonique, le reporter d'abord.
 5. **ADR** : remplacer l'ID dans **Invariants impactés**, puis
-   `npx tsx lib/check-adr-tested-status.ts`.
+   `npx tsx lib/adr-tested-status.cli.ts`.
 6. `pnpm invariants` : aucun avertissement « alias encore cité » ne doit rester.
 7. Si `packages/` a changé : `pnpm run build:no-watch`, et vérifier que
    `git diff core/dist packages/*/dist` ne touche que des commentaires.
@@ -290,7 +290,7 @@ avec une table de correspondance.
 pnpm invariants                              # 0 erreur ; lire les avertissements
 pnpm test                                    # suite complète
 pnpm tsc:check:tests                         # tests de type (packages/ + tests/, aussi en pre-commit et CI)
-npx tsx lib/check-adr-tested-status.ts       # si une ligne Invariants impactés a changé
+npx tsx lib/adr-tested-status.cli.ts       # si une ligne Invariants impactés a changé
 pnpm run build:no-watch                      # si packages/*/src a changé
 pnpm invariants:check                        # dernier contrôle, identique au pre-commit et à la CI
 git status --short                           # n'indexer que les fichiers de l'opération

@@ -6,46 +6,46 @@
  *
  * Full flow:
  *   click on @addButton, admitted as a fact of the View's part
- *     => CartView.onAddButtonClick(fact, ctx) => ctx.trigger("cart:addItem", payload)
- *     => (deferred, G5) CartFeature.onAddItemCommand(payload, ctx)
- *     => ctx.mutate("addItem", recipe) ; ctx.emit("itemAdded", { item })
- *     => (deferred) CartView.onCartItemAddedEvent(payload, ctx)
+ *     => CartView.onAddButtonClick(fact, context) => context.trigger("cart:addItem", payload)
+ *     => (deferred, G5) CartFeature.onAddItemCommand(payload, context)
+ *     => context.mutate("cart:addItem", recipe) ; context.emit("itemAdded", { item })
+ *     => (deferred) CartView.onCartItemAddedEvent(payload, context)
  *     => this.getUI("itemCount").text(...)  // N1 projection, engaged after validation (C.3)
  */
 
-import { Entity } from "@bonsai/entity";
-import { type TChannelToken } from "@bonsai/kernel";
-import {
-  Feature,
-  type TFeatureContract,
-  type TFeatureCallbacks,
-  type TFeatureContext,
-  type TFeatureQueryContext
-} from "@bonsai/feature";
-import {
-  View,
-  ui,
-  type TViewContract,
-  type TViewCallbacks,
-  type TUIContract,
-  type TUIElements,
-  type TFact,
-  type TFactContext,
-  type TEventContext
-} from "@bonsai/view";
 import {
   Composer,
-  type TComposerContract,
   type TComposeContext,
+  type TComposerContract,
   type TComposition
 } from "@bonsai/composer";
+import { Entity } from "@bonsai/entity";
+import {
+  Feature,
+  type TFeatureCallbacks,
+  type TFeatureContext,
+  type TFeatureContract,
+  type TFeatureQueryContext
+} from "@bonsai/feature";
 import { Foundation } from "@bonsai/foundation";
+import { type TChannelToken } from "@bonsai/kernel";
+import {
+  type TEventContext,
+  type TFact,
+  type TFactContext,
+  type TUIContract,
+  type TUIElements,
+  type TViewCallbacks,
+  type TViewContract,
+  ui,
+  View
+} from "@bonsai/view";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
 export type TCartItem = {
   productId: string;
-  qty: number;
+  quantity: number;
   price: number;
 };
 
@@ -63,15 +63,15 @@ export class CartEntity extends Entity<TCartState> {
 
   get query() {
     return {
-      getTotal: () => this.state.total,
-      getItemCount: () => this.state.items.length
+      total: () => this.state.total,
+      itemCount: () => this.state.items.length
     };
   }
 }
 
 // ─── Channel definition (ADR-14 — I74 : co-localisé dans le fichier feature) ─
 
-export type TCartChannelDef = {
+export type TCartChannel = {
   commands: {
     addItem: TCartItem;
   };
@@ -79,8 +79,8 @@ export type TCartChannelDef = {
     itemAdded: { item: TCartItem };
   };
   queries: {
-    getItemCount: { params: null; result: number };
-    getTotal: { params: null; result: number };
+    itemCount: { params: null; result: number };
+    total: { params: null; result: number };
   };
 };
 
@@ -89,14 +89,13 @@ const cartListens = [] as const;
 // ─── Feature ────────────────────────────────────────────────────────────────
 
 /**
- * CartFeature — `TSelfNS = "cart"` ancre la classe à la clé du manifest
+ * CartFeature — `TSelfNamespace = "cart"` ancre la classe à la clé du manifest
  * applicatif (ADR-08 — I72). Plus de `static namespace`.
  */
-export class CartFeature
-  extends Feature<CartEntity, TCartChannelDef, "cart">
-  implements TFeatureCallbacks<TCartChannelDef, typeof cartListens, CartEntity>
+export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
+  implements TFeatureCallbacks<TCartChannel, typeof cartListens, CartEntity>
 {
-  static readonly channel: TChannelToken<TCartChannelDef, "cart"> = {
+  static readonly channel: TChannelToken<TCartChannel, "cart"> = {
     namespace: "cart",
     events: ["itemAdded"]
   };
@@ -112,22 +111,22 @@ export class CartFeature
   }
 
   // C2 — Command handler auto-discovered (I48)
-  onAddItemCommand(payload: TCartItem, ctx: TFeatureContext<TCartChannelDef, CartEntity>): void {
-    ctx.mutate("addItem", (draft) => {
+  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
+    context.mutate("cart:addItem", (draft) => {
       draft.items.push(payload);
-      draft.total += payload.price * payload.qty;
+      draft.total += payload.price * payload.quantity;
     });
     // C1 — emit on own Channel
-    ctx.emit("itemAdded", { item: payload });
+    context.emit("itemAdded", { item: payload });
   }
 
   // C4 — Reply auto-discovered
-  onGetItemCountQuery(_params: null, _ctx: TFeatureQueryContext): number {
-    return this.entity.query.getItemCount();
+  onItemCountQuery(_params: null, _context: TFeatureQueryContext): number {
+    return this.entity.query.itemCount();
   }
 
-  onGetTotalQuery(_params: null, _ctx: TFeatureQueryContext): number {
-    return this.entity.query.getTotal();
+  onTotalQuery(_params: null, _context: TFeatureQueryContext): number {
+    return this.entity.query.total();
   }
 }
 
@@ -139,11 +138,11 @@ const cartViewFeatures = {
     feature: CartFeature,
     listens: ["itemAdded"] as const,
     triggers: ["addItem"] as const,
-    queries: ["getItemCount", "getTotal"] as const
+    queries: ["itemCount", "total"] as const
   }
 } satisfies TFeatureContract;
 
-// Étape 2 — UI contract (events DOM + phantom TEl)
+// Étape 2 — UI contract (events DOM + phantom TElement)
 const cartViewUiEvents = {
   itemCount: ui<HTMLElement>()([]),
   total: ui<HTMLElement>()([]),
@@ -166,10 +165,7 @@ type TCartViewContract = TViewContract<
 >;
 
 // Étape 5 — classe (un générique, un implements)
-export class CartView
-  extends View<TCartViewContract>
-  implements TViewCallbacks<TCartViewContract>
-{
+export class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartViewContract> {
   get features() {
     return cartViewFeatures;
   }
@@ -191,14 +187,17 @@ export class CartView
   }
 
   // I48 UI — fait de l'hôte admis dans la partie (events: ["click"] sur addButton)
-  onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
-    ctx.trigger("cart:addItem", { productId: "prod", qty: 1, price: 9.99 });
+  onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+    context.trigger("cart:addItem", { productId: "prod", quantity: 1, price: 9.99 });
   }
 
   // I48 channel — la View projette ce que la Feature a décidé ; elle ne tient pas d'état
-  onCartItemAddedEvent(_payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
-    this.getUI("itemCount").text(String(ctx.query("cart:getItemCount", null)));
-    this.getUI("total").text(ctx.query("cart:getTotal", null).toFixed(2));
+  onCartItemAddedEvent(
+    _payload: { item: TCartItem },
+    context: TEventContext<TCartViewContract>
+  ): void {
+    this.getUI("itemCount").text(String(context.query("cart:itemCount", null)));
+    this.getUI("total").text(context.query("cart:total", null).toFixed(2));
     this.getUI("emptyMessage").visible(false);
   }
 }
@@ -228,7 +227,7 @@ export class MainComposer extends Composer<TMainComposerContract> {
     return mainComposerViews;
   }
 
-  resolve(_ctx: TComposeContext<TMainComposerContract>): TComposition<TMainComposerContract> {
+  resolve(_context: TComposeContext<TMainComposerContract>): TComposition<TMainComposerContract> {
     return [{ view: "cart", key: "cart" }];
   }
 }

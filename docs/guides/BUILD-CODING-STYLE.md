@@ -10,7 +10,7 @@
 | **Ne couvre pas** | Le framework applicatif (voir [FRAMEWORK-STYLE-GUIDE](FRAMEWORK-STYLE-GUIDE.md)) |
 | **Statut** | 🟢 Active |
 | **Créé le** | 2026-03-10 |
-| **Mis à jour** | 2026-09-25 |
+| **Mis à jour** | 2026-12-21 (fichiers nommés selon S4, découpage selon S3 et S7) |
 
 > ## Périmètre
 >
@@ -124,8 +124,8 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
 - Exemple :
 
   ```ts
-  import { Logger } from "@build/monitoring/logger.class";
-  // et non : import { Logger } from "../monitoring/logger.class";
+  import { Logger } from "@build/monitoring/build.logger.class";
+  // et non : import { Logger } from "../monitoring/build.logger.class";
   ```
 
 - Cette règle est obligatoire pour garantir la maintenabilité, la clarté et la robustesse des imports dans tout le projet.
@@ -134,14 +134,10 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
 
 ### Organisation des fichiers
 
-- Un module par fichier
-- Nommer les fichiers en kebab-case (ex: `build-event-manager.ts`)
-- Utiliser des suffixes pour indiquer le type de contenu:
-  - `.class.ts` pour les classes
-  - `.interface.ts` pour les interfaces
-  - `.type.ts` pour les types complexes
-  - `.enum.ts` pour les énumérations
-  - `.utils.ts` pour les fonctions utilitaires
+- Les règles S2 à S7 du [guide de style du code](CODE-STYLE-GUIDE.md#3-organisation-des-fichiers) s'appliquent à `lib/` et `tools/` comme au framework : une responsabilité par fichier, 400 lignes au plus (SHOULD)
+- Nom de fichier `unité.responsabilité[.catégorie].ts` (S4) ; le tiret sépare les mots d'un segment. L'unité de `lib/build/` est `build` (`build.orchestrator.class.ts`, `build.package-cache.class.ts`), celle d'un outil de `tools/` est son dossier (`pug-compiler.generate.ts`)
+- Catégories : la liste fermée de S4 (`class`, `types`, `constants`, `errors`). Les interfaces et les types vont dans `.types.ts` ; un module de fonctions n'a pas de catégorie (`build.clean-dist.ts`, et non `build.clean-dist.ts`)
+- Un script lancé en ligne de commande porte la responsabilité `cli` (`build.cli.ts`, `invariants.cli.ts`)
 
 ### Structure des répertoires
 
@@ -167,16 +163,15 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
 - **Fonctions**: camelCase (ex: `getFrameworkPackages`)
 - **Variables**: camelCase (ex: `buildOptions`)
 - **Constantes**: UPPER_SNAKE_CASE (ex: `DEFAULT_TIMEOUT`)
-- **Fichiers**: kebab-case (ex: `build-store-config.ts`)
-- **Dossiers**: kebab-case (ex: `rollup-plugin-dts`)
+- **Fichiers**: `unité.responsabilité[.catégorie].ts`, mots séparés par un tiret (S4, ex: `build.path-manager.class.ts`)
+- **Dossiers**: kebab-case (ex: `pug-compiler`)
 
 ## Formatage
 
-- Prettier est utilisé programmatiquement pour le code généré (ex: `gulp-prettier` dans les scripts de build ; `tools/pug-compiler` formate lui-même sa sortie) — ⏳ pas de configuration `.prettierrc` versionnée ni de vérification en pre-commit pour le code écrit à la main
-- Indentation de 2 espaces
-- Longueur de ligne maximale de 80 caractères
-- Utiliser des points-virgules (`;`) à la fin des instructions
-- Utiliser des guillemets doubles (`"`) pour les chaînes de caractères
+- Le code écrit à la main est mis en forme par dprint (`dprint.json`, `pnpm format`, vérifié par `pnpm format:check` en pre-commit et en CI) : règles S8 et S9 du [guide de style du code](CODE-STYLE-GUIDE.md#4-mise-en-forme)
+- Prettier reste utilisé programmatiquement pour le code généré (ex: `gulp-prettier` dans les scripts de build ; `tools/pug-compiler` formate lui-même sa sortie)
+- Indentation de 2 espaces, largeur de ligne 100, points-virgules, guillemets doubles, opérateur binaire en fin de ligne (appliqués par dprint)
+- Au-delà de deux paramètres ou arguments, un par ligne (S9)
 - Préférer les fonctions fléchées pour les fonctions anonymes
 - Utiliser des accolades même pour les blocs à une seule instruction
 
@@ -257,7 +252,7 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
     // et non : import { promises as fs } from 'node:fs';
     ```
 
-  - **Note** : conformément à la convention de nommage verbeux (§ Imports par défaut), le nom `fileSystem` est préféré à `fs`. ⚠️ Écart : `lib/build/core/build-cache.class.ts` et `lib/check-adr-tested-status.ts` utilisent encore `node:fs`.
+  - **Note** : conformément à la convention de nommage verbeux (§ Imports par défaut), le nom `fileSystem` est préféré à `fs`. ⚠️ Écart : `lib/build/core/build.file-cache.class.ts` et `lib/adr-tested-status.cli.ts` utilisent encore `node:fs`.
   - Cela simplifie le code, améliore la compatibilité et réduit les erreurs potentielles.
 
 ### Pattern Singleton pour les services
@@ -283,7 +278,7 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
     ```
 
 - Ce pattern permet d’injecter d’autres services dans le constructeur privé et garantit l’unicité de l’instance dans tout le projet.
-- Voir les exemples dans `/bonsai/lib/build/initializing/build-options.class.ts` et `/bonsai/lib/build/initializing/components-registry.ts`.
+- Voir les exemples dans `/bonsai/lib/build/initializing/build.options.class.ts` et `/bonsai/lib/build/initializing/build.components-registry.class.ts`.
 
 ## Ressources
 

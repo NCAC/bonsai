@@ -27,7 +27,7 @@ Une part, une identité ou un abonnement sont des ressources, pas des existences
 | **Adaptateur de l'hôte** | Enfant déclaré de la racine ; seul admetteur de ses sources (D7). Livré : l'adaptateur d'historique (`@bonsai/router`) |
 | **Navigation** | Feature `router` fournie par le framework et adaptateur d'historique (D15) |
 
-`Feature.onInit(ctx)` est appelé une fois, dans l'unité de démarrage, après l'initialisation des Features qu'elle déclare dans `dependsOn` (C.1).
+`Feature.onInit(context)` est appelé une fois, dans l'unité de démarrage, après l'initialisation des Features qu'elle déclare dans `dependsOn` (C.1).
 
 ### Composants éphémères (couche concrète)
 
@@ -48,7 +48,7 @@ Foundation et View ne sont parents **que de Composers** ; une View n'est enfant 
 
 | Opération | Auteur | Garantie |
 | --- | --- | --- |
-| Créer une View | Le noyau, sur décision de `resolve(ctx)` du Composer | La View reçoit une désignation de sa part, jamais un élément (I31) ; sa description entre au noyau, son `template` est projeté, ses Composers sont créés dans la même unité |
+| Créer une View | Le noyau, sur décision de `resolve(context)` du Composer | La View reçoit une désignation de sa part, jamais un élément (I31) ; sa description entre au noyau, son `template` est projeté, ses Composers sont créés dans la même unité |
 | Créer un Composer | Le noyau, pour chaque slot déclaré par `get composers()` (Foundation, View) | Un slot désigne exactement un élément du contenant |
 | Détruire une View | Son Composer, quand sa clé disparaît ou que sa View ou ses `params` changent | Seul le parent détruit (I19, A1.b) ; une destruction par un autre composant est refusée |
 
@@ -110,9 +110,9 @@ Il n'existe **aucun hook de montage ou de démontage** (`onAttach`, `onDetach`, 
 
 | Composant | Point de décision | Contexte |
 | --- | --- | --- |
-| **Feature** | `onInit(ctx)` au démarrage ; handlers de Command, d'Event, de Query et de notification d'Entity | `TFeatureContext` (`mutate`, `emit`, `query`) ou `TFeatureQueryContext` (`query`) |
+| **Feature** | `onInit(context)` au démarrage ; handlers de Command, d'Event, de Query et de notification d'Entity | `TFeatureContext` (`mutate`, `emit`, `query`) ou `TFeatureQueryContext` (`query`) |
 | **View** | Handlers des faits du DOM et des Events écoutés | `TFactContext` (`trigger`, `query`) ou `TEventContext` (`query`, sans `trigger`, D18) |
-| **Composer** | `resolve(ctx)` à sa création, puis à chaque Event déclaré | `TComposeContext` (`query`) ; il ne commande ni n'émet (D12) |
+| **Composer** | `resolve(context)` à sa création, puis à chaque Event déclaré | `TComposeContext` (`query`) ; il ne commande ni n'émet (D12) |
 | **Foundation** | Aucun : elle déclare ses slots par `get composers()`, lu une fois au démarrage (I67) | — |
 | **Behavior** | ⏳ strate 2 : inclus dans le traitement de la View qui le porte | — |
 

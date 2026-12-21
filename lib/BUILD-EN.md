@@ -11,24 +11,28 @@ The Bonsai build system is designed to automatically and intelligently handle tw
 
 ### Architecture
 
-```
+```text
 lib/build/
-├── core/                    # Core classes
-│   ├── path-manager.class.ts    # Path management
-│   └── build-cache.class.ts
-├── initializing/            # Initialization phase
-│   ├── build-options.class.ts
-│   └── components-registry.ts   # Package analysis and detection
-├── building/                # Compilation phase
-│   ├── build-orchestrator.class.ts  # Scheduling (topological sort, parallelism)
-│   ├── builder.class.ts         # Per-package build: JS pass then DTS pass
-│   └── dts-config.ts            # rollup-plugin-dts config + post-processing
-├── cache/                   # PackageCache, LibraryCache
-├── plugins/                 # rollup-plugin-postprocess
+├── core/                                  # Core classes
+│   ├── build.path-manager.class.ts        # Path management
+│   └── build.file-cache.class.ts
+├── initializing/                          # Initialization phase
+│   ├── build.options.class.ts
+│   ├── build.components-registry.class.ts # Package collection
+│   ├── build.components-registry.types.ts
+│   └── build.package-detection.ts         # Types-only and upstream detection
+├── building/                              # Compilation phase
+│   ├── build.orchestrator.class.ts        # Scheduling (topological sort, parallelism)
+│   ├── build.builder.class.ts             # Per-package build: JS pass then DTS pass
+│   ├── build.js-rollup-config.ts          # Rollup options of the JS pass
+│   ├── build.framework-dts.ts             # DTS pass of the framework
+│   ├── build.dts-config.ts                # rollup-plugin-dts config + post-processing
+│   └── build.output-directory.ts          # Cleaning and creating output directories
+├── cache/                                 # PackageCache, LibraryCache
+├── plugins/                               # build.rollup-plugin-define.ts (__DEV__, ADR-06)
 ├── utils/
-├── monitoring/              # Monitoring tools
-│   └── logger.class.ts          # Logging system
-└── __poc__/                 # ADR-29 PoC (historical, no longer passes)
+└── monitoring/                            # Monitoring tools
+    └── build.logger.class.ts              # Logging system
 ```
 
 ## Configuration
@@ -205,8 +209,8 @@ The deduplication system automatically avoids conflicts, but in case of issues:
 
 To add a new package type:
 
-1. Extend the `TPackage` type in `build.type.ts`
-2. Add detection logic in `ComponentsRegistry`
+1. Extend the `TPackage` type in `build.types.ts`
+2. Add detection logic in `build.package-detection.ts`
 3. Implement build strategy in `Builder`
 4. Update bundling phase if necessary
 

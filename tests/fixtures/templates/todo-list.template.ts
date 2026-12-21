@@ -107,7 +107,7 @@ function $s0($container: HTMLElement) {
   const $n1 = $c0 as HTMLElement;
   const $l1 = { $: undefined as unknown as [TData], list: undefined as unknown as ProjectionList<$Item<ReturnType<typeof $e0>["s1"]>, ReturnType<typeof $s1>> };
   $l1.list = new ProjectionList<$Item<ReturnType<typeof $e0>["s1"]>, ReturnType<typeof $s1>>($n1, {
-    keyAttr: "data-item-id",
+    keyAttribute: "data-item-id",
     key: ($it) => $k1(...$l1.$, $it),
     create: ($it, $i) => $c1(...$l1.$, $it, $i),
     setup: $s1,

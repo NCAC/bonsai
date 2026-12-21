@@ -30,7 +30,7 @@ class CartEntity extends Entity<TCartState> {
 ```
 
 - **Valibot est la bibliothèque imposée**, comme Immer l'est pour les mutations. Le type dérive du schema : `v.InferOutput<typeof schema>`.
-- Le framework ne connaît que l'interface interne `TEntitySchema<T>` (`safeParse()`) : changer de bibliothèque ne touche pas le framework.
+- Le framework ne connaît que l'interface interne `TEntitySchema<TStructure>` (`safeParse()`) : changer de bibliothèque ne touche pas le framework.
 - **Validation modale** (ADR-06) :
 
   | Point d'entrée | Validation |

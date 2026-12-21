@@ -41,23 +41,23 @@ rembourse integralement en DX — et ce pour **chaque composant** :
 |                                                                   |
 |     View / Behavior (pattern modulaire ADR-14)                  |
 |       -> TFeatureContract : map { ns -> { feature, listens, ... }}|
-|       -> TUIContract      : map { uiKey -> ui<TEl>()(events) }    |
+|       -> TUIContract      : map { uiKey -> ui<TElement>()(events) }    |
 |       -> TUIElements<TUI> : map { uiKey -> selecteur CSS }        |
-|       -> TViewContract<F,U> : composition { features: F; ui: U }  |
+|       -> TViewContract<TFeatures, TUI> : { features; ui }           |
 |                                                                   |
 |  2. IMPLEMENTER LA CLASSE                                         |
-|     Feature -> extends Feature<TEntityClass, TChannelDef, TSelfNS>|
-|            -> static channel: TChannelToken<TChannelDef, TSelfNS> |
+|     Feature -> extends Feature<TEntityClass, TChannel, TSelfNamespace>|
+|            -> static channel: TChannelToken<TChannel, TSelfNamespace> |
 |            -> handlers onXxxCommand/Query auto-decouverts (I48)   |
-|     View   -> extends View<TViewContract<F, U>>                   |
-|            -> implements TViewCallbacks<TVC>  (I88, ADR-14)     |
+|     View   -> extends View<TViewContract<TFeatures, TUI>>                   |
+|            -> implements TViewCallbacks<TContract>  (I88, ADR-14)     |
 |                                                                   |
 |  3. RECOMPENSE AUTOMATIQUE                                        |
 |     Feature -> handlers onXXXCommand/Event/Query auto-types       |
 |            -> payloads types, retours verifies compile-time        |
-|     View   -> handlers on{NS}{Event}Event imposes par TVC.features|
-|            -> handlers on{UIKey}{DomEvent} imposes par TVC.ui     |
-|            -> getUI(k): TProjectionNode<TEl> (TEl extrait du TUIEntry)|
+|     View   -> handlers on{NS}{Event}Event imposes par TContract.features|
+|            -> handlers on{UIKey}{DomEvent} imposes par TContract.ui     |
+|            -> getUI(k): TProjectionNode<TElement> (TElement extrait du TUIEntry)|
 |     Tous   -> Refactoring : renommer un symbole = erreur partout  |
 |            -> Zero runtime surprise : tout verifie au build       |
 +------------------------------------------------------------------+
@@ -86,14 +86,14 @@ rembourse integralement en DX — et ce pour **chaque composant** :
 | Categorie | Préfixe | Regle | Exemples |
 | --- | --- | --- | --- |
 | **Types de la surface developpeur** — ecrits explicitement dans le code applicatif (signatures, `implements`, payloads, state), qu'ils soient structurels ou calcules (mapped/conditional) | `T` | **DOIT** | `TChannelDefinition`, `TEntityEvent`, `TFeatureCallbacks`, `TCommandCallbacks`, `TListenCallbacks`, `TViewCallbacks` |
-| **Types de plomberie type-level** — jamais ecrits directement par le developpeur, uniquement composes en interne par d'autres types exportes | — | **NE DOIT PAS** | `StrictManifest`, `ValidatedManifest`, `CamelCase`, `CamelCaseNamespace`, `UnionToIntersection`, `HasNoDuplicates`, `ExtractEl` |
+| **Types de plomberie type-level** — jamais ecrits directement par le developpeur, uniquement composes en interne par d'autres types exportes | — | **NE DOIT PAS** | `StrictManifest`, `ValidatedManifest`, `CamelCase`, `CamelCaseNamespace`, `UnionToIntersection`, `HasNoDuplicates`, `ExtractElement` |
 | **Classes** | — | **NE DOIT PAS** | `Feature`, `Entity`, `Application` |
 
 > **Justification** : le préfixe `T` signale au developpeur « ceci est un
 > contrat que vous manipulez directement ». Un type de plomberie interne n'a
 > pas besoin de ce signal : le developpeur ne l'ecrit jamais lui-même, il en
 > beneficie seulement a travers un type de surface qui le compose (ex.
-> `StrictManifest<M>` n'est jamais tape a la main dans une signature de
+> `StrictManifest<TManifest>` n'est jamais tape a la main dans une signature de
 > Feature — seul `satisfies StrictManifest<AppManifest>` l'invoque une fois,
 > au point du manifest).
 >
@@ -187,29 +187,29 @@ type ExtractEntityKeyHandlerName<TKey extends string> =
 ```
 
 > Ces alias nomment la construction ; le code livré l'écrit en ligne dans ses
-> mapped types. Seul `TChannelHandlerName<NS, E>` est exporté par `@bonsai/feature`.
+> mapped types. Seul `TChannelHandlerName<TNamespace, TEventName>` est exporté par `@bonsai/feature`.
 
 ### 5.2 Mapped types — handlers requis dérivés du contrat (ADR-09, ADR-14)
 
 Le développeur déclare le `TChannelDefinition` ; des mapped types en dérivent
 les signatures de handlers attendues, que `implements` impose. Types **exportés
-et testés** (`packages/feature/src/types.ts`) :
+et testés** (`packages/feature/src/handlers/feature.callbacks.types.ts`) :
 
 ```typescript
-// Handlers Command REQUIS — un par clé de TDef["commands"] ; reçoivent le contexte de l'unité
-type TCommandCallbacks<TDef extends TChannelDefinition, TEntity extends Entity<TJsonSerializable>> = {
-  [K in keyof TDef["commands"] & string as `on${Capitalize<K>}Command`]: (
-    payload: TDef["commands"][K],
-    ctx: TFeatureContext<TDef, TEntity>
+// Handlers Command REQUIS — un par clé de TChannel["commands"] ; reçoivent le contexte de l'unité
+type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends Entity<TJsonSerializable>> = {
+  [CommandName in keyof TChannel["commands"] & string as `on${Capitalize<CommandName>}Command`]: (
+    payload: TChannel["commands"][CommandName],
+    context: TFeatureContext<TChannel, TEntity>
   ) => void;
 };
 
-// Handlers Query REQUIS — un par clé de TDef["queries"] ; contexte en lecture seule (A3.g)
-type TQueryCallbacks<TDef extends TChannelDefinition> = {
-  [K in keyof TDef["queries"] & string as `on${Capitalize<K>}Query`]: (
-    params: TDef["queries"][K]["params"],
-    ctx: TFeatureQueryContext
-  ) => TDef["queries"][K]["result"];
+// Handlers Query REQUIS — un par clé de TChannel["queries"] ; contexte en lecture seule (A3.g)
+type TQueryCallbacks<TChannel extends TChannelDefinition> = {
+  [QueryName in keyof TChannel["queries"] & string as `on${Capitalize<QueryName>}Query`]: (
+    params: TChannel["queries"][QueryName]["params"],
+    context: TFeatureQueryContext
+  ) => TChannel["queries"][QueryName]["result"];
 };
 
 // Handlers Event cross-Channel REQUIS — un par (token, event) de `listens`.
@@ -218,16 +218,16 @@ type TQueryCallbacks<TDef extends TChannelDefinition> = {
 // Partial<>) : `listens` ne déclare que les Channels réellement écoutés.
 type TListenCallbacks<
   TListens extends readonly TChannelToken<TChannelDefinition, string>[],
-  TDef extends TChannelDefinition,
+  TChannel extends TChannelDefinition,
   TEntity extends Entity<TJsonSerializable>
 > = UnionToIntersection<
-  TListens[number] extends infer Tok
-    ? Tok extends TChannelToken<infer DEF, infer NS>
+  TListens[number] extends infer Token
+    ? Token extends TChannelToken<infer Definition, infer Namespace>
       ? {
-          [E in keyof DEF["events"] &
-            string as `on${Capitalize<NS & string>}${Capitalize<E>}Event`]: (
-            payload: DEF["events"][E],
-            ctx: TFeatureContext<TDef, TEntity>
+          [EventName in keyof Definition["events"] &
+            string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`]: (
+            payload: Definition["events"][EventName],
+            context: TFeatureContext<TChannel, TEntity>
           ) => void;
         }
       : never
@@ -235,17 +235,17 @@ type TListenCallbacks<
 >;
 
 // Le contrat complet d'une Feature concrète (ADR-09, I92) :
-type TFeatureCallbacks<TDef, TListens = readonly [], TEntity = Entity<TJsonSerializable>> =
-  TCommandCallbacks<TDef, TEntity> & TQueryCallbacks<TDef> & TListenCallbacks<TListens, TDef, TEntity>;
+type TFeatureCallbacks<TChannel, TListens = readonly [], TEntity = Entity<TJsonSerializable>> =
+  TCommandCallbacks<TChannel, TEntity> & TQueryCallbacks<TChannel> & TListenCallbacks<TListens, TChannel, TEntity>;
 ```
 
 ```typescript
 // Fusion d'une union d'objets en intersection (@bonsai/types)
-type UnionToIntersection<U> =
-  (U extends any ? (k: U) => void : never) extends (k: infer I) => void ? I : never;
+type UnionToIntersection<TUnion> =
+  (TUnion extends unknown ? (member: TUnion) => void : never) extends (member: infer Intersection) => void ? Intersection : never;
 ```
 
-> Le second paramètre est le contexte de l'unité ; il expose le contexte causal en lecture seule, `ctx.cause` (ADR-04). `TListenCallbacks`
+> Le second paramètre est le contexte de l'unité ; il expose le contexte causal en lecture seule, `context.cause` (ADR-04). `TListenCallbacks`
 > dérive du tuple renvoyé par `get listens()` (I93). Les handlers de notification
 > Entity `on{Key}EntityUpdated` n'ont pas de type d'imposition : une clé inconnue
 > est détectée au bootstrap seulement (I53, I96). Voir
@@ -253,11 +253,11 @@ type UnionToIntersection<U> =
 > pour l'exemple complet et [reference/invariants.md I92](../reference/invariants.md)
 > pour la portée exacte de la garantie (compile-time uniquement).
 >
-> Côté View, le type frère est `TChannelCallbacks<F extends TFeatureContract>`
+> Côté View, le type frère est `TChannelCallbacks<TContract extends TFeatureContract>`
 > (même fichier) — dérive les handlers `on{NS}{Event}Event` requis depuis
-> `features[ns].listens`, en s'appuyant sur `TEventPayloadFor<F, K>` pour
-> typer chaque payload ; `TViewCallbacks<TVC>` (`@bonsai/view`) y ajoute le
-> contexte `TEventContext` et les handlers de faits `(fact, ctx: TFactContext)`.
+> `features[namespace].listens`, en s'appuyant sur `TEventPayloadFor<TContract, TKey>` pour
+> typer chaque payload ; `TViewCallbacks<TContract>` (`@bonsai/view`) y ajoute le
+> contexte `TEventContext` et les handlers de faits `(fact, context: TFactContext)`.
 
 ### 5.3 Infer et conditional types — extraction des payloads
 
@@ -266,30 +266,30 @@ namespacée `"ns:nom"`. Quatre extracteurs en déduisent le type depuis son
 `TFeatureContract`, en passant par le token de la Feature référencée :
 
 ```typescript
-// Décompose "ns:nom", lit TDef via F[ns]["feature"]["channel"], renvoie le type
-type TCommandPayloadFor<F extends TFeatureContract, K extends string>;  // commands[nom]
-type TEventPayloadFor<F extends TFeatureContract, K extends string>;    // events[nom]
-type TQueryParamsFor<F extends TFeatureContract, K extends string>;     // queries[nom]["params"]
-type TQueryResultFor<F extends TFeatureContract, K extends string>;     // queries[nom]["result"]
+// Décompose "ns:nom", lit TChannel via TContract[namespace]["feature"]["channel"], renvoie le type
+type TCommandPayloadFor<TContract extends TFeatureContract, TKey extends string>;  // commands[nom]
+type TEventPayloadFor<TContract extends TFeatureContract, TKey extends string>;    // events[nom]
+type TQueryParamsFor<TContract extends TFeatureContract, TKey extends string>;     // queries[nom]["params"]
+type TQueryResultFor<TContract extends TFeatureContract, TKey extends string>;     // queries[nom]["result"]
 
 // Exemple de mécanique (TCommandPayloadFor)
-type TCommandPayloadFor<F extends TFeatureContract, K extends string> =
-  K extends `${infer NS}:${infer C}`
-    ? NS extends keyof F
-      ? F[NS]["feature"]["channel"] extends TChannelToken<infer D, NS>
-        ? C extends keyof D["commands"] ? D["commands"][C] : never
+type TCommandPayloadFor<TContract extends TFeatureContract, TKey extends string> =
+  TKey extends `${infer Namespace}:${infer CommandName}`
+    ? Namespace extends keyof TContract
+      ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace>
+        ? CommandName extends keyof Definition["commands"] ? Definition["commands"][CommandName] : never
         : never
       : never
     : never;
 ```
 
-Une clé hors contrat donne `never` : l'appel `ctx.trigger(K, payload)` est alors
+Une clé hors contrat donne `never` : l'appel `context.trigger(key, payload)` est alors
 rejeté à la compilation (I77, I87).
 
 ```typescript
 /** Structure d'état d'une classe Entity concrète (ADR-09). */
-type TEntityState<E extends Entity<TJsonSerializable>> =
-  E extends Entity<infer S> ? S : never;
+type TEntityState<TEntity extends Entity<TJsonSerializable>> =
+  TEntity extends Entity<infer State> ? State : never;
 
 type TCartState = TEntityState<CartEntity>;
 ```
@@ -314,7 +314,7 @@ type TCartState = TEntityState<CartEntity>;
 | **I51** | Les mutations de l'Entity déclenchent des notifications auto-découvertes `on<Key>EntityUpdated` (per-key) et/ou `onAnyEntityUpdated` (catch-all) sur la Feature propriétaire — le framework les câble automatiquement (ADR-09). Mécanisme livré et détaillé par **I96** (`reference/invariants.md`) — dispatch, ordre, isolation des erreurs. | → [Entity §4](../3-couche-abstraite/entity.md), [reference/invariants.md I96](../reference/invariants.md) |
 | **I52** | L'Entity peut exposer des **méthodes query** (lecture seule, pures) pour servir les handlers de Query de la Feature — ces méthodes ne modifient jamais `this.state` (ADR-10) | → [Entity §5](../3-couche-abstraite/entity.md) |
 | **I53** | Un handler `on<Key>EntityUpdated` où `<Key>` ne correspond pas à une clé de `TStructure` est une erreur. **La détection compile-time via `TEntityKeyHandlers<TStructure>` n'existe pas** (type jamais exporté) — seule la détection **runtime au bootstrap** est livrée (`hardInvariant`, voir **I96** dans `reference/invariants.md`). | → [Entity §6](../3-couche-abstraite/entity.md), [reference/invariants.md I96](../reference/invariants.md) |
-| **I54** | **⚠️ Partiel.** L’infrastructure établit et dérive les contextes causaux (livré, G8 : le noyau les crée, les gèle et les conserve pour un résultat corrélé ; une Query rend à l’auteur son contexte) ; le code applicatif les recevrait et les propagerait sans les fabriquer (`ctx.metas`, ⏳ strate 1b, ADR-04). | → [Registre P4](../../invariants/P4.yaml), [Metas](../2-architecture/metas.md) |
+| **I54** | **⚠️ Partiel.** L’infrastructure établit et dérive les contextes causaux (livré, G8 : le noyau les crée, les gèle et les conserve pour un résultat corrélé ; une Query rend à l’auteur son contexte) ; le code applicatif les recevrait et les propagerait sans les fabriquer (`context.metas`, ⏳ strate 1b, ADR-04). | → [Registre P4](../../invariants/P4.yaml), [Metas](../2-architecture/metas.md) |
 | **I55** | **✅ Livré (G7).** L’erreur technique d’une Query se propage à son auteur ; l’unité englobante échoue, sans réponse de substitution ni récupération locale (`UNRECOVERABLE`). `null` reste possible uniquement comme résultat métier déclaré (I29). | → [Registre P3](../../invariants/P3.yaml), [Théorie G7](../../theorie.md#13-garanties-de-linfrastructure-de-communication) |
 | **I56** | `onInit()` de chaque Feature est appelé avant la création des Foundations — la couche abstraite est intégralement active avant la couche concrète (ADR-07, principe d'ordre de bootstrap) | → [Lifecycle](../2-architecture/lifecycle.md) |
 

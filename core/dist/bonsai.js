@@ -14438,19 +14438,21 @@ function isDev() {
  * For structural violations that must stay in production → `hardInvariant()`.
  *
  * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant (e.g. "I10"), used as the error `code`
- * @param component - Namespace or name of the component involved (optional)
+ * @param details - The message, the violated invariant and the component involved
  *
  * @example
  * ```typescript
- * invariant(handlers.size === 0, "Duplicate command handler", "I10", "cart");
+ * invariant(handlers.size === 0, {
+ *   message: "Duplicate command handler",
+ *   invariant: "I10",
+ *   component: "cart"
+ * });
  * ```
  */
-function invariant(condition, message, invariantId = "INVARIANT", component = "") {
+function invariant(condition, { message, invariant = "INVARIANT", component = "" }) {
     {
         if (!condition) {
-            throw new BonsaiError(invariantId, message, { component });
+            throw new BonsaiError(invariant, message, { component });
         }
     }
 }
@@ -14463,13 +14465,11 @@ function invariant(condition, message, invariantId = "INVARIANT", component = ""
  * MUST throw, even in production.
  *
  * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant, used as the error `code`
- * @param component - Namespace or name of the component involved (optional)
+ * @param details - The message, the violated invariant and the component involved
  */
-function hardInvariant(condition, message, invariantId = "INVARIANT", component = "") {
+function hardInvariant(condition, { message, invariant = "INVARIANT", component = "" }) {
     if (!condition) {
-        throw new BonsaiError(invariantId, message, { component });
+        throw new BonsaiError(invariant, message, { component });
     }
 }
 /**
@@ -14489,32 +14489,7 @@ function warning(condition, message) {
     }
 }
 
-/**
- * @bonsai/entity — Entity base class
- *
- * The Entity describes the domain state of a Feature (theory 11.3, A4.a):
- *   - its initial state (`defineInitialState`)
- *   - its business invariants (`invariants`), verified by the kernel at the
- *     successful end of every validation unit that touched the state
- *   - its read methods (`query`-style getters), which read the current state
- *
- * The state itself is **owned by the kernel** (migration lot M6.1): it lives in
- * the root, is mutated only through the handler context (`ctx.mutate`), and is
- * journaled so that a failed unit leaves it intact (G7). The Entity holds no
- * mutable state and no `mutate` method: a mutation outside a unit is not
- * expressible (A5.a).
- *
- * `state` is readable only while a handler of the owning Feature is running
- * (the Feature binds the Entity to the kernel's current state for the duration
- * of the handler). Anywhere else it throws: the current state is observed
- * through a Query (G5), never by holding the Entity.
- *
- * Notifications `on<Key>EntityUpdated` / `onAnyEntityUpdated` are not sent by
- * the Entity any more: after a mutation the Feature delivers them to itself as
- * a deferred local message (G5, D8). An Entity never knows its Feature (I6).
- */
-var _Entity_initialState;
-// ─── Internal binding to the kernel state ────────────────────────────────────
+/** Source of the current state of each bound Entity. */
 const stateSources = new WeakMap();
 /**
  * @internal Framework use only (`@bonsai/feature`).
@@ -14533,20 +14508,12 @@ function bindEntityState(entity, source) {
             stateSources.set(entity, previous);
     };
 }
-/**
- * @internal Framework use only (`@bonsai/feature`).
- *
- * What the kernel needs to own the state of an Entity: its name, its initial
- * state and its invariants.
- */
-function describeEntity(entity) {
-    return {
-        name: entity.constructor.name,
-        initial: entity.initialState,
-        invariants: entity.invariants
-    };
+/** Source of the current state of an Entity, when a handler of its Feature is running. */
+function boundStateSource(entity) {
+    return stateSources.get(entity);
 }
-// ─── Abstract Entity class ───────────────────────────────────────────────────
+
+var _Entity_initialState;
 /**
  * Entity — description of the domain state of a Feature (I6, I22, I46).
  *
@@ -14578,7 +14545,7 @@ class Entity {
      * @throws outside a handler: the current state is observed through a Query.
      */
     get state() {
-        const source = stateSources.get(this);
+        const source = boundStateSource(this);
         if (source === undefined) {
             throw new BonsaiError("OUTSIDE_HANDLER", `"${this.constructor.name}".state is readable only inside a handler of its Feature. ` +
                 "Observe the current state through a Query (G5, I6).");
@@ -14595,53 +14562,32 @@ class Entity {
 _Entity_initialState = new WeakMap();
 
 /**
- * @bonsai/feature — Types & runtime helpers
+ * @internal Framework use only (`@bonsai/feature`).
  *
- * Implements:
- *   - ADR-08: authority, uniqueness and conformity of Feature namespaces.
- *   - ADR-14: modular consumer contract — Feature-grouped `TFeatureContract`
- *     + flattening helpers (`TFlatListens`, `TFlatTriggers`, `TFlatQueries`)
- *     + payload extractors (`TEventPayloadFor`, `TCommandPayloadFor`,
- *     `TQueryParamsFor`, `TQueryResultFor`) + `TChannelCallbacks`
- *     (required handlers derived from the contract).
- *
- * This module has three roles:
- *   1. Compile-time types (`CamelCaseNamespace<S>`, `StrictManifest<M>`,
- *      `ValidatedManifest<M>`) encoding invariants I68–I72.
- *   2. The framework constant `RESERVED_NAMESPACES` (I71) — not configurable
- *      by the application.
- *   3. A runtime safety net (`assertValidNamespace`, `BonsaiNamespaceError`)
- *      for when compile-time checks are bypassed (`as any` cast, plain JS,
- *      dynamic manifest).
- *
- * Invariants covered:
- *   I21          — unique, flat camelCase namespace; Application re-validates
- *                  format + reserved names at bootstrap
- *   I57          — `local` is reserved (ADR-17)
- *   I68          — the namespace is carried by the manifest, not by a `static`
- *   I69          — the manifest is the single source of truth for identity
- *   I70          — every reference to an external namespace MUST be validated
- *   I71          — `RESERVED_NAMESPACES` is a framework constant
- *   I72          — `TSelfNS` must match the manifest key
- *   I81 (ADR-14) — `get features()` is the runtime source of truth
- *   I82 (ADR-14) — `implements TViewCallbacks<TVC>` enforces the handlers
- *   I83 (ADR-14) — reusable modular `T{Component}Contract` pattern
- *   I87 (ADR-14) — object key ≡ namespace of the referenced Feature
- *   I88 (ADR-14) — Contract/Callbacks symmetry
- *
- * @packageDocumentation
+ * What the kernel needs to own the state of an Entity: its name, its initial
+ * state and its invariants.
  */
-// ─── Reserved words (I71, ADR-17) ─────────────────────────────────────────
+function describeEntity(entity) {
+    return {
+        name: entity.constructor.name,
+        initial: entity.initialState,
+        invariants: entity.invariants
+    };
+}
+
+/** Key of the method through which a Feature describes itself to the kernel. */
+const DESCRIBE$1 = Symbol("bonsai.feature.describe");
 /**
- * Namespaces reserved by the framework — forbidden to application Features.
+ * @internal Framework use only (`Application`).
  *
- *   - `local`  : localState key in namespaced data (I57, ADR-17)
- *   - `router` : framework navigation Feature, instantiated by Application (I28, ADR-13)
- *
- * Non-configurable framework constant. Any future extension changes this
- * constant and propagates through the derived types (I71).
+ * Builds the description the kernel needs to create the Feature as a child of
+ * the root: its Channel, subscriptions, local message, Entity and initial
+ * Query dependencies (D16, C.1). Creates the Entity (I22).
  */
-const RESERVED_NAMESPACES = ["local", "router"];
+function describeFeature(feature) {
+    return feature[DESCRIBE$1]();
+}
+
 /**
  * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
  *
@@ -14653,16 +14599,26 @@ class BonsaiNamespaceError extends BonsaiError {
         this.name = "BonsaiNamespaceError";
     }
 }
-// ─── Runtime safety net ─────────────────────────────────────────────────────
-const CAMEL_CASE_REGEX = /^[a-z][a-zA-Z]*$/;
-// ─── Runtime safety net ─────────────────────────────────────────────────────
+
+/**
+ * Namespaces reserved by the framework — forbidden to application Features.
+ *
+ *   - `local`  : localState key in namespaced data (I57, ADR-17)
+ *   - `router` : framework navigation Feature, instantiated by Application (I28, ADR-13)
+ *
+ * Non-configurable framework constant. Any future extension changes this
+ * constant and propagates through the derived types (I71).
+ */
+const RESERVED_NAMESPACES = ["local", "router"];
+
+const CAMEL_CASE_PATTERN = /^[a-z][a-zA-Z]*$/;
 /** Runtime camelCase format check. */
-function isCamelCaseNamespace(ns) {
-    return CAMEL_CASE_REGEX.test(ns);
+function isCamelCaseNamespace(namespace) {
+    return CAMEL_CASE_PATTERN.test(namespace);
 }
 /** Runtime reserved-name check. */
-function isReservedNamespace(ns) {
-    return RESERVED_NAMESPACES.includes(ns);
+function isReservedNamespace(namespace) {
+    return RESERVED_NAMESPACES.includes(namespace);
 }
 /**
  * Safety net — checks format + reservation at runtime.
@@ -14671,88 +14627,22 @@ function isReservedNamespace(ns) {
  * `Application.start()` (whole-manifest validation). Throws
  * `BonsaiNamespaceError` with a stable code.
  */
-function assertValidNamespace(ns, options) {
-    if (typeof ns !== "string" || ns.length === 0) {
-        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace must be a non-empty string, received: ${String(ns)}`);
+function assertValidNamespace(namespace, options) {
+    if (typeof namespace !== "string" || namespace.length === 0) {
+        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace must be a non-empty string, received: ${String(namespace)}`);
     }
-    if (!isCamelCaseNamespace(ns)) {
-        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace "${ns}" must be camelCase (lowercase first letter, letters only)`);
+    if (!isCamelCaseNamespace(namespace)) {
+        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace "${namespace}" must be camelCase (lowercase first letter, letters only)`);
     }
-    if (isReservedNamespace(ns) && options?.framework !== true) {
-        throw new BonsaiNamespaceError("NAMESPACE_RESERVED", `Namespace "${ns}" is reserved by the framework`);
+    if (isReservedNamespace(namespace) && options?.framework !== true) {
+        throw new BonsaiNamespaceError("NAMESPACE_RESERVED", `Namespace "${namespace}" is reserved by the framework`);
     }
 }
 
-/**
- * @bonsai/feature — Feature base class
- *
- * The 5 capabilities (ADR-01), realised on the kernel (migration lot M6.1):
- *   C1 — ctx.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
- *   C2 — handle(command) through auto-discovered on{Name}Command(payload, ctx) methods
- *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, ctx)
- *   C4 — reply(query) through auto-discovered on{Name}Query(params, ctx) methods
- *   C5 — ctx.query(token, name, params) to declared Channels (typed by the token, ADR-14)
- *
- * Every handler receives a context as second argument: there is no `this.emit`,
- * `this.request` or `this.entity.mutate` any more. A handler runs inside a
- * validation unit of the kernel (G7): its mutations and emissions are
- * applied together or not at all. A Feature never addresses a Command (D17).
- *
- * Invariants:
- *   I1  — A Feature can only emit() on its own Channel, never on another Feature's
- *   I2  — A Feature can listen to Events of declared external Channels
- *   I3  — A Feature can only reply on its own Channel
- *   I6  — An Entity is only accessible to its owning Feature
- *   I21 — Every Feature MUST be registered in the application manifest under
- *         a unique, flat camelCase namespace key (ADR-08)
- *   I22 — namespace ↔ Feature ↔ Entity is a strict 1:1:1 relation
- *   I48 — Handlers are auto-discovered by naming convention
- *   I68 — The namespace is carried by the application manifest, not by a
- *         `static` on the Feature class (ADR-08)
- *   I72 — `TSelfNS` must match exactly the key the Feature is registered
- *         under in the manifest (ADR-08)
- *   I73 — Every concrete Feature MUST expose `static readonly channel:
- *         TChannelToken<TChannelDef, TSelfNS>` — the bridge between the class
- *         and its typed Channel (ADR-14)
- *   I74 — `TChannelDef` is co-located in the domain's `.feature.ts` file
- *         (no separate `.channel.ts`) (ADR-14)
- *   I75 — No `any`/`unknown` in the public surface of Channel/Feature/View;
- *         internal casts are documented and contained (ADR-14)
- *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
- *         typed by `TDef` — key = `keyof TDef[lane]`, never a free `string`
- *         (ADR-14)
- *   I79 — The Feature's `ctx.query` only accepts a typed `TChannelToken`;
- *         `abstract get listens()`/`abstract get queries()` carry these tokens
- *         as instance declarations (ADR-14, ADR-09 — I93)
- *   I93 — `listens` and `queries` are instance `abstract get` on Feature
- *         (ADR-09 — TS2515 when missing on a concrete class)
- *   I94 — The Feature constructor is inert: assertValidNamespace + #namespace
- *         only. No kernel/Entity side effect.
- *   I96 — Entity handlers `on<Key>EntityUpdated`/`onAnyEntityUpdated` are
- *         auto-discovered on the Feature (same mechanism as I48), dispatched
- *         in alphabetical order of `changedKeys`, then the catch-all. Unknown
- *         key → bootstrap error. The notification is a deferred local message
- *         the Feature sends to itself after the mutation (G5, D8): a throwing
- *         handler fails its own unit, never the one that mutated.
- *
- * @packageDocumentation
- */
-var _Feature_instances, _a$3, _Feature_namespace, _Feature_entity, _Feature_methodNames, _Feature_run, _Feature_queryContext, _Feature_featureContext, _Feature_checkEntityHandlers, _Feature_dispatchEntityEvent;
-// ─── Framework description of a Feature ──────────────────────────────────────
-const DESCRIBE$1 = Symbol("bonsai.feature.describe");
+var _Feature_instances, _a$2, _Feature_namespace, _Feature_entity, _Feature_methodNames, _Feature_run, _Feature_queryContext, _Feature_featureContext, _Feature_checkEntityHandlers, _Feature_dispatchEntityEvent;
 /** Name of the local message a Feature sends itself after a mutation (I96). */
 const ENTITY_UPDATED = "entityUpdated";
-/**
- * @internal Framework use only (`Application`).
- *
- * Builds the description the kernel needs to create the Feature as a child of
- * the root: its Channel, subscriptions, local message, Entity and initial
- * Query dependencies (D16, C.1). Creates the Entity (I22).
- */
-function describeFeature(feature) {
-    return feature[DESCRIBE$1]();
-}
-const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
+const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
 // ─── Feature abstract class ──────────────────────────────────────────────────
 /**
  * Feature — business unit parameterised by its Entity class, its Channel
@@ -14760,11 +14650,11 @@ const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
  *
  * Type parameters:
  *   - `TEntity`     : the Entity class (ADR-09 — encodes I22 at type level)
- *   - `TChannelDef` : the contract of its own Channel — command, event and
+ *   - `TChannel` : the contract of its own Channel — command, event and
  *                     request types (ADR-14 — I74, I76). Defaults to
  *                     `TChannelDefinition` (all lanes `Record<string, unknown>`)
  *                     for untyped use.
- *   - `TSelfNS`     : the namespace this Feature expects to be registered
+ *   - `TSelfNamespace`     : the namespace this Feature expects to be registered
  *                     under in the application manifest (ADR-08 — I72).
  *                     Defaults to `string` for unparameterised subclasses.
  *
@@ -14772,7 +14662,7 @@ const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
  * ADR-08 — I68). It is:
  *   - injected by the constructor (immutable from construction)
  *   - derived from the application manifest key (source of truth — I69)
- *   - checked at compile time by `StrictManifest<M>` through `satisfies`
+ *   - checked at compile time by `StrictManifest<TManifest>` through `satisfies`
  *   - checked at runtime by `assertValidNamespace()` (safety net — I71)
  *
  * **The Events a Feature may emit are declared on its `static readonly
@@ -14803,7 +14693,9 @@ class Feature {
         _Feature_entity.set(this, null);
         // A class provided by the framework (static `framework`, e.g. the router) may take a reserved namespace.
         // The Application manifest still refuses a reserved key: only the Application instantiates it (I71).
-        assertValidNamespace(namespace, { framework: new.target.framework === true });
+        assertValidNamespace(namespace, {
+            framework: new.target.framework === true
+        });
         __classPrivateFieldSet(this, _Feature_namespace, namespace, "f");
     }
     // ─── Public API ────────────────────────────────────────────────────────
@@ -14816,7 +14708,7 @@ class Feature {
     /**
      * Access to the Entity description and read methods (I6 — exclusive owner).
      * `protected`: only the Feature and its subclasses reach it. Its `state` is
-     * readable only inside a handler; mutation goes through `ctx.mutate`.
+     * readable only inside a handler; mutation goes through `context.mutate`.
      */
     get entity() {
         if (__classPrivateFieldGet(this, _Feature_entity, "f") === null) {
@@ -14830,15 +14722,15 @@ class Feature {
      * Override it in subclasses. It receives the same context as a handler.
      */
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    onInit(_ctx) {
+    onInit(_context) {
         // Default no-op — subclasses override
     }
     // ─── Framework description (internal) ──────────────────────────────────
     [(_Feature_namespace = new WeakMap(), _Feature_entity = new WeakMap(), _Feature_instances = new WeakSet(), DESCRIBE$1)]() {
         const namespace = __classPrivateFieldGet(this, _Feature_namespace, "f");
         // I22 — 1:1 Entity creation through the Entity getter (ADR-09)
-        const EntityCtor = this.Entity;
-        const entity = new EntityCtor();
+        const EntityClass = this.Entity;
+        const entity = new EntityClass();
         __classPrivateFieldSet(this, _Feature_entity, entity, "f");
         const definition = describeEntity(entity);
         const methods = __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_methodNames).call(this);
@@ -14853,12 +14745,12 @@ class Feature {
         for (const method of methods) {
             let match = method.match(/^on([A-Z][a-zA-Z]*)Command$/);
             if (match) {
-                commands[lowerFirst(match[1])] = (payload, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)));
+                commands[lowerFirst(match[1])] = (payload, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)));
                 continue;
             }
             match = method.match(/^on([A-Z][a-zA-Z]*)Query$/);
             if (match) {
-                queries[lowerFirst(match[1])] = (params, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](params, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, c)));
+                queries[lowerFirst(match[1])] = (params, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](params, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context)));
             }
         }
         // Subscriptions to the declared external Channels (C3, I2, I48)
@@ -14874,7 +14766,7 @@ class Feature {
                 listens.push({
                     namespace: external.namespace,
                     event: lowerFirst(eventPascal),
-                    handler: (payload, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)))
+                    handler: (payload, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
                 });
             }
         }
@@ -14883,48 +14775,48 @@ class Feature {
             channel: { namespace, events, commands, queries },
             listens,
             locals: {
-                [ENTITY_UPDATED]: (event, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)))
+                [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
             },
             entity: definition,
-            init: (c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c))),
-            dependsOn: this.dependsOn.map((t) => t.namespace)
+            init: (context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context))),
+            dependsOn: this.dependsOn.map((token) => token.namespace)
         };
     }
 }
-_a$3 = Feature, _Feature_methodNames = function _Feature_methodNames() {
+_a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
     const names = new Set();
-    for (let proto = Object.getPrototypeOf(this); proto !== null && proto !== _a$3.prototype; proto = Object.getPrototypeOf(proto)) {
-        for (const name of Object.getOwnPropertyNames(proto))
+    for (let prototype = Object.getPrototypeOf(this); prototype !== null && prototype !== _a$2.prototype; prototype = Object.getPrototypeOf(prototype)) {
+        for (const name of Object.getOwnPropertyNames(prototype))
             names.add(name);
     }
     return [...names];
-}, _Feature_run = function _Feature_run(c, fn) {
+}, _Feature_run = function _Feature_run(context, action) {
     const entity = __classPrivateFieldGet(this, _Feature_entity, "f");
-    const restore = bindEntityState(entity, () => c.state());
+    const restore = bindEntityState(entity, () => context.state());
     try {
-        return fn();
+        return action();
     }
     finally {
         restore();
     }
-}, _Feature_queryContext = function _Feature_queryContext(c) {
+}, _Feature_queryContext = function _Feature_queryContext(context) {
     return {
-        cause: c.cause,
-        query: (token, name, params) => c.query(token.namespace, name, params)
+        cause: context.cause,
+        query: (token, name, params) => context.query(token.namespace, name, params)
     };
-}, _Feature_featureContext = function _Feature_featureContext(c) {
+}, _Feature_featureContext = function _Feature_featureContext(context) {
     const mutate = (intent, paramsOrRecipe, maybeRecipe) => {
         const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
         const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe;
-        const change = c.mutate(recipe);
+        const change = context.mutate(recipe);
         if (change === null)
             return null; // no-op: no notification
         const event = {
             intent,
             payload: params?.payload,
-            context: c.cause,
+            context: context.cause,
             // Keys derived from the first path segment of each patch (I97)
-            changedKeys: [...new Set(change.patches.map((p) => String(p.path[0])))],
+            changedKeys: [...new Set(change.patches.map((patch) => String(patch.path[0])))],
             patches: [...change.patches],
             inversePatches: [...change.inversePatches],
             previousState: change.previous,
@@ -14932,12 +14824,12 @@ _a$3 = Feature, _Feature_methodNames = function _Feature_methodNames() {
             timestamp: Date.now()
         };
         // The notification is a deferred local message (G5, D8).
-        c.local(ENTITY_UPDATED, event);
+        context.local(ENTITY_UPDATED, event);
         return event;
     };
     return {
-        ...__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, c),
-        emit: (event, payload) => c.emit(event, payload),
+        ...__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context),
+        emit: (event, payload) => context.emit(event, payload),
         mutate: mutate
     };
 }, _Feature_checkEntityHandlers = function _Feature_checkEntityHandlers(methods, initial) {
@@ -14947,108 +14839,26 @@ _a$3 = Feature, _Feature_methodNames = function _Feature_methodNames() {
         if (!match || match[1] === "Any")
             continue;
         const key = lowerFirst(match[1]);
-        hardInvariant(stateKeys.has(key), `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`, "I96", __classPrivateFieldGet(this, _Feature_namespace, "f"));
+        hardInvariant(stateKeys.has(key), {
+            message: `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`,
+            invariant: "I96",
+            component: __classPrivateFieldGet(this, _Feature_namespace, "f")
+        });
     }
-}, _Feature_dispatchEntityEvent = function _Feature_dispatchEntityEvent(event, ctx) {
+}, _Feature_dispatchEntityEvent = function _Feature_dispatchEntityEvent(event, context) {
     const self = this;
     for (const key of [...event.changedKeys].sort()) {
         const handlerName = `on${key[0].toUpperCase()}${key.slice(1)}EntityUpdated`;
         if (typeof self[handlerName] !== "function")
             continue;
-        const keyPatches = event.patches.filter((p) => String(p.path[0]) === key);
-        const prev = event.previousState[key];
+        const keyPatches = event.patches.filter((patch) => String(patch.path[0]) === key);
+        const previous = event.previousState[key];
         const next = event.nextState[key];
-        self[handlerName](prev, next, keyPatches, ctx);
+        self[handlerName](previous, next, keyPatches, context);
     }
     if (typeof self["onAnyEntityUpdated"] === "function") {
-        self["onAnyEntityUpdated"](event, ctx);
+        self["onAnyEntityUpdated"](event, context);
     }
-};
-
-const BASE = "http://bonsai.invalid";
-/**
- * Parses a location of the application.
- *
- * @throws when it is not a path of the application (`/…`, not `//host`).
- */
-function parseLocation(location) {
-    if (typeof location !== "string" || !location.startsWith("/") || location.startsWith("//")) {
-        throw new BonsaiError("INVALID_LOCATION", `"${String(location)}" is not a location of the application (expected "/path?query#hash")`);
-    }
-    const url = new URL(location, BASE);
-    const query = {};
-    url.searchParams.forEach((value, key) => {
-        query[key] = value;
-    });
-    return { path: url.pathname, query, hash: url.hash };
-}
-/** Writes a route as a location, in the one canonical form. */
-function serializeRoute(route) {
-    const search = new URLSearchParams(route.query).toString();
-    return `${route.path}${search === "" ? "" : `?${search}`}${route.hash === "" || route.hash === "#" ? "" : route.hash}`;
-}
-/** Canonical form of a location: parse, then write. Two equal addresses have one form. */
-function canonicalLocation(location) {
-    return serializeRoute(parseLocation(location));
-}
-
-/**
- * RouterFeature — the Feature of navigation provided by the framework (D15).
- *
- * Namespace `router`, reserved (I71): the Application instantiates it when
- * its Manifest activates navigation; it is not declared among the application
- * Features. It owns the navigation state only. The address belongs to the
- * history adapter (D7): this Feature never touches the host.
- *
- * Contract (the one the history adapter projects, B.5):
- *   - Command `router:navigate { location, mode }`
- *   - Event   `router:routeChanged { route, mode }`
- *   - Query   `router:currentRoute`
- *
- * A return or an advance is requested from the history adapter by a View
- * (`history:back`, `history:forward`, A4.b); the adapter then relays the
- * traversal here as `navigate` with the mode `"pop"`, when it is established
- * independent (C.4).
- */
-class RouteEntity extends Entity {
-    defineInitialState() {
-        return { path: "/", query: {}, hash: "" };
-    }
-}
-const routerListens = [];
-class RouterFeature extends Feature {
-    get listens() {
-        return routerListens;
-    }
-    get queries() {
-        return [];
-    }
-    get Entity() {
-        return RouteEntity;
-    }
-    /**
-     * Updates the navigation state, then announces it with the mode of the
-     * navigation. The Event goes out even when the route is unchanged: a push
-     * to the current address is a request for a new entry (B.5).
-     */
-    onNavigateCommand(payload, ctx) {
-        const route = parseLocation(payload.location);
-        ctx.mutate("navigate", (draft) => {
-            draft.path = route.path;
-            draft.query = route.query;
-            draft.hash = route.hash;
-        });
-        ctx.emit("routeChanged", { route, mode: payload.mode });
-    }
-    onCurrentRouteQuery(_params, _ctx) {
-        return this.entity.state;
-    }
-}
-/** Framework class: may take the reserved namespace `router` (I71). */
-RouterFeature.framework = true;
-RouterFeature.channel = {
-    namespace: "router",
-    events: ["routeChanged"]
 };
 
 /**
@@ -15092,16 +14902,6 @@ class ManifestError extends BonsaiError {
         super(code, message);
         this.name = "ManifestError";
     }
-}
-/**
- * Attaches the causal context where a framework error was born (ADR-04). The
- * innermost boundary wins: a context already attached is kept. Errors raised
- * by application code are left untouched — their context is in the trace.
- */
-function attachContext(error, context) {
-    if (!(error instanceof BonsaiError) || error.context !== undefined)
-        return;
-    Object.defineProperty(error, "context", { value: context, enumerable: true, writable: false, configurable: false });
 }
 
 /**
@@ -15149,15 +14949,15 @@ function copy(value, seen) {
     if (source instanceof Map) {
         const target = new Map();
         seen.set(source, target);
-        for (const [k, v] of source)
-            target.set(copy(k, seen), copy(v, seen));
+        for (const [key, value] of source)
+            target.set(copy(key, seen), copy(value, seen));
         return Object.freeze(target);
     }
     if (source instanceof Set) {
         const target = new Set();
         seen.set(source, target);
-        for (const v of source)
-            target.add(copy(v, seen));
+        for (const member of source)
+            target.add(copy(member, seen));
         return Object.freeze(target);
     }
     const prototype = Object.getPrototypeOf(source);
@@ -15166,12 +14966,1285 @@ function copy(value, seen) {
     }
     const target = {};
     seen.set(source, target);
-    for (const key of Object.keys(source))
+    for (const key of Object.keys(source)) {
         target[key] = copy(source[key], seen);
+    }
     return Object.freeze(target);
 }
 function capture(value) {
     return copy(value, new Map());
+}
+
+/**
+ * Describing a component to the kernel (migration lot M6.2).
+ *
+ * Feature, Foundation, Composer and View are classes written by developers;
+ * the kernel works on component descriptions (`TComponentDeclaration`). Each class
+ * knows how to describe itself through the shared `DESCRIBE` symbol, so that
+ * the packages need not import one another at run time (a View declares
+ * Composers, a Composer creates Views).
+ */
+/** Registered symbol: the same in every package that holds a copy of this module. */
+const DESCRIBE = Symbol.for("bonsai.component.describe");
+/**
+ * @internal Framework use only.
+ *
+ * Builds the kernel description of a component instance.
+ *
+ * @throws when the instance is not a Bonsai component.
+ */
+function describeComponent(instance, options) {
+    const describe = instance[DESCRIBE];
+    if (typeof describe !== "function") {
+        throw new BonsaiError("NOT_A_COMPONENT", `[Bonsai] ${instance.constructor.name} is not a Bonsai component and cannot be created by the framework`);
+    }
+    return describe.call(instance, options);
+}
+
+/**
+ * Default technical sink of the trace (O2): reports on the console the failures
+ * that no component receives. Outside the application transport, it admits
+ * nothing.
+ *
+ * Reported:
+ * - a failed unit after startup (a failed startup is thrown by `start()`);
+ * - a failed effect whose owner does not receive it in an `$effects` result
+ *   (C.3), with the effects it left not attempted;
+ * - a message or an admission abandoned at the causal bound (D9).
+ */
+/** Name of the startup unit's owner: its failure is thrown, not reported. */
+const STARTUP_OWNER = "root";
+function reportToConsole(entry, output = console) {
+    switch (entry.type) {
+        case "unit-failed":
+            if (entry.owner === STARTUP_OWNER)
+                return;
+            output.error(`[Bonsai] a treatment of "${entry.owner}" failed and was rolled back (G7)`, entry.error);
+            return;
+        case "effects":
+            entry.report.forEach((line, index) => {
+                if (line.outcome !== "failed" || line.admitted)
+                    return;
+                const skipped = entry.report
+                    .filter((later) => later.closedBy === index)
+                    .map((later) => `"${later.label}" (${later.owner})`);
+                const suffix = skipped.length === 0
+                    ? ""
+                    : `; not attempted because of it: ${skipped.join(", ")}`;
+                output.warn(`[Bonsai] effect "${line.label}" of "${line.owner}" failed (C.3)${suffix}`, line.error);
+            });
+            return;
+        case "delivery-abandoned":
+        case "admission-abandoned":
+            if (entry.reason !== "causal bound")
+                return;
+            output.warn(`[Bonsai] "${entry.name}" abandoned: causal bound reached (D9)`);
+            return;
+        default:
+            return;
+    }
+}
+
+/**
+ * State of one Root, shared by the modules that realise it: registry, queue,
+ * trace and unit in progress (G6: one of each per Root). The `Root` class
+ * holds it in a private field and never hands it out.
+ *
+ * @internal
+ */
+let rootCounter = 0;
+function createRootState(options) {
+    const state = {
+        id: `r${++rootCounter}`,
+        causalBound: options.causalBound,
+        longUnitMs: options.longUnitMs ?? 50,
+        now: options.now ?? (() => performance.now()),
+        document: options.document ?? null,
+        onTrace: options.onTrace,
+        rights: new Map(),
+        simulating: null,
+        registry: new Map(),
+        subscriptions: [],
+        components: new Map(),
+        resources: new Map(),
+        queue: [],
+        activeComponents: [],
+        trace: [],
+        counter: 0,
+        currentUnit: null,
+        draining: false,
+        lifecycle: "created"
+    };
+    // The root's existence is provided by the host, not admitted (A0.d, 7.4).
+    const rootRecord = {
+        handle: Object.freeze({ occurrence: nextId(state, "c"), name: "root" }),
+        declaration: { name: "root" },
+        parent: null,
+        children: [],
+        status: "ready",
+        channel: null,
+        subscriptions: [],
+        entity: null,
+        resources: [],
+        params: undefined,
+        designation: null
+    };
+    return Object.assign(state, { rootRecord });
+}
+/** Identifier unique within the Root, never reused. */
+function nextId(state, prefix) {
+    return `${state.id}:${prefix}${++state.counter}`;
+}
+function recordTrace(state, entry) {
+    state.trace.push(entry);
+    if (state.onTrace === undefined)
+        return;
+    try {
+        state.onTrace(entry);
+    }
+    catch {
+        // The sink is technical: its failure changes nothing in the model (O2).
+    }
+}
+
+/**
+ * Causal contexts, created by the kernel only (G8): an origin for a fact
+ * that starts a chain, a child for every message submitted within it.
+ *
+ * @internal
+ */
+function originContext(state, kind) {
+    const id = nextId(state, "m");
+    return Object.freeze({ id, parentId: null, originId: id, originKind: kind, depth: 0 });
+}
+function childContext(state, parent) {
+    return Object.freeze({
+        id: nextId(state, "m"),
+        parentId: parent.id,
+        originId: parent.originId,
+        originKind: parent.originKind,
+        depth: parent.depth + 1
+    });
+}
+
+/**
+ * Creation order of the children declared by a Manifest (16.9, D14, C.1).
+ *
+ * @internal
+ */
+/**
+ * Orders the entries so that each comes after its initial Query dependencies;
+ * among entries without remaining dependency, declaration order decides. A
+ * cycle or an unknown dependency is refused before startup (C.1).
+ */
+function orderManifest(entries) {
+    const byNamespace = new Map();
+    for (const entry of entries) {
+        if (entry.channel !== undefined)
+            byNamespace.set(entry.channel.namespace, entry);
+    }
+    for (const entry of entries) {
+        for (const dependency of entry.dependsOn ?? []) {
+            if (!byNamespace.has(dependency)) {
+                throw new ManifestError("UNKNOWN_DEPENDENCY", `${entry.name} depends on unknown namespace "${dependency}" (C.1)`);
+            }
+        }
+    }
+    const ordered = [];
+    const placed = new Set();
+    while (ordered.length < entries.length) {
+        const next = entries.find((entry) => !placed.has(entry) &&
+            (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
+        if (next === undefined) {
+            const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
+            throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
+        }
+        ordered.push(next);
+        placed.add(next);
+    }
+    return ordered;
+}
+
+/**
+ * Attaches the causal context where a framework error was born (ADR-04). The
+ * innermost boundary wins: a context already attached is kept. Errors raised
+ * by application code are left untouched — their context is in the trace.
+ */
+function attachContext(error, context) {
+    if (!(error instanceof BonsaiError) || error.context !== undefined)
+        return;
+    Object.defineProperty(error, "context", { value: context, enumerable: true, writable: false, configurable: false });
+}
+
+/**
+ * Failures that the author of a unit cannot recover locally (G7): a refused
+ * submission, a Query error, a value that cannot be captured. The unit is
+ * poisoned, so it fails even if the author intercepts the error.
+ *
+ * @internal
+ */
+/** Poisons the unit with its first such error, then throws `error`. */
+function failUnit(unit, error) {
+    unit.poisoned = unit.poisoned ?? { error };
+    throw error;
+}
+/** Captures `value` by copy (G2); a value that cannot be captured fails the unit. */
+function captureInUnit(unit, value) {
+    try {
+        return capture(value);
+    }
+    catch (error) {
+        return failUnit(unit, error);
+    }
+}
+
+/**
+ * Host sources of a part (D10, B.4): registered by Bonsai on the part's
+ * element, admitted by the part's owner only.
+ *
+ * @internal
+ */
+function registerHostSources(state, { record, element }) {
+    for (const [type, declaration] of Object.entries(record.declaration.dom ?? {})) {
+        const local = typeof declaration === "string" ? declaration : declaration.local;
+        const keys = typeof declaration === "string" ? undefined : declaration.keys;
+        const cancelDefault = typeof declaration === "string" ? undefined : declaration.cancelDefault;
+        const captured = typeof declaration === "string" ? undefined : declaration.data;
+        element.addEventListener(type, (event) => {
+            const target = event.target;
+            if (target === null || target.closest("[data-bonsai-part]") !== element)
+                return; // innermost part only (A5.d)
+            let ui = target.getAttribute("data-ui");
+            if (keys !== undefined) {
+                ui = null;
+                for (const [key, selector] of Object.entries(keys)) {
+                    const hit = target.closest(selector);
+                    if (hit !== null && element.contains(hit)) {
+                        ui = key;
+                        break;
+                    }
+                }
+            }
+            // D20: cancelled at capture by declaration, never by the treatment, whatever its outcome.
+            if (ui !== null && cancelDefault?.includes(ui) === true)
+                event.preventDefault();
+            const pending = state.simulating;
+            // Closed world (C.4): an occurrence no instrumented operation could have produced is independent.
+            const admission = pending !== null && pending.element === element && pending.type === type
+                ? { kind: "correlated", token: pending.token }
+                : { kind: "independent" };
+            // C.5: values are captured in the preamble, detached from the host; never re-read at delivery.
+            let payload = { type, ui };
+            if (captured !== undefined) {
+                const data = {};
+                for (const name of (ui === null ? undefined : captured[ui]) ?? []) {
+                    const attribute = `data-${name.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)}`;
+                    const carrier = target.closest(`[${attribute}]`);
+                    data[name] = carrier !== null && element.contains(carrier)
+                        ? carrier.getAttribute(attribute)
+                        : null;
+                }
+                payload = { type, ui, data };
+            }
+            admit(state, { target: record.handle, local, payload, admission });
+        });
+    }
+}
+
+/**
+ * Materialization of an attributed part in the host document: an effect of
+ * the container's owner, engaged after validation (D12, C.3).
+ *
+ * @internal
+ */
+/** Prepares the effect; without a host document there is nothing to materialize. */
+function preparePartMaterialization(state, { record, part, placement, cause, unit }) {
+    if (state.document === null)
+        return;
+    const document = state.document;
+    const container = part.container.resource;
+    const portion = placement.portion;
+    unit.effects.push({
+        owner: record.parent,
+        label: `materialize ${part.handle.label}`,
+        context: cause,
+        target: { part },
+        run: () => {
+            if (!part.alive)
+                return;
+            const host = container.element;
+            if (host === null) {
+                throw new BonsaiError("NOT_MATERIALIZED", `${container.handle.label} is not materialized (9.10)`);
+            }
+            let element;
+            if (placement.host !== undefined) {
+                // A declared slot: exactly one existing element of the container (Foundation §3).
+                const matches = host.querySelectorAll(placement.host);
+                if (matches.length !== 1) {
+                    throw new BonsaiError("SLOT_NOT_UNIQUE", `slot "${placement.host}" matches ${matches.length} elements of ${container.handle.label}, expected exactly one`);
+                }
+                element = matches[0];
+                element.setAttribute("data-bonsai-part", portion);
+            }
+            else {
+                element = document.createElement("div");
+                element.setAttribute("data-bonsai-part", portion);
+                // Order is explicit: before the part named by `before`, otherwise at the end (Composer §1.3).
+                const before = placement.before === undefined
+                    ? null
+                    : container.portions.get(placement.before)?.element ?? null;
+                host.insertBefore(element, before !== null && before.parentNode === host ? before : null);
+            }
+            part.element = element;
+            registerHostSources(state, { record, element });
+        }
+    });
+}
+
+/**
+ * Creation of a component within its creator's unit (§2.5), journaled so
+ * that a failing unit never publishes it (G7, C.7).
+ *
+ * @internal
+ */
+function createComponent(state, { parent, declaration, options = {}, cause, unit }) {
+    const record = {
+        handle: Object.freeze({ occurrence: nextId(state, "c"), name: declaration.name }),
+        declaration,
+        parent,
+        children: [],
+        status: "initializing",
+        channel: null,
+        subscriptions: [],
+        entity: null,
+        resources: [],
+        params: undefined,
+        designation: null
+    };
+    if (declaration.entity !== undefined) {
+        // Initial state captured by copy and frozen; checked at the end of the unit (A4.a).
+        record.entity = { definition: declaration.entity, state: capture(declaration.entity.initial) };
+        unit.touched.add(record);
+    }
+    if (declaration.channel !== undefined) {
+        const existing = state.registry.get(declaration.channel.namespace);
+        if (existing !== undefined && existing.alive) {
+            failUnit(unit, new TransportError("DUPLICATE_NAMESPACE", `namespace "${declaration.channel.namespace}" already used in this root`));
+        }
+        // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
+        // including a subscription made before this Channel exists.
+        if (declaration.ui === true) {
+            const foreign = state.subscriptions.find((subscription) => subscription.alive && subscription.namespace === declaration.channel.namespace &&
+                subscription.owner.declaration.ui !== true);
+            if (foreign !== undefined) {
+                failUnit(unit, new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${declaration.channel.namespace}:${foreign.event}" (A4.b)`));
+            }
+        }
+        record.channel = { namespace: declaration.channel.namespace, owner: record, alive: true };
+        state.registry.set(declaration.channel.namespace, record.channel);
+    }
+    // A4.b (reception): only a component of the user interface subscribes to a Channel of the interface.
+    // Checked before any subscription is registered, so a refusal leaves nothing behind.
+    for (const listen of declaration.listens ?? []) {
+        const target = state.registry.get(listen.namespace);
+        if (target !== undefined && target.alive && target.owner.declaration.ui === true &&
+            declaration.ui !== true) {
+            failUnit(unit, new TransportError("NOT_AUTHORIZED", `${declaration.name} is not a component of the user interface: it may not receive "${listen.namespace}:${listen.event}" (A4.b)`));
+        }
+    }
+    for (const listen of declaration.listens ?? []) {
+        const subscription = {
+            owner: record,
+            namespace: listen.namespace,
+            event: listen.event,
+            handler: listen.handler,
+            alive: true
+        };
+        record.subscriptions.push(subscription);
+        state.subscriptions.push(subscription);
+    }
+    record.params = captureInUnit(unit, options.params);
+    if (options.part !== undefined) {
+        attributePart(state, { record, placement: options.part, cause, unit });
+    }
+    parent.children.push(record);
+    state.components.set(record.handle.occurrence, record);
+    unit.undo.push(() => {
+        // An abandoned creation is never published (§2.5, C.7).
+        record.status = "destroyed";
+        if (record.channel !== null) {
+            record.channel.alive = false;
+            if (state.registry.get(record.channel.namespace) === record.channel) {
+                state.registry.delete(record.channel.namespace);
+            }
+        }
+        for (const subscription of record.subscriptions) {
+            subscription.alive = false;
+            const index = state.subscriptions.indexOf(subscription);
+            if (index >= 0)
+                state.subscriptions.splice(index, 1);
+        }
+        const index = parent.children.indexOf(record);
+        if (index >= 0)
+            parent.children.splice(index, 1);
+        state.components.delete(record.handle.occurrence);
+    });
+    if (declaration.init !== undefined) {
+        // The child's initialisation belongs to its creator's unit (§2.5).
+        state.activeComponents.push(record);
+        try {
+            declaration.init(createUnitContext(state, { self: record, cause, unit }));
+        }
+        finally {
+            state.activeComponents.pop();
+        }
+    }
+    record.status = "ready";
+    return record.handle;
+}
+/**
+ * Attribution (6.5): only by the container's owner (A1.b), only to a child
+ * (A2.d), never overlapping (T7).
+ */
+function attributePart(state, { record, placement, cause, unit }) {
+    const parent = record.parent;
+    const container = state.resources.get(placement.resource.id);
+    if (container === undefined || !container.alive || container.owner !== parent) {
+        failUnit(unit, new TransportError("NOT_OWNER", `${parent.handle.name} does not own resource ${placement.resource.label} (A1.b)`));
+    }
+    if (container.portions.has(placement.portion)) {
+        failUnit(unit, new TransportError("PORTION_TAKEN", `portion "${placement.portion}" of ${placement.resource.label} is already attributed (T7)`));
+    }
+    const part = {
+        handle: Object.freeze({
+            id: nextId(state, "part"),
+            label: `${container.handle.label}/${placement.portion}`
+        }),
+        owner: record,
+        container: { resource: container, portion: placement.portion },
+        portions: new Map(),
+        alive: true,
+        element: null
+    };
+    container.portions.set(placement.portion, part);
+    preparePartMaterialization(state, { record, part, placement, cause, unit });
+    state.resources.set(part.handle.id, part);
+    record.resources.push(part);
+    record.designation = Object.freeze({
+        resource: container.handle.id,
+        portion: placement.portion,
+        attribution: part.handle.id
+    });
+    unit.undo.push(() => {
+        part.alive = false;
+        if (container.portions.get(placement.portion) === part) {
+            container.portions.delete(placement.portion);
+        }
+        state.resources.delete(part.handle.id);
+    });
+}
+
+/**
+ * Destruction of a component and its descendants: a cascade, bottom-up,
+ * provisional until the unit validates (C.7).
+ *
+ * @internal
+ */
+function destroyComponent(state, { record, cause, unit }) {
+    const order = [];
+    const visit = (node) => {
+        for (const child of node.children)
+            visit(child);
+        order.push(node);
+    };
+    visit(record);
+    const parent = record.parent;
+    const position = parent.children.indexOf(record);
+    const saved = order.map((node) => ({
+        node,
+        status: node.status,
+        channelAlive: node.channel?.alive ?? false,
+        subscriptions: node.subscriptions.map((subscription) => ({
+            subscription,
+            alive: subscription.alive,
+            index: state.subscriptions.indexOf(subscription)
+        }))
+    }));
+    const snapshots = new Map();
+    const ended = [];
+    for (const node of order) {
+        // Bottom-up: each restitution is imputed to the container's owner, still present here (§2.5, T3).
+        for (const resource of node.resources) {
+            if (resource.container !== null &&
+                resource.container.resource.portions.get(resource.container.portion) === resource) {
+                const { resource: container, portion } = resource.container;
+                if (!snapshots.has(container))
+                    snapshots.set(container, [...container.portions.entries()]);
+                container.portions.delete(portion);
+                unit.restitutions.push({
+                    type: "restitution",
+                    portion,
+                    container: container.handle.label,
+                    imputedTo: container.owner.handle.name,
+                    endedOwner: node.handle.name
+                });
+            }
+            if (resource.alive) {
+                resource.alive = false;
+                ended.push(resource);
+            }
+        }
+        node.status = "destroyed";
+        if (node.channel !== null) {
+            node.channel.alive = false;
+            if (state.registry.get(node.channel.namespace) === node.channel) {
+                state.registry.delete(node.channel.namespace);
+            }
+        }
+        for (const subscription of node.subscriptions) {
+            subscription.alive = false;
+            const index = state.subscriptions.indexOf(subscription);
+            if (index >= 0)
+                state.subscriptions.splice(index, 1);
+        }
+    }
+    parent.children.splice(position, 1);
+    // Physical cleanup, post-validation (C.7): only parts whose container survives; nested elements go with them.
+    const destroyed = new Set(order);
+    for (const resource of ended) {
+        if (resource.container === null || destroyed.has(resource.container.resource.owner))
+            continue;
+        unit.effects.push({
+            owner: resource.container.resource.owner,
+            label: `remove ${resource.handle.label}`,
+            context: cause,
+            target: { part: resource },
+            run: () => {
+                resource.element?.remove();
+                resource.element = null;
+            }
+        });
+    }
+    unit.undo.push(() => {
+        // Cancellation keeps the same occurrences, Channels and reservations (C.2).
+        parent.children.splice(position, 0, record);
+        const restored = saved.flatMap((entry) => entry.subscriptions).filter((item) => item.index >= 0)
+            .sort((first, second) => first.index - second.index);
+        for (const entry of saved) {
+            entry.node.status = entry.status;
+            if (entry.node.channel !== null) {
+                entry.node.channel.alive = entry.channelAlive;
+                if (entry.channelAlive) {
+                    state.registry.set(entry.node.channel.namespace, entry.node.channel);
+                }
+            }
+        }
+        for (const { subscription, alive, index } of restored) {
+            subscription.alive = alive;
+            state.subscriptions.splice(index, 0, subscription);
+        }
+        // Same parts and designations as before: neither a new creation nor a transfer (C.7).
+        for (const resource of ended)
+            resource.alive = true;
+        // Exact restoration, order of attribution included.
+        for (const [container, entries] of snapshots) {
+            container.portions.clear();
+            for (const [portion, part] of entries)
+                container.portions.set(portion, part);
+        }
+    });
+}
+
+/**
+ * Synchronous Queries (G5) and the read-only context of their handler (A3.g).
+ *
+ * @internal
+ */
+/**
+ * Answers a Query within the author's unit, refused towards a target not
+ * ready or active; any failure fails the author's unit (G7).
+ */
+function runQuery(state, { namespace, name, params, cause, unit }) {
+    const channel = state.registry.get(namespace);
+    if (channel === undefined || !channel.alive) {
+        return failUnit(unit, new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
+    }
+    const target = channel.owner;
+    const handler = target.declaration.channel?.queries?.[name];
+    if (handler === undefined) {
+        return failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `query "${namespace}:${name}" not declared`));
+    }
+    if (target.status !== "ready") {
+        return failUnit(unit, new TransportError("TARGET_NOT_READY", `${target.handle.name} is not ready (C.1)`));
+    }
+    if (state.activeComponents.includes(target)) {
+        return failUnit(unit, new TransportError("TARGET_ACTIVE", `${target.handle.name} has an execution in progress (G5)`));
+    }
+    const context = childContext(state, cause);
+    if (context.depth > state.causalBound) {
+        return failUnit(unit, new TransportError("CAUSAL_BOUND", `depth ${context.depth} exceeds bound ${state.causalBound}`));
+    }
+    const value = captureInUnit(unit, params);
+    state.activeComponents.push(target);
+    try {
+        const result = handler(value, createReadContext(state, { self: target, cause: context, unit }));
+        return captureInUnit(unit, result);
+    }
+    catch (error) {
+        // Born while answering the Query: it carries the Query's context (ADR-04).
+        attachContext(error, context);
+        // Any Query failure interrupts the author's unit; no local recovery (G7).
+        return failUnit(unit, error);
+    }
+    finally {
+        state.activeComponents.pop();
+    }
+}
+function createReadContext(state, { self, cause, unit }) {
+    const forbidden = (operation) => () => failUnit(unit, new TransportError("READ_ONLY", `${operation} forbidden while answering a Query (A3.g)`));
+    return {
+        self: self.handle,
+        cause,
+        query: (namespace, name, params) => runQuery(state, { namespace, name, params, cause, unit }),
+        state: () => {
+            if (self.entity === null)
+                return forbidden("state without Entity")();
+            return self.entity.state;
+        },
+        mutate: forbidden("mutate"),
+        params: forbidden("params"),
+        designation: forbidden("designation"),
+        admitDistributable: forbidden("admitDistributable"),
+        resolve: forbidden("resolve"),
+        attributed: forbidden("attributed"),
+        project: forbidden("project"),
+        simulate: forbidden("simulate"),
+        trigger: forbidden("trigger"),
+        emit: forbidden("emit"),
+        local: forbidden("local"),
+        create: forbidden("create"),
+        destroy: forbidden("destroy"),
+        journal: forbidden("journal"),
+        prepareEffect: forbidden("prepareEffect"),
+        mayCommand: forbidden("mayCommand"),
+        correlate: forbidden("correlate")
+    };
+}
+
+/**
+ * The context a treatment receives (A5.a): every operation is checked against
+ * the unit it belongs to, journaled for G7, and its messages and effects are
+ * held back until the unit validates (G5, C.3).
+ *
+ * @internal
+ */
+enablePatches();
+function createUnitContext(state, { self, cause, unit }) {
+    const guard = () => {
+        if (state.currentUnit !== unit || !unit.open) {
+            throw new TransportError("NO_UNIT", "context used outside its validation unit (A5.a)");
+        }
+    };
+    const submit = () => {
+        const child = childContext(state, cause);
+        if (child.depth > state.causalBound) {
+            failUnit(unit, new TransportError("CAUSAL_BOUND", `depth ${child.depth} exceeds bound ${state.causalBound}`));
+        }
+        state.rights.set(child.id, unit.right);
+        return child;
+    };
+    const ownedResource = (resource, reference) => {
+        const record = state.resources.get(resource.id);
+        if (record === undefined || !record.alive || record.owner !== self) {
+            failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} does not own resource ${resource.label}${reference}`));
+        }
+        return record;
+    };
+    return {
+        self: self.handle,
+        cause,
+        query: (namespace, name, params) => {
+            guard();
+            return runQuery(state, { namespace, name, params, cause, unit });
+        },
+        trigger: (namespace, command, payload) => {
+            guard();
+            const channel = state.registry.get(namespace);
+            if (channel === undefined || !channel.alive) {
+                failUnit(unit, new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
+            }
+            if (channel.owner.declaration.channel?.commands?.[command] === undefined) {
+                failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `command "${namespace}:${command}" not declared`));
+            }
+            // A4.b: only a component of the user interface addresses a Command to an adapter of the interface.
+            if (channel.owner.declaration.ui === true && self.declaration.ui !== true) {
+                failUnit(unit, new TransportError("NOT_AUTHORIZED", `${self.handle.name} is not a component of the user interface: it may not address "${namespace}:${command}" (A4.b)`));
+            }
+            if (self.declaration.ui === true && !unit.right) {
+                failUnit(unit, new TransportError("NOT_AUTHORIZED", `${self.handle.name} may not command: the trigger of this reaction grants no right (D18)`));
+            }
+            const context = submit();
+            unit.staged.push({
+                kind: "command",
+                channel: channel,
+                name: command,
+                payload: captureInUnit(unit, payload),
+                context
+            });
+        },
+        emit: (event, payload) => {
+            guard();
+            const channel = self.channel;
+            if (channel === null || !channel.alive) {
+                failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} owns no Channel to emit on (A3.e)`));
+            }
+            if (!(self.declaration.channel?.events ?? []).includes(event)) {
+                failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `event "${event}" not declared by ${self.handle.name}`));
+            }
+            const context = submit();
+            const value = captureInUnit(unit, payload);
+            // D8 / C.6: reservations fixed now, on the subscriptions present now.
+            for (const subscription of state.subscriptions) {
+                if (subscription.alive && subscription.namespace === channel.namespace &&
+                    subscription.event === event) {
+                    unit.staged.push({ kind: "event", subscription, name: event, payload: value, context });
+                }
+            }
+        },
+        local: (name, payload) => {
+            guard();
+            if (self.declaration.locals?.[name] === undefined) {
+                failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `local "${name}" not declared`));
+            }
+            const context = submit();
+            unit.staged.push({
+                kind: "local",
+                target: self,
+                name,
+                payload: captureInUnit(unit, payload),
+                context
+            });
+        },
+        create: (declaration, options) => {
+            guard();
+            return createComponent(state, { parent: self, declaration, options, cause, unit });
+        },
+        params: () => self.params,
+        designation: () => self.designation,
+        admitDistributable: (label) => {
+            guard();
+            let element = null;
+            if (state.document !== null) {
+                element = state.document.querySelector(label);
+                if (element === null) {
+                    failUnit(unit, new TransportError("HOST_NOT_FOUND", `no host element matches "${label}" (D3)`));
+                }
+            }
+            const resource = {
+                handle: Object.freeze({ id: nextId(state, "res"), label }),
+                owner: self,
+                container: null,
+                portions: new Map(),
+                alive: true,
+                element
+            };
+            state.resources.set(resource.handle.id, resource);
+            self.resources.push(resource);
+            unit.undo.push(() => {
+                resource.alive = false;
+                state.resources.delete(resource.handle.id);
+                self.resources.splice(self.resources.indexOf(resource), 1);
+            });
+            return resource.handle;
+        },
+        resolve: (designation) => {
+            guard();
+            const part = state.resources.get(designation.attribution);
+            const valid = part !== undefined && part.alive && part.owner === self &&
+                part.container !== null &&
+                part.container.resource.handle.id === designation.resource &&
+                part.container.portion === designation.portion &&
+                part.container.resource.portions.get(designation.portion) === part;
+            if (!valid) {
+                failUnit(unit, new TransportError("INVALID_DESIGNATION", `designation of portion "${designation.portion}" does not resolve to a living part owned by ${self.handle.name} (8.5, 9.10)`));
+            }
+            return part.handle;
+        },
+        project: (resource, label, write) => {
+            guard();
+            const record = ownedResource(resource, " (A1.b)");
+            unit.effects.push({
+                owner: self,
+                label,
+                context: cause,
+                target: { part: record },
+                run: () => {
+                    if (!record.alive)
+                        return;
+                    if (record.element === null) {
+                        throw new BonsaiError("NOT_MATERIALIZED", `${record.handle.label} is not materialized (9.10)`);
+                    }
+                    write(record.element);
+                }
+            });
+        },
+        simulate: (resource, type) => {
+            guard();
+            const record = ownedResource(resource, " (A1.b)");
+            state.rights.set(cause.id, unit.right);
+            const token = Object.freeze({
+                kind: "correlation",
+                occurrence: self.handle.occurrence,
+                context: cause
+            });
+            unit.effects.push({
+                owner: self,
+                label: `simulate ${type}`,
+                context: cause,
+                target: { part: record },
+                run: () => {
+                    const element = record.element;
+                    if (element === null) {
+                        throw new BonsaiError("NOT_MATERIALIZED", `${record.handle.label} is not materialized (9.10)`);
+                    }
+                    state.simulating = { element, type, token };
+                    try {
+                        // dispatchEvent, not element.click(): the drain may run inside the host's own dispatch of a
+                        // click on this element, and the host ignores a nested click() while one is in progress.
+                        const view = element.ownerDocument.defaultView;
+                        const event = type === "click"
+                            ? new view.MouseEvent(type, { bubbles: true })
+                            : new view.Event(type, { bubbles: true });
+                        element.dispatchEvent(event);
+                    }
+                    finally {
+                        state.simulating = null;
+                    }
+                }
+            });
+        },
+        attributed: (resource) => [...ownedResource(resource, "").portions.keys()],
+        destroy: (child) => {
+            guard();
+            const record = state.components.get(child.occurrence);
+            if (record === undefined || record.parent !== self) {
+                failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} is not the parent of ${child.name} (A1.b, T1)`));
+            }
+            destroyComponent(state, { record: record, cause, unit });
+        },
+        state: () => {
+            if (self.entity === null) {
+                failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} owns no Entity`));
+            }
+            return self.entity.state;
+        },
+        mutate: (recipe) => {
+            guard();
+            const entity = self.entity;
+            if (entity === null) {
+                failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} owns no Entity (16.2)`));
+            }
+            const previous = entity.state;
+            const [next, patches, inversePatches] = produceWithPatches(previous, recipe);
+            if (next === previous)
+                return null;
+            entity.state = next;
+            // Immutable states: restoring the previous reference is an exact undo (G7).
+            unit.undo.push(() => {
+                entity.state = previous;
+            });
+            unit.touched.add(self);
+            return { previous, next, patches, inversePatches };
+        },
+        journal: (undo) => {
+            guard();
+            unit.undo.push(undo);
+        },
+        mayCommand: () => {
+            guard();
+            return unit.right;
+        },
+        prepareEffect: (label, run, options) => {
+            guard();
+            unit.effects.push({
+                owner: self,
+                label,
+                run,
+                context: cause,
+                target: { owner: self, key: options?.target ?? "" }
+            });
+        },
+        correlate: () => {
+            guard();
+            state.rights.set(cause.id, unit.right);
+            return Object.freeze({
+                kind: "correlation",
+                occurrence: self.handle.occurrence,
+                context: cause
+            });
+        }
+    };
+}
+
+/**
+ * Engagement of the effects a validated unit prepared (C.3).
+ *
+ * @internal
+ */
+/**
+ * Engages in preparation order. A synchronous failure closes the resource the
+ * effect aims at and, for a part, every part below it: later effects aiming at
+ * a closed resource are not attempted, the others are engaged. Sibling parts
+ * are disjoint (T7), so one failing slot does not deprive the others, whatever
+ * their declaration order.
+ */
+function engageEffects(state, effects) {
+    if (effects.length === 0)
+        return;
+    const lines = [];
+    // Closed resources, each with the index of the failed line that closed it.
+    const closedParts = new Map();
+    const closedKeys = new Map();
+    const closedBy = (target) => {
+        if ("part" in target) {
+            for (let part = target.part; part !== null; part = part.container?.resource ?? null) {
+                const index = closedParts.get(part);
+                if (index !== undefined)
+                    return index;
+            }
+            return undefined;
+        }
+        return closedKeys.get(target.owner)?.get(target.key);
+    };
+    const close = (target, index) => {
+        if ("part" in target) {
+            closedParts.set(target.part, index);
+            return;
+        }
+        const keys = closedKeys.get(target.owner) ?? new Map();
+        keys.set(target.key, index);
+        closedKeys.set(target.owner, keys);
+    };
+    for (const effect of effects) {
+        const closingLine = closedBy(effect.target);
+        if (closingLine !== undefined) {
+            lines.push({ effect, outcome: "not-attempted", closedBy: closingLine });
+            continue;
+        }
+        try {
+            effect.run();
+            lines.push({ effect, outcome: "engaged" });
+        }
+        catch (error) {
+            close(effect.target, lines.length);
+            lines.push({ effect, outcome: "failed", error });
+        }
+    }
+    // The engagement report is admitted to each living owner that declares it, as a
+    // correlated result carrying its own lines only (C.3); the trace keeps the whole list.
+    const owners = [...new Set(lines.map((line) => line.effect.owner))];
+    const admitted = new Set();
+    const abandoned = [];
+    for (const owner of owners) {
+        if (owner.status === "destroyed" || owner.declaration.locals?.["$effects"] === undefined) {
+            continue;
+        }
+        const own = lines.filter((line) => line.effect.owner === owner);
+        const child = childContext(state, own[0].effect.context);
+        if (child.depth > state.causalBound) {
+            abandoned.push({ type: "admission-abandoned", reason: "causal bound", name: "$effects" });
+            continue;
+        }
+        admitted.add(owner);
+        state.queue.push({
+            kind: "local",
+            target: owner,
+            name: "$effects",
+            payload: capture(own.map(({ effect, outcome }) => ({ label: effect.label, outcome }))),
+            context: child
+        });
+    }
+    recordTrace(state, {
+        type: "effects",
+        report: lines.map(({ effect, outcome, error, closedBy: closingLine }) => ({
+            owner: effect.owner.handle.name,
+            label: effect.label,
+            outcome,
+            ...(outcome === "failed" ? { error } : {}),
+            ...(closingLine === undefined ? {} : { closedBy: closingLine }),
+            context: effect.context,
+            admitted: admitted.has(effect.owner)
+        }))
+    });
+    for (const entry of abandoned)
+        recordTrace(state, entry);
+}
+
+/**
+ * Validation units (9.13): a treatment runs in one unit, which either
+ * validates, then publishes its deferred messages and engages its effects,
+ * or fails and restores everything it journaled (G7).
+ *
+ * @internal
+ */
+/** Runs `body` in a new unit owned by `owner`; returns the failure, or `null` once validated. */
+function runUnit(state, { owner, cause, body, right = false }) {
+    const startedAt = state.now();
+    const unit = {
+        open: true,
+        staged: [],
+        undo: [],
+        effects: [],
+        touched: new Set(),
+        restitutions: [],
+        right,
+        poisoned: null
+    };
+    state.currentUnit = unit;
+    state.activeComponents.push(owner);
+    let failure = null;
+    try {
+        body(createUnitContext(state, { self: owner, cause, unit }));
+    }
+    catch (error) {
+        failure = { error };
+    }
+    finally {
+        state.activeComponents.pop();
+        unit.open = false;
+        state.currentUnit = null;
+    }
+    // A Query error or a refused submission cannot be recovered locally (G7).
+    if (failure === null && unit.poisoned !== null) {
+        // The author intercepted a Query failure: the unit fails anyway (G7).
+        failure = {
+            error: new TransportError("UNRECOVERABLE", "Query refusée ou en échec : l'unité est annulée et ne peut pas reprendre localement (G7)", unit.poisoned.error)
+        };
+    }
+    if (failure === null)
+        failure = checkInvariants(unit);
+    if (failure !== null) {
+        attachContext(failure.error, cause);
+        // An intercepted refusal reported by UNRECOVERABLE is also dated (ADR-04).
+        if (unit.poisoned !== null)
+            attachContext(unit.poisoned.error, cause);
+        for (let index = unit.undo.length - 1; index >= 0; index--) {
+            try {
+                unit.undo[index]();
+            }
+            catch {
+                // Undo must not throw; a failing undo is a kernel defect.
+            }
+        }
+        recordTrace(state, {
+            type: "unit-failed",
+            owner: owner.handle.name,
+            context: cause,
+            error: failure.error
+        });
+        reportLongRun(state, {
+            type: "long-unit",
+            startedAt,
+            owner: owner.handle.name,
+            context: cause
+        });
+        return failure;
+    }
+    for (const entry of unit.restitutions)
+        recordTrace(state, entry);
+    state.queue.push(...unit.staged);
+    engageEffects(state, unit.effects);
+    reportLongRun(state, { type: "long-unit", startedAt, owner: owner.handle.name, context: cause });
+    return null;
+}
+/** A4.a: business invariants of every Entity touched by the unit. */
+function checkInvariants(unit) {
+    for (const record of unit.touched) {
+        if (record.status === "destroyed" || record.entity === null)
+            continue;
+        for (const invariant of record.entity.definition.invariants ?? []) {
+            let satisfied;
+            try {
+                satisfied = invariant.check(record.entity.state);
+            }
+            catch (error) {
+                return { error };
+            }
+            if (!satisfied) {
+                return { error: new InvariantError(record.entity.definition.name, invariant.name) };
+            }
+        }
+    }
+    return null;
+}
+/** Reports a unit or a drain longer than the threshold (ADR-35, O2). */
+function reportLongRun(state, report) {
+    const durationMs = state.now() - report.startedAt;
+    if (durationMs <= state.longUnitMs)
+        return;
+    if (report.type === "long-unit") {
+        recordTrace(state, {
+            type: report.type,
+            owner: report.owner,
+            context: report.context,
+            durationMs
+        });
+    }
+    else {
+        recordTrace(state, {
+            type: report.type,
+            units: report.units,
+            context: report.context,
+            durationMs
+        });
+    }
+}
+
+/**
+ * Deferred delivery (G5, D8): the queue is drained one unit at a time, never
+ * reentrantly, and only once the Root has started.
+ *
+ * @internal
+ */
+/** Delivers deferred messages one unit at a time, never reentrantly (G5). */
+function drain(state) {
+    if (state.draining || state.currentUnit !== null || state.lifecycle !== "started")
+        return;
+    state.draining = true;
+    // ADR-35: the queue is drained in one go, without yielding to the host.
+    const startedAt = state.now();
+    const context = state.queue[0]?.context;
+    let units = 0;
+    try {
+        while (state.queue.length > 0) {
+            const delivery = state.queue.shift();
+            deliver(state, delivery);
+            units++;
+        }
+    }
+    finally {
+        state.draining = false;
+        if (context !== undefined) {
+            reportLongRun(state, { type: "long-drain", startedAt, units, context });
+        }
+    }
+}
+function deliver(state, delivery) {
+    let owner;
+    let handler;
+    switch (delivery.kind) {
+        case "command":
+            if (!delivery.channel.alive) {
+                return abandon(state, { reason: "channel destroyed", delivery });
+            }
+            owner = delivery.channel.owner;
+            handler = owner.declaration.channel?.commands?.[delivery.name];
+            break;
+        case "event":
+            if (!delivery.subscription.alive) {
+                return abandon(state, { reason: "subscription destroyed", delivery });
+            }
+            owner = delivery.subscription.owner;
+            handler = delivery.subscription.handler;
+            break;
+        case "local":
+            owner = delivery.target;
+            handler = owner.declaration.locals?.[delivery.name];
+            break;
+    }
+    if (owner.status === "destroyed") {
+        return abandon(state, { reason: "recipient destroyed", delivery });
+    }
+    if (handler === undefined) {
+        return abandon(state, { reason: "no declared handler", delivery });
+    }
+    recordTrace(state, {
+        type: "delivered",
+        kind: delivery.kind,
+        to: owner.handle.name,
+        name: delivery.name,
+        context: delivery.context
+    });
+    const run = handler;
+    // D18: an Event never grants the right; a Command or a local message carries its producer's.
+    if (delivery.kind === "event")
+        state.rights.set(delivery.context.id, false);
+    const right = state.rights.get(delivery.context.id) ?? false;
+    runUnit(state, {
+        owner,
+        cause: delivery.context,
+        body: (context) => run(delivery.payload, context),
+        right
+    });
+}
+function abandon(state, { reason, delivery }) {
+    recordTrace(state, {
+        type: "delivery-abandoned",
+        reason,
+        name: delivery.name,
+        context: delivery.context
+    });
+}
+
+/**
+ * Admission of an occurrence of the host or of an external system (A5.c).
+ *
+ * @internal
+ */
+/**
+ * The preamble mutates nothing: it checks the occurrence of life, qualifies
+ * the context (C.4), captures the payload and queues a local message.
+ */
+function admit(state, { target, local, payload, admission }) {
+    if (state.lifecycle === "abandoned") {
+        recordTrace(state, { type: "admission-abandoned", reason: "root abandoned", name: local });
+        return;
+    }
+    const record = state.components.get(target.occurrence);
+    if (record === undefined || record.status === "destroyed") {
+        recordTrace(state, {
+            type: "admission-abandoned",
+            reason: "occurrence no longer alive",
+            name: local
+        });
+        return;
+    }
+    if (record.declaration.locals?.[local] === undefined) {
+        throw new TransportError("UNDECLARED_MESSAGE", `local "${local}" not declared by ${record.handle.name}`);
+    }
+    let context;
+    if (admission.kind === "correlated") {
+        if (admission.token.occurrence !== record.handle.occurrence) {
+            recordTrace(state, {
+                type: "admission-abandoned",
+                reason: "result routed to another occurrence",
+                name: local
+            });
+            return;
+        }
+        const child = childContext(state, admission.token.context);
+        if (child.depth > state.causalBound) {
+            // Refused at the preamble: no treatment starts, nothing is revoked (D9).
+            recordTrace(state, { type: "admission-abandoned", reason: "causal bound", name: local });
+            return;
+        }
+        context = child;
+        // A correlated result continues the reaction that armed it, with its right (D18).
+        state.rights.set(context.id, state.rights.get(admission.token.context.id) ?? false);
+    }
+    else {
+        context = originContext(state, admission.kind === "independent" ? "spontaneous" : "unknown");
+        // Only an established independent fact grants the right to command (D18, C.4).
+        state.rights.set(context.id, admission.kind === "independent");
+    }
+    state.queue.push({
+        kind: "local",
+        target: record,
+        name: local,
+        payload: capture(payload),
+        context
+    });
+    drain(state);
 }
 
 /**
@@ -15201,59 +16274,20 @@ function capture(value) {
  * and the host document (M3–M4), closed-world qualification of host sources
  * and D18 (M5).
  */
-var _Root_instances, _Root_id, _Root_bound, _Root_longMs, _Root_now, _Root_document, _Root_onTrace, _Root_rights, _Root_simulating, _Root_registry, _Root_subscriptions, _Root_components, _Root_resources, _Root_queue, _Root_active, _Root_trace, _Root_counter, _Root_unit, _Root_draining, _Root_state, _Root_record, _Root_runUnit, _Root_checkInvariants, _Root_engage, _Root_drain, _Root_measure, _Root_deliver, _Root_abandon, _Root_unitContext, _Root_readContext, _Root_query, _Root_create, _Root_destroy, _Root_capture, _Root_origin, _Root_child, _Root_nextId, _Root_push;
-enablePatches();
-let rootCounter = 0;
-// ── Root ─────────────────────────────────────────────────────────────────────
+var _Root_state;
+/**
+ * One Root per model (G6). The class only starts the model and admits the
+ * facts of the host; the modules of this folder realise the guarantees, on a
+ * state the class keeps private.
+ */
 class Root {
     constructor(options) {
-        _Root_instances.add(this);
-        _Root_id.set(this, void 0);
-        _Root_bound.set(this, void 0);
-        _Root_longMs.set(this, void 0);
-        _Root_now.set(this, void 0);
-        _Root_document.set(this, void 0);
-        _Root_onTrace.set(this, void 0);
-        /** D18: right to command, by message context (the trigger of a treatment). */
-        _Root_rights.set(this, new Map());
-        /** C.4: instrumented simulation in progress, if any. */
-        _Root_simulating.set(this, null);
-        _Root_registry.set(this, new Map());
-        _Root_subscriptions.set(this, []);
-        _Root_components.set(this, new Map());
-        _Root_resources.set(this, new Map());
-        _Root_queue.set(this, []);
-        _Root_active.set(this, []);
-        _Root_trace.set(this, []);
-        _Root_counter.set(this, 0);
-        _Root_unit.set(this, null);
-        _Root_draining.set(this, false);
-        _Root_state.set(this, "created");
-        _Root_record.set(this, void 0);
-        __classPrivateFieldSet(this, _Root_id, `r${++rootCounter}`, "f");
-        __classPrivateFieldSet(this, _Root_bound, options.causalBound, "f");
-        __classPrivateFieldSet(this, _Root_longMs, options.longUnitMs ?? 50, "f");
-        __classPrivateFieldSet(this, _Root_now, options.now ?? (() => performance.now()), "f");
-        __classPrivateFieldSet(this, _Root_document, options.document ?? null, "f");
-        __classPrivateFieldSet(this, _Root_onTrace, options.onTrace, "f");
-        // The root's existence is provided by the host, not admitted (A0.d, 7.4).
-        __classPrivateFieldSet(this, _Root_record, {
-            handle: Object.freeze({ occurrence: __classPrivateFieldGet(this, _Root_instances, "m", _Root_nextId).call(this, "c"), name: "root" }),
-            spec: { name: "root" },
-            parent: null,
-            children: [],
-            status: "ready",
-            channel: null,
-            subscriptions: [],
-            entity: null,
-            resources: [],
-            params: undefined,
-            designation: null
-        }, "f");
+        _Root_state.set(this, void 0);
+        __classPrivateFieldSet(this, _Root_state, createRootState(options), "f");
     }
     /** Technical trace, outside the application transport. */
     get trace() {
-        return __classPrivateFieldGet(this, _Root_trace, "f");
+        return __classPrivateFieldGet(this, _Root_state, "f").trace;
     }
     /**
      * Startup: an exceptional validation unit whose cause is an origin (§2.5).
@@ -15261,21 +16295,26 @@ class Root {
      * abandons the model under construction (C.1).
      */
     start(init) {
-        if (__classPrivateFieldGet(this, _Root_state, "f") !== "created") {
-            throw new TransportError("ROOT_ABANDONED", `root cannot start from state "${__classPrivateFieldGet(this, _Root_state, "f")}"`);
+        const state = __classPrivateFieldGet(this, _Root_state, "f");
+        if (state.lifecycle !== "created") {
+            throw new TransportError("ROOT_ABANDONED", `root cannot start from state "${state.lifecycle}"`);
         }
-        __classPrivateFieldSet(this, _Root_state, "starting", "f");
-        const cause = __classPrivateFieldGet(this, _Root_instances, "m", _Root_origin).call(this, "startup");
-        const error = __classPrivateFieldGet(this, _Root_instances, "m", _Root_runUnit).call(this, __classPrivateFieldGet(this, _Root_record, "f"), cause, (ctx) => init(ctx));
-        if (error !== null) {
-            __classPrivateFieldSet(this, _Root_state, "abandoned", "f");
-            __classPrivateFieldGet(this, _Root_registry, "f").clear();
-            __classPrivateFieldGet(this, _Root_subscriptions, "f").length = 0;
-            __classPrivateFieldGet(this, _Root_queue, "f").length = 0;
-            throw new StartupError(error.error);
+        state.lifecycle = "starting";
+        const cause = originContext(state, "startup");
+        const failure = runUnit(state, {
+            owner: state.rootRecord,
+            cause,
+            body: (context) => init(context)
+        });
+        if (failure !== null) {
+            state.lifecycle = "abandoned";
+            state.registry.clear();
+            state.subscriptions.length = 0;
+            state.queue.length = 0;
+            throw new StartupError(failure.error);
         }
-        __classPrivateFieldSet(this, _Root_state, "started", "f");
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_drain).call(this);
+        state.lifecycle = "started";
+        drain(state);
     }
     /**
      * Starts from a Manifest (16.9, D14): the root creates its declared children
@@ -15284,31 +16323,10 @@ class Root {
      * unknown dependency is refused before startup (C.1).
      */
     startFromManifest(entries) {
-        const byNamespace = new Map();
-        for (const entry of entries) {
-            if (entry.channel !== undefined)
-                byNamespace.set(entry.channel.namespace, entry);
-        }
-        for (const entry of entries) {
-            for (const dependency of entry.dependsOn ?? []) {
-                if (!byNamespace.has(dependency))
-                    throw new ManifestError("UNKNOWN_DEPENDENCY", `${entry.name} depends on unknown namespace "${dependency}" (C.1)`);
-            }
-        }
-        const ordered = [];
-        const placed = new Set();
-        while (ordered.length < entries.length) {
-            const next = entries.find((entry) => !placed.has(entry) && (entry.dependsOn ?? []).every((d) => placed.has(byNamespace.get(d))));
-            if (next === undefined) {
-                const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
-                throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
-            }
-            ordered.push(next);
-            placed.add(next);
-        }
-        this.start((ctx) => {
+        const ordered = orderManifest(entries);
+        this.start((context) => {
             for (const entry of ordered)
-                ctx.create(entry);
+                context.create(entry);
         });
     }
     /**
@@ -15316,931 +16334,46 @@ class Root {
      * The preamble mutates nothing: it checks the occurrence of life, qualifies
      * the context (C.4), captures the payload and queues a local message.
      */
-    admit(target, local, payload, admission) {
-        if (__classPrivateFieldGet(this, _Root_state, "f") === "abandoned") {
-            __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "admission-abandoned", reason: "root abandoned", name: local });
-            return;
-        }
-        const record = __classPrivateFieldGet(this, _Root_components, "f").get(target.occurrence);
-        if (record === undefined || record.status === "destroyed") {
-            __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "admission-abandoned", reason: "occurrence no longer alive", name: local });
-            return;
-        }
-        if (record.spec.locals?.[local] === undefined) {
-            throw new TransportError("UNDECLARED_MESSAGE", `local "${local}" not declared by ${record.handle.name}`);
-        }
-        let context;
-        if (admission.kind === "correlated") {
-            if (admission.token.occurrence !== record.handle.occurrence) {
-                __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "admission-abandoned", reason: "result routed to another occurrence", name: local });
-                return;
-            }
-            const child = __classPrivateFieldGet(this, _Root_instances, "m", _Root_child).call(this, admission.token.context);
-            if (child.depth > __classPrivateFieldGet(this, _Root_bound, "f")) {
-                // Refused at the preamble: no treatment starts, nothing is revoked (D9).
-                __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "admission-abandoned", reason: "causal bound", name: local });
-                return;
-            }
-            context = child;
-            // A correlated result continues the reaction that armed it, with its right (D18).
-            __classPrivateFieldGet(this, _Root_rights, "f").set(context.id, __classPrivateFieldGet(this, _Root_rights, "f").get(admission.token.context.id) ?? false);
-        }
-        else {
-            context = __classPrivateFieldGet(this, _Root_instances, "m", _Root_origin).call(this, admission.kind === "independent" ? "spontaneous" : "unknown");
-            // Only an established independent fact grants the right to command (D18, C.4).
-            __classPrivateFieldGet(this, _Root_rights, "f").set(context.id, admission.kind === "independent");
-        }
-        __classPrivateFieldGet(this, _Root_queue, "f").push({ kind: "local", target: record, name: local, payload: capture(payload), context });
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_drain).call(this);
+    admit(target, { local, payload, admission }) {
+        admit(__classPrivateFieldGet(this, _Root_state, "f"), { target, local, payload, admission });
     }
 }
-_Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMap(), _Root_now = new WeakMap(), _Root_document = new WeakMap(), _Root_onTrace = new WeakMap(), _Root_rights = new WeakMap(), _Root_simulating = new WeakMap(), _Root_registry = new WeakMap(), _Root_subscriptions = new WeakMap(), _Root_components = new WeakMap(), _Root_resources = new WeakMap(), _Root_queue = new WeakMap(), _Root_active = new WeakMap(), _Root_trace = new WeakMap(), _Root_counter = new WeakMap(), _Root_unit = new WeakMap(), _Root_draining = new WeakMap(), _Root_state = new WeakMap(), _Root_record = new WeakMap(), _Root_instances = new WeakSet(), _Root_runUnit = function _Root_runUnit(owner, cause, body, right = false) {
-    const startedAt = __classPrivateFieldGet(this, _Root_now, "f").call(this);
-    const unit = { open: true, staged: [], undo: [], effects: [], touched: new Set(), restitutions: [], right, poisoned: null };
-    __classPrivateFieldSet(this, _Root_unit, unit, "f");
-    __classPrivateFieldGet(this, _Root_active, "f").push(owner);
-    let failure = null;
-    try {
-        body(__classPrivateFieldGet(this, _Root_instances, "m", _Root_unitContext).call(this, owner, cause, unit));
-    }
-    catch (error) {
-        failure = { error };
-    }
-    finally {
-        __classPrivateFieldGet(this, _Root_active, "f").pop();
-        unit.open = false;
-        __classPrivateFieldSet(this, _Root_unit, null, "f");
-    }
-    // A Query error or a refused submission cannot be recovered locally (G7).
-    if (failure === null && unit.poisoned !== null) {
-        // The author intercepted a Query failure: the unit fails anyway (G7).
-        failure = {
-            error: new TransportError("UNRECOVERABLE", "Query refusée ou en échec : l'unité est annulée et ne peut pas reprendre localement (G7)", unit.poisoned.error)
-        };
-    }
-    if (failure === null)
-        failure = __classPrivateFieldGet(this, _Root_instances, "m", _Root_checkInvariants).call(this, unit);
-    if (failure !== null) {
-        attachContext(failure.error, cause);
-        // An intercepted refusal reported by UNRECOVERABLE is also dated (ADR-04).
-        if (unit.poisoned !== null)
-            attachContext(unit.poisoned.error, cause);
-        for (let i = unit.undo.length - 1; i >= 0; i--) {
-            try {
-                unit.undo[i]();
-            }
-            catch {
-                // Undo must not throw; a failing undo is a kernel defect.
-            }
-        }
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "unit-failed", owner: owner.handle.name, context: cause, error: failure.error });
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_measure).call(this, "long-unit", startedAt, { owner: owner.handle.name, context: cause });
-        return failure;
-    }
-    for (const entry of unit.restitutions)
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, entry);
-    __classPrivateFieldGet(this, _Root_queue, "f").push(...unit.staged);
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_engage).call(this, unit.effects);
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_measure).call(this, "long-unit", startedAt, { owner: owner.handle.name, context: cause });
-    return null;
-}, _Root_checkInvariants = function _Root_checkInvariants(unit) {
-    for (const record of unit.touched) {
-        if (record.status === "destroyed" || record.entity === null)
-            continue;
-        for (const invariant of record.entity.def.invariants ?? []) {
-            let satisfied;
-            try {
-                satisfied = invariant.check(record.entity.state);
-            }
-            catch (error) {
-                return { error };
-            }
-            if (!satisfied)
-                return { error: new InvariantError(record.entity.def.name, invariant.name) };
-        }
-    }
-    return null;
-}, _Root_engage = function _Root_engage(effects) {
-    if (effects.length === 0)
-        return;
-    const lines = [];
-    // Closed resources, each with the index of the failed line that closed it.
-    const closedParts = new Map();
-    const closedKeys = new Map();
-    const closedBy = (target) => {
-        if ("part" in target) {
-            for (let part = target.part; part !== null; part = part.container?.resource ?? null) {
-                const index = closedParts.get(part);
-                if (index !== undefined)
-                    return index;
-            }
-            return undefined;
-        }
-        return closedKeys.get(target.owner)?.get(target.key);
-    };
-    const close = (target, index) => {
-        if ("part" in target) {
-            closedParts.set(target.part, index);
-            return;
-        }
-        const keys = closedKeys.get(target.owner) ?? new Map();
-        keys.set(target.key, index);
-        closedKeys.set(target.owner, keys);
-    };
-    for (const effect of effects) {
-        const by = closedBy(effect.target);
-        if (by !== undefined) {
-            lines.push({ effect, outcome: "not-attempted", closedBy: by });
-            continue;
-        }
-        try {
-            effect.run();
-            lines.push({ effect, outcome: "engaged" });
-        }
-        catch (error) {
-            close(effect.target, lines.length);
-            lines.push({ effect, outcome: "failed", error });
-        }
-    }
-    // The engagement report is admitted to each living owner that declares it, as a
-    // correlated result carrying its own lines only (C.3); the trace keeps the whole list.
-    const owners = [...new Set(lines.map((line) => line.effect.owner))];
-    const admitted = new Set();
-    const abandoned = [];
-    for (const owner of owners) {
-        if (owner.status === "destroyed" || owner.spec.locals?.["$effects"] === undefined)
-            continue;
-        const own = lines.filter((line) => line.effect.owner === owner);
-        const child = __classPrivateFieldGet(this, _Root_instances, "m", _Root_child).call(this, own[0].effect.context);
-        if (child.depth > __classPrivateFieldGet(this, _Root_bound, "f")) {
-            abandoned.push({ type: "admission-abandoned", reason: "causal bound", name: "$effects" });
-            continue;
-        }
-        admitted.add(owner);
-        __classPrivateFieldGet(this, _Root_queue, "f").push({ kind: "local", target: owner, name: "$effects", payload: capture(own.map(({ effect, outcome }) => ({ label: effect.label, outcome }))), context: child });
-    }
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, {
-        type: "effects",
-        report: lines.map(({ effect, outcome, error, closedBy: by }) => ({
-            owner: effect.owner.handle.name,
-            label: effect.label,
-            outcome,
-            ...(outcome === "failed" ? { error } : {}),
-            ...(by === undefined ? {} : { closedBy: by }),
-            context: effect.context,
-            admitted: admitted.has(effect.owner)
-        }))
-    });
-    for (const entry of abandoned)
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, entry);
-}, _Root_drain = function _Root_drain() {
-    if (__classPrivateFieldGet(this, _Root_draining, "f") || __classPrivateFieldGet(this, _Root_unit, "f") !== null || __classPrivateFieldGet(this, _Root_state, "f") !== "started")
-        return;
-    __classPrivateFieldSet(this, _Root_draining, true, "f");
-    // ADR-35: the queue is drained in one go, without yielding to the host.
-    const startedAt = __classPrivateFieldGet(this, _Root_now, "f").call(this);
-    const context = __classPrivateFieldGet(this, _Root_queue, "f")[0]?.context;
-    let units = 0;
-    try {
-        while (__classPrivateFieldGet(this, _Root_queue, "f").length > 0) {
-            const delivery = __classPrivateFieldGet(this, _Root_queue, "f").shift();
-            __classPrivateFieldGet(this, _Root_instances, "m", _Root_deliver).call(this, delivery);
-            units++;
-        }
-    }
-    finally {
-        __classPrivateFieldSet(this, _Root_draining, false, "f");
-        if (context !== undefined)
-            __classPrivateFieldGet(this, _Root_instances, "m", _Root_measure).call(this, "long-drain", startedAt, { units, context });
-    }
-}, _Root_measure = function _Root_measure(type, startedAt, data) {
-    const durationMs = __classPrivateFieldGet(this, _Root_now, "f").call(this) - startedAt;
-    if (durationMs <= __classPrivateFieldGet(this, _Root_longMs, "f"))
-        return;
-    if (type === "long-unit") {
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type, owner: data.owner, context: data.context, durationMs });
-    }
-    else {
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type, units: data.units, context: data.context, durationMs });
-    }
-}, _Root_deliver = function _Root_deliver(delivery) {
-    let owner;
-    let handler;
-    switch (delivery.kind) {
-        case "command":
-            if (!delivery.channel.alive)
-                return __classPrivateFieldGet(this, _Root_instances, "m", _Root_abandon).call(this, "channel destroyed", delivery);
-            owner = delivery.channel.owner;
-            handler = owner.spec.channel?.commands?.[delivery.name];
-            break;
-        case "event":
-            if (!delivery.subscription.alive)
-                return __classPrivateFieldGet(this, _Root_instances, "m", _Root_abandon).call(this, "subscription destroyed", delivery);
-            owner = delivery.subscription.owner;
-            handler = delivery.subscription.handler;
-            break;
-        case "local":
-            owner = delivery.target;
-            handler = owner.spec.locals?.[delivery.name];
-            break;
-    }
-    if (owner.status === "destroyed")
-        return __classPrivateFieldGet(this, _Root_instances, "m", _Root_abandon).call(this, "recipient destroyed", delivery);
-    if (handler === undefined)
-        return __classPrivateFieldGet(this, _Root_instances, "m", _Root_abandon).call(this, "no declared handler", delivery);
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "delivered", kind: delivery.kind, to: owner.handle.name, name: delivery.name, context: delivery.context });
-    const run = handler;
-    // D18: an Event never grants the right; a Command or a local message carries its producer's.
-    if (delivery.kind === "event")
-        __classPrivateFieldGet(this, _Root_rights, "f").set(delivery.context.id, false);
-    const right = __classPrivateFieldGet(this, _Root_rights, "f").get(delivery.context.id) ?? false;
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_runUnit).call(this, owner, delivery.context, (ctx) => run(delivery.payload, ctx), right);
-}, _Root_abandon = function _Root_abandon(reason, delivery) {
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "delivery-abandoned", reason, name: delivery.name, context: delivery.context });
-}, _Root_unitContext = function _Root_unitContext(self, cause, unit) {
-    const guard = () => {
-        if (__classPrivateFieldGet(this, _Root_unit, "f") !== unit || !unit.open) {
-            throw new TransportError("NO_UNIT", "context used outside its validation unit (A5.a)");
-        }
-    };
-    const fail = (error) => {
-        unit.poisoned = unit.poisoned ?? { error };
-        throw error;
-    };
-    const submit = () => {
-        const child = __classPrivateFieldGet(this, _Root_instances, "m", _Root_child).call(this, cause);
-        if (child.depth > __classPrivateFieldGet(this, _Root_bound, "f")) {
-            fail(new TransportError("CAUSAL_BOUND", `depth ${child.depth} exceeds bound ${__classPrivateFieldGet(this, _Root_bound, "f")}`));
-        }
-        __classPrivateFieldGet(this, _Root_rights, "f").set(child.id, unit.right);
-        return child;
-    };
-    return {
-        self: self.handle,
-        cause,
-        query: (namespace, name, params) => {
-            guard();
-            return __classPrivateFieldGet(this, _Root_instances, "m", _Root_query).call(this, namespace, name, params, cause, unit);
-        },
-        trigger: (namespace, command, payload) => {
-            guard();
-            const channel = __classPrivateFieldGet(this, _Root_registry, "f").get(namespace);
-            if (channel === undefined || !channel.alive)
-                fail(new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
-            if (channel.owner.spec.channel?.commands?.[command] === undefined)
-                fail(new TransportError("UNDECLARED_MESSAGE", `command "${namespace}:${command}" not declared`));
-            // A4.b: only a component of the user interface addresses a Command to an adapter of the interface.
-            if (channel.owner.spec.ui === true && self.spec.ui !== true) {
-                fail(new TransportError("NOT_AUTHORIZED", `${self.handle.name} is not a component of the user interface: it may not address "${namespace}:${command}" (A4.b)`));
-            }
-            if (self.spec.ui === true && !unit.right) {
-                fail(new TransportError("NOT_AUTHORIZED", `${self.handle.name} may not command: the trigger of this reaction grants no right (D18)`));
-            }
-            const context = submit();
-            unit.staged.push({ kind: "command", channel: channel, name: command, payload: __classPrivateFieldGet(this, _Root_instances, "m", _Root_capture).call(this, payload, unit), context });
-        },
-        emit: (event, payload) => {
-            guard();
-            const channel = self.channel;
-            if (channel === null || !channel.alive)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} owns no Channel to emit on (A3.e)`));
-            if (!(self.spec.channel?.events ?? []).includes(event))
-                fail(new TransportError("UNDECLARED_MESSAGE", `event "${event}" not declared by ${self.handle.name}`));
-            const context = submit();
-            const value = __classPrivateFieldGet(this, _Root_instances, "m", _Root_capture).call(this, payload, unit);
-            // D8 / C.6: reservations fixed now, on the subscriptions present now.
-            for (const subscription of __classPrivateFieldGet(this, _Root_subscriptions, "f")) {
-                if (subscription.alive && subscription.namespace === channel.namespace && subscription.event === event) {
-                    unit.staged.push({ kind: "event", subscription, name: event, payload: value, context });
-                }
-            }
-        },
-        local: (name, payload) => {
-            guard();
-            if (self.spec.locals?.[name] === undefined)
-                fail(new TransportError("UNDECLARED_MESSAGE", `local "${name}" not declared`));
-            const context = submit();
-            unit.staged.push({ kind: "local", target: self, name, payload: __classPrivateFieldGet(this, _Root_instances, "m", _Root_capture).call(this, payload, unit), context });
-        },
-        create: (spec, options) => {
-            guard();
-            return __classPrivateFieldGet(this, _Root_instances, "m", _Root_create).call(this, self, spec, cause, unit, options);
-        },
-        params: () => self.params,
-        designation: () => self.designation,
-        admitDistributable: (label) => {
-            guard();
-            let element = null;
-            if (__classPrivateFieldGet(this, _Root_document, "f") !== null) {
-                element = __classPrivateFieldGet(this, _Root_document, "f").querySelector(label);
-                if (element === null)
-                    fail(new TransportError("HOST_NOT_FOUND", `no host element matches "${label}" (D3)`));
-            }
-            const resource = { handle: Object.freeze({ id: __classPrivateFieldGet(this, _Root_instances, "m", _Root_nextId).call(this, "res"), label }), owner: self, container: null, portions: new Map(), alive: true, element };
-            __classPrivateFieldGet(this, _Root_resources, "f").set(resource.handle.id, resource);
-            self.resources.push(resource);
-            unit.undo.push(() => {
-                resource.alive = false;
-                __classPrivateFieldGet(this, _Root_resources, "f").delete(resource.handle.id);
-                self.resources.splice(self.resources.indexOf(resource), 1);
-            });
-            return resource.handle;
-        },
-        resolve: (designation) => {
-            guard();
-            const part = __classPrivateFieldGet(this, _Root_resources, "f").get(designation.attribution);
-            const valid = part !== undefined && part.alive && part.owner === self && part.container !== null
-                && part.container.resource.handle.id === designation.resource && part.container.portion === designation.portion
-                && part.container.resource.portions.get(designation.portion) === part;
-            if (!valid)
-                fail(new TransportError("INVALID_DESIGNATION", `designation of portion "${designation.portion}" does not resolve to a living part owned by ${self.handle.name} (8.5, 9.10)`));
-            return part.handle;
-        },
-        project: (resource, label, write) => {
-            guard();
-            const record = __classPrivateFieldGet(this, _Root_resources, "f").get(resource.id);
-            if (record === undefined || !record.alive || record.owner !== self)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} does not own resource ${resource.label} (A1.b)`));
-            unit.effects.push({
-                owner: self,
-                label,
-                context: cause,
-                target: { part: record },
-                run: () => {
-                    if (!record.alive)
-                        return;
-                    if (record.element === null)
-                        throw new BonsaiError("NOT_MATERIALIZED", `${record.handle.label} is not materialized (9.10)`);
-                    write(record.element);
-                }
-            });
-        },
-        simulate: (resource, type) => {
-            guard();
-            const record = __classPrivateFieldGet(this, _Root_resources, "f").get(resource.id);
-            if (record === undefined || !record.alive || record.owner !== self)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} does not own resource ${resource.label} (A1.b)`));
-            __classPrivateFieldGet(this, _Root_rights, "f").set(cause.id, unit.right);
-            const token = Object.freeze({ kind: "correlation", occurrence: self.handle.occurrence, context: cause });
-            unit.effects.push({
-                owner: self,
-                label: `simulate ${type}`,
-                context: cause,
-                target: { part: record },
-                run: () => {
-                    const element = record.element;
-                    if (element === null)
-                        throw new BonsaiError("NOT_MATERIALIZED", `${record.handle.label} is not materialized (9.10)`);
-                    __classPrivateFieldSet(this, _Root_simulating, { element, type, token }, "f");
-                    try {
-                        // dispatchEvent, not element.click(): the drain may run inside the host's own dispatch of a
-                        // click on this element, and the host ignores a nested click() while one is in progress.
-                        const view = element.ownerDocument.defaultView;
-                        const event = type === "click" ? new view.MouseEvent(type, { bubbles: true }) : new view.Event(type, { bubbles: true });
-                        element.dispatchEvent(event);
-                    }
-                    finally {
-                        __classPrivateFieldSet(this, _Root_simulating, null, "f");
-                    }
-                }
-            });
-        },
-        attributed: (resource) => {
-            const record = __classPrivateFieldGet(this, _Root_resources, "f").get(resource.id);
-            if (record === undefined || !record.alive || record.owner !== self)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} does not own resource ${resource.label}`));
-            return [...record.portions.keys()];
-        },
-        destroy: (child) => {
-            guard();
-            const record = __classPrivateFieldGet(this, _Root_components, "f").get(child.occurrence);
-            if (record === undefined || record.parent !== self)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} is not the parent of ${child.name} (A1.b, T1)`));
-            __classPrivateFieldGet(this, _Root_instances, "m", _Root_destroy).call(this, record, unit, cause);
-        },
-        state: () => {
-            if (self.entity === null)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} owns no Entity`));
-            return self.entity.state;
-        },
-        mutate: (recipe) => {
-            guard();
-            const entity = self.entity;
-            if (entity === null)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} owns no Entity (16.2)`));
-            const previous = entity.state;
-            const [next, patches, inversePatches] = produceWithPatches(previous, recipe);
-            if (next === previous)
-                return null;
-            entity.state = next;
-            // Immutable states: restoring the previous reference is an exact undo (G7).
-            unit.undo.push(() => { entity.state = previous; });
-            unit.touched.add(self);
-            return { previous, next, patches, inversePatches };
-        },
-        journal: (undo) => {
-            guard();
-            unit.undo.push(undo);
-        },
-        mayCommand: () => {
-            guard();
-            return unit.right;
-        },
-        prepareEffect: (label, run, options) => {
-            guard();
-            unit.effects.push({ owner: self, label, run, context: cause, target: { owner: self, key: options?.target ?? "" } });
-        },
-        correlate: () => {
-            guard();
-            __classPrivateFieldGet(this, _Root_rights, "f").set(cause.id, unit.right);
-            return Object.freeze({ kind: "correlation", occurrence: self.handle.occurrence, context: cause });
-        }
-    };
-}, _Root_readContext = function _Root_readContext(self, cause, unit) {
-    const forbidden = (operation) => () => {
-        const error = new TransportError("READ_ONLY", `${operation} forbidden while answering a Query (A3.g)`);
-        unit.poisoned = unit.poisoned ?? { error };
-        throw error;
-    };
-    return {
-        self: self.handle,
-        cause,
-        query: (namespace, name, params) => __classPrivateFieldGet(this, _Root_instances, "m", _Root_query).call(this, namespace, name, params, cause, unit),
-        state: () => {
-            if (self.entity === null)
-                return forbidden("state without Entity")();
-            return self.entity.state;
-        },
-        mutate: forbidden("mutate"),
-        params: forbidden("params"),
-        designation: forbidden("designation"),
-        admitDistributable: forbidden("admitDistributable"),
-        resolve: forbidden("resolve"),
-        attributed: forbidden("attributed"),
-        project: forbidden("project"),
-        simulate: forbidden("simulate"),
-        trigger: forbidden("trigger"),
-        emit: forbidden("emit"),
-        local: forbidden("local"),
-        create: forbidden("create"),
-        destroy: forbidden("destroy"),
-        journal: forbidden("journal"),
-        prepareEffect: forbidden("prepareEffect"),
-        mayCommand: forbidden("mayCommand"),
-        correlate: forbidden("correlate")
-    };
-}, _Root_query = function _Root_query(namespace, name, params, cause, unit) {
-    const fail = (error) => {
-        unit.poisoned = unit.poisoned ?? { error };
-        throw error;
-    };
-    const channel = __classPrivateFieldGet(this, _Root_registry, "f").get(namespace);
-    if (channel === undefined || !channel.alive)
-        return fail(new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
-    const target = channel.owner;
-    const handler = target.spec.channel?.queries?.[name];
-    if (handler === undefined)
-        return fail(new TransportError("UNDECLARED_MESSAGE", `query "${namespace}:${name}" not declared`));
-    if (target.status !== "ready")
-        return fail(new TransportError("TARGET_NOT_READY", `${target.handle.name} is not ready (C.1)`));
-    if (__classPrivateFieldGet(this, _Root_active, "f").includes(target))
-        return fail(new TransportError("TARGET_ACTIVE", `${target.handle.name} has an execution in progress (G5)`));
-    const context = __classPrivateFieldGet(this, _Root_instances, "m", _Root_child).call(this, cause);
-    if (context.depth > __classPrivateFieldGet(this, _Root_bound, "f"))
-        return fail(new TransportError("CAUSAL_BOUND", `depth ${context.depth} exceeds bound ${__classPrivateFieldGet(this, _Root_bound, "f")}`));
-    const value = __classPrivateFieldGet(this, _Root_instances, "m", _Root_capture).call(this, params, unit);
-    __classPrivateFieldGet(this, _Root_active, "f").push(target);
-    try {
-        const result = handler(value, __classPrivateFieldGet(this, _Root_instances, "m", _Root_readContext).call(this, target, context, unit));
-        return __classPrivateFieldGet(this, _Root_instances, "m", _Root_capture).call(this, result, unit);
-    }
-    catch (error) {
-        // Born while answering the Query: it carries the Query's context (ADR-04).
-        attachContext(error, context);
-        // Any Query failure interrupts the author's unit; no local recovery (G7).
-        unit.poisoned = unit.poisoned ?? { error };
-        throw error;
-    }
-    finally {
-        __classPrivateFieldGet(this, _Root_active, "f").pop();
-    }
-}, _Root_create = function _Root_create(parent, spec, cause, unit, options = {}) {
-    const record = {
-        handle: Object.freeze({ occurrence: __classPrivateFieldGet(this, _Root_instances, "m", _Root_nextId).call(this, "c"), name: spec.name }),
-        spec,
-        parent,
-        children: [],
-        status: "initializing",
-        channel: null,
-        subscriptions: [],
-        entity: null,
-        resources: [],
-        params: undefined,
-        designation: null
-    };
-    if (spec.entity !== undefined) {
-        // Initial state captured by copy and frozen; checked at the end of the unit (A4.a).
-        record.entity = { def: spec.entity, state: capture(spec.entity.initial) };
-        unit.touched.add(record);
-    }
-    if (spec.channel !== undefined) {
-        const existing = __classPrivateFieldGet(this, _Root_registry, "f").get(spec.channel.namespace);
-        if (existing !== undefined && existing.alive) {
-            const error = new TransportError("DUPLICATE_NAMESPACE", `namespace "${spec.channel.namespace}" already used in this root`);
-            unit.poisoned = unit.poisoned ?? { error };
-            throw error;
-        }
-        // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
-        // including a subscription made before this Channel exists.
-        if (spec.ui === true) {
-            const foreign = __classPrivateFieldGet(this, _Root_subscriptions, "f").find((s) => s.alive && s.namespace === spec.channel.namespace && s.owner.spec.ui !== true);
-            if (foreign !== undefined) {
-                const error = new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${spec.channel.namespace}:${foreign.event}" (A4.b)`);
-                unit.poisoned = unit.poisoned ?? { error };
-                throw error;
-            }
-        }
-        record.channel = { namespace: spec.channel.namespace, owner: record, alive: true };
-        __classPrivateFieldGet(this, _Root_registry, "f").set(spec.channel.namespace, record.channel);
-    }
-    // A4.b (reception): only a component of the user interface subscribes to a Channel of the interface.
-    // Checked before any subscription is registered, so a refusal leaves nothing behind.
-    for (const listen of spec.listens ?? []) {
-        const target = __classPrivateFieldGet(this, _Root_registry, "f").get(listen.namespace);
-        if (target !== undefined && target.alive && target.owner.spec.ui === true && spec.ui !== true) {
-            const error = new TransportError("NOT_AUTHORIZED", `${spec.name} is not a component of the user interface: it may not receive "${listen.namespace}:${listen.event}" (A4.b)`);
-            unit.poisoned = unit.poisoned ?? { error };
-            throw error;
-        }
-    }
-    for (const listen of spec.listens ?? []) {
-        const subscription = { owner: record, namespace: listen.namespace, event: listen.event, handler: listen.handler, alive: true };
-        record.subscriptions.push(subscription);
-        __classPrivateFieldGet(this, _Root_subscriptions, "f").push(subscription);
-    }
-    record.params = __classPrivateFieldGet(this, _Root_instances, "m", _Root_capture).call(this, options.params, unit);
-    if (options.part !== undefined) {
-        // Attribution (6.5): only by the container's owner (A1.b), only to a child (A2.d), never overlapping (T7).
-        const container = __classPrivateFieldGet(this, _Root_resources, "f").get(options.part.resource.id);
-        const fail = (error) => { unit.poisoned = unit.poisoned ?? { error }; throw error; };
-        if (container === undefined || !container.alive || container.owner !== parent)
-            fail(new TransportError("NOT_OWNER", `${parent.handle.name} does not own resource ${options.part.resource.label} (A1.b)`));
-        if (container.portions.has(options.part.portion))
-            fail(new TransportError("PORTION_TAKEN", `portion "${options.part.portion}" of ${options.part.resource.label} is already attributed (T7)`));
-        const part = {
-            handle: Object.freeze({ id: __classPrivateFieldGet(this, _Root_instances, "m", _Root_nextId).call(this, "part"), label: `${container.handle.label}/${options.part.portion}` }),
-            owner: record,
-            container: { resource: container, portion: options.part.portion },
-            portions: new Map(),
-            alive: true,
-            element: null
-        };
-        container.portions.set(options.part.portion, part);
-        // Materialization of the part: an effect of the container's owner, engaged after validation (D12, C.3).
-        if (__classPrivateFieldGet(this, _Root_document, "f") !== null) {
-            const document = __classPrivateFieldGet(this, _Root_document, "f");
-            const portion = options.part.portion;
-            unit.effects.push({
-                owner: parent,
-                label: `materialize ${part.handle.label}`,
-                context: cause,
-                target: { part },
-                run: () => {
-                    if (!part.alive)
-                        return;
-                    const host = container.element;
-                    if (host === null)
-                        throw new BonsaiError("NOT_MATERIALIZED", `${container.handle.label} is not materialized (9.10)`);
-                    let element;
-                    if (options.part.host !== undefined) {
-                        // A declared slot: exactly one existing element of the container (Foundation §3).
-                        const matches = host.querySelectorAll(options.part.host);
-                        if (matches.length !== 1)
-                            throw new BonsaiError("SLOT_NOT_UNIQUE", `slot "${options.part.host}" matches ${matches.length} elements of ${container.handle.label}, expected exactly one`);
-                        element = matches[0];
-                        element.setAttribute("data-bonsai-part", portion);
-                    }
-                    else {
-                        element = document.createElement("div");
-                        element.setAttribute("data-bonsai-part", portion);
-                        // Order is explicit: before the part named by `before`, otherwise at the end (Composer §1.3).
-                        const before = options.part.before === undefined ? null : container.portions.get(options.part.before)?.element ?? null;
-                        host.insertBefore(element, before !== null && before.parentNode === host ? before : null);
-                    }
-                    part.element = element;
-                    // Host sources of the part (D10, B.4): registered by Bonsai, admitted by the part's owner only.
-                    for (const [type, admission] of Object.entries(record.spec.dom ?? {})) {
-                        const local = typeof admission === "string" ? admission : admission.local;
-                        const keys = typeof admission === "string" ? undefined : admission.keys;
-                        const cancelDefault = typeof admission === "string" ? undefined : admission.cancelDefault;
-                        const captured = typeof admission === "string" ? undefined : admission.data;
-                        element.addEventListener(type, (event) => {
-                            const target = event.target;
-                            if (target === null || target.closest("[data-bonsai-part]") !== element)
-                                return; // innermost part only (A5.d)
-                            let ui = target.getAttribute("data-ui");
-                            if (keys !== undefined) {
-                                ui = null;
-                                for (const [key, selector] of Object.entries(keys)) {
-                                    const hit = target.closest(selector);
-                                    if (hit !== null && element.contains(hit)) {
-                                        ui = key;
-                                        break;
-                                    }
-                                }
-                            }
-                            // D20: cancelled at capture by declaration, never by the treatment, whatever its outcome.
-                            if (ui !== null && cancelDefault?.includes(ui) === true)
-                                event.preventDefault();
-                            const pending = __classPrivateFieldGet(this, _Root_simulating, "f");
-                            // Closed world (C.4): an occurrence no instrumented operation could have produced is independent.
-                            const admission = pending !== null && pending.element === element && pending.type === type
-                                ? { kind: "correlated", token: pending.token }
-                                : { kind: "independent" };
-                            // C.5: values are captured in the preamble, detached from the host; never re-read at delivery.
-                            let payload = { type, ui };
-                            if (captured !== undefined) {
-                                const data = {};
-                                for (const name of (ui === null ? undefined : captured[ui]) ?? []) {
-                                    const attribute = `data-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
-                                    const carrier = target.closest(`[${attribute}]`);
-                                    data[name] = carrier !== null && element.contains(carrier) ? carrier.getAttribute(attribute) : null;
-                                }
-                                payload = { type, ui, data };
-                            }
-                            this.admit(record.handle, local, payload, admission);
-                        });
-                    }
-                }
-            });
-        }
-        __classPrivateFieldGet(this, _Root_resources, "f").set(part.handle.id, part);
-        record.resources.push(part);
-        record.designation = Object.freeze({ resource: container.handle.id, portion: options.part.portion, attribution: part.handle.id });
-        unit.undo.push(() => {
-            part.alive = false;
-            if (container.portions.get(options.part.portion) === part)
-                container.portions.delete(options.part.portion);
-            __classPrivateFieldGet(this, _Root_resources, "f").delete(part.handle.id);
-        });
-    }
-    parent.children.push(record);
-    __classPrivateFieldGet(this, _Root_components, "f").set(record.handle.occurrence, record);
-    unit.undo.push(() => {
-        // An abandoned creation is never published (§2.5, C.7).
-        record.status = "destroyed";
-        if (record.channel !== null) {
-            record.channel.alive = false;
-            if (__classPrivateFieldGet(this, _Root_registry, "f").get(record.channel.namespace) === record.channel)
-                __classPrivateFieldGet(this, _Root_registry, "f").delete(record.channel.namespace);
-        }
-        for (const subscription of record.subscriptions) {
-            subscription.alive = false;
-            const index = __classPrivateFieldGet(this, _Root_subscriptions, "f").indexOf(subscription);
-            if (index >= 0)
-                __classPrivateFieldGet(this, _Root_subscriptions, "f").splice(index, 1);
-        }
-        const index = parent.children.indexOf(record);
-        if (index >= 0)
-            parent.children.splice(index, 1);
-        __classPrivateFieldGet(this, _Root_components, "f").delete(record.handle.occurrence);
-    });
-    if (spec.init !== undefined) {
-        // The child's initialisation belongs to its creator's unit (§2.5).
-        __classPrivateFieldGet(this, _Root_active, "f").push(record);
-        try {
-            spec.init(__classPrivateFieldGet(this, _Root_instances, "m", _Root_unitContext).call(this, record, cause, unit));
-        }
-        finally {
-            __classPrivateFieldGet(this, _Root_active, "f").pop();
-        }
-    }
-    record.status = "ready";
-    return record.handle;
-}, _Root_destroy = function _Root_destroy(record, unit, cause) {
-    const order = [];
-    const visit = (node) => {
-        for (const child of node.children)
-            visit(child);
-        order.push(node);
-    };
-    visit(record);
-    const parent = record.parent;
-    const position = parent.children.indexOf(record);
-    const saved = order.map((node) => ({
-        node,
-        status: node.status,
-        channelAlive: node.channel?.alive ?? false,
-        subscriptions: node.subscriptions.map((s) => ({ s, alive: s.alive, index: __classPrivateFieldGet(this, _Root_subscriptions, "f").indexOf(s) }))
-    }));
-    const snapshots = new Map();
-    const ended = [];
-    for (const node of order) {
-        // Bottom-up: each restitution is imputed to the container's owner, still present here (§2.5, T3).
-        for (const resource of node.resources) {
-            if (resource.container !== null && resource.container.resource.portions.get(resource.container.portion) === resource) {
-                const { resource: container, portion } = resource.container;
-                if (!snapshots.has(container))
-                    snapshots.set(container, [...container.portions.entries()]);
-                container.portions.delete(portion);
-                unit.restitutions.push({ type: "restitution", portion, container: container.handle.label, imputedTo: container.owner.handle.name, endedOwner: node.handle.name });
-            }
-            if (resource.alive) {
-                resource.alive = false;
-                ended.push(resource);
-            }
-        }
-        node.status = "destroyed";
-        if (node.channel !== null) {
-            node.channel.alive = false;
-            if (__classPrivateFieldGet(this, _Root_registry, "f").get(node.channel.namespace) === node.channel)
-                __classPrivateFieldGet(this, _Root_registry, "f").delete(node.channel.namespace);
-        }
-        for (const subscription of node.subscriptions) {
-            subscription.alive = false;
-            const index = __classPrivateFieldGet(this, _Root_subscriptions, "f").indexOf(subscription);
-            if (index >= 0)
-                __classPrivateFieldGet(this, _Root_subscriptions, "f").splice(index, 1);
-        }
-    }
-    parent.children.splice(position, 1);
-    // Physical cleanup, post-validation (C.7): only parts whose container survives; nested elements go with them.
-    const destroyed = new Set(order);
-    for (const resource of ended) {
-        if (resource.container === null || destroyed.has(resource.container.resource.owner))
-            continue;
-        unit.effects.push({
-            owner: resource.container.resource.owner,
-            label: `remove ${resource.handle.label}`,
-            context: cause,
-            target: { part: resource },
-            run: () => { resource.element?.remove(); resource.element = null; }
-        });
-    }
-    unit.undo.push(() => {
-        // Cancellation keeps the same occurrences, Channels and reservations (C.2).
-        parent.children.splice(position, 0, record);
-        const restored = saved.flatMap((entry) => entry.subscriptions).filter((x) => x.index >= 0).sort((a, b) => a.index - b.index);
-        for (const entry of saved) {
-            entry.node.status = entry.status;
-            if (entry.node.channel !== null) {
-                entry.node.channel.alive = entry.channelAlive;
-                if (entry.channelAlive)
-                    __classPrivateFieldGet(this, _Root_registry, "f").set(entry.node.channel.namespace, entry.node.channel);
-            }
-        }
-        for (const { s, alive, index } of restored) {
-            s.alive = alive;
-            __classPrivateFieldGet(this, _Root_subscriptions, "f").splice(index, 0, s);
-        }
-        // Same parts and designations as before: neither a new creation nor a transfer (C.7).
-        for (const resource of ended)
-            resource.alive = true;
-        // Exact restoration, order of attribution included.
-        for (const [container, entries] of snapshots) {
-            container.portions.clear();
-            for (const [portion, part] of entries)
-                container.portions.set(portion, part);
-        }
-    });
-}, _Root_capture = function _Root_capture(value, unit) {
-    try {
-        return capture(value);
-    }
-    catch (error) {
-        unit.poisoned = unit.poisoned ?? { error };
-        throw error;
-    }
-}, _Root_origin = function _Root_origin(kind) {
-    const id = __classPrivateFieldGet(this, _Root_instances, "m", _Root_nextId).call(this, "m");
-    return Object.freeze({ id, parentId: null, originId: id, originKind: kind, depth: 0 });
-}, _Root_child = function _Root_child(parent) {
-    return Object.freeze({
-        id: __classPrivateFieldGet(this, _Root_instances, "m", _Root_nextId).call(this, "m"),
-        parentId: parent.id,
-        originId: parent.originId,
-        originKind: parent.originKind,
-        depth: parent.depth + 1
-    });
-}, _Root_nextId = function _Root_nextId(prefix) {
-    var _a;
-    return `${__classPrivateFieldGet(this, _Root_id, "f")}:${prefix}${__classPrivateFieldSet(this, _Root_counter, (_a = __classPrivateFieldGet(this, _Root_counter, "f"), ++_a), "f")}`;
-}, _Root_push = function _Root_push(entry) {
-    __classPrivateFieldGet(this, _Root_trace, "f").push(entry);
-    if (__classPrivateFieldGet(this, _Root_onTrace, "f") === undefined)
-        return;
-    try {
-        __classPrivateFieldGet(this, _Root_onTrace, "f").call(this, entry);
-    }
-    catch {
-        // The sink is technical: its failure changes nothing in the model (O2).
-    }
-};
+_Root_state = new WeakMap();
 
 /**
- * Default technical sink of the trace (O2): reports on the console the failures
- * that no component receives. Outside the application transport, it admits
- * nothing.
+ * Locations and routes of the navigation (D15).
  *
- * Reported:
- * - a failed unit after startup (a failed startup is thrown by `start()`);
- * - a failed effect whose owner does not receive it in an `$effects` result
- *   (C.3), with the effects it left not attempted;
- * - a message or an admission abandoned at the causal bound (D9).
+ * A location is the address inside the application, written as the host
+ * writes it: path, query and fragment (`/products/42?tab=2#top`). A route is
+ * its parsed form, kept by the Feature of navigation.
  */
-/** Name of the startup unit's owner: its failure is thrown, not reported. */
-const STARTUP_OWNER = "root";
-function reportToConsole(entry, output = console) {
-    switch (entry.type) {
-        case "unit-failed":
-            if (entry.owner === STARTUP_OWNER)
-                return;
-            output.error(`[Bonsai] a treatment of "${entry.owner}" failed and was rolled back (G7)`, entry.error);
-            return;
-        case "effects":
-            entry.report.forEach((line, index) => {
-                if (line.outcome !== "failed" || line.admitted)
-                    return;
-                const skipped = entry.report
-                    .filter((later) => later.closedBy === index)
-                    .map((later) => `"${later.label}" (${later.owner})`);
-                const suffix = skipped.length === 0 ? "" : `; not attempted because of it: ${skipped.join(", ")}`;
-                output.warn(`[Bonsai] effect "${line.label}" of "${line.owner}" failed (C.3)${suffix}`, line.error);
-            });
-            return;
-        case "delivery-abandoned":
-        case "admission-abandoned":
-            if (entry.reason !== "causal bound")
-                return;
-            output.warn(`[Bonsai] "${entry.name}" abandoned: causal bound reached (D9)`);
-            return;
-        default:
-            return;
+const BASE = "http://bonsai.invalid";
+/**
+ * Parses a location of the application.
+ *
+ * @throws when it is not a path of the application (`/…`, not `//host`).
+ */
+function parseLocation(location) {
+    if (typeof location !== "string" || !location.startsWith("/") || location.startsWith("//")) {
+        throw new BonsaiError("INVALID_LOCATION", `"${String(location)}" is not a location of the application (expected "/path?query#hash")`);
     }
+    const url = new URL(location, BASE);
+    const query = {};
+    url.searchParams.forEach((value, key) => {
+        query[key] = value;
+    });
+    return { path: url.pathname, query, hash: url.hash };
+}
+/** Writes a route as a location, in the one canonical form. */
+function serializeRoute(route) {
+    const search = new URLSearchParams(route.query).toString();
+    return `${route.path}${search === "" ? "" : `?${search}`}${route.hash === "" || route.hash === "#" ? "" : route.hash}`;
+}
+/** Canonical form of a location: parse, then write. Two equal addresses have one form. */
+function canonicalLocation(location) {
+    return serializeRoute(parseLocation(location));
 }
 
-/**
- * Describing a component to the kernel (migration lot M6.2).
- *
- * Feature, Foundation, Composer and View are classes written by developers;
- * the kernel works on component descriptions (`TComponentSpec`). Each class
- * knows how to describe itself through the shared `DESCRIBE` symbol, so that
- * the packages need not import one another at run time (a View declares
- * Composers, a Composer creates Views).
- */
-/** Registered symbol: the same in every package that holds a copy of this module. */
-const DESCRIBE = Symbol.for("bonsai.component.describe");
-/**
- * @internal Framework use only.
- *
- * Builds the kernel description of a component instance.
- *
- * @throws when the instance is not a Bonsai component.
- */
-function describeComponent(instance, options) {
-    const describe = instance[DESCRIBE];
-    if (typeof describe !== "function") {
-        throw new BonsaiError("NOT_A_COMPONENT", `[Bonsai] ${instance.constructor.name} is not a Bonsai component and cannot be created by the framework`);
-    }
-    return describe.call(instance, options);
-}
-
-/**
- * HistoryAdapter — the adapter of the address and of the session history
- * (theory annex A.4, B.3; sheet `docs/adaptateurs/historique.md`).
- *
- * A built-in component of the user interface, child of the root, namespace
- * `history`. It is the only component that reads or writes the address. The
- * application reaches it in three ways:
- *
- *   - Commands `history:push|replace|back|forward|refresh`, addressed by
- *     components of the user interface only (A4.b, enforced by the kernel);
- *   - Query `history:location`: the observation integrated at initialisation
- *     or by an admission, never a fresh read of the host (C.5);
- *   - Events `history:navigated|requestResult|refreshed|failed`.
- *
- * It also projects the domain: on `router:routeChanged` it writes the entry
- * the mode asks for, unless the projection is already satisfied (B.5).
- *
- * Closed world (C.4). The operations of the model that can make the host emit
- * `popstate` are `history:back` and `history:forward`, and both go through
- * here. A `popstate` that no engaged traversal could have produced is an
- * independent fact: origin "spontaneous", which grants the right to command
- * (D18) and is relayed to the router as `router:navigate { mode: "pop" }`.
- * With exactly one traversal engaged, it is the result of that traversal: a
- * continuation, which keeps the right of the reaction that requested it (a
- * click on "back" may command, an Event relayed to the adapter may not). With several engaged, nothing tells them apart: it
- * is an observation with an unknown antecedent, no right, no relay.
- *
- * What a subclass may do (B.4): `normalize` a location that is already
- * detached from the host. Nothing else is overridable.
- *
- * Known limits: `popstate` is the only host notification listened to
- * (`hashchange` follows it for a change of fragment); the window during which
- * a traversal is considered engaged is closed by the host notification or by
- * `traversalTimeoutMs` (open point of the sheet, rubric 30); `stop()` of the
- * Application removes the host observers.
- */
 class HistoryAdapter {
     /**
      * The only extension point: puts a location, already detached from the
@@ -16252,50 +16385,66 @@ class HistoryAdapter {
     }
     /** @internal Description given to the kernel by the Application. */
     [DESCRIBE](options) {
-        const { root, document: doc, signal } = options;
+        const { root, document: hostDocument, signal } = options;
         const timeout = options.traversalTimeoutMs ?? 2000;
-        const view = doc.defaultView;
-        if (view === null)
+        const view = hostDocument.defaultView;
+        if (view === null) {
             throw new BonsaiError("HOST_UNAVAILABLE", "the document has no window: the history is not reachable");
+        }
         const host = view;
         const canonical = (location) => this.normalize(canonicalLocation(location));
         const readHost = () => canonical(host.location.pathname + host.location.search + host.location.hash);
         let handle = null;
-        let observation = Object.freeze({ location: "/", mode: "initial", sequence: 0 });
+        let observation = Object.freeze({
+            location: "/",
+            mode: "initial",
+            sequence: 0
+        });
         const traversals = [];
-        const admit = (local, payload, admission) => {
-            if (handle !== null)
-                root.admit(handle, local, payload, admission);
+        const admit = (admitted) => {
+            if (handle !== null) {
+                root.admit(handle, admitted);
+            }
         };
-        const observe = (c, location, mode) => {
+        const observe = (context, location, mode) => {
             const previous = observation;
             observation = Object.freeze({ location, mode, sequence: previous.sequence + 1 });
-            c.journal(() => {
+            context.journal(() => {
                 observation = previous;
             });
         };
         // ── Writing an entry: an effect engaged after validation (C.3), its result a continuation (G8) ──
-        const write = (c, operation, location) => {
+        const write = (context, operation, location) => {
             const target = canonical(location);
-            const token = c.correlate();
-            c.prepareEffect(`history.${operation}`, () => {
+            const token = context.correlate();
+            context.prepareEffect(`history.${operation}`, () => {
                 try {
-                    if (operation === "push")
+                    if (operation === "push") {
                         host.history.pushState(null, "", target);
-                    else
+                    }
+                    else {
                         host.history.replaceState(null, "", target);
+                    }
                 }
                 catch (error) {
-                    admit("result", { operation, ok: false, reason: String(error.message) }, { kind: "correlated", token });
+                    admit({
+                        local: "result",
+                        payload: { operation, ok: false, reason: String(error.message) },
+                        admission: { kind: "correlated", token }
+                    });
                     return;
                 }
-                admit("result", { operation, ok: true, location: readHost() }, { kind: "correlated", token });
+                admit({
+                    local: "result",
+                    payload: { operation, ok: true, location: readHost() },
+                    admission: { kind: "correlated", token }
+                });
             });
         };
         // ── A traversal is engaged until the host notifies it or the window closes ──
-        const traverse = (c, operation) => {
-            const token = c.correlate();
-            c.prepareEffect(`history.${operation}`, () => {
+        const traverse = (context, operation) => {
+            const token = context.correlate();
+            context.prepareEffect(`history.${operation}`, () => {
                 const entry = { token, operation, tainted: false, timer: null };
                 traversals.forEach((other) => {
                     other.tainted = true; // several engaged at once: nothing tells them apart (C.4)
@@ -16307,7 +16456,11 @@ class HistoryAdapter {
                     if (index < 0)
                         return;
                     traversals.splice(index, 1);
-                    admit("result", { operation, ok: false, reason: "no traversal was notified by the host" }, { kind: "correlated", token });
+                    admit({
+                        local: "result",
+                        payload: { operation, ok: false, reason: "no traversal was notified by the host" },
+                        admission: { kind: "correlated", token }
+                    });
                 }, timeout);
                 try {
                     if (operation === "back")
@@ -16318,7 +16471,11 @@ class HistoryAdapter {
                 catch (error) {
                     host.clearTimeout(entry.timer);
                     traversals.splice(traversals.indexOf(entry), 1);
-                    admit("result", { operation, ok: false, reason: String(error.message) }, { kind: "correlated", token });
+                    admit({
+                        local: "result",
+                        payload: { operation, ok: false, reason: String(error.message) },
+                        admission: { kind: "correlated", token }
+                    });
                 }
             });
         };
@@ -16327,16 +16484,28 @@ class HistoryAdapter {
             const location = readHost();
             const entry = traversals.shift();
             if (entry === undefined) {
-                admit("popped", { location, classification: "independent" }, { kind: "independent" });
+                admit({
+                    local: "popped",
+                    payload: { location, classification: "independent" },
+                    admission: { kind: "independent" }
+                });
                 return;
             }
             if (entry.timer !== null)
                 host.clearTimeout(entry.timer);
             if (entry.tainted) {
-                admit("popped", { location, classification: "unknown" }, { kind: "unknown" });
+                admit({
+                    local: "popped",
+                    payload: { location, classification: "unknown" },
+                    admission: { kind: "unknown" }
+                });
                 return;
             }
-            admit("popped", { location, classification: "correlated" }, { kind: "correlated", token: entry.token });
+            admit({
+                local: "popped",
+                payload: { location, classification: "correlated" },
+                admission: { kind: "correlated", token: entry.token }
+            });
         };
         return {
             name: this.constructor.name,
@@ -16345,14 +16514,18 @@ class HistoryAdapter {
                 namespace: "history",
                 events: ["navigated", "requestResult", "refreshed", "failed"],
                 commands: {
-                    push: (payload, c) => write(c, "push", payload.location),
-                    replace: (payload, c) => write(c, "replace", payload.location),
-                    back: (_payload, c) => traverse(c, "back"),
-                    forward: (_payload, c) => traverse(c, "forward"),
-                    refresh: (_payload, c) => {
-                        const token = c.correlate();
-                        c.prepareEffect("history.refresh", () => {
-                            admit("result", { operation: "refresh", ok: true, location: readHost() }, { kind: "correlated", token });
+                    push: (payload, context) => write(context, "push", payload.location),
+                    replace: (payload, context) => write(context, "replace", payload.location),
+                    back: (_payload, context) => traverse(context, "back"),
+                    forward: (_payload, context) => traverse(context, "forward"),
+                    refresh: (_payload, context) => {
+                        const token = context.correlate();
+                        context.prepareEffect("history.refresh", () => {
+                            admit({
+                                local: "result",
+                                payload: { operation: "refresh", ok: true, location: readHost() },
+                                admission: { kind: "correlated", token }
+                            });
                         });
                     }
                 },
@@ -16365,61 +16538,77 @@ class HistoryAdapter {
                 {
                     namespace: "router",
                     event: "routeChanged",
-                    handler: (payload, c) => {
+                    handler: (payload, context) => {
                         const { route, mode } = payload;
                         const desired = canonical(serializeRoute(route));
                         const satisfied = desired === observation.location;
-                        if (mode === "push")
-                            write(c, "push", desired); // a new entry may be the requested effect, even at the same address
-                        else if (!satisfied)
-                            write(c, "replace", desired); // replace, or a redirection after a traversal
+                        if (mode === "push") {
+                            write(context, "push", desired); // a new entry may be the requested effect, even at the same address
+                        }
+                        else if (!satisfied) {
+                            write(context, "replace", desired); // replace, or a redirection after a traversal
+                        }
                     }
                 }
             ],
             locals: {
                 // The address found at startup enters the model as an independent fact (A5.c).
-                initial: (payload, c) => {
+                initial: (payload, context) => {
                     const { location } = payload;
-                    c.emit("navigated", { location, mode: "initial", classification: "independent" });
-                    c.trigger("router", "navigate", { location, mode: "replace" });
+                    context.emit("navigated", { location, mode: "initial", classification: "independent" });
+                    context.trigger("router", "navigate", { location, mode: "replace" });
                 },
                 // A traversal notified by the host.
-                popped: (payload, c) => {
+                popped: (payload, context) => {
                     const { location, classification } = payload;
-                    observe(c, location, "pop");
-                    c.emit("navigated", { location, mode: "pop", classification });
+                    observe(context, location, "pop");
+                    context.emit("navigated", { location, mode: "pop", classification });
                     // Relayed to the domain only if the right to command exists (D18, C.4): an independent traversal
                     // has it, the result of a traversal requested by a reaction that had it continues it, and a
                     // notification with an unknown antecedent never has it.
-                    if (c.mayCommand())
-                        c.trigger("router", "navigate", { location, mode: "pop" });
+                    if (context.mayCommand()) {
+                        context.trigger("router", "navigate", { location, mode: "pop" });
+                    }
                 },
                 // The result of an operation the adapter performed.
-                result: (payload, c) => {
+                result: (payload, context) => {
                     const result = payload;
                     if (!result.ok) {
-                        c.emit("failed", { operation: result.operation, reason: result.reason ?? "unknown" });
+                        context.emit("failed", {
+                            operation: result.operation,
+                            reason: result.reason ?? "unknown"
+                        });
                         return;
                     }
-                    if (result.operation === "push" || result.operation === "replace")
-                        observe(c, result.location, result.operation);
-                    else if (result.operation === "refresh")
-                        observe(c, result.location, observation.mode);
-                    c.emit("requestResult", { operation: result.operation, location: result.location ?? observation.location });
-                    if (result.operation === "refresh")
-                        c.emit("refreshed", { location: result.location });
+                    if (result.operation === "push" || result.operation === "replace") {
+                        observe(context, result.location, result.operation);
+                    }
+                    else if (result.operation === "refresh") {
+                        observe(context, result.location, observation.mode);
+                    }
+                    context.emit("requestResult", {
+                        operation: result.operation,
+                        location: result.location ?? observation.location
+                    });
+                    if (result.operation === "refresh") {
+                        context.emit("refreshed", { location: result.location });
+                    }
                 }
             },
-            init: (c) => {
-                handle = c.self;
+            init: (context) => {
+                handle = context.self;
                 // The address is resolved at creation (9.10); the observation is published only if startup validates.
-                observe(c, readHost(), "initial");
-                c.prepareEffect("history.observe", () => {
+                observe(context, readHost(), "initial");
+                context.prepareEffect("history.observe", () => {
                     host.addEventListener("popstate", onPopState, signal === undefined ? undefined : { signal });
                     signal?.addEventListener("abort", () => {
                         traversals.splice(0).forEach((entry) => entry.timer !== null && host.clearTimeout(entry.timer));
                     });
-                    admit("initial", { location: observation.location }, { kind: "independent" });
+                    admit({
+                        local: "initial",
+                        payload: { location: observation.location },
+                        admission: { kind: "independent" }
+                    });
                 });
             }
         };
@@ -16429,6 +16618,67 @@ class HistoryAdapter {
 HistoryAdapter.category = "history";
 /** Namespaces of Features that must be active for this adapter. */
 HistoryAdapter.requires = ["router"];
+
+/** The navigation state: the parsed address (D15). */
+class RouteEntity extends Entity {
+    defineInitialState() {
+        return { path: "/", query: {}, hash: "" };
+    }
+}
+
+/**
+ * RouterFeature — the Feature of navigation provided by the framework (D15).
+ *
+ * Namespace `router`, reserved (I71): the Application instantiates it when
+ * its Manifest activates navigation; it is not declared among the application
+ * Features. It owns the navigation state only. The address belongs to the
+ * history adapter (D7): this Feature never touches the host.
+ *
+ * Contract (the one the history adapter projects, B.5):
+ *   - Command `router:navigate { location, mode }`
+ *   - Event   `router:routeChanged { route, mode }`
+ *   - Query   `router:currentRoute`
+ *
+ * A return or an advance is requested from the history adapter by a View
+ * (`history:back`, `history:forward`, A4.b); the adapter then relays the
+ * traversal here as `navigate` with the mode `"pop"`, when it is established
+ * independent (C.4).
+ */
+const routerListens = [];
+class RouterFeature extends Feature {
+    get listens() {
+        return routerListens;
+    }
+    get queries() {
+        return [];
+    }
+    get Entity() {
+        return RouteEntity;
+    }
+    /**
+     * Updates the navigation state, then announces it with the mode of the
+     * navigation. The Event goes out even when the route is unchanged: a push
+     * to the current address is a request for a new entry (B.5).
+     */
+    onNavigateCommand(payload, context) {
+        const route = parseLocation(payload.location);
+        context.mutate("router:setRoute", (draft) => {
+            draft.path = route.path;
+            draft.query = route.query;
+            draft.hash = route.hash;
+        });
+        context.emit("routeChanged", { route, mode: payload.mode });
+    }
+    onCurrentRouteQuery(_params, _context) {
+        return this.entity.state;
+    }
+}
+/** Framework class: may take the reserved namespace `router` (I71). */
+RouterFeature.framework = true;
+RouterFeature.channel = {
+    namespace: "router",
+    events: ["routeChanged"]
+};
 
 /**
  * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
@@ -16441,10 +16691,10 @@ HistoryAdapter.requires = ["router"];
  *
  * @packageDocumentation
  */
-var _a$2, _ProjectionList_container, _ProjectionList_options, _ProjectionList_entries, _ProjectionList_duplicate;
+var _a$1, _ProjectionList_container, _ProjectionList_options, _ProjectionList_entries, _ProjectionList_duplicate;
 /**
  * Keyed list over the element children of a container. At construction it
- * adopts the children carrying `keyAttr` — those `create()` of the template
+ * adopts the children carrying `keyAttribute` — those `create()` of the template
  * just produced, or a server rendering (ADR-24) — without recreating them.
  */
 class ProjectionList {
@@ -16455,13 +16705,13 @@ class ProjectionList {
         __classPrivateFieldSet(this, _ProjectionList_container, container, "f");
         __classPrivateFieldSet(this, _ProjectionList_options, options, "f");
         for (const child of Array.from(container.children)) {
-            const key = child.getAttribute(options.keyAttr);
+            const key = child.getAttribute(options.keyAttribute);
             if (key === null)
                 continue;
             if (__classPrivateFieldGet(this, _ProjectionList_entries, "f").has(key))
-                throw __classPrivateFieldGet(_a$2, _a$2, "m", _ProjectionList_duplicate).call(_a$2, key);
-            const el = child;
-            __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(key, { el, nodes: options.setup(el) });
+                throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionList_duplicate).call(_a$1, key);
+            const element = child;
+            __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(key, { element, nodes: options.setup(element) });
         }
     }
     /**
@@ -16470,33 +16720,35 @@ class ProjectionList {
      * elements whose key is gone. O(n) through the map of keys.
      */
     reconcile(items) {
-        const { keyAttr, key, create, setup, update } = __classPrivateFieldGet(this, _ProjectionList_options, "f");
+        const { keyAttribute: keyAttribute, key, create, setup, update } = __classPrivateFieldGet(this, _ProjectionList_options, "f");
         const container = __classPrivateFieldGet(this, _ProjectionList_container, "f");
         const seen = new Set();
         let previous = null;
         items.forEach((item, index) => {
-            const k = key(item);
-            if (seen.has(k))
-                throw __classPrivateFieldGet(_a$2, _a$2, "m", _ProjectionList_duplicate).call(_a$2, k);
-            seen.add(k);
-            let entry = __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(k);
+            const itemKey = key(item);
+            if (seen.has(itemKey))
+                throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionList_duplicate).call(_a$1, itemKey);
+            seen.add(itemKey);
+            let entry = __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(itemKey);
             if (entry === undefined) {
-                const el = create(item, index);
-                el.setAttribute(keyAttr, k);
-                entry = { el, nodes: setup(el) };
-                __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(k, entry);
+                const element = create(item, index);
+                element.setAttribute(keyAttribute, itemKey);
+                entry = { element, nodes: setup(element) };
+                __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(itemKey, entry);
             }
-            const expected = previous === null ? container.firstElementChild : previous.nextElementSibling;
-            if (entry.el !== expected)
-                container.insertBefore(entry.el, expected);
+            const expected = previous === null
+                ? container.firstElementChild
+                : previous.nextElementSibling;
+            if (entry.element !== expected)
+                container.insertBefore(entry.element, expected);
             update(entry.nodes, item, index);
-            previous = entry.el;
+            previous = entry.element;
         });
-        for (const [k, entry] of __classPrivateFieldGet(this, _ProjectionList_entries, "f")) {
-            if (seen.has(k))
+        for (const [itemKey, entry] of __classPrivateFieldGet(this, _ProjectionList_entries, "f")) {
+            if (seen.has(itemKey))
                 continue;
-            entry.el.remove();
-            __classPrivateFieldGet(this, _ProjectionList_entries, "f").delete(k);
+            entry.element.remove();
+            __classPrivateFieldGet(this, _ProjectionList_entries, "f").delete(itemKey);
         }
     }
     /** Nodes of an item by its key. */
@@ -16504,10 +16756,10 @@ class ProjectionList {
         return __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(key)?.nodes;
     }
 }
-_a$2 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionList_options = new WeakMap(), _ProjectionList_entries = new WeakMap(), _ProjectionList_duplicate = function _ProjectionList_duplicate(key) {
+_a$1 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionList_options = new WeakMap(), _ProjectionList_entries = new WeakMap(), _ProjectionList_duplicate = function _ProjectionList_duplicate(key) {
     return new BonsaiError("DUPLICATE_KEY", `duplicate key "${key}" in a list.`, {
         component: "ProjectionList",
-        suggestion: "Each item needs a unique key (key / keyAttr)."
+        suggestion: "Each item needs a unique key (key / keyAttribute)."
     });
 };
 
@@ -16526,7 +16778,7 @@ _a$2 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionLis
  *
  * @packageDocumentation
  */
-var _ProjectionSwitch_instances, _a$1, _ProjectionSwitch_start, _ProjectionSwitch_end, _ProjectionSwitch_branch, _ProjectionSwitch_nodes, _ProjectionSwitch_first, _ProjectionSwitch_findEnd, _ProjectionSwitch_mismatch;
+var _ProjectionSwitch_instances, _a, _ProjectionSwitch_start, _ProjectionSwitch_end, _ProjectionSwitch_branch, _ProjectionSwitch_nodes, _ProjectionSwitch_first, _ProjectionSwitch_findEnd, _ProjectionSwitch_mismatch;
 const START = /^bonsai-if:(-?\d+)$/;
 const END = "/bonsai-if";
 class ProjectionSwitch {
@@ -16550,10 +16802,11 @@ class ProjectionSwitch {
         _ProjectionSwitch_branch.set(this, void 0);
         _ProjectionSwitch_nodes.set(this, void 0);
         const match = start instanceof Comment ? START.exec(start.data) : null;
-        if (match === null)
-            throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionSwitch_mismatch).call(_a$1, "no start marker <!--bonsai-if:N--> where the template expects one");
+        if (match === null) {
+            throw __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_mismatch).call(_a, "no start marker <!--bonsai-if:N--> where the template expects one");
+        }
         __classPrivateFieldSet(this, _ProjectionSwitch_start, start, "f");
-        __classPrivateFieldSet(this, _ProjectionSwitch_end, __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionSwitch_findEnd).call(_a$1, __classPrivateFieldGet(this, _ProjectionSwitch_start, "f")), "f");
+        __classPrivateFieldSet(this, _ProjectionSwitch_end, __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_findEnd).call(_a, __classPrivateFieldGet(this, _ProjectionSwitch_start, "f")), "f");
         __classPrivateFieldSet(this, _ProjectionSwitch_branch, Number(match[1]), "f");
         __classPrivateFieldSet(this, _ProjectionSwitch_nodes, setup(__classPrivateFieldGet(this, _ProjectionSwitch_branch, "f"), __classPrivateFieldGet(this, _ProjectionSwitch_instances, "m", _ProjectionSwitch_first).call(this)), "f");
     }
@@ -16592,7 +16845,7 @@ class ProjectionSwitch {
         return __classPrivateFieldGet(this, _ProjectionSwitch_nodes, "f");
     }
 }
-_a$1 = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwitch_end = new WeakMap(), _ProjectionSwitch_branch = new WeakMap(), _ProjectionSwitch_nodes = new WeakMap(), _ProjectionSwitch_instances = new WeakSet(), _ProjectionSwitch_first = function _ProjectionSwitch_first() {
+_a = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwitch_end = new WeakMap(), _ProjectionSwitch_branch = new WeakMap(), _ProjectionSwitch_nodes = new WeakMap(), _ProjectionSwitch_instances = new WeakSet(), _ProjectionSwitch_first = function _ProjectionSwitch_first() {
     const first = __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").nextSibling;
     return first === __classPrivateFieldGet(this, _ProjectionSwitch_end, "f") ? null : first;
 }, _ProjectionSwitch_findEnd = function _ProjectionSwitch_findEnd(start) {
@@ -16608,7 +16861,7 @@ _a$1 = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwi
             depth--;
         }
     }
-    throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionSwitch_mismatch).call(_a$1, "start marker <!--bonsai-if:N--> without its end marker <!--/bonsai-if-->");
+    throw __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_mismatch).call(_a, "start marker <!--bonsai-if:N--> without its end marker <!--/bonsai-if-->");
 }, _ProjectionSwitch_mismatch = function _ProjectionSwitch_mismatch(detail) {
     return new BonsaiError("TEMPLATE_MISMATCH", `the DOM does not match the template: ${detail}.`, {
         component: "ProjectionSwitch",
@@ -16616,138 +16869,361 @@ _a$1 = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwi
     });
 };
 
-/**
- * @bonsai/view — View base class (ADR-14, migration lot M6.2)
- *
- * A View projects the domain onto the part of the document its Composer
- * attributed to it. It is a child of a Composer only (D11).
- *
- * Every handler receives a context as its second argument (D18):
- *   - `on{UiKey}{DomEvent}(fact, ctx: TFactContext)` — a fact of the host
- *     admitted in the View's part: `ctx.query` and `ctx.trigger`
- *   - `on{Ns}{Event}Event(payload, ctx: TEventContext)` — an Event of a Feature:
- *     `ctx.query` only. No `trigger`: an Event grants no right to command.
- *
- * A handler runs inside a validation unit (G7). Its projections (`getUI(key)`)
- * are *prepared* during the unit and engaged after it validates (C.3); a
- * handler therefore never reads the document.
- *
- * Declarations (read once, when the View is described to the kernel):
- *   1. `get features()`   — Features it listens to, queries and addresses
- *   2. `get uiEvents()`   — UI keys, their element subtype and host events
- *   3. `get uiElements()` — CSS selector of each key, inside the View's part
- *   4. `get template()`   — initial content of the part (HTML string; default empty)
- *   5. `get composers()`  — slots of the part and the Composer of each
- *   6. `get templates()`  — template bindings (N2/N3, ADR-26): the Query that
- *      feeds each zone and the Events that re-run it
- *
- * Removed with this lot: `this.trigger`, `this.request`, `mount()`, `onAttach()`,
- * and `TProjectionNode.element()` (a raw element contradicts I39 and cannot be
- * given before engagement).
- *
- * Invariants:
- *   I4  — A View NEVER has emit() — absent from the type
- *   I36 — A View never composes other Views directly (only declares Composers)
- *   I39 — DOM access only through getUI(key) or a template binding, as prepared effects
- *   I41 — A key covered by a template binding is not a target of getUI(key)
- *   I48 — Handlers are auto-discovered by naming convention
- *   I80 — No TChannelToken in the consumer public surface
- *   I81 — `features` / `uiEvents` / `uiElements` are the sources of truth
- *   I82 — Missing handler → compile error through `implements TViewCallbacks`;
- *         optional for an Event cited in the `on` of a template binding (ADR-26)
- *   I84 — A non-empty `events: [E, ...]` requires the matching DOM handlers
- *   I85 — `ui<TEl>()(events)` is the only TUIEntry helper (curried form)
- *   I86 — `events` is always present in TUIEntry (never optional)
- *   I87 — object key ≡ namespace of the referenced Feature
- *   I88 — Contract/Callbacks symmetry
- *   I89–I91 — events belong to TEventsFor<TEl> ⊆ keyof HTMLElementEventMap (ADR-15)
- *
- * Known limit (view.md §4.4): a projection receives the whole part, slot
- * contents included; writing there is forbidden by review, not by construction.
- *
- * @packageDocumentation
- */
-var _View_instances, _a, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_remember, _View_container, _View_unit, _View_run, _View_methodNames, _View_eventContext, _View_factContext;
-/**
- * Builder of a UI entry (I85 — the only mechanism).
- *
- * Encodes the TEl subtype through the `_el?` phantom and captures the runtime
- * events. The curried form keeps literal inference of `events` while `TEl` is
- * given explicitly (TypeScript limitation: `const T` on a parameter loses the
- * literal when another type parameter is passed explicitly with a default).
- *
- * Constraints (ADR-15):
- *  - `TEvts` ⊆ `TEventsFor<TEl>` — valid names + consistent semantics
- *  - `HasNoDuplicates<TEvts>` — forbids double addEventListener binding
- *
- * @example ui<HTMLButtonElement>()(["click"])           // interactive
- * @example ui<HTMLSpanElement>()([])                    // explicitly non-interactive
- * @example ui<HTMLInputElement>()(["input", "change"])  // 2 required handlers
- * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
- * @example ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })  // fact.data.itemId (ADR-23)
- */
-function ui() {
-    return (events, options) => {
-        const entry = { events };
-        if (options?.cancelDefault !== undefined && options.cancelDefault.length > 0)
-            entry.cancelDefault = options.cancelDefault;
-        if (options?.data !== undefined && options.data.length > 0)
-            entry.data = options.data;
-        return entry;
+/** Splits a `"namespace:name"` key; a malformed key is an error (MALFORMED_KEY). */
+function parseNamespacedKey(key) {
+    const separatorIndex = key.indexOf(":");
+    if (separatorIndex <= 0 || separatorIndex === key.length - 1) {
+        throw new BonsaiError("MALFORMED_KEY", `Malformed namespaced key "${key}". Expected "namespace:name".`);
+    }
+    return { namespace: key.slice(0, separatorIndex), name: key.slice(separatorIndex + 1) };
+}
+
+/** Context given to the handler of an Event (D18): the cause and Queries, no `trigger`. */
+function eventContextOf(context) {
+    return {
+        cause: context.cause,
+        query: ((key, parameters) => {
+            const { namespace, name } = parseNamespacedKey(key);
+            return context.query(namespace, name, parameters);
+        })
     };
 }
-/**
- * Typed binding helper (ADR-26): `select` receives the result of the Query,
- * the template receives the output of `select`, and `on` keeps its literal
- * keys for `TViewCallbacks`.
- *
- * ```ts
- * const items = bind<TCartViewContract>()({
- *   template: CartItemsTemplate,
- *   query: "cart:items",
- *   on: ["cart:itemAdded", "cart:itemRemoved"],
- *   select: (items) => items.filter((i) => i.qty > 0)
- * });
- * ```
- */
-function bind() {
-    return (binding) => binding;
+/** Context given to the handler of a host fact: the Event context, plus `trigger`. */
+function factContextOf(context) {
+    return {
+        ...eventContextOf(context),
+        trigger: ((key, payload) => {
+            const { namespace, name } = parseNamespacedKey(key);
+            context.trigger(namespace, name, payload);
+        })
+    };
 }
-// ─── Internal helpers ────────────────────────────────────────────────────────
-const capitalize = (s) => (s.length === 0 ? s : s[0].toUpperCase() + s.slice(1));
+
+/**
+ * Handler names of a View, by the I48 convention. Single place where the
+ * convention is written: the description, the fact dispatch and the error
+ * messages all derive the name from here.
+ */
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+/** I48 UI — handler of a host fact: `on{UiKey}{DomEvent}` (`onAddButtonClick`). */
+function uiHandlerName(uiKey, domEvent) {
+    return `on${capitalize(uiKey)}${capitalize(domEvent)}`;
+}
+/** I48 channel — handler of an external Event: `on{Namespace}{Event}Event` (`onCartItemAddedEvent`). */
+function channelHandlerName(namespace, event) {
+    return `on${capitalize(namespace)}${capitalize(event)}Event`;
+}
+/**
+ * Names of the methods an instance inherits from its subclasses, up to (and
+ * excluding) the abstract base: the candidates for I48 handler discovery.
+ */
+function declaredMethodNames(instance, base) {
+    const names = new Set();
+    for (let prototype = Object.getPrototypeOf(instance); prototype !== null && prototype !== base; prototype = Object.getPrototypeOf(prototype)) {
+        for (const name of Object.getOwnPropertyNames(prototype))
+            names.add(name);
+    }
+    return [...names];
+}
+
+/**
+ * Checks the declared `templates` against the contract (O2, ADR-26): keys are
+ * UI keys or a lone `root`, every `query` and every Event of `on` is declared,
+ * a binding with a Query has a non-empty `on`.
+ */
+function checkTemplates(parameters) {
+    const { declared, features, selectors, initial, component } = parameters;
+    if (declared === null)
+        return [];
+    const fail = (code, message, suggestion) => {
+        throw new BonsaiError(code, message, suggestion === undefined ? { component } : { component, suggestion });
+    };
+    const keys = Object.keys(declared);
+    if (keys.includes("root")) {
+        if (keys.length > 1) {
+            fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((key) => key !== "root").join(", ")}.`);
+        }
+        if (initial !== "") {
+            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
+        }
+    }
+    return keys.map((key) => {
+        const binding = declared[key];
+        if (key !== "root" && selectors[key] === undefined) {
+            fail("UNKNOWN_TEMPLATE_KEY", `templates.${key} is neither a UI key nor "root".`, `Declare "${key}" in uiEvents and uiElements.`);
+        }
+        if (typeof binding.template?.create !== "function") {
+            fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
+        }
+        if (binding.query === undefined) {
+            if (binding.on !== undefined || binding.select !== undefined || binding.params !== undefined) {
+                fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query.`, "Add the Query that feeds it, or make it static.");
+            }
+            return { key, template: binding.template, query: null, params: null, on: [], select: null };
+        }
+        const query = parseNamespacedKey(binding.query);
+        if (!features[query.namespace]?.queries.includes(query.name)) {
+            fail("UNDECLARED_QUERY", `templates.${key} reads "${binding.query}", which is not declared.`, `Add "${query.name}" to features.${query.namespace}.queries.`);
+        }
+        const on = (binding.on ?? []);
+        if (on.length === 0) {
+            fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event re-runs it.`, "List in `on` the Events that change its result.");
+        }
+        for (const eventKey of on) {
+            const event = parseNamespacedKey(eventKey);
+            if (!features[event.namespace]?.listens.includes(event.name)) {
+                fail("UNDECLARED_LISTEN", `templates.${key} is re-run by "${eventKey}", which is not listened to.`, `Add "${event.name}" to features.${event.namespace}.listens.`);
+            }
+        }
+        return {
+            key,
+            template: binding.template,
+            query: { ...query, key: binding.query },
+            params: binding.params ?? null,
+            on,
+            select: binding.select ?? null
+        };
+    });
+}
+
 /** Shallow equality of two projected outputs (5-rendu §7bis R4). */
-function shallowEqual(a, b) {
-    if (Object.is(a, b))
+function shallowEqual(first, second) {
+    if (Object.is(first, second))
         return true;
-    if (typeof a !== "object" || typeof b !== "object" || a === null || b === null)
+    if (typeof first !== "object" || typeof second !== "object" || first === null || second === null)
         return false;
-    if (Array.isArray(a) !== Array.isArray(b))
+    if (Array.isArray(first) !== Array.isArray(second))
         return false;
-    const ka = Object.keys(a);
-    const kb = Object.keys(b);
-    if (ka.length !== kb.length)
+    const firstKeys = Object.keys(first);
+    const secondKeys = Object.keys(second);
+    if (firstKeys.length !== secondKeys.length)
         return false;
-    const ra = a;
-    const rb = b;
-    return ka.every((k) => Object.prototype.hasOwnProperty.call(rb, k) && Object.is(ra[k], rb[k]));
+    const firstRecord = first;
+    const secondRecord = second;
+    return firstKeys.every((key) => Object.prototype.hasOwnProperty.call(secondRecord, key) &&
+        Object.is(firstRecord[key], secondRecord[key]));
 }
 /** Identity of a Query asked with its parameters, for one pass; `null` when not comparable. */
-function queryIdentity(query, params) {
+function queryIdentity(query, parameters) {
     try {
-        return `${query}\u0000${String(JSON.stringify(params))}`;
+        return `${query}\u0000${String(JSON.stringify(parameters))}`;
     }
     catch {
         return null;
     }
 }
-function parseNSKey(key) {
-    const idx = key.indexOf(":");
-    if (idx <= 0 || idx === key.length - 1) {
-        throw new BonsaiError("MALFORMED_KEY", `Malformed namespaced key "${key}". Expected "namespace:name".`);
-    }
-    return { namespace: key.slice(0, idx), name: key.slice(idx + 1) };
+/** Records the last projected output of a binding, undone if the unit fails (G7). */
+function remember(context, projected, key, data) {
+    const had = projected.has(key);
+    const previous = projected.get(key);
+    projected.set(key, data);
+    context.journal(() => {
+        if (had)
+            projected.set(key, previous);
+        else
+            projected.delete(key);
+    });
 }
-// ─── View abstract class (ADR-14) ─────────────────────────────────────────
+/** Container of a binding at engagement: the part itself, or its UI key element. */
+function containerOf(root, key, selectors) {
+    if (key === "root")
+        return root;
+    const selector = selectors[key];
+    const element = root.querySelector(selector);
+    if (element === null) {
+        throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
+    }
+    return element;
+}
+/**
+ * One pass on bindings (ADR-26): Query (once per Query and parameters),
+ * `select`, skip when shallow-equal to the last projected output, then a
+ * prepared projection (C.3). At creation the content is created instead.
+ */
+function projectBindings(parameters) {
+    const { context, bindings, creation, state } = parameters;
+    const part = parameters.part ?? context.resolve(context.designation());
+    const results = new Map();
+    for (const binding of bindings) {
+        let data = undefined;
+        if (binding.query !== null) {
+            const { namespace, name, key } = binding.query;
+            const queryParameters = typeof binding.params === "function"
+                ? binding.params(context.params() ?? {})
+                : binding.params;
+            const identity = queryIdentity(key, queryParameters);
+            let result;
+            if (identity !== null && results.has(identity)) {
+                result = results.get(identity);
+            }
+            else {
+                result = context.query(namespace, name, queryParameters);
+                if (identity !== null)
+                    results.set(identity, result);
+            }
+            data = binding.select === null ? result : binding.select(result);
+        }
+        if (!creation && shallowEqual(state.projected.get(binding.key), data))
+            continue;
+        remember(context, state.projected, binding.key, data);
+        const { template } = binding;
+        context.project(part, `templates.${binding.key}`, (root) => {
+            const container = containerOf(root, binding.key, state.selectors);
+            if (creation) {
+                container.replaceChildren(template.create(data));
+                state.nodes.set(container, template.setup(container));
+                return;
+            }
+            let nodes = state.nodes.get(container);
+            if (nodes === undefined) {
+                nodes = template.setup(container);
+                state.nodes.set(container, nodes);
+            }
+            template.project(nodes, data);
+        });
+    }
+}
+
+/**
+ * Builds the DOM admissions given to the kernel from the declared `uiEvents`
+ * (I48 UI, I84, D20, ADR-23): one admission per host event type, with the keys
+ * and selectors it covers, the default actions it cancels and the values
+ * captured with its facts. A missing handler or an inconsistent declaration is
+ * an error at description.
+ */
+function admitDomEvents(parameters) {
+    const { uiEvents, selectors, methods, component } = parameters;
+    const domTypes = new Map();
+    const cancelled = new Map();
+    // ADR-23, C.5 — values captured with the facts of a key.
+    const captured = {};
+    for (const [uiKey, entry] of Object.entries(uiEvents)) {
+        const data = entry.data ?? [];
+        for (const name of data) {
+            if (!/^[a-z][a-zA-Z]*$/.test(name)) {
+                throw new BonsaiError("MALFORMED_DATA_NAME", `ui.${uiKey} captures "${name}"; a captured name is camelCase letters (itemId → data-item-id).`, { component });
+            }
+        }
+        if (data.length > 0) {
+            if (entry.events.length === 0) {
+                throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${data.join(", ")} but declares no event: no fact would carry them.`, { component });
+            }
+            captured[uiKey] = [...data];
+        }
+        if (entry.events.length === 0)
+            continue;
+        const selector = selectors[uiKey];
+        if (selector === undefined) {
+            throw new BonsaiError("MISSING_UI_ELEMENT", `UI key "${uiKey}" declared in uiEvents but missing in uiElements.`);
+        }
+        for (const domEvent of entry.events) {
+            const handlerName = uiHandlerName(uiKey, domEvent);
+            if (!methods.includes(handlerName)) {
+                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. ` +
+                    `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`);
+            }
+            const keys = domTypes.get(domEvent) ?? {};
+            keys[uiKey] = selector;
+            domTypes.set(domEvent, keys);
+        }
+        // D20 — the default action is cancelled by declaration only, for a declared event.
+        for (const domEvent of entry.cancelDefault ?? []) {
+            if (!entry.events.includes(domEvent)) {
+                throw new BonsaiError("UNDECLARED_DEFAULT_CANCEL", `ui.${uiKey} cancels the default action of "${domEvent}", which it does not declare in events (D20).`);
+            }
+            const keys = cancelled.get(domEvent) ?? [];
+            keys.push(uiKey);
+            cancelled.set(domEvent, keys);
+        }
+    }
+    const dom = {};
+    for (const [type, keys] of domTypes) {
+        const cancelDefault = cancelled.get(type);
+        dom[type] = cancelDefault === undefined
+            ? { local: "fact", keys, data: captured }
+            : { local: "fact", keys, cancelDefault, data: captured };
+    }
+    return dom;
+}
+
+/**
+ * Builds the description given to the kernel (I48): the DOM admissions, one
+ * handler per listened Event, the fact dispatch and the creation of the part.
+ * The View keeps its state; what it must do with it comes in as `run` and
+ * `projectBindings`.
+ */
+function describeView(parameters) {
+    const { component, features, uiEvents, selectors, initial, bindings, composers, methods, receiver, run, eventContext, factContext, projectBindings } = parameters;
+    // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
+    const dom = admitDomEvents({ uiEvents, selectors, methods, component });
+    // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
+    // on the bindings it re-runs (ADR-26). The handler is optional for an
+    // Event cited in an `on` (I82 amended).
+    const listens = [];
+    for (const [namespace, entry] of Object.entries(features)) {
+        for (const event of entry.listens) {
+            const handlerName = channelHandlerName(namespace, event);
+            const rerun = bindings.filter((binding) => binding.on.includes(`${namespace}:${event}`));
+            const handler = typeof receiver[handlerName] === "function" ? receiver[handlerName] : null;
+            if (handler === null && rerun.length === 0) {
+                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
+                    `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, ` +
+                    `or remove "${event}" from features.${namespace}.listens.`);
+            }
+            listens.push({
+                namespace,
+                event,
+                handler: (payload, context) => run(context, () => {
+                    if (handler !== null) {
+                        handler.call(receiver, payload, eventContext(context));
+                    }
+                    if (rerun.length > 0) {
+                        projectBindings(context, rerun, false);
+                    }
+                })
+            });
+        }
+    }
+    return {
+        name: component,
+        ui: true,
+        dom,
+        listens,
+        locals: {
+            fact: (payload, context) => {
+                const fact = payload;
+                if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type))
+                    return;
+                const handlerName = uiHandlerName(fact.ui, fact.type);
+                run(context, () => receiver[handlerName](fact, factContext(context)));
+            }
+        },
+        init: (context) => {
+            run(context, () => {
+                const part = context.resolve(context.designation());
+                if (initial !== "") {
+                    context.project(part, "template", (element) => {
+                        element.innerHTML = initial;
+                    });
+                }
+                if (bindings.length > 0) {
+                    projectBindings(context, bindings, true, part);
+                }
+                for (const [key, { slot, composer }] of Object.entries(composers())) {
+                    if (key in uiEvents) {
+                        throw new BonsaiError("SLOT_KEY_COLLISION", `slot key "${key}" collides with a UI key (D13)`);
+                    }
+                    const ComposerClass = composer;
+                    context.create(describeComponent(new ComposerClass()), {
+                        part: { resource: part, portion: key, host: slot }
+                    });
+                }
+            });
+        }
+    };
+}
+
+var _View_instances, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_unit, _View_run, _View_eventContext, _View_factContext;
 /**
  * View — presentation layer parameterised by a single generic: `TViewContract`.
  *
@@ -16761,11 +17237,11 @@ function parseNSKey(key) {
  *   get uiElements() { return cartViewUiElements; }
  *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
- *   onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
- *     ctx.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
+ *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+ *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
  *   }
- *   onCartItemAddedEvent(payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
- *     this.getUI("itemCount").text(String(ctx.query("cart:getItemCount", null)));
+ *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+ *     this.getUI("itemCount").text(String(context.query("cart:itemCount", null)));
  *   }
  * }
  * ```
@@ -16818,7 +17294,7 @@ class View {
      * engaged after the unit validates (C.3). Only inside a handler.
      */
     getUI(key) {
-        const c = __classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, `getUI("${key}")`);
+        const context = __classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, `getUI("${key}")`);
         if (__classPrivateFieldGet(this, _View_templated, "f").has(key) || __classPrivateFieldGet(this, _View_templated, "f").has("root")) {
             throw new BonsaiError("TEMPLATE_OWNED_KEY", `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`, {
                 component: this.constructor.name,
@@ -16829,21 +17305,32 @@ class View {
         if (selector === undefined) {
             throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(__classPrivateFieldGet(this, _View_selectors, "f")).join(", ")}`);
         }
-        const part = c.resolve(c.designation());
+        const part = context.resolve(context.designation());
         const write = (label, apply) => {
-            c.project(part, `${key}.${label}`, (root) => {
-                const el = root.querySelector(selector);
-                if (el === null)
+            context.project(part, `${key}.${label}`, (root) => {
+                const element = root.querySelector(selector);
+                if (element === null) {
                     throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-                apply(el);
+                }
+                apply(element);
             });
         };
         return {
-            text: (value) => write("text", (el) => { el.textContent = value; }),
-            attr: (name, value) => write(`attr:${name}`, (el) => { el.setAttribute(name, value); }),
-            toggleClass: (className, force) => write(`class:${className}`, (el) => { el.classList.toggle(className, force); }),
-            visible: (show) => write("visible", (el) => { el.style.display = show ? "" : "none"; }),
-            style: (property, value) => write(`style:${property}`, (el) => { el.style.setProperty(property, value); })
+            text: (value) => write("text", (element) => {
+                element.textContent = value;
+            }),
+            attribute: (name, value) => write(`attr:${name}`, (element) => {
+                element.setAttribute(name, value);
+            }),
+            toggleClass: (className, force) => write(`class:${className}`, (element) => {
+                element.classList.toggle(className, force);
+            }),
+            visible: (show) => write("visible", (element) => {
+                element.style.display = show ? "" : "none";
+            }),
+            style: (property, value) => write(`style:${property}`, (element) => {
+                element.style.setProperty(property, value);
+            })
         };
     }
     // ─── Kernel description (internal) ─────────────────────────────────
@@ -16855,303 +17342,119 @@ class View {
         __classPrivateFieldSet(this, _View_selectors, selectors, "f");
         const initial = this.template;
         const bindings = __classPrivateFieldGet(this, _View_instances, "m", _View_checkTemplates).call(this, features, selectors, initial);
-        const methods = __classPrivateFieldGet(this, _View_instances, "m", _View_methodNames).call(this);
-        const self = this;
-        // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
-        const domTypes = new Map();
-        const cancelled = new Map();
-        // ADR-23, C.5 — values captured with the facts of a key.
-        const captured = {};
-        for (const [uiKey, entry] of Object.entries(uiEvents)) {
-            const data = entry.data ?? [];
-            for (const name of data) {
-                if (!/^[a-z][a-zA-Z]*$/.test(name)) {
-                    throw new BonsaiError("MALFORMED_DATA_NAME", `ui.${uiKey} captures "${name}"; a captured name is camelCase letters (itemId → data-item-id).`, { component: this.constructor.name });
-                }
-            }
-            if (data.length > 0) {
-                if (entry.events.length === 0) {
-                    throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${data.join(", ")} but declares no event: no fact would carry them.`, { component: this.constructor.name });
-                }
-                captured[uiKey] = [...data];
-            }
-            if (entry.events.length === 0)
-                continue;
-            const selector = selectors[uiKey];
-            if (selector === undefined) {
-                throw new BonsaiError("MISSING_UI_ELEMENT", `UI key "${uiKey}" declared in uiEvents but missing in uiElements.`);
-            }
-            for (const domEvent of entry.events) {
-                const handlerName = `on${capitalize(uiKey)}${capitalize(domEvent)}`;
-                if (!methods.includes(handlerName)) {
-                    throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. ` +
-                        `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`);
-                }
-                const keys = domTypes.get(domEvent) ?? {};
-                keys[uiKey] = selector;
-                domTypes.set(domEvent, keys);
-            }
-            // D20 — the default action is cancelled by declaration only, for a declared event.
-            for (const domEvent of entry.cancelDefault ?? []) {
-                if (!entry.events.includes(domEvent)) {
-                    throw new BonsaiError("UNDECLARED_DEFAULT_CANCEL", `ui.${uiKey} cancels the default action of "${domEvent}", which it does not declare in events (D20).`);
-                }
-                const keys = cancelled.get(domEvent) ?? [];
-                keys.push(uiKey);
-                cancelled.set(domEvent, keys);
-            }
-        }
-        const dom = {};
-        for (const [type, keys] of domTypes) {
-            const cancelDefault = cancelled.get(type);
-            dom[type] = cancelDefault === undefined ? { local: "fact", keys, data: captured } : { local: "fact", keys, cancelDefault, data: captured };
-        }
-        // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
-        // on the bindings it re-runs (ADR-26). The handler is optional for an
-        // Event cited in an `on` (I82 amended).
-        const listens = [];
-        for (const [namespace, entry] of Object.entries(features)) {
-            for (const event of entry.listens) {
-                const handlerName = `on${capitalize(namespace)}${capitalize(event)}Event`;
-                const rerun = bindings.filter((b) => b.on.includes(`${namespace}:${event}`));
-                const handler = typeof self[handlerName] === "function" ? self[handlerName] : null;
-                if (handler === null && rerun.length === 0) {
-                    throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
-                        `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, ` +
-                        `or remove "${event}" from features.${namespace}.listens.`);
-                }
-                listens.push({
-                    namespace,
-                    event,
-                    handler: (payload, c) => __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, c, () => {
-                        if (handler !== null)
-                            handler.call(this, payload, __classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, c));
-                        if (rerun.length > 0)
-                            __classPrivateFieldGet(this, _View_instances, "m", _View_projectBindings).call(this, c, rerun, false);
-                    })
-                });
-            }
-        }
-        return {
-            name: this.constructor.name,
-            ui: true,
-            dom,
-            listens,
-            locals: {
-                fact: (payload, c) => {
-                    const fact = payload;
-                    if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type))
-                        return;
-                    const handlerName = `on${capitalize(fact.ui)}${capitalize(fact.type)}`;
-                    __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, c, () => self[handlerName](fact, __classPrivateFieldGet(this, _View_instances, "m", _View_factContext).call(this, c)));
-                }
-            },
-            init: (c) => {
-                __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, c, () => {
-                    const part = c.resolve(c.designation());
-                    if (initial !== "")
-                        c.project(part, "template", (el) => { el.innerHTML = initial; });
-                    if (bindings.length > 0)
-                        __classPrivateFieldGet(this, _View_instances, "m", _View_projectBindings).call(this, c, bindings, true, part);
-                    for (const [key, { slot, composer }] of Object.entries(this.composers)) {
-                        if (key in uiEvents)
-                            throw new BonsaiError("SLOT_KEY_COLLISION", `slot key "${key}" collides with a UI key (D13)`);
-                        const ComposerClass = composer;
-                        c.create(describeComponent(new ComposerClass()), { part: { resource: part, portion: key, host: slot } });
-                    }
-                });
-            }
-        };
-    }
-}
-_a = View, _View_checkTemplates = function _View_checkTemplates(features, selectors, initial) {
-    const declared = this.templates;
-    if (declared === null)
-        return [];
-    const component = this.constructor.name;
-    const fail = (code, message, suggestion) => {
-        throw new BonsaiError(code, message, suggestion === undefined ? { component } : { component, suggestion });
-    };
-    const keys = Object.keys(declared);
-    if (keys.includes("root")) {
-        if (keys.length > 1)
-            fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((k) => k !== "root").join(", ")}.`);
-        if (initial !== "")
-            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
-    }
-    const checked = keys.map((key) => {
-        const binding = declared[key];
-        if (key !== "root" && selectors[key] === undefined) {
-            fail("UNKNOWN_TEMPLATE_KEY", `templates.${key} is neither a UI key nor "root".`, `Declare "${key}" in uiEvents and uiElements.`);
-        }
-        if (typeof binding.template?.create !== "function") {
-            fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
-        }
-        if (binding.query === undefined) {
-            if (binding.on !== undefined || binding.select !== undefined || binding.params !== undefined) {
-                fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query.`, "Add the Query that feeds it, or make it static.");
-            }
-            return { key, template: binding.template, query: null, params: null, on: [], select: null };
-        }
-        const query = parseNSKey(binding.query);
-        if (!features[query.namespace]?.queries.includes(query.name)) {
-            fail("UNDECLARED_QUERY", `templates.${key} reads "${binding.query}", which is not declared.`, `Add "${query.name}" to features.${query.namespace}.queries.`);
-        }
-        const on = (binding.on ?? []);
-        if (on.length === 0) {
-            fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event re-runs it.`, "List in `on` the Events that change its result.");
-        }
-        for (const eventKey of on) {
-            const event = parseNSKey(eventKey);
-            if (!features[event.namespace]?.listens.includes(event.name)) {
-                fail("UNDECLARED_LISTEN", `templates.${key} is re-run by "${eventKey}", which is not listened to.`, `Add "${event.name}" to features.${event.namespace}.listens.`);
-            }
-        }
-        return {
-            key,
-            template: binding.template,
-            query: { ...query, key: binding.query },
-            params: binding.params ?? null,
-            on,
-            select: binding.select ?? null
-        };
-    });
-    __classPrivateFieldSet(this, _View_templated, new Set(keys), "f");
-    return checked;
-}, _View_projectBindings = function _View_projectBindings(c, bindings, creation, part = c.resolve(c.designation())) {
-    const results = new Map();
-    for (const binding of bindings) {
-        let data = undefined;
-        if (binding.query !== null) {
-            const { namespace, name, key } = binding.query;
-            const params = typeof binding.params === "function"
-                ? binding.params(c.params() ?? {})
-                : binding.params;
-            const id = queryIdentity(key, params);
-            let result;
-            if (id !== null && results.has(id)) {
-                result = results.get(id);
-            }
-            else {
-                result = c.query(namespace, name, params);
-                if (id !== null)
-                    results.set(id, result);
-            }
-            data = binding.select === null ? result : binding.select(result);
-        }
-        if (!creation && shallowEqual(__classPrivateFieldGet(this, _View_projected, "f").get(binding.key), data))
-            continue;
-        __classPrivateFieldGet(this, _View_instances, "m", _View_remember).call(this, c, binding.key, data);
-        const { template } = binding;
-        c.project(part, `templates.${binding.key}`, (root) => {
-            const container = __classPrivateFieldGet(this, _View_instances, "m", _View_container).call(this, root, binding.key);
-            if (creation) {
-                container.replaceChildren(template.create(data));
-                __classPrivateFieldGet(this, _View_nodes, "f").set(container, template.setup(container));
-                return;
-            }
-            let nodes = __classPrivateFieldGet(this, _View_nodes, "f").get(container);
-            if (nodes === undefined) {
-                nodes = template.setup(container);
-                __classPrivateFieldGet(this, _View_nodes, "f").set(container, nodes);
-            }
-            template.project(nodes, data);
+        return describeView({
+            component: this.constructor.name,
+            features,
+            uiEvents,
+            selectors,
+            initial,
+            bindings,
+            composers: () => this.composers,
+            methods: declaredMethodNames(this, View.prototype),
+            receiver: this,
+            run: (context, action) => __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, context, action),
+            eventContext: (context) => __classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, context),
+            factContext: (context) => __classPrivateFieldGet(this, _View_instances, "m", _View_factContext).call(this, context),
+            projectBindings: (context, checked, creation, part) => __classPrivateFieldGet(this, _View_instances, "m", _View_projectBindings).call(this, context, checked, creation, part)
         });
     }
-}, _View_remember = function _View_remember(c, key, data) {
-    const had = __classPrivateFieldGet(this, _View_projected, "f").has(key);
-    const previous = __classPrivateFieldGet(this, _View_projected, "f").get(key);
-    __classPrivateFieldGet(this, _View_projected, "f").set(key, data);
-    c.journal(() => {
-        if (had)
-            __classPrivateFieldGet(this, _View_projected, "f").set(key, previous);
-        else
-            __classPrivateFieldGet(this, _View_projected, "f").delete(key);
+}
+_View_checkTemplates = function _View_checkTemplates(features, selectors, initial) {
+    const checked = checkTemplates({
+        declared: this.templates,
+        features,
+        selectors,
+        initial,
+        component: this.constructor.name
     });
-}, _View_container = function _View_container(root, key) {
-    if (key === "root")
-        return root;
-    const selector = __classPrivateFieldGet(this, _View_selectors, "f")[key];
-    const el = root.querySelector(selector);
-    if (el === null)
-        throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-    return el;
+    __classPrivateFieldSet(this, _View_templated, new Set(checked.map((binding) => binding.key)), "f");
+    return checked;
+}, _View_projectBindings = function _View_projectBindings(context, bindings, creation, part) {
+    projectBindings({
+        context,
+        bindings,
+        creation,
+        state: { projected: __classPrivateFieldGet(this, _View_projected, "f"), nodes: __classPrivateFieldGet(this, _View_nodes, "f"), selectors: __classPrivateFieldGet(this, _View_selectors, "f") },
+        ...(part === undefined ? {} : { part })
+    });
 }, _View_unit = function _View_unit(operation) {
     if (__classPrivateFieldGet(this, _View_current, "f") === null) {
         throw new BonsaiError("OUTSIDE_HANDLER", `${operation} is usable only inside a handler of the View (C.3)`);
     }
     return __classPrivateFieldGet(this, _View_current, "f");
-}, _View_run = function _View_run(c, fn) {
+}, _View_run = function _View_run(context, action) {
     const previous = __classPrivateFieldGet(this, _View_current, "f");
-    __classPrivateFieldSet(this, _View_current, c, "f");
+    __classPrivateFieldSet(this, _View_current, context, "f");
     try {
-        return fn();
+        return action();
     }
     finally {
         __classPrivateFieldSet(this, _View_current, previous, "f");
     }
-}, _View_methodNames = function _View_methodNames() {
-    const names = new Set();
-    for (let proto = Object.getPrototypeOf(this); proto !== null && proto !== _a.prototype; proto = Object.getPrototypeOf(proto)) {
-        for (const name of Object.getOwnPropertyNames(proto))
-            names.add(name);
-    }
-    return [...names];
-}, _View_eventContext = function _View_eventContext(c) {
-    return {
-        cause: c.cause,
-        query: ((key, params) => {
-            const { namespace, name } = parseNSKey(key);
-            return c.query(namespace, name, params);
-        })
-    };
-}, _View_factContext = function _View_factContext(c) {
-    return {
-        ...__classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, c),
-        trigger: ((key, payload) => {
-            const { namespace, name } = parseNSKey(key);
-            c.trigger(namespace, name, payload);
-        })
-    };
+}, _View_eventContext = function _View_eventContext(context) {
+    return eventContextOf(context);
+}, _View_factContext = function _View_factContext(context) {
+    return factContextOf(context);
 };
 
 /**
- * @bonsai/composer — Composer abstract base class (migration lot M6.2)
- *
- * A Composer decides which Views exist in one slot, and in which order. It is
- * a child of a Foundation or of a View; it is the only creator of Views (D11).
- *
- *   - `get features()` — the Channels it listens to and queries (no `triggers`: D12)
- *   - `get views()`    — the finite catalogue of Views it can create
- *   - `resolve(ctx)`   — one pure decision: the ordered composition, from Queries only
- *
- * `resolve` runs twice at most per cause, only by the framework: during the
- * Composer's initialisation (in its creator's validation unit), then in the
- * unit of each Event declared in `features[NS].listens`. It never receives the
- * triggering Event: the composition is recomputed from the domain's state.
- *
- * Reconciliation (T3): same `key` and same View with equal `params` → the
- * instance is kept; otherwise it is destroyed, then created again; a `key`
- * that disappeared is destroyed with its descendants. The array order is the
- * order in the slot, placed explicitly (no dependence on history).
+ * @bonsai/view — `ui()`, the builder of a UI entry (ADR-14, ADR-15)
  *
  * Invariants:
- *   D11  — Views are created and destroyed only by Composers
- *   D12  — no Command, no Channel of its own, no state independent of its Views
- *   I35  — the Composer's structural writes are the attribution of parts
- *   T7   — parts are disjoint
- *
- * The materialization of a View's part is an effect of its Composer (D12):
- * the Composer receives its engagement report (`$effects`, C.3) and destroys
- * logically every View whose element was not created, its materialization
- * failed or not attempted. No retry: the next declared Event runs `resolve`
- * again from the domain's state.
- *
- * @packageDocumentation
+ *   I85 — `ui<TElement>()(events)` is the only TUIEntry helper (curried form)
+ *   I86 — `events` is always present in TUIEntry (never optional)
  */
-const stable = (value) => JSON.stringify(value ?? null, (_k, v) => v !== null && typeof v === "object" && !Array.isArray(v)
-    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
-    : v);
+/**
+ * Builder of a UI entry (I85 — the only mechanism).
+ *
+ * Encodes the TElement subtype through the `_el?` phantom and captures the runtime
+ * events. The curried form keeps literal inference of `events` while `TElement` is
+ * given explicitly (TypeScript limitation: `const T` on a parameter loses the
+ * literal when another type parameter is passed explicitly with a default).
+ *
+ * Constraints (ADR-15):
+ *  - `TEvents` ⊆ `TEventsFor<TElement>` — valid names + consistent semantics
+ *  - `HasNoDuplicates<TEvents>` — forbids double addEventListener binding
+ *
+ * @example ui<HTMLButtonElement>()(["click"])           // interactive
+ * @example ui<HTMLSpanElement>()([])                    // explicitly non-interactive
+ * @example ui<HTMLInputElement>()(["input", "change"])  // 2 required handlers
+ * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
+ * @example ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })  // fact.data.itemId (ADR-23)
+ */
+function ui() {
+    return (events, options) => {
+        const entry = { events };
+        if (options?.cancelDefault !== undefined && options.cancelDefault.length > 0) {
+            entry.cancelDefault = options.cancelDefault;
+        }
+        if (options?.data !== undefined && options.data.length > 0)
+            entry.data = options.data;
+        return entry;
+    };
+}
+
+/**
+ * Typed binding helper (ADR-26): `select` receives the result of the Query,
+ * the template receives the output of `select`, and `on` keeps its literal
+ * keys for `TViewCallbacks`.
+ *
+ * ```ts
+ * const items = bind<TCartViewContract>()({
+ *   template: CartItemsTemplate,
+ *   query: "cart:items",
+ *   on: ["cart:itemAdded", "cart:itemRemoved"],
+ *   select: (items) => items.filter((item) => item.quantity > 0)
+ * });
+ * ```
+ */
+function bind() {
+    return (binding) => binding;
+}
+
+const stable = (value) => JSON.stringify(value ?? null, (_key, nested) => nested !== null && typeof nested === "object" && !Array.isArray(nested)
+    ? Object.fromEntries(Object.entries(nested).sort(([left], [right]) => (left < right ? -1 : 1)))
+    : nested);
 class Composer {
     /** @internal Description given to the kernel by the creator (Foundation or View). */
     [DESCRIBE]() {
@@ -17159,75 +17462,89 @@ class Composer {
         const views = this.views;
         // Views present in the slot, by key — structural bookkeeping, rolled back with the unit (G7).
         const present = new Map();
-        const reconcile = (c) => {
-            const slot = c.resolve(c.designation());
+        const reconcile = (context) => {
+            const slot = context.resolve(context.designation());
             const composition = this.resolve({
-                cause: c.cause,
+                cause: context.cause,
                 query: ((key, params) => {
-                    const idx = key.indexOf(":");
-                    return c.query(key.slice(0, idx), key.slice(idx + 1), params);
+                    const separatorIndex = key.indexOf(":");
+                    return context.query(key.slice(0, separatorIndex), key.slice(separatorIndex + 1), params);
                 })
             });
             const keys = new Set();
             for (const entry of composition) {
-                if (keys.has(entry.key))
+                if (keys.has(entry.key)) {
                     throw new BonsaiError("DUPLICATE_KEY", `duplicate key "${entry.key}" in a composition (T3)`);
+                }
                 keys.add(entry.key);
-                if (views[entry.view] === undefined)
+                if (views[entry.view] === undefined) {
                     throw new BonsaiError("UNKNOWN_VIEW", `View "${entry.view}" is not in the catalogue of ${this.constructor.name}`);
+                }
             }
             // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
             const kept = new Set();
             for (const [key, current] of [...present]) {
-                const wanted = composition.find((e) => e.key === key);
-                if (wanted !== undefined && wanted.view === current.view && stable(wanted.params) === current.params) {
+                const wanted = composition.find((composed) => composed.key === key);
+                if (wanted !== undefined && wanted.view === current.view &&
+                    stable(wanted.params) === current.params) {
                     kept.add(key);
                     continue;
                 }
-                c.destroy(current.handle);
+                context.destroy(current.handle);
                 present.delete(key);
-                c.journal(() => { present.set(key, current); });
+                context.journal(() => {
+                    present.set(key, current);
+                });
             }
             // Create what is new, placing each View before the next one that already stays (explicit order).
             composition.forEach((entry, index) => {
                 if (kept.has(entry.key))
                     return;
-                const next = composition.slice(index + 1).find((e) => kept.has(e.key));
+                const next = composition.slice(index + 1).find((composed) => kept.has(composed.key));
                 const ViewClass = views[entry.view];
-                const handle = c.create(describeComponent(new ViewClass()), {
+                const handle = context.create(describeComponent(new ViewClass()), {
                     params: entry.params,
-                    part: { resource: slot, portion: entry.key, ...(next === undefined ? {} : { before: next.key }) }
+                    part: {
+                        resource: slot,
+                        portion: entry.key,
+                        ...(next === undefined ? {} : { before: next.key })
+                    }
                 });
                 const created = {
                     handle,
                     view: entry.view,
                     params: stable(entry.params),
                     materialize: `materialize ${slot.label}/${entry.key}`,
-                    createdBy: c.cause.id
+                    createdBy: context.cause.id
                 };
                 present.set(entry.key, created);
-                c.journal(() => { present.delete(entry.key); });
+                context.journal(() => {
+                    present.delete(entry.key);
+                });
             });
         };
         const listens = [];
         for (const [namespace, entry] of Object.entries(features)) {
             for (const event of entry.listens) {
-                listens.push({ namespace, event, handler: (_payload, c) => reconcile(c) });
+                listens.push({ namespace, event, handler: (_payload, context) => reconcile(context) });
             }
         }
         // C.3, D12: a View whose element was not created is destroyed logically, with its
         // descendants. Only the instance this report is about: a View recreated since
         // under the same key belongs to a later unit, hence to a later report.
-        const engaged = (lines, c) => {
+        const engaged = (lines, context) => {
             for (const line of lines) {
                 if (line.outcome === "engaged")
                     continue;
                 for (const [key, current] of [...present]) {
-                    if (current.materialize !== line.label || current.createdBy !== c.cause.parentId)
+                    if (current.materialize !== line.label || current.createdBy !== context.cause.parentId) {
                         continue;
-                    c.destroy(current.handle);
+                    }
+                    context.destroy(current.handle);
                     present.delete(key);
-                    c.journal(() => { present.set(key, current); });
+                    context.journal(() => {
+                        present.set(key, current);
+                    });
                 }
             }
         };
@@ -17235,46 +17552,21 @@ class Composer {
             name: this.constructor.name,
             listens,
             locals: { $effects: engaged },
-            init: (c) => reconcile(c)
+            init: (context) => reconcile(context)
         };
     }
 }
 
-/**
- * @bonsai/foundation — Foundation abstract base class (migration lot M6.2)
- *
- * One Foundation per root (G6). It is a child of the root, which owns its
- * existence. It admits one element of the host as a distributable resource —
- * by default `body` — and attributes the content of its declared slots to
- * Composers. It creates no View (D11) and has no Channel in V1.
- *
- *   - `get composers()` — the slots of the admitted element, each with the
- *     Composer that receives its content. Read once, at startup (I67).
- *
- * A slot is a selector that must match exactly one element inside the admitted
- * element; otherwise its materialisation fails and is reported (Foundation §3).
- *
- * Removed with this lot: the `body` / `html` getters (the Foundation holds no
- * host element: theory D3, Foundation §2) and the `onAttach` / `onDetach`
- * hooks (global DOM listeners are a matter for adapters, D7).
- *
- * Invariants:
- *   I20  — Only Composers create or destroy Views
- *   I67  — Structural stability of the Foundation's first level (ADR-20)
- *
- * @packageDocumentation
- */
-// ─── Foundation abstract class ───────────────────────────────────────────────
 class Foundation {
     /** @internal Description given to the kernel by the Application. */
     [DESCRIBE](options) {
         return {
             name: this.constructor.name,
-            init: (c) => {
-                const anchor = c.admitDistributable(options?.anchor ?? "body");
+            init: (context) => {
+                const anchor = context.admitDistributable(options?.anchor ?? "body");
                 for (const [key, { slot, composer }] of Object.entries(this.composers)) {
                     const ComposerClass = composer;
-                    c.create(describeComponent(new ComposerClass()), {
+                    context.create(describeComponent(new ComposerClass()), {
                         part: { resource: anchor, portion: key, host: slot }
                     });
                 }
@@ -17283,49 +17575,7 @@ class Foundation {
     }
 }
 
-/**
- * @bonsai/application — Application class
- *
- * Capabilities (ADR-07, ADR-08, ADR-09):
- *   - constructor({ features, components?, causalBound? }) — declares the application manifest
- *   - start() — phased bootstrap on the communication kernel (migration lot M6.1):
- *       Phase 0a: namespace format validation (assertValidNamespace)
- *       Phase 0b: pure instantiation of the Features (inert ctor — I94)
- *       Phase 0c: read instance.listens/queries/dependsOn — cross-reference validation (I70)
- *       Phase 1: kernel startup — one `Root` per Application (G6); the Features
- *                become its children in an order that respects their initial
- *                initial dependencies (`dependsOn`, C.1); each creates its Entity,
- *                registers its handlers and runs `onInit()` inside the startup
- *                unit (§2.5, I56)
- *       Then the Foundation (if any), which creates its Composers, which
- *       create the Views (lot M6.2)
- *
- * Invariants:
- *   I23  — Application is dormant at runtime (no handle/emit/listen/request)
- *   I21  — The manifest guarantees uniqueness at compile time; Application
- *          validates format, reserved names and `channel` consistency at bootstrap
- *   I33  — An Application without a Foundation cannot render anything
- *          (still not enforced: the Foundation stays optional — a headless
- *          Application is legitimate in tests)
- *   I56  — Every Feature's onInit() runs before the Foundation is created
- *   I68  — The namespace is carried by the manifest, not by a static (ADR-08)
- *   I69  — The manifest is the single source of truth for identity (ADR-08)
- *   I70  — Every reference to an external namespace MUST be validated against
- *          the manifest — read from instance.listens/queries (ADR-09)
- *   I71  — `RESERVED_NAMESPACES` is a framework constant (ADR-08)
- *   I94  — The Feature constructor is inert: it creates no Entity and
- *          touches no kernel; everything happens at startup (ADR-09)
- *
- * Not delivered yet:
- *   - stop()
- *   - SSR (serverState)
- *   - DevTools
- *   - ESM BonsaiRegistry
- *
- * @packageDocumentation
- */
 var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_adapterOptions, _Application_stop, _Application_started, _Application_root, _Application_featureInstances, _Application_validateManifest;
-// ─── Application class ───────────────────────────────────────────────────────
 class Application {
     constructor(options) {
         _Application_instances.add(this);
@@ -17346,7 +17596,9 @@ class Application {
         __classPrivateFieldSet(this, _Application_manifest, options?.features ?? {}, "f");
         __classPrivateFieldSet(this, _Application_components, options?.components ?? [], "f");
         __classPrivateFieldSet(this, _Application_causalBound, options?.causalBound ?? 50, "f");
-        __classPrivateFieldSet(this, _Application_onTrace, options?.onTrace === undefined ? ((entry) => reportToConsole(entry) ) : options.onTrace, "f");
+        __classPrivateFieldSet(this, _Application_onTrace, options?.onTrace === undefined
+            ? ((entry) => reportToConsole(entry) )
+            : options.onTrace, "f");
         __classPrivateFieldSet(this, _Application_foundation, options?.foundation ?? null, "f");
         __classPrivateFieldSet(this, _Application_document, options?.document, "f");
         __classPrivateFieldSet(this, _Application_anchor, options?.anchor, "f");
@@ -17379,7 +17631,7 @@ class Application {
      * @throws when called twice (no re-bootstrap)
      * @throws `BonsaiNamespaceError` when the manifest breaks the invariants
      *   (runtime safety net — compile time should already have caught it
-     *   through `StrictManifest<M>`).
+     *   through `StrictManifest<TManifest>`).
      * @throws `ManifestError` when the initial Query dependencies are cyclic (C.1).
      * @throws `StartupError` when a Feature fails during startup: the model
      *   under construction is abandoned (§2.5).
@@ -17398,23 +17650,22 @@ class Application {
             __classPrivateFieldGet(this, _Application_featureInstances, "f").push(new FeatureClass(namespace));
         }
         // ── Phase 0c — cross-reference validation from the instances (I70) ───
-        const known = new Set(entries.map(([ns]) => ns));
+        const known = new Set(entries.map(([namespace]) => namespace));
         if (__classPrivateFieldGet(this, _Application_router, "f"))
             known.add("router");
-        for (let i = 0; i < entries.length; i++) {
-            const [ownNs] = entries[i];
-            const instance = __classPrivateFieldGet(this, _Application_featureInstances, "f")[i];
-            const queried = new Set(instance.queries.map((t) => t.namespace));
+        for (const [index, [ownNamespace]] of entries.entries()) {
+            const instance = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index];
+            const queried = new Set(instance.queries.map((token) => token.namespace));
             for (const dependency of instance.dependsOn) {
                 // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
                 if (!queried.has(dependency.namespace)) {
-                    throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNs}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
+                    throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
                 }
             }
-            const refs = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((t) => t.namespace);
-            for (const ref of refs) {
-                if (!known.has(ref)) {
-                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNs}" declares unknown channel "${ref}". ` +
+            const references = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((token) => token.namespace);
+            for (const reference of references) {
+                if (!known.has(reference)) {
+                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +
                         `Known namespaces: ${[...known].join(", ")}`);
                 }
             }
@@ -17463,23 +17714,23 @@ class Application {
 _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_adapterOptions = new WeakMap(), _Application_stop = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_instances = new WeakSet(), _Application_validateManifest = function _Application_validateManifest() {
     const namespaces = Object.keys(__classPrivateFieldGet(this, _Application_manifest, "f"));
     // I21/I57/I71 — delegates to assertValidNamespace
-    for (const ns of namespaces) {
-        assertValidNamespace(ns);
+    for (const namespace of namespaces) {
+        assertValidNamespace(namespace);
     }
-    for (const [ownNs, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
-        const cls = FeatureClass;
-        const token = cls.channel;
+    for (const [ownNamespace, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
+        const featureClass = FeatureClass;
+        const token = featureClass.channel;
         if (token === undefined ||
             token === null ||
             typeof token !== "object" ||
             typeof token.namespace !== "string") {
-            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNs}" does not declare \`static readonly channel: ` +
-                `TChannelToken<TDef, "${ownNs}">\` (I73 — ADR-14). Add ` +
-                `\`static readonly channel = { namespace: "${ownNs}" }\` ` +
+            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
+                `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
+                `\`static readonly channel = { namespace: "${ownNamespace}" }\` ` +
                 `to the class.`);
         }
-        if (token.namespace !== ownNs) {
-            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNs}" declares ` +
+        if (token.namespace !== ownNamespace) {
+            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares ` +
                 `channel.namespace="${token.namespace}" — must match the manifest ` +
                 `key (I22, I73). The channel token namespace and the manifest key ` +
                 `are the authoritative identity of the Feature.`);

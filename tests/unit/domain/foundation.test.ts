@@ -4,38 +4,58 @@
  * @jest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach, jest } from "@jest/globals";
 import { Application } from "@bonsai/application";
-import { resetDOM } from "../../helpers/dom-setup";
 import { Composer, type TComposerContract, type TComposition } from "@bonsai/composer";
 import { Foundation } from "@bonsai/foundation";
-import { View, type TViewContract } from "@bonsai/view";
+import { type TViewContract, View } from "@bonsai/view";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { resetDOM } from "../../helpers/dom-setup";
 
-type TNo = TViewContract<Record<string, never>, Record<string, never>>;
-class Leaf extends View<TNo> {
-  get features() { return {}; }
-  get uiEvents() { return {}; }
-  get uiElements() { return {}; }
-  get template() { return "leaf"; }
+type TEmptyContract = TViewContract<Record<string, never>, Record<string, never>>;
+class Leaf extends View<TEmptyContract> {
+  get features() {
+    return {};
+  }
+  get uiEvents() {
+    return {};
+  }
+  get uiElements() {
+    return {};
+  }
+  get template() {
+    return "leaf";
+  }
 }
-type TC = TComposerContract<Record<string, never>, { leaf: typeof Leaf }>;
-class LeafComposer extends Composer<TC> {
-  get features() { return {}; }
-  get views() { return { leaf: Leaf }; }
-  resolve(): TComposition<TC> { return [{ view: "leaf", key: "l" }]; }
+type TSlotContract = TComposerContract<Record<string, never>, { leaf: typeof Leaf }>;
+class LeafComposer extends Composer<TSlotContract> {
+  get features() {
+    return {};
+  }
+  get views() {
+    return { leaf: Leaf };
+  }
+  resolve(): TComposition<TSlotContract> {
+    return [{ view: "leaf", key: "l" }];
+  }
 }
 
 const foundationOf = (slots: Record<string, string>) =>
   class Page extends Foundation {
     get composers() {
-      return Object.fromEntries(Object.entries(slots).map(([key, slot]) => [key, { slot, composer: LeafComposer }])) as never;
+      return Object.fromEntries(
+        Object.entries(slots).map(([key, slot]) => [key, { slot, composer: LeafComposer }])
+      ) as never;
     }
   };
 
 /** A slot that cannot be adopted is an effect that fails after validation (C.3): reported in the trace. */
 const failedEffects = (app: Application): string[] =>
-  app.root!.trace.flatMap((t) =>
-    t.type === "effects" ? t.report.filter((r) => r.outcome === "failed").map((r) => String((r.error as Error).message)) : []
+  app.root!.trace.flatMap((entry) =>
+    entry.type === "effects"
+      ? entry.report.filter((line) => line.outcome === "failed").map((line) =>
+        String((line.error as Error).message)
+      )
+      : []
   );
 
 describe("Foundation on the kernel", () => {
@@ -49,14 +69,17 @@ describe("Foundation on the kernel", () => {
     app.start();
     expect(document.querySelector("#h")!.textContent).toBe("leaf");
     expect(document.querySelector("#m")!.textContent).toBe("leaf");
-    expect(app.root!.trace.filter((t) => t.type === "unit-failed")).toEqual([]);
+    expect(app.root!.trace.filter((entry) => entry.type === "unit-failed")).toEqual([]);
   });
 
   it("I67 — reads `composers` once, at startup: its structure stays fixed", () => {
     let reads = 0;
     const Base = foundationOf({ main: "#m" });
     class Counted extends Base {
-      get composers() { reads++; return super.composers; }
+      get composers() {
+        reads++;
+        return super.composers;
+      }
     }
     const app = new Application({ foundation: Counted, document });
     app.start();
@@ -85,26 +108,39 @@ describe("Foundation on the kernel", () => {
   it("the trace sink is an Application option: a sink of one's own, or none", () => {
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     const seen: string[] = [];
-    new Application({ foundation: foundationOf({ main: "#nope" }), document, onTrace: (e) => seen.push(e.type) }).start();
-    new Application({ foundation: foundationOf({ main: "#nope" }), document, onTrace: null }).start();
+    new Application({
+      foundation: foundationOf({ main: "#nope" }),
+      document,
+      onTrace: (entry) => seen.push(entry.type)
+    }).start();
+    new Application({ foundation: foundationOf({ main: "#nope" }), document, onTrace: null })
+      .start();
     expect(seen).toContain("effects");
     expect(warn).not.toHaveBeenCalled();
   });
 
   it("a slot that matches several elements is reported as a failed effect", () => {
     document.body.innerHTML = `<main class="m"></main><main class="m"></main>`;
-    const app = new Application({ foundation: foundationOf({ main: ".m" }), document, onTrace: null });
+    const app = new Application({
+      foundation: foundationOf({ main: ".m" }),
+      document,
+      onTrace: null
+    });
     app.start();
     expect(failedEffects(app).join()).toMatch(/matches 2 elements/);
   });
 
   it("an Application with a Foundation requires the host document", () => {
-    expect(() => new Application({ foundation: foundationOf({}) })).toThrow(/needs the host `document`/);
+    expect(() => new Application({ foundation: foundationOf({}) })).toThrow(
+      /needs the host `document`/
+    );
   });
 
   it("I33 — a Foundation has no body/html getters and no attach hooks any more", () => {
-    const f = new (foundationOf({}))() as unknown as Record<string, unknown>;
-    for (const name of ["body", "html", "onAttach", "onDetach"]) expect(f[name]).toBeUndefined();
+    const foundation = new (foundationOf({}))() as unknown as Record<string, unknown>;
+    for (const name of ["body", "html", "onAttach", "onDetach"]) {
+      expect(foundation[name]).toBeUndefined();
+    }
   });
 
   it("an Application without Foundation stays legitimate (headless)", () => {

@@ -95,7 +95,7 @@ Trois exigences que Pug standard ne couvre pas :
 | --- | --- |
 | `docs/spec/5-rendu.md` | Principes du compilateur (§4), IR (§5.2), génération `setup/project/create` (§5.3), API `ProjectionList` (§6), syntaxe et `@ui` (§8), erreurs (§10) |
 | `docs/adr/ADR-22-pdr.md` | Décision PDR, 3 modes de template, `setup()`/`create()`, guards, animations |
-| `docs/adr/ADR-23-listes.md` | `ProjectionList.reconcile`, adoption SSR par `keyAttr`, délégation d'événements |
+| `docs/adr/ADR-23-listes.md` | `ProjectionList.reconcile`, adoption SSR par `keyAttribute`, délégation d'événements |
 | `docs/adr/ADR-24-hydratation-ssr.md` | Règles H1–H5 (hydratation structurelle) |
 | `docs/adr/ADR-26-souscription-view.md` | 🟡 **Question ouverte** : comment les données arrivent au `select()` (n'affecte pas la sortie du compilateur : `project(nodes, data)`) |
 | `docs/spec/4-couche-concrete/view.md` §4–§4.8 | Modes A/B/C, `get templates()`, îlots `@ui.xxx` |
@@ -145,11 +145,11 @@ ul.Cart-items(@ui="items")
   @each item in data.items
     li.Cart-item(data-item-id=item.id)
       span.CartItem-name @e(item.name)
-      span.CartItem-qty @e(item.quantity)
+      span.CartItem-quantity @e(item.quantity)
 ```
 
 Sortie attendue (forme, pas texte exact) : un module TypeScript exportant un `TProjectionTemplate<Nodes, Data>` dont
-`setup()` indexe les items existants par `data-item-id` et localise `.CartItem-name`/`.CartItem-qty` ; `project()` appelle `list.reconcile(data.items, …)` avec des **guards**
+`setup()` indexe les items existants par `data-item-id` et localise `.CartItem-name`/`.CartItem-quantity` ; `project()` appelle `list.reconcile(data.items, …)` avec des **guards**
 (`if (n.name.textContent !== v) n.name.textContent = v`) ; `create()` construit `<ul class="Cart-items">` et ses items.
 Le type `Data` est celui du fichier TypeScript ; `item` est inféré `TCartItem`.
 
@@ -183,7 +183,7 @@ Le **même front-end** (lexer, parser, analyse) sert le compilateur **et** le LS
 | B-PDR-4 | **`each` keyed obligatoire** : clé inférée d'un attribut de l'élément racine de la boucle, par priorité `data-item-id`, `data-key`, `id` ; sinon **erreur de compilation** (« List requires a key ») ; clés dupliquées détectées au runtime (avertissement) |
 | B-PDR-5 | **Guards par nœud** systématiques : jamais d'écriture DOM si la valeur est inchangée (`textContent`, attributs, classes) — c'est la responsabilité du code **généré**, pas du développeur |
 | B-PDR-6 | Classes conditionnelles, attributs booléens (`disabled`, `hidden`) et `style` dynamique : sémantique précise (`classList.toggle`, `toggleAttribute`, `style.setProperty`) |
-| B-PDR-7 | `each` imbriqués supportés nativement ; adoption des items serveur par `keyAttr` (H3) |
+| B-PDR-7 | `each` imbriqués supportés nativement ; adoption des items serveur par `keyAttribute` (H3) |
 | B-PDR-8 | **Équivalence create/setup** : le DOM produit par `create(data)` doit être structurellement identique à ce que `setup()` s'attend à trouver dans du HTML serveur produit depuis le même template (test de propriété, §8) |
 | B-PDR-9 | Aucune gestion d'événements dans le template ; les événements DOM vivent dans la View (délégation) |
 | B-PDR-10 | Callbacks d'animation de liste (`onBeforeEnter`, `onAfterEnter`, `onBeforeLeave`, `onAfterLeave`) : le générateur les relaie à `ProjectionList` (options) — détail à définir avec Bonsai |
@@ -212,7 +212,7 @@ Le **même front-end** (lexer, parser, analyse) sert le compilateur **et** le LS
 
 Le code généré n'importe **qu'une** petite surface, fournie par le framework (Bonsai) — à versionner (`runtimeContractVersion`) :
 
-- `ProjectionList` (`reconcile`, `getItemNodes`, `dispose`, option `keyAttr`, `itemSetup`, `itemCreate`) — spécifié dans `5-rendu.md` §6 ;
+- `ProjectionList` (`reconcile`, `getItemNodes`, `dispose`, option `keyAttribute`, `itemSetup`, `itemCreate`) — spécifié dans `5-rendu.md` §6 ;
 - `escapeHtml` (uniquement pour `@r`/`create` par chaîne HTML, si ce chemin existe) ;
 - éventuellement `shallowEqual` reste **côté View** (le compilateur ne l'émet pas : il porte sur la sortie du `select`).
 

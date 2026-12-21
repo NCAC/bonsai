@@ -73,12 +73,12 @@ docs(spec): S5 — référence et devtools alignés sur les ADR
 | Hook | Vérifie | Bloquant |
 | --- | --- | --- |
 | `commit-msg` | format Conventional Commits | local |
-| `pre-commit` | `tsc --noEmit` (⚠️ `lib/` seulement), `pnpm test:regression`, puis `lib/check-adr-tested-status.ts` (informatif) | local (`--no-verify` possible) |
+| `pre-commit` | `tsc --noEmit` (⚠️ `lib/` seulement), `pnpm tsc:check:tests`, `pnpm invariants:check`, `pnpm pug:check`, `pnpm format:check` (dprint et S9), `pnpm test:regression`, puis `lib/adr-tested-status.cli.ts` (informatif) | local (`--no-verify` possible) |
 | `pre-push` | suite complète `pnpm test` | local |
 
 ### CI
 
-Workflow `.github/workflows/regression.yml` : sur push `feature/**` et `fix/**` et sur PR vers `develop`, `pnpm tsc --noEmit` (⚠️ `lib/` seulement) puis `pnpm test:ci` (couverture). Un échec bloque le merge via la protection de branche.
+Workflow `.github/workflows/regression.yml` : sur push `feature/**` et `fix/**` et sur PR vers `develop`, `pnpm tsc --noEmit` (⚠️ `lib/` seulement), `pnpm tsc:check:tests`, `pnpm test:ci` (couverture), `pnpm invariants:check`, `pnpm pug:check` puis `pnpm format:check` (dprint et S9). Un échec bloque le merge via la protection de branche.
 
 ---
 
@@ -92,26 +92,26 @@ Conventions complètes : [FRAMEWORK-STYLE-GUIDE](docs/guides/FRAMEWORK-STYLE-GUI
 - **Langues** : code, JSDoc et commentaires en **anglais** ; documentation et commits en **français** (ADR-34).
 - **Artefacts versionnés** : toute modification de source dans `packages/` ou `core/` s'accompagne de `pnpm run build:no-watch` ([ADR-30](docs/adr/ADR-30-artefacts-versionnes.md)).
 
-> ⚠️ **Configuration TypeScript** : aucun `tsconfig` du dépôt n'active `strict`, et le contrat `Feature<TEntity, …>` ne compile pas sous `strictFunctionTypes` ([ADR-14](docs/adr/ADR-14-contrats-types.md)). Ne pas activer `strict` sans traiter ce point. Il n'y a ni ESLint ni script `lint` : le formatage repose sur Prettier côté éditeur.
+> ⚠️ **Configuration TypeScript** : aucun `tsconfig` du dépôt n'active `strict`, et le contrat `Feature<TEntity, …>` ne compile pas sous `strictFunctionTypes` ([ADR-14](docs/adr/ADR-14-contrats-types.md)). Ne pas activer `strict` sans traiter ce point. Il n'y a ni ESLint ni script `lint` : la mise en forme est appliquée par dprint (`pnpm format`) et vérifiée par `pnpm format:check` en pre-commit et en CI (S8, S9 du [guide de style du code](docs/guides/CODE-STYLE-GUIDE.md#4-mise-en-forme)).
 
 Exemple minimal conforme (extrait de [`tests/fixtures/cart-feature.fixture.ts`](tests/fixtures/cart-feature.fixture.ts)) :
 
 ```ts
 class CartFeature
-  extends Feature<CartEntity, TCartChannelDef, "cart">
-  implements TFeatureCallbacks<TCartChannelDef, typeof cartListens, CartEntity>
+  extends Feature<CartEntity, TCartChannel, "cart">
+  implements TFeatureCallbacks<TCartChannel, typeof cartListens, CartEntity>
 {
-  static readonly channel: TChannelToken<TCartChannelDef, "cart"> = { namespace: "cart", events: ["itemAdded"] };
+  static readonly channel: TChannelToken<TCartChannel, "cart"> = { namespace: "cart", events: ["itemAdded"] };
   get listens() { return cartListens; }
   get queries() { return [] as const; }
   protected get Entity() { return CartEntity; }
 
-  onAddItemCommand(payload: TCartItem, ctx: TFeatureContext<TCartChannelDef, CartEntity>): void {
-    ctx.mutate("addItem", (draft) => {
+  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
+    context.mutate("addItem", (draft) => {
       draft.items.push(payload);
-      draft.total += payload.price * payload.qty;
+      draft.total += payload.price * payload.quantity;
     });
-    ctx.emit("itemAdded", { item: payload });
+    context.emit("itemAdded", { item: payload });
   }
 }
 ```
@@ -133,7 +133,7 @@ pnpm invariants:check                      # cohérence du registre des invarian
 ```
 
 - **TDD** : écrire le test d'abord, dans `tests/unit/kernel/` (noyau) ou `tests/unit/domain/` (composants).
-- **Citer l'invariant prouvé** (`I<N>`) dans l'en-tête du fichier et dans les `describe`/`it` (ADR-32) ; `lib/check-adr-tested-status.ts` liste les ADR promouvables.
+- **Citer l'invariant prouvé** (`I<N>`) dans l'en-tête du fichier et dans les `describe`/`it` (ADR-32) ; `lib/adr-tested-status.cli.ts` liste les ADR promouvables.
 - **Jest ne type-check pas** : les tests de `tests/types/` (`@ts-expect-error`) ne sont vérifiés que par `pnpm tsc:check:tests`, lancé au commit et en CI.
 - **Gate de non-régression cumulative** (ADR-33) : chaque PR ajoute ses suites validées à `tests/unit/strate-0/strate-0.regression.test.ts`, avec le numéro de PR :
 

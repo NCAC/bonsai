@@ -7,15 +7,15 @@
     "name": "NCAC",
     "email": "dev.ncac@gmail.com"
   },
-  "main": "./src/valibot.ts",
-  "types": "./src/valibot.ts",
+  "main": "./src/bonsai-valibot.ts",
+  "types": "./src/bonsai-valibot.ts",
   "exports": {
     ".": {
-      "types": "./src/valibot.ts",
-      "default": "./src/valibot.ts"
+      "types": "./src/bonsai-valibot.ts",
+      "default": "./src/bonsai-valibot.ts"
     }
   },
-  "src": "./src/valibot.ts",
+  "src": "./src/bonsai-valibot.ts",
   "namespace": "Valibot",
   "bonsaiUpstream": "valibot"
 }

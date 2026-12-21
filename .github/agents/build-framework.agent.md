@@ -16,24 +16,26 @@ Je maintiens la **pipeline de build** : `lib/` et `tools/`. Le framework applica
 ## La pipeline (ADR-29, livrée au commit `08c0da5`)
 
 ```text
-lib/build.ts                         point d'entrée (pnpm run build | build:no-watch | build:clean)
+lib/build.cli.ts                       point d'entrée (pnpm run build | build:no-watch | build:clean)
 lib/build/
-├── core/                            PathManager, BuildCache
-├── initializing/                    BuildOptions, ComponentsRegistry (lit bonsai-components.yaml)
+├── core/                              PathManager, BuildCache
+├── initializing/                      BuildOptions, ComponentsRegistry (lit bonsai-components.yaml), détection des packages
 ├── building/
-│   ├── build-orchestrator.class.ts  tri topologique, parallélisme, cache
-│   ├── builder.class.ts             par package : passe JS (Rollup) puis passe DTS
-│   └── dts-config.ts                rollup-plugin-dts et post-traitement
-├── cache/                           PackageCache (hash des sources), LibraryCache (version) — CACHE.md
-├── plugins/                         rollup-plugin-define (__DEV__, ADR-06), rollup-plugin-postprocess
-├── monitoring/                      Logger
-├── utils/                           clean-dist
-└── __poc__/                         PoC d'ADR-29, historique : ne passe plus
+│   ├── build.orchestrator.class.ts    tri topologique, parallélisme, cache
+│   ├── build.builder.class.ts         par package : passe JS (Rollup) puis passe DTS
+│   ├── build.js-rollup-config.ts      options Rollup de la passe JS
+│   ├── build.framework-dts.ts         passe DTS du framework (tsc puis rollup-plugin-dts)
+│   ├── build.dts-config.ts            rollup-plugin-dts et post-traitement
+│   └── build.output-directory.ts      nettoyage des dossiers de sortie
+├── cache/                             PackageCache (hash des sources), LibraryCache (version) — CACHE.md
+├── plugins/                           build.rollup-plugin-define.ts (__DEV__, ADR-06)
+├── monitoring/                        Logger
+└── utils/                             build.clean-dist.ts
 ```
 
 - **Liste des packages** : `bonsai-components.yaml` (bibliothèques tierces `rxjs`, `immer`, `valibot` en parallèle, puis packages internes dans l'ordre topologique).
 - **Artefacts versionnés** (ADR-30) : `packages/*/dist/` et `core/dist/` — `bonsai.js` (développement, `__DEV__ = true`), `bonsai.prod.js` (production, branches de développement éliminées), `bonsai.d.ts` (un seul fichier, `external: []`). `core/package.json` choisit le bundle par la condition `production` de `exports`.
-- **Cache** : `.bonsai-cache/` (`cache-index.json`, `library-cache.json`). Une entrée n'est fiable que si l'artefact existe (un `--clean` reconstruit tout) ; un package dont une dépendance a été reconstruite l'est aussi (`build-orchestrator.class.ts`).
+- **Cache** : `.bonsai-cache/` (`cache-index.json`, `library-cache.json`). Une entrée n'est fiable que si l'artefact existe (un `--clean` reconstruit tout) ; un package dont une dépendance a été reconstruite l'est aussi (`build.orchestrator.class.ts`).
 - **Preuve** des bundles : `tests/integration/bundles-dev-prod.test.ts` (Jest).
 
 ## Écarts connus

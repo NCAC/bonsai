@@ -7,26 +7,26 @@
  *
  * Covers:
  *   I1  — a Feature emits only on its own Channel, through its handler context
- *         (`ctx.emit`); the Feature itself has no `emit()` any more (lot M6.1).
+ *         (`context.emit`); the Feature itself has no `emit()` any more (lot M6.1).
  *   I4  — a View has no `emit()` (the declared-Channels part is I77,
- *         view-contract.types.test.ts).
+ *         view-contract.channels.types.test.ts).
  *   I23 — Application exposes no Channel capability (dormant at runtime).
  *   I25 — only Views (and Behaviors, ⏳) have `trigger()`: not Feature
  *         (nor its handler context, D17), Composer nor Foundation.
  *   I46 — an Entity state must be `TJsonSerializable`.
- *   I79 — `ctx.query()` takes a typed `TChannelToken`, never a string.
+ *   I79 — `context.query()` takes a typed `TChannelToken`, never a string.
  *
  * @jest-environment node
  */
 
-import { describe, it } from "@jest/globals";
 import type { Application } from "@bonsai/application";
 import type { Composer, TComposerContract, TComposition } from "@bonsai/composer";
 import { Entity } from "@bonsai/entity";
-import { type TChannelToken } from "@bonsai/kernel";
 import { Feature, type TFeatureContext } from "@bonsai/feature";
 import type { Foundation } from "@bonsai/foundation";
+import { type TChannelToken } from "@bonsai/kernel";
 import type { View } from "@bonsai/view";
+import { describe, it } from "@jest/globals";
 
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -38,20 +38,20 @@ class CounterEntity extends Entity<TCounterState> {
   }
 }
 
-type TPricingDef = {
+type TPricingChannel = {
   readonly commands: Record<string, never>;
   readonly events: { priceChanged: { id: string } };
   readonly queries: { price: { params: { id: string }; result: number } };
 };
 
-type TCartDef = {
+type TCartChannel = {
   readonly commands: { addItem: { id: string } };
   readonly events: { itemAdded: { id: string } };
   readonly queries: Record<string, never>;
 };
 
-class PricingFeature extends Feature<CounterEntity, TPricingDef, "pricing"> {
-  static readonly channel: TChannelToken<TPricingDef, "pricing"> = {
+class PricingFeature extends Feature<CounterEntity, TPricingChannel, "pricing"> {
+  static readonly channel: TChannelToken<TPricingChannel, "pricing"> = {
     namespace: "pricing"
   };
   get listens() {
@@ -65,8 +65,8 @@ class PricingFeature extends Feature<CounterEntity, TPricingDef, "pricing"> {
   }
 }
 
-class CartFeature extends Feature<CounterEntity, TCartDef, "cart"> {
-  static readonly channel: TChannelToken<TCartDef, "cart"> = {
+class CartFeature extends Feature<CounterEntity, TCartChannel, "cart"> {
+  static readonly channel: TChannelToken<TCartChannel, "cart"> = {
     namespace: "cart"
   };
   get listens() {
@@ -79,27 +79,35 @@ class CartFeature extends Feature<CounterEntity, TCartDef, "cart"> {
     return CounterEntity;
   }
 
-  handle(ctx: TFeatureContext<TCartDef, CounterEntity>): void {
-    ctx.emit("itemAdded", { id: "a" });
+  handle(context: TFeatureContext<TCartChannel, CounterEntity>): void {
+    context.emit("itemAdded", { id: "a" });
   }
 
-  emitForeignEvent(ctx: TFeatureContext<TCartDef, CounterEntity>): void {
+  emitForeignEvent(context: TFeatureContext<TCartChannel, CounterEntity>): void {
     // @ts-expect-error — `priceChanged` belongs to another Channel (I1)
-    ctx.emit("priceChanged", { id: "a" });
+    context.emit("priceChanged", { id: "a" });
   }
 
-  queryWithToken(ctx: TFeatureContext<TCartDef, CounterEntity>): void {
-    ctx.query(PricingFeature.channel, "price", { id: "a" });
+  queryWithToken(context: TFeatureContext<TCartChannel, CounterEntity>): void {
+    context.query(
+      PricingFeature.channel,
+      "price",
+      { id: "a" }
+    );
   }
 
-  queryWithString(ctx: TFeatureContext<TCartDef, CounterEntity>): void {
-    // @ts-expect-error — a namespace string is not a TChannelToken (I79)
-    ctx.query("pricing", "price", { id: "a" });
+  queryWithString(context: TFeatureContext<TCartChannel, CounterEntity>): void {
+    context.query(
+      // @ts-expect-error — a namespace string is not a TChannelToken (I79)
+      "pricing",
+      "price",
+      { id: "a" }
+    );
   }
 
-  sendCommand(ctx: TFeatureContext<TCartDef, CounterEntity>): void {
+  sendCommand(context: TFeatureContext<TCartChannel, CounterEntity>): void {
     // @ts-expect-error — a Feature's context has no `trigger()` (I25, D17)
-    ctx.trigger("pricing:refresh", {});
+    context.trigger("pricing:refresh", {});
   }
 }
 
@@ -138,13 +146,20 @@ describe("Concrete layer capabilities [I4, I25]", () => {
 
 describe("Composition and DOM access [I37, I39]", () => {
   it("I37 — a composition names only Views of the Composer's catalogue, each with a key", () => {
-    type TCC = TComposerContract<Record<string, never>, { row: typeof View; empty: typeof View }>;
-    const ok: TComposition<TCC> = [{ view: "row", key: "a" }, { view: "empty", key: "b" }, { view: "row", key: "c" }];
-    const none: TComposition<TCC> = [];
+    type TSlotContract = TComposerContract<
+      Record<string, never>,
+      { row: typeof View; empty: typeof View }
+    >;
+    const ok: TComposition<TSlotContract> = [
+      { view: "row", key: "a" },
+      { view: "empty", key: "b" },
+      { view: "row", key: "c" }
+    ];
+    const none: TComposition<TSlotContract> = [];
     // @ts-expect-error — "other" is not in the catalogue (I37)
-    const outside: TComposition<TCC> = [{ view: "other", key: "x" }];
+    const outside: TComposition<TSlotContract> = [{ view: "other", key: "x" }];
     // @ts-expect-error — every composed View has a key (I37)
-    const keyless: TComposition<TCC> = [{ view: "row" }];
+    const keyless: TComposition<TSlotContract> = [{ view: "row" }];
     void [ok, none, outside, keyless];
   });
 
@@ -177,9 +192,9 @@ describe("Application is dormant [I23]", () => {
 
 describe("Entity state is JSON-serializable [I46]", () => {
   it("I46 — a plain `type` alias is accepted", () => {
-    type TOk = { items: string[]; total: number; meta: null };
-    class OkEntity extends Entity<TOk> {
-      protected defineInitialState(): TOk {
+    type TSerializableState = { items: string[]; total: number; meta: null };
+    class OkEntity extends Entity<TSerializableState> {
+      protected defineInitialState(): TSerializableState {
         return { items: [], total: 0, meta: null };
       }
     }
@@ -192,10 +207,10 @@ describe("Entity state is JSON-serializable [I46]", () => {
     // @ts-expect-error — Map is not TJsonSerializable (I46)
     type TMap = Entity<{ byId: Map<string, number> }>;
     // @ts-expect-error — a function is not TJsonSerializable (I46)
-    type TFn = Entity<{ compute: () => number }>;
+    type TFunctionEntity = Entity<{ compute: () => number }>;
     // @ts-expect-error — bigint is not TJsonSerializable (I46)
     type TBig = Entity<{ n: bigint }>;
-    const rejected: [TDate?, TMap?, TFn?, TBig?] = [];
+    const rejected: [TDate?, TMap?, TFunctionEntity?, TBig?] = [];
     void rejected;
   });
 });

@@ -23,7 +23,7 @@
   roles: [View]
   enonce: La View conserve son élément racine et les éléments de ses slots, mais le contenu attribué à ses Composers est soustrait à sa part ; toute lecture, écriture ou admission respecte cette exclusion pendant l'attribution.
   mode: run
-  # Livré : un fait du DOM est admis par la View de la part la plus intérieure (permissions.test.ts, view.test.ts).
+  # Livré : un fait du DOM est admis par la View de la part la plus intérieure (permissions.admission-and-commands.test.ts, view.facts-and-projections.test.ts).
   # Non livré : `getUI` résout son sélecteur dans toute la part, contenu des slots compris ; rien n'empêche une projection
   # d'atteindre un élément d'une View enfant.
   etat: partiel
@@ -35,7 +35,7 @@
   enonce: L'élément racine d'une View appartient à la part que son Composer lui attribue dans le contenu de son slot ; il ne se confond pas avec l'élément du slot. Aucune contrainte universelle de descendance de `body` ne remplace cette vérification de propriété.
   mode: run
   # La part de la View est attribuée par son Composer dans le contenu du slot et créée par le noyau ; la View
-  # n'en reçoit qu'une désignation (view.test.ts, « I34 »).
+  # n'en reçoit qu'une désignation (view.facts-and-projections.test.ts, « I34 »).
   etat: livre
 
 - id: I31
@@ -72,7 +72,7 @@
   roles: [View]
   enonce: Chaque clé `@ui` a une source de mutation unique — son template ou `getUI()`, jamais les deux.
   # Livré à l'exécution (ADR-26) : `getUI()` sur une clé couverte, ou sur toute clé sous `root`, fait échouer
-  # l'unité (TEMPLATE_OWNED_KEY ; view-templates.test.ts, « I41 »). Écart à P9 : `getUI()` est typé par le
+  # l'unité (TEMPLATE_OWNED_KEY ; view-templates.zones.test.ts, « I41 »). Écart à P9 : `getUI()` est typé par le
   # contrat, qui ne porte pas les templates ; le refus au compile-time reste à remonter.
   mode: run
   etat: livre
@@ -127,7 +127,7 @@
     transaction extérieure. Les résultats propres n'ouvrent ni source générale ni droit de Command.
   mode: run
   # Le Composer n'a ni projection, ni état propre hors journal de l'unité, ni trigger ; ses créations et destructions
-  # sont défaites avec l'unité (composer.test.ts, « I35 »). Il n'admet aucun résultat d'effet propre (aucun `$effects`).
+  # sont défaites avec l'unité (composer.reconciliation.test.ts, « I35 »). Il n'admet aucun résultat d'effet propre (aucun `$effects`).
   etat: livre
 
 - id: I33
@@ -166,7 +166,7 @@
     Un point d'accès unique empêche la View d'accumuler des sélecteurs ad hoc qui échapperaient au
     scope calculé (I40) et à la source de mutation unique (I41) (ADR-16).
   mode: type
-  # La View n'expose que `getUI(key)` ; ni `el`, ni `querySelector`, ni `element()` (view.test.ts, « I4, I39 »).
+  # La View n'expose que `getUI(key)` ; ni `el`, ni `querySelector`, ni `element()` (view.declaration-checks.test.ts, « I4, I39 »).
   # Templates et `ProjectionList` ne s'exécutent qu'à l'engagement (ADR-26) ; l'item touché arrive dans
   # `fact.data`, capturé au préambule (ADR-23, C.5 ; view-list.test.ts, « C.5, I39 »).
   etat: livre

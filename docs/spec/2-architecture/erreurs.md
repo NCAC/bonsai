@@ -16,7 +16,7 @@
 
 | Catégorie | Détection | Erreur | Exemples |
 | --- | --- | --- | --- |
-| **Erreur de contrat** | Compile-time | TypeScript | Command sans handler (`implements TFeatureCallbacks`), payload mal typé, `emit` d'une clé absente de `events`, `ctx.trigger` d'une clé non déclarée dans `features` |
+| **Erreur de contrat** | Compile-time | TypeScript | Command sans handler (`implements TFeatureCallbacks`), payload mal typé, `emit` d'une clé absente de `events`, `context.trigger` d'une clé non déclarée dans `features` |
 | **Erreur de Manifest** | `app.start()`, avant toute création | `BonsaiNamespaceError` (avec `code`), `ManifestError` | Namespace invalide ou réservé, `static channel` absent ou incohérent (phase 0a), `listens`/`queries` vers un namespace inconnu (phase 0c), cycle de dépendances initiales (C.1) |
 | **Échec au démarrage** | Unité de démarrage | `StartupError` | `onInit` qui lève, Query initiale vers une cible encore en initialisation |
 | **Échec d'une unité** | Pendant un traitement | l'erreur levée par le code applicatif (non modifiée), ou une `BonsaiError` : `TransportError`, `InvariantError`, erreur d'un composant | Handler ou recette qui lève, refus du noyau (`UNKNOWN_TARGET`, `NOT_AUTHORIZED`, `CAUSAL_BOUND`, `READ_ONLY`…), invariant d'Entity violé en fin d'unité |
@@ -47,7 +47,7 @@ Un échec n'est pas une réponse : une Command dont le handler lève est refusé
 
 ### Principe 4 — Une Query en échec n'est pas récupérable
 
-Une Query est synchrone (G5) et retourne la valeur du handler, jamais un `null` de substitution. Si elle est refusée (cible inconnue, active ou non prête, borne causale) ou si son handler lève, l'erreur interrompt l'auteur et fait échouer son unité. Un `try/catch` autour de `ctx.query` ne sauve rien : l'unité échoue quand même (`UNRECOVERABLE`). L'échec est écrit dans la trace avec le contexte causal de l'auteur (I65).
+Une Query est synchrone (G5) et retourne la valeur du handler, jamais un `null` de substitution. Si elle est refusée (cible inconnue, active ou non prête, borne causale) ou si son handler lève, l'erreur interrompt l'auteur et fait échouer son unité. Un `try/catch` autour de `context.query` ne sauve rien : l'unité échoue quand même (`UNRECOVERABLE`). L'échec est écrit dans la trace avec le contexte causal de l'auteur (I65).
 
 ### Principe 5 — Borne causale : refus explicite (D9)
 

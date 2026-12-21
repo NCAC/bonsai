@@ -130,7 +130,7 @@ Chaque invariant porte ⟨mode · état · tests⟩, repris de la matrice de vé
 
 - `E` I69 — le manifest est l'unique source de vérité de l'identité ⟨type · ✅ · R⟩
 - `C` I68 — pas de `static namespace` sur la classe ⟨type · ✅ · R T⟩
-- `C` I72 — `TSelfNS` = clé du manifest ⟨type · ✅ · R T⟩
+- `C` I72 — `TSelfNamespace` = clé du manifest ⟨type · ✅ · R T⟩
 - `C` I87 — clé de `TFeatureContract` = namespace de la Feature référencée ⟨type · ⚠️ · R T⟩
 - `D` I21 — enregistrement obligatoire, clé `camelCase` sans chiffre ⟨type+boot · ✅ · R T⟩
   - `V` I24 — unicité au compile-time, format et cohérence au bootstrap ⟨— · ∅ · R⟩
@@ -146,7 +146,7 @@ Chaque invariant porte ⟨mode · état · tests⟩, repris de la matrice de vé
 
 - `E` I66 — le bootstrap est la frontière de confiance ⟨boot · ⏳ · ·⟩
 - `C` I75 — aucun `any`/`unknown` dans les signatures publiques ⟨revue · ⚠️ · T⟩
-- `C` I76 — messages de Channel typés par `TDef` ↔ P3 ⟨type · ✅ · T⟩
+- `C` I76 — messages de Channel typés par `TChannel` ↔ P3 ⟨type · ✅ · T⟩
 - `C` I77 — `View.trigger()` n'accepte que `"ns:cmd"` typé ↔ P2 ⟨type · ✅ · T⟩
 - `C` I78 — `getUI()` n'accepte qu'une clé déclarée ↔ P6 ⟨type · ✅ · T⟩
 - `C` I79 — `Feature.request()` n'accepte qu'un token typé ↔ P2 ⟨type · ✅ · R⟩
@@ -162,11 +162,11 @@ Chaque invariant porte ⟨mode · état · tests⟩, repris de la matrice de vé
 - `D` I93 — `listens`/`queries` en `abstract get` ⟨type · ✅ · R T⟩
 - `D` I81 — getters modulaires évalués une fois au `mount()` ⟨boot · ✅ · R⟩
 - `D` I83 — pattern modulaire des contrats consommateurs ⟨revue · 📐 · R⟩
-- `D` I85 — `ui<TEl>()(events)`, helper officiel ⟨revue · 📐 · R T⟩
+- `D` I85 — `ui<TElement>()(events)`, helper officiel ⟨revue · 📐 · R T⟩
   - `D` I86 — `events` toujours présent, tableau ⟨type · ✅ · R T⟩
-  - `D` I89 — events restreints à `TEventsFor<TEl>` (pas de `CustomEvent`) ↔ P2 ⟨type · ⚠️ · T⟩
+  - `D` I89 — events restreints à `TEventsFor<TElement>` (pas de `CustomEvent`) ↔ P2 ⟨type · ⚠️ · T⟩
   - `C` I90 — pas de doublon dans `events` ⟨type · ✅ · T⟩
-  - `D` I91 — `TEventsFor<TEl>`, table officielle ⟨type · ⚠️ · T⟩
+  - `D` I91 — `TEventsFor<TElement>`, table officielle ⟨type · ⚠️ · T⟩
 
 ---
 

@@ -63,15 +63,15 @@ class CartFeature
   get queries() { return [] as const; }
   protected get Entity() { return CartEntity; }
 
-  onAddItemCommand(payload: TCartItem, ctx: TFeatureContext<TCartDef, CartEntity>): void {
-    ctx.mutate("addItem", (draft) => {
+  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartDef, CartEntity>): void {
+    context.mutate("addItem", (draft) => {
       draft.items.push(payload);
-      draft.total += payload.price * payload.qty;
+      draft.total += payload.price * payload.quantity;
     });
-    ctx.emit("itemAdded", { item: payload });
+    context.emit("itemAdded", { item: payload });
   }
 
-  onTotalQuery(_params: null, _ctx: TFeatureQueryContext): number {
+  onTotalQuery(_params: null, _context: TFeatureQueryContext): number {
     return this.entity.state.total;
   }
 }
@@ -101,13 +101,13 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   get template()   { return `<button data-ui="addButton">Add</button> <span data-ui="total">0.00</span>`; }
 
   // Required by `events: ["click"]` on addButton (checked at compile time).
-  onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
-    ctx.trigger("cart:addItem", { productId: "p1", qty: 1, price: 9.99 });
+  onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+    context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 9.99 });
   }
 
   // Required by `listens: ["itemAdded"]`; an Event handler may query, never command.
-  onCartItemAddedEvent(_payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
-    this.getUI("total").text(ctx.query("cart:total", null).toFixed(2));
+  onCartItemAddedEvent(_payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+    this.getUI("total").text(context.query("cart:total", null).toFixed(2));
   }
 }
 
@@ -182,7 +182,7 @@ bonsai/
 │   ├── integration/   # cross-package scenarios, dev/prod bundles
 │   └── e2e/           # 🚪 gates (cart, navigation)
 ├── lib/build/         # internal build pipeline (Rollup + .d.ts)
-├── tools/             # build-bonsai-package, invariants, pug-compiler
+├── tools/             # argument-layout, invariants, pug-compiler
 └── docs/
     ├── theorie.md     # theory — authoritative (French)
     ├── spec/          # specification — the contracts (French)

@@ -3,7 +3,7 @@
  *
  * Exports:
  * - `Root` and the kernel types: the execution kernel (theory §13, annex C)
- * - Channel contract types: `TChannelDefinition`, `TChannelToken`, `TTokenDef`
+ * - Channel contract types: `TChannelDefinition`, `TChannelToken`, `TTokenChannel`
  *
  * @packageDocumentation
  */
@@ -11,20 +11,18 @@
 export type {
   TChannelDefinition,
   TChannelToken,
-  TTokenDef
-} from "./channel-types";
+  TTokenChannel
+} from "./types/kernel.channel-contract.types";
 
-// ── Execution kernel (migration lot M6) ──────────────────────────────────
-export {
-  Root,
-  capture,
-  reportToConsole,
-  TransportError,
-  StartupError,
-  InvariantError,
-  ManifestError
-} from "./kernel";
-export type { TTransportErrorCode, TManifestErrorCode, TTraceConsole } from "./kernel";
-export type * from "./kernel/types";
-export { DESCRIBE, describeComponent } from "./component";
-export type { TDescribable } from "./component";
+export { capture } from "./kernel.capture";
+export { DESCRIBE, describeComponent } from "./kernel.component-description";
+export type { TDescribable } from "./kernel.component-description";
+export { reportToConsole } from "./kernel.console-report";
+export type { TTraceConsole } from "./kernel.console-report";
+export { InvariantError, ManifestError, StartupError, TransportError } from "./kernel.errors";
+export type { TManifestErrorCode, TTransportErrorCode } from "./kernel.errors";
+export { Root } from "./root/root.class";
+export type { TRootOptions } from "./root/root.options.types";
+export type * from "./types/kernel.component.types";
+export type * from "./types/kernel.contexts.types";
+export type * from "./types/kernel.trace.types";

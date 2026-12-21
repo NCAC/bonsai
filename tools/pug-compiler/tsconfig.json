@@ -4,5 +4,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "cli.ts"]
+  "include": ["src/**/*.ts", "pug-compiler.cli.ts"]
 }

@@ -3,7 +3,7 @@
 | Champ | Valeur |
 | --- | --- |
 | **Statut** | 🟢 Accepted |
-| **Livré** | ✅ structure, script `lib/check-adr-tested-status.ts`, tests de type vérifiés par `pnpm tsc:check:tests` (pre-commit et CI) · ⚠️ le script est informatif (non bloquant) et ne vérifie qu'une citation textuelle `I<N>` |
+| **Livré** | ✅ structure, script `lib/adr-tested-status.cli.ts`, tests de type vérifiés par `pnpm tsc:check:tests` (pre-commit et CI) · ⚠️ le script est informatif (non bloquant) et ne vérifie qu'une citation textuelle `I<N>` |
 | **Spec** | [TESTING.md](../guides/TESTING.md) |
 
 ## Contexte
@@ -51,6 +51,6 @@ tests/
 
 ## Conséquences
 
-- `lib/check-adr-tested-status.ts` liste les ADR promouvables (hook pre-commit, sortie toujours 0).
+- `lib/adr-tested-status.cli.ts` liste les ADR promouvables (hook pre-commit, sortie toujours 0).
 - **Limite** : la citation est un simple jeton textuel ; un `I4` écrit dans n'importe quel test compte. La vérification de fond reste la revue.
 - **Tests de type** : Jest (`ts-jest`, `isolatedModules`) ne type-check pas `tests/`, et `pnpm tsc:check` ne couvre que `lib/`. `pnpm tsc:check:tests` (`tsconfig.test.json`, hors mode `strict`) vérifie `tests/` et `packages/` ; il est lancé par le pre-commit et la CI, si bien qu'un `@ts-expect-error` devenu inutile bloque le commit.

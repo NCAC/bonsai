@@ -2,7 +2,7 @@
  * Tests de type — TListenCallbacks + UnionToIntersection (ADR-09, I92)
  *
  * Ces tests vérifient que TypeScript enforce correctement la couverture
- * exhaustive des handlers de listen via `TFeatureCallbacks<TDef, TListens>`.
+ * exhaustive des handlers de listen via `TFeatureCallbacks<TChannel, TListens>`.
  *
  * Origine : POC-Q7-tlisten-callbacks.ts (racine) — supprimé après validation
  * empirique de l'hypothèse Q7 (ADR-09 résolu).
@@ -13,36 +13,36 @@
  *   Handler absent → TS2420. Signature incorrecte → TS2416.
  */
 
-import { describe, it } from "@jest/globals";
 import type {
+  TCommandCallbacks,
   TFeatureCallbacks,
   TListenCallbacks,
-  TCommandCallbacks,
   TQueryCallbacks
 } from "@bonsai/feature";
 import type { TChannelToken } from "@bonsai/kernel";
+import { describe, it } from "@jest/globals";
 
 // ─── ChannelDef concrets ──────────────────────────────────────────────────
 
-type TCartChannelDef = {
+type TCartChannel = {
   commands: { addItem: { id: string } };
   events: { itemAdded: { id: string }; itemRemoved: { id: string } };
-  queries: { getTotal: { params: null; result: number } };
+  queries: { total: { params: null; result: number } };
 };
 
-type TWishlistChannelDef = {
+type TWishlistChannel = {
   commands: { addToWishlist: { sku: string } };
   events: { productSaved: { sku: string } };
   queries: Record<never, never>;
 };
 
 const cartListens = [
-  null as unknown as TChannelToken<TCartChannelDef, "cart">,
-  null as unknown as TChannelToken<TWishlistChannelDef, "wishlist">
+  null as unknown as TChannelToken<TCartChannel, "cart">,
+  null as unknown as TChannelToken<TWishlistChannel, "wishlist">
 ] as const;
 type TCartListenerListens = typeof cartListens;
 
-type AssertTrue<T extends true> = T;
+type AssertTrue<TCondition extends true> = TCondition;
 
 // ─── Tests ────────────────────────────────────────────────────────────────
 
@@ -65,7 +65,7 @@ describe("TFeatureCallbacks — I92 (ADR-09)", () => {
   });
 
   it("TCommandCallbacks dérive les handlers Command", () => {
-    type TCartCommands = TCommandCallbacks<TCartChannelDef>;
+    type TCartCommands = TCommandCallbacks<TCartChannel>;
     type _1 = AssertTrue<
       "onAddItemCommand" extends keyof TCartCommands ? true : false
     >;
@@ -73,18 +73,18 @@ describe("TFeatureCallbacks — I92 (ADR-09)", () => {
   });
 
   it("TQueryCallbacks dérive les handlers Request (repliers)", () => {
-    type TCartRequests = TQueryCallbacks<TCartChannelDef>;
+    type TCartRequests = TQueryCallbacks<TCartChannel>;
     type _1 = AssertTrue<
-      "onGetTotalQuery" extends keyof TCartRequests ? true : false
+      "onTotalQuery" extends keyof TCartRequests ? true : false
     >;
     void (null as unknown as _1);
   });
 
   it("TFeatureCallbacks = Command + Request + Listen (couverture totale)", () => {
-    type TFull = TFeatureCallbacks<TCartChannelDef, TCartListenerListens>;
+    type TFull = TFeatureCallbacks<TCartChannel, TCartListenerListens>;
     type Keys = keyof TFull;
     type _1 = AssertTrue<"onAddItemCommand" extends Keys ? true : false>;
-    type _2 = AssertTrue<"onGetTotalQuery" extends Keys ? true : false>;
+    type _2 = AssertTrue<"onTotalQuery" extends Keys ? true : false>;
     type _3 = AssertTrue<"onCartItemAddedEvent" extends Keys ? true : false>;
     type _4 = AssertTrue<"onCartItemRemovedEvent" extends Keys ? true : false>;
     type _5 = AssertTrue<
@@ -101,8 +101,8 @@ describe("TFeatureCallbacks — I92 (ADR-09)", () => {
     type TFixed = TListenCallbacks<TCartListenerListens>;
     // @ts-expect-error TS2420 — manque onWishlistProductSavedEvent
     class IncompleteListenerFeature implements TFixed {
-      onCartItemAddedEvent(_: { id: string }): void {}
-      onCartItemRemovedEvent(_: { id: string }): void {}
+      onCartItemAddedEvent(_payload: { id: string }): void {}
+      onCartItemRemovedEvent(_payload: { id: string }): void {}
     }
     void IncompleteListenerFeature;
   });
@@ -110,23 +110,23 @@ describe("TFeatureCallbacks — I92 (ADR-09)", () => {
   it("classe complète implements TListenCallbacks sans erreur (I92)", () => {
     type TFixed = TListenCallbacks<TCartListenerListens>;
     class CompleteListenerFeature implements TFixed {
-      onCartItemAddedEvent(_: { id: string }): void {}
-      onCartItemRemovedEvent(_: { id: string }): void {}
-      onWishlistProductSavedEvent(_: { sku: string }): void {}
+      onCartItemAddedEvent(_payload: { id: string }): void {}
+      onCartItemRemovedEvent(_payload: { id: string }): void {}
+      onWishlistProductSavedEvent(_payload: { sku: string }): void {}
     }
     void CompleteListenerFeature;
   });
 
   it("classe avec handler Command manquant → @ts-expect-error TS2420 (I92)", () => {
-    type TFull = TFeatureCallbacks<TCartChannelDef, TCartListenerListens>;
+    type TFull = TFeatureCallbacks<TCartChannel, TCartListenerListens>;
     // @ts-expect-error TS2420 — manque onAddItemCommand
     class MissingCommandFeature implements TFull {
-      onGetTotalQuery(_params: null): number {
+      onTotalQuery(_params: null): number {
         return 0;
       }
-      onCartItemAddedEvent(_: { id: string }): void {}
-      onCartItemRemovedEvent(_: { id: string }): void {}
-      onWishlistProductSavedEvent(_: { sku: string }): void {}
+      onCartItemAddedEvent(_payload: { id: string }): void {}
+      onCartItemRemovedEvent(_payload: { id: string }): void {}
+      onWishlistProductSavedEvent(_payload: { sku: string }): void {}
     }
     void MissingCommandFeature;
   });

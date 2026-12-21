@@ -15,11 +15,11 @@
  * @jest-environment node
  */
 
-import { describe, it, expect } from "@jest/globals";
-import { Entity } from "@bonsai/entity";
-import { type TChannelDefinition, type TChannelToken } from "@bonsai/kernel";
-import { Feature } from "@bonsai/feature";
 import * as Core from "@bonsai/core";
+import { Entity } from "@bonsai/entity";
+import { Feature } from "@bonsai/feature";
+import { type TChannelDefinition, type TChannelToken } from "@bonsai/kernel";
+import { describe, expect, it } from "@jest/globals";
 
 type TCounterState = { count: number };
 

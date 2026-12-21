@@ -29,9 +29,9 @@ class CartFeature extends Feature<CartEntity, TCartDef, "cart"> {
 }
 ```
 
-`TChannelToken` porte le namespace et les Events émis au runtime, et `TDef` en
-champ fantôme. Les contextes de handler n'acceptent que `keyof TDef[voie]` (I76) ;
-le `ctx.query` d'une Feature prend un jeton typé, jamais une string (I79).
+`TChannelToken` porte le namespace et les Events émis au runtime, et `TChannel` en
+champ fantôme. Les contextes de handler n'acceptent que `keyof TChannel[voie]` (I76) ;
+le `context.query` d'une Feature prend un jeton typé, jamais une string (I79).
 
 **2. La Feature est l'unité publique** (I80) : un consommateur référence
 `typeof CartFeature`, jamais un jeton ni la racine du noyau (`@bonsai/core` n'exporte pas `Root`).
@@ -48,28 +48,28 @@ const features = {
     queries:  ["total"]     as const,
   },
 } satisfies TFeatureContract;
-type TVC = TViewContract<typeof features, typeof uiEvents>;   // uiEvents : ADR-15
+type TContract = TViewContract<typeof features, typeof uiEvents>;   // uiEvents : ADR-15
 
-class CartView extends View<TVC> implements TViewCallbacks<TVC> {
+class CartView extends View<TContract> implements TViewCallbacks<TContract> {
   get features()   { return features; }        // lus une seule fois, à la description
   get uiEvents()   { return uiEvents; }
   get uiElements() { return uiElements; }
-  onCartItemAddedEvent(p: { productId: string }, ctx: TEventContext<TVC>) { … }
+  onCartItemAddedEvent(p: { productId: string }, context: TEventContext<TContract>) { … }
 }
 ```
 
-`ctx.trigger("cart:addItem", …)`, `ctx.query("cart:total", …)` et `getUI(key)` sont
+`context.trigger("cart:addItem", …)`, `context.query("cart:total", …)` et `getUI(key)` sont
 contraints par ce contrat (I77, I78).
 
 **4. Symétrie Contract/Callbacks** (I82, I88) : tout `T{X}Contract` a son
 `T{X}Callbacks` qui dérive les handlers `on*` requis ; un composant concret écrit
 toujours la paire `extends X<…>` + `implements T{X}Callbacks<…>`. Côté Feature :
-`TFeatureCallbacks<TDef, TListens, TEntity>` (ADR-09). La View double le contrôle
+`TFeatureCallbacks<TChannel, TListens, TEntity>` (ADR-09). La View double le contrôle
 d'un filet runtime à sa description (handler absent → erreur).
 
 ## Alternatives rejetées
 
-- **Méthodes génériques libres** (`trigger<T>(name: string, p: T)`) — les noms restent des strings, les fautes de frappe passent.
+- **Méthodes génériques libres** (`trigger<TPayload>(name: string, payload: TPayload)`) — les noms restent des strings, les fautes de frappe passent.
 - **Contrat sans jeton** — laisse la Query inter-Features et le `trigger` de la View non typés.
 - **Token directement dans les consommateurs** (`listen: [Cart.channel]`) — expose le Channel, casse l'encapsulation de la Feature.
 - **Contrat groupé par lane** (`{ listen: [...], trigger: [...] }`) — disperse ce qui appartient à une même Feature, multiplie génériques et clauses `implements`.
@@ -79,7 +79,7 @@ d'un filet runtime à sa description (handler absent → erreur).
 
 ## Conséquences
 
-- Une seule déclaration par Feature (`TDef`) ; l'inférence fait le reste chez les consommateurs.
+- Une seule déclaration par Feature (`TChannel`) ; l'inférence fait le reste chez les consommateurs.
 - **Trou connu** : `TFeatureContract` type `listens`/`triggers`/`queries` en `readonly string[]`. Une faute de frappe dans `listens` compile (le handler reçoit `never`, toute signature passe) et échoue en silence au runtime (l'abonnement ne reçoit jamais rien). Dans `triggers`/`queries`, elle n'est détectée qu'à l'appel (payload `never`), puis refusée par la racine (`UNDECLARED_MESSAGE`). Une clé ≠ namespace (I87) n'est rejetée qu'à l'usage.
 - La couverture des handlers Feature est compile-time seulement (ADR-09) ; celle de la View a en plus un filet runtime.
 - **Écart livré — configuration TypeScript** : aucun `tsconfig` du dépôt n'active `strict`. Sous `strictFunctionTypes`, `Feature<TEntity extends Entity<TJsonSerializable>, …>` rejette toute Entity concrète (TS2344, 102 erreurs sur `packages/` et `tests/`) : le contrat compile aujourd'hui uniquement sans `strictFunctionTypes`, y compris la fixture de la gate E2E (le dépôt compile en revanche sous `strictNullChecks`).

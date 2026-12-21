@@ -13,37 +13,61 @@
  *   §2.5      — a startup failure abandons the model under construction
  */
 
-import { describe, it, expect, beforeEach, jest } from "@jest/globals";
 import { Application } from "@bonsai/application";
-import { Feature, BonsaiNamespaceError, type TFeatureContext } from "@bonsai/feature";
 import { Entity } from "@bonsai/entity";
-import { DESCRIBE, ManifestError, StartupError, type TChannelDefinition, type TChannelToken, type TComponentHandle, type TComponentSpec } from "@bonsai/kernel";
+import { BonsaiNamespaceError, Feature, type TFeatureContext } from "@bonsai/feature";
+import {
+  DESCRIBE,
+  ManifestError,
+  StartupError,
+  type TChannelDefinition,
+  type TChannelToken,
+  type TComponentDeclaration,
+  type TComponentHandle
+} from "@bonsai/kernel";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 // ─── Fixtures ──────────────────────────────────────────────────────────────
 
 class EmptyEntity extends Entity<{ n: number }> {
-  protected defineInitialState() { return { n: 0 }; }
+  protected defineInitialState() {
+    return { n: 0 };
+  }
 }
 
-type TDef = TChannelDefinition;
+type TChannel = TChannelDefinition;
 const order: string[] = [];
-beforeEach(() => { order.length = 0; });
+beforeEach(() => {
+  order.length = 0;
+});
 
 /** Builds a Feature class that records its onInit and declares its dependencies. */
-function feature(ns: string, deps: { listens?: string[]; queries?: string[]; dependsOn?: string[] } = {}, init?: () => void) {
-  const token = (n: string): TChannelToken<TDef, string> => ({ namespace: n });
-  class F extends Feature<EmptyEntity, TDef, string> {
-    static readonly channel: TChannelToken<TDef, string> = { namespace: ns };
-    get listens() { return (deps.listens ?? []).map(token); }
-    get queries() { return (deps.queries ?? []).map(token); }
-    get dependsOn() { return (deps.dependsOn ?? []).map(token); }
-    protected get Entity() { return EmptyEntity; }
-    onInit(_ctx: TFeatureContext<TDef, EmptyEntity>): void {
-      order.push(ns);
+function feature(
+  namespace: string,
+  dependencies: { listens?: string[]; queries?: string[]; dependsOn?: string[] } = {},
+  init?: () => void
+) {
+  const token = (target: string): TChannelToken<TChannel, string> => ({ namespace: target });
+  class RecordingFeature extends Feature<EmptyEntity, TChannel, string> {
+    static readonly channel: TChannelToken<TChannel, string> = { namespace };
+    get listens() {
+      return (dependencies.listens ?? []).map(token);
+    }
+    get queries() {
+      return (dependencies.queries ?? []).map(token);
+    }
+    get dependsOn() {
+      return (dependencies.dependsOn ?? []).map(token);
+    }
+    protected get Entity() {
+      return EmptyEntity;
+    }
+    onInit(_context: TFeatureContext<TChannel, EmptyEntity>): void {
+      order.push(namespace);
       init?.();
     }
   }
-  return F;
+  return RecordingFeature;
 }
 
 // ─── Tests ─────────────────────────────────────────────────────────────────
@@ -58,7 +82,10 @@ describe("Application on the kernel — lot M6.1", () => {
     it("instantiates each Feature with the namespace of its key (I72)", () => {
       const seen: string[] = [];
       class Probe extends feature("alpha") {
-        constructor(ns: string) { super(ns); seen.push(ns); }
+        constructor(namespace: string) {
+          super(namespace);
+          seen.push(namespace);
+        }
       }
       new Application({ features: { alpha: Probe } }).start();
       expect(seen).toEqual(["alpha"]);
@@ -77,46 +104,64 @@ describe("Application on the kernel — lot M6.1", () => {
 
   describe("runtime validation (I70, I71, I73)", () => {
     it("a non-camelCase key → NAMESPACE_INVALID_FORMAT", () => {
-      expect(() => new Application({ features: { "my-cart": feature("my-cart") } as never }).start()).toThrow(
+      expect(() =>
+        new Application({ features: { "my-cart": feature("my-cart") } as never }).start()
+      ).toThrow(
         expect.objectContaining({ code: "NAMESPACE_INVALID_FORMAT" })
       );
     });
 
     it("an empty key → NAMESPACE_INVALID_FORMAT", () => {
-      expect(() => new Application({ features: { "": feature("") } as never }).start()).toThrow(BonsaiNamespaceError);
-    });
-
-    it("a reserved key → NAMESPACE_RESERVED", () => {
-      expect(() => new Application({ features: { router: feature("router") } as never }).start()).toThrow(
-        expect.objectContaining({ code: "NAMESPACE_RESERVED" })
+      expect(() => new Application({ features: { "": feature("") } as never }).start()).toThrow(
+        BonsaiNamespaceError
       );
     });
 
+    it("a reserved key → NAMESPACE_RESERVED", () => {
+      expect(() => new Application({ features: { router: feature("router") } as never }).start())
+        .toThrow(
+          expect.objectContaining({ code: "NAMESPACE_RESERVED" })
+        );
+    });
+
     it("a reference to an unknown namespace → NAMESPACE_UNKNOWN_REFERENCE (I70)", () => {
-      expect(() => new Application({ features: { ghost: feature("ghost", { listens: ["nowhere"] }) } }).start()).toThrow(
+      expect(() =>
+        new Application({ features: { ghost: feature("ghost", { listens: ["nowhere"] }) } }).start()
+      ).toThrow(
         expect.objectContaining({ code: "NAMESPACE_UNKNOWN_REFERENCE" })
       );
     });
 
     it("a Feature without static channel → FEATURE_MISSING_CHANNEL (I73)", () => {
-      class NoChannel extends Feature<EmptyEntity, TDef, string> {
-        get listens() { return [] as const; }
-        get queries() { return [] as const; }
-        protected get Entity() { return EmptyEntity; }
+      class NoChannel extends Feature<EmptyEntity, TChannel, string> {
+        get listens() {
+          return [] as const;
+        }
+        get queries() {
+          return [] as const;
+        }
+        protected get Entity() {
+          return EmptyEntity;
+        }
       }
-      expect(() => new Application({ features: { noChannel: NoChannel } as never }).start()).toThrow(
-        expect.objectContaining({ code: "FEATURE_MISSING_CHANNEL" })
-      );
+      expect(() => new Application({ features: { noChannel: NoChannel } as never }).start())
+        .toThrow(
+          expect.objectContaining({ code: "FEATURE_MISSING_CHANNEL" })
+        );
     });
 
     it("a channel namespace different from the key → FEATURE_CHANNEL_NAMESPACE_MISMATCH (I22)", () => {
-      expect(() => new Application({ features: { other: feature("cart") } as never }).start()).toThrow(
-        expect.objectContaining({ code: "FEATURE_CHANNEL_NAMESPACE_MISMATCH" })
-      );
+      expect(() => new Application({ features: { other: feature("cart") } as never }).start())
+        .toThrow(
+          expect.objectContaining({ code: "FEATURE_CHANNEL_NAMESPACE_MISMATCH" })
+        );
     });
 
     it("cross-references between manifested Features are accepted", () => {
-      const features = { cart: feature("cart"), listener: feature("listener", { listens: ["cart"] }) };
+      const features = {
+        cart: feature("cart"),
+        listener: feature("listener", { listens: ["cart"] })
+      };
       expect(() => new Application({ features }).start()).not.toThrow();
     });
   });
@@ -139,7 +184,12 @@ describe("Application on the kernel — lot M6.1", () => {
     });
 
     it("listening creates no start dependency", () => {
-      new Application({ features: { listener: feature("listener", { listens: ["source"] }), source: feature("source") } }).start();
+      new Application({
+        features: {
+          listener: feature("listener", { listens: ["source"] }),
+          source: feature("source")
+        }
+      }).start();
       expect(order).toEqual(["listener", "source"]);
     });
 
@@ -175,13 +225,19 @@ describe("Application on the kernel — lot M6.1", () => {
       const app = new Application({ features: { a: feature("a"), b: feature("b") } });
       app.start();
       expect(order).toEqual(["a", "b"]);
-      expect(app.root!.trace.some((e) => e.type === "unit-failed")).toBe(false);
+      expect(app.root!.trace.some((entry) => entry.type === "unit-failed")).toBe(false);
     });
 
     it("a Feature failing in onInit abandons the whole model (StartupError)", () => {
       const features = {
         a: feature("a"),
-        boom: feature("boom", {}, () => { throw new Error("init failed"); })
+        boom: feature(
+          "boom",
+          {},
+          () => {
+            throw new Error("init failed");
+          }
+        )
       };
       const app = new Application({ features });
       expect(() => app.start()).toThrow(StartupError);
@@ -220,10 +276,24 @@ describe("Application — technical sink and adapters of the host", () => {
   function crashing(): { app: Application; go: () => void } {
     let handle!: TComponentHandle;
     const app = new Application({
-      components: [{ name: "crash", init: (c) => { handle = c.self; }, locals: { go: () => { throw new Error("boom"); } } }]
+      components: [{
+        name: "crash",
+        init: (crashContext) => {
+          handle = crashContext.self;
+        },
+        locals: {
+          go: () => {
+            throw new Error("boom");
+          }
+        }
+      }]
     });
     app.start();
-    return { app, go: () => app.root!.admit(handle, "go", null, { kind: "independent" }) };
+    return {
+      app,
+      go: () =>
+        app.root!.admit(handle, { local: "go", payload: null, admission: { kind: "independent" } })
+    };
   }
 
   it("reports failures on the console by default in development, and has no sink in production (O2, ADR-06)", () => {
@@ -242,7 +312,7 @@ describe("Application — technical sink and adapters of the host", () => {
       }
       production.go(); // the sink was chosen at construction: none
       expect(error).toHaveBeenCalledTimes(1);
-      expect(production.app.root!.trace.some((e) => e.type === "unit-failed")).toBe(true);
+      expect(production.app.root!.trace.some((entry) => entry.type === "unit-failed")).toBe(true);
     } finally {
       error.mockRestore();
     }
@@ -252,13 +322,17 @@ describe("Application — technical sink and adapters of the host", () => {
     const received: Record<string, unknown>[] = [];
     class Clock {
       static readonly category = "clock";
-      [DESCRIBE](options: Record<string, unknown>): TComponentSpec {
+      [DESCRIBE](options: Record<string, unknown>): TComponentDeclaration {
         received.push(options);
         return { name: "Clock" };
       }
     }
     const host = {} as Document; // this file runs without a DOM: the Clock never reads its host
-    const app = new Application({ document: host, adapters: [Clock], adapterOptions: { clock: { tick: 5 } } });
+    const app = new Application({
+      document: host,
+      adapters: [Clock],
+      adapterOptions: { clock: { tick: 5 } }
+    });
     app.start();
     expect(received).toHaveLength(1);
     expect(received[0]).toMatchObject({ tick: 5, document: host, root: app.root });

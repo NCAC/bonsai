@@ -10,7 +10,7 @@
   enonce: Tout composant déclare statiquement les Channels avec lesquels il interagit.
   mode: type+boot
   # Livré : `listens`/`queries` de Feature, `features` de View, refus UNKNOWN_TARGET et UNDECLARED_MESSAGE du noyau.
-  # Non livré : contrôle de `ctx.query` d'une Feature contre `queries` (I17).
+  # Non livré : contrôle de `context.query` d'une Feature contre `queries` (I17).
   etat: partiel
 
 - id: I16

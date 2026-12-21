@@ -18,7 +18,7 @@
   ],
   "scripts": {
     "preinstall": "npx only-allow pnpm",
-    "build": "NODE_OPTIONS='--max-old-space-size=4096' tsx --expose-gc ./lib/build.ts",
+    "build": "NODE_OPTIONS='--max-old-space-size=4096' tsx --expose-gc ./lib/build.cli.ts",
     "build:clean": "pnpm run build --clean",
     "build:no-watch": "pnpm run build --no-watch",
     "test": "npx jest",
@@ -32,10 +32,12 @@
     "test:strate-0:regression": "npx jest tests/unit/strate-0/strate-0.regression.test.ts --no-coverage",
     "tsc:check": "tsc --noEmit",
     "tsc:check:tests": "tsc --noEmit -p tsconfig.test.json",
-    "invariants": "tsx tools/invariants/invariants.ts",
-    "invariants:check": "tsx tools/invariants/invariants.ts --check",
-    "pug": "tsx tools/pug-compiler/cli.ts",
-    "pug:check": "tsx tools/pug-compiler/cli.ts --check"
+    "invariants": "tsx tools/invariants/invariants.cli.ts",
+    "invariants:check": "tsx tools/invariants/invariants.cli.ts --check",
+    "pug": "tsx tools/pug-compiler/pug-compiler.cli.ts",
+    "pug:check": "tsx tools/pug-compiler/pug-compiler.cli.ts --check",
+    "format": "tsx tools/argument-layout/argument-layout.cli.ts && dprint fmt",
+    "format:check": "dprint check && tsx tools/argument-layout/argument-layout.cli.ts --check"
   },
   "license": "MIT",
   "workspaces": [
@@ -96,6 +98,7 @@
     "@jest/globals": "^29.7.0",
     "@types/jest": "^29.5.14",
     "character-parser": "4.0.0",
+    "dprint": "0.67.1",
     "husky": "^9.1.7",
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^30.3.0",

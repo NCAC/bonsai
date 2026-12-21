@@ -28,7 +28,7 @@ La logique métier (abstraite) survit aux changements d'interface (concrète). T
 | --- | --- | --- |
 | **Application** | Racine du modèle : valide le Manifest, démarre la racine du noyau | [application.md](../3-couche-abstraite/application.md) |
 | **Feature** | Unité métier : reçoit des Commands, émet des Events, répond aux Queries, écoute d'autres Features | [feature.md](../3-couche-abstraite/feature.md) |
-| **Entity** | Ressource de la Feature (pas un composant) : état jsonifiable détenu par le noyau, muté par `ctx.mutate` | [entity.md](../3-couche-abstraite/entity.md) |
+| **Entity** | Ressource de la Feature (pas un composant) : état jsonifiable détenu par le noyau, muté par `context.mutate` | [entity.md](../3-couche-abstraite/entity.md) |
 | **Channel** | Contrat typé d'une Feature (`commands`, `events`, `queries`), porté par `static readonly channel` ; pas une classe d'exécution | [communication.md](communication.md) §5 |
 | **Router** | Feature `router` fournie par le framework et adaptateur d'historique (D7, D15) | [router.md](../3-couche-abstraite/router.md) |
 
@@ -37,7 +37,7 @@ La logique métier (abstraite) survit aux changements d'interface (concrète). T
 | Composant | Rôle | Détail |
 | --- | --- | --- |
 | **Foundation** | Admet son ancre (`<body>` par défaut, option `anchor`) et y déclare les slots de ses Composers ; ni Channel ni Query | [foundation.md](../4-couche-concrete/foundation.md) |
-| **Composer** | Décide la composition d'un slot : `resolve(ctx)` → Views ordonnées par clé ; interroge, ne commande ni n'émet (D12) | [composer.md](../4-couche-concrete/composer.md) |
+| **Composer** | Décide la composition d'un slot : `resolve(context)` → Views ordonnées par clé ; interroge, ne commande ni n'émet (D12) | [composer.md](../4-couche-concrete/composer.md) |
 | **View** | Projette le domaine sur sa part (`getUI`), admet les faits du DOM, commande depuis le handler d'un fait (D18) ; aucun état du domaine | [view.md](../4-couche-concrete/view.md) |
 | **Behavior** | ⏳ strate 2 : code réutilisable inclus dans le traitement de sa View, sans existence propre (ADR-21) | [behavior.md](../4-couche-concrete/behavior.md) |
 

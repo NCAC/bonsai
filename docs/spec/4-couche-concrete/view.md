@@ -58,7 +58,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 | Getter | Obligatoire | Rôle |
 | --- | --- | --- |
 | `features` | oui | Contrat vers les Features (I81) |
-| `uiEvents` | oui | `TUIContract` : clé → `ui<TEl>()([événements])` (I85, I86), avec `{ cancelDefault: [événements] }` en option (§5, D20) |
+| `uiEvents` | oui | `TUIContract` : clé → `ui<TElement>()([événements])` (I85, I86), avec `{ cancelDefault: [événements] }` en option (§5, D20) |
 | `uiElements` | oui | `TUIElements` : clé → sélecteur (ADR-21) ; une clé de `uiEvents` à événements doit y figurer |
 | `template` | non | HTML du contenu initial de la part, projeté à la création ; vide par défaut. Emplacement provisoire du rendu (annexe A) |
 | `composers` | non | Slots de la part (§6) |
@@ -71,8 +71,8 @@ Les handlers sont **découverts par leur nom** (I48) et reçoivent un **contexte
 
 | Déclencheur | Handler | Contexte | Offre |
 | --- | --- | --- | --- |
-| Fait de l'hôte dans la part | `on{Clé}{Événement}(fact, ctx)` | `TFactContext<TVC>` | `query`, `trigger` |
-| Event d'une Feature | `on{Ns}{Event}Event(payload, ctx)` | `TEventContext<TVC>` | `query` |
+| Fait de l'hôte dans la part | `on{Clé}{Événement}(fact, context)` | `TFactContext<TContract>` | `query`, `trigger` |
+| Event d'une Feature | `on{Ns}{Event}Event(payload, context)` | `TEventContext<TContract>` | `query` |
 
 ```typescript
 // Donnée, jamais l'événement natif ; `data` : attributs capturés à l'admission (ADR-23)
@@ -82,20 +82,20 @@ type TFact<TData extends string = never> = {
   readonly data: Readonly<Record<TData, string | null>>;
 };
 
-onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
-  ctx.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });   // livré après validation (G5)
+onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+  context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });   // livré après validation (G5)
 }
 
-onCartItemAddedEvent(payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
-  this.getUI("itemCount").text(String(ctx.query("cart:getItemCount", null)));
-  // ctx.trigger : n'existe pas sur TEventContext — erreur de compilation (D18)
+onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+  this.getUI("itemCount").text(String(context.query("cart:itemCount", null)));
+  // context.trigger : n'existe pas sur TEventContext — erreur de compilation (D18)
 }
 ```
 
 - **Droit de commander (D18).** Un Event, son relais local ou un effet corrélé à lui n'ouvre aucun droit ; un fait de l'hôte **indépendant** (monde fermé, C.4) ou une continuation d'une réaction qui avait le droit l'ouvre. Le type le garantit pour l'Event ; le noyau le vérifie à l'exécution pour le reste (`NOT_AUTHORIZED`).
 - **Initialisation.** Elle continue l'unité du créateur. Une View créée par un Composer en réaction à un Event n'a donc aucun droit de Command à l'initialisation : charger les données d'une page vient d'une Feature qui réagit à `router:routeChanged` (D17), non de la View.
-- **`ctx.query`** : synchrone, lecture seule ; l'échec d'une Query fait échouer l'unité (G7).
-- Handlers manquants : erreur de compilation par `implements TViewCallbacks<TVC>` (I82, I84, I88) et, à la description, `Missing handler "…"`.
+- **`context.query`** : synchrone, lecture seule ; l'échec d'une Query fait échouer l'unité (G7).
+- Handlers manquants : erreur de compilation par `implements TViewCallbacks<TContract>` (I82, I84, I88) et, à la description, `Missing handler "…"`.
 - Supprimés : `this.trigger`, `this.request`, `mount()`, `onAttach()`, `rootElement`, `TProjectionNode.element()`.
 
 ## 4. Projection : `getUI`
@@ -154,7 +154,7 @@ Trois modules (ADR-14), puis leur composition :
 ```typescript
 // Module 1 — Features (I81, I87 : clé d'objet = namespace)
 const cartViewFeatures = {
-  cart: { feature: CartFeature, listens: ["itemAdded"] as const, triggers: ["addItem"] as const, queries: ["getItemCount"] as const }
+  cart: { feature: CartFeature, listens: ["itemAdded"] as const, triggers: ["addItem"] as const, queries: ["itemCount"] as const }
 } satisfies TFeatureContract;
 
 // Module 2 — UI : événements (ADR-15) et sous-type d'élément ; helper curryfié (I85), `events` toujours présent (I86)
@@ -175,13 +175,13 @@ type TCartViewContract = TViewContract<typeof cartViewFeatures, typeof cartViewU
 type TProductViewContract = TViewContract<typeof productFeatures, typeof productUiEvents, { readonly productId: string }>;
 ```
 
-- **Paramètres de création** : le troisième paramètre `P` de `TViewContract` déclare ce que la View attend de son Composer. `this.params` et la fonction `params` d'un binding de template le reçoivent typé ; le Composer doit le donner exactement : obligatoire si un champ est requis, interdit si la View n'en déclare pas, propriété inconnue ou de mauvais type refusée (`TViewParamsOf<V>`, `TComposition`). Rien n'est vérifié à l'exécution : les params viennent d'un Composer, code typé ; un schéma valibot facultatif est une piste (ROADMAP).
+- **Paramètres de création** : le troisième paramètre `TParams` de `TViewContract` déclare ce que la View attend de son Composer. `this.params` et la fonction `params` d'un binding de template le reçoivent typé ; le Composer doit le donner exactement : obligatoire si un champ est requis, interdit si la View n'en déclare pas, propriété inconnue ou de mauvais type refusée (`TViewParamsOf<TView>`, `TComposition`). Rien n'est vérifié à l'exécution : les params viennent d'un Composer, code typé ; un schéma valibot facultatif est une piste (ROADMAP).
 
-- `TViewCallbacks<TVC>` = `TEventCallbacks<TVC>` & `TUICallbacks<TVC["ui"], TVC>` : les handlers requis, signatures comprises (I88). Un événement non listé dans `TEventsFor<TEl>` est rejeté (I89–I91).
-- `ctx.trigger` et `ctx.query` sont typés par `TFlatTriggers`, `TFlatQueries`, `TCommandPayloadFor`, `TQueryParamsFor`, `TQueryResultFor` : une clé non déclarée, un mauvais payload ou un Event pris pour une Command sont des erreurs de compilation (I77).
+- `TViewCallbacks<TContract>` = `TEventCallbacks<TContract>` & `TUICallbacks<TContract["ui"], TContract>` : les handlers requis, signatures comprises (I88). Un événement non listé dans `TEventsFor<TElement>` est rejeté (I89–I91).
+- `context.trigger` et `context.query` sont typés par `TFlatTriggers`, `TFlatQueries`, `TCommandPayloadFor`, `TQueryParamsFor`, `TQueryResultFor` : une clé non déclarée, un mauvais payload ou un Event pris pour une Command sont des erreurs de compilation (I77).
 - Le Channel n'est jamais manipulé par le consommateur : il nomme des **Features**, pas des jetons (I80).
 - `TViewClass` est le type structurel d'une classe de View, utilisé par les Composers.
-- `TUIContract` sans argument vaut `TUIEntry<HTMLElement, …>` : seuls les événements communs y sont assignables ; un sous-type d'élément porte ses propres événements via `ui<TEl>()`.
+- `TUIContract` sans argument vaut `TUIEntry<HTMLElement, …>` : seuls les événements communs y sont assignables ; un sous-type d'élément porte ses propres événements via `ui<TElement>()`.
 
 ## 8. Cycle de vie
 
@@ -217,7 +217,7 @@ Trois modes **mutuellement exclusifs** :
  *   contenu des slots attribués exclu, racine non remplaçable (I32).
  *   Aucune autre clé autorisée.
  *
- * Mode C : { [K in keyof TUI]?: Binding } — fragments (îlots).
+ * Mode C : { [Key in keyof TUI]?: Binding } — fragments (îlots).
  *   Chaque clé est un @ui déclaré dans `uiEvents` (TUIContract, ADR-14).
  *   Le template couvre le contenu INTÉRIEUR autorisé de l'élément @ui,
  *   hors contenu des slots attribués ; aucun transfert d'autorité.
@@ -237,7 +237,7 @@ type TViewTemplateBinding<TData = unknown> = {
 type TViewTemplates<TUI extends TUIContract = TUIContract> =
   | null                                                 // Mode A
   | { root: TViewTemplateBinding }                       // Mode B
-  | { [K in keyof TUI & string]?: TViewTemplateBinding }; // Mode C
+  | { [Key in keyof TUI & string]?: TViewTemplateBinding }; // Mode C
 ```
 
 > **Regle normative** : des qu'une zone est déclarée dans `get templates()`,
@@ -339,7 +339,7 @@ const accountViewFeatures = {
   },
 } satisfies TFeatureContract;
 
-// ═══ Étape 2 — Module UI events (TUIContract typé via ui<TEl>()) ═══
+// ═══ Étape 2 — Module UI events (TUIContract typé via ui<TElement>()) ═══
 
 const accountViewUiEvents = {
   loginContainer: ui<HTMLDivElement>()([]),                    // pas d'event direct — couvert par template
@@ -402,13 +402,13 @@ class AccountView
 
   // ── DOM handlers (I48 UI — imposés par TViewCallbacks) ──────────────────
   // loginInput n'a PAS de template → getUI retourne TProjectionNode<HTMLInputElement>
-  onLoginButtonClick(_fact: TFact, ctx: TFactContext<TAccountViewContract>): void {
+  onLoginButtonClick(_fact: TFact, context: TFactContext<TAccountViewContract>): void {
     const username = this.getUI('loginInput').value(); // ⏳ TProjectionRead (strate 1c)
-    ctx.trigger('auth:login', { username, password: '' });
+    context.trigger('auth:login', { username, password: '' });
   }
 
-  onLogoutButtonClick(_fact: TFact, ctx: TFactContext<TAccountViewContract>): void {
-    ctx.trigger('auth:logout', null);
+  onLogoutButtonClick(_fact: TFact, context: TFactContext<TAccountViewContract>): void {
+    context.trigger('auth:logout', null);
   }
 
   onNavClick(_fact: TFact): void { /* ... */ }
@@ -443,8 +443,8 @@ class AccountView
 > ⏳ **Strate 2a** — décision : [ADR-17](../../adr/ADR-17-local-state.md).
 > Le localState est une « Entity sans Channel » : Immer produit un état
 > immuable, et deux mécanismes complémentaires assurent la réactivité (N1 et
-> N2/N3). `View<TVC>` garde **un seul générique** : le state local est porté
-> par un troisième champ du contrat, `TVC["local"]`, à côté de `features` et `ui`.
+> N2/N3). `View<TContract>` garde **un seul générique** : le state local est porté
+> par un troisième champ du contrat, `TContract["local"]`, à côté de `features` et `ui`.
 
 **Lecture V0.9.4 limitée au cycle de vie et à l'imputation :** cette forme de contrat et les pipelines ci-dessous sont des propositions historiques non livrées, non un arbitrage nouveau de leur typage ou de leur ordonnancement détaillé. L'état local est initialisé dans l'unité autorisée de la View, éventuellement incluse dans celle du créateur, et prend fin avec son existence. L'état utilisé par un Behavior en fait partie, sans propriétaire ni cycle de vie distincts. Il peut changer pendant un traitement autorisé, y compris d'Event, sans créer de permission de Command. Toute projection physique reste post-validation ; callbacks et microtasks ne dispensent ni de ce préalable ni du contrôle d'occurrence (§4.8–§5).
 
@@ -484,11 +484,11 @@ Q2. Ce state doit-il survivre a la destruction de la View ?
 /**
  * Payload passe aux callbacks `onLocal{Key}Updated()` (mecanisme N1).
  */
-type TLocalUpdate<T> = {
+type TLocalUpdate<TValue> = {
   /** Valeur apres mutation */
-  readonly actual: T;
+  readonly actual: TValue;
   /** Valeur avant mutation */
-  readonly previous: T;
+  readonly previous: TValue;
 };
 
 /**
@@ -505,15 +505,15 @@ type TLocalKeyHandlerName<TKey extends string> = `onLocal${Capitalize<TKey>}Upda
  * contrairement a `TViewCallbacks` (I88).
  */
 type TLocalKeyHandlers<TLocal extends TJsonSerializable> = {
-  [K in keyof TLocal & string as TLocalKeyHandlerName<K>]?: (
-    update: TLocalUpdate<TLocal[K]>
+  [Key in keyof TLocal & string as TLocalKeyHandlerName<Key>]?: (
+    update: TLocalUpdate<TLocal[Key]>
   ) => void;
 };
 ```
 
 ### 7.2 Classe View — API localState complète
 
-Titre historique conservé ; **aucune API localState complète n'est livrée**. `TViewContract` possède aujourd'hui trois champs, `features`, `ui` et `params`, et `View<TVC>` un seul générique. L'ajout d'un champ `local` au contrat est la proposition historique d'ADR-17 ; son typage final et sa compatibilité ne sont pas validés par ce lot.
+Titre historique conservé ; **aucune API localState complète n'est livrée**. `TViewContract` possède aujourd'hui trois champs, `features`, `ui` et `params`, et `View<TContract>` un seul générique. L'ajout d'un champ `local` au contrat est la proposition historique d'ADR-17 ; son typage final et sa compatibilité ne sont pas validés par ce lot.
 
 | Nom historique proposé | Portée cible, sans signature garantie |
 | --- | --- |
@@ -528,7 +528,7 @@ Une annulation de destruction conserve l'état antérieur et la même occurrence
 
 | Niveau | Mecanisme | Quand utiliser | Declenchement |
 | --- | --- | --- | --- |
-| **N1** | Callbacks `onLocal{Key}Updated(update: TLocalUpdate<T>)` proposés | Préparation de mutations de présentation | Ordre synchrone historiquement proposé ; écriture physique seulement post-validation |
+| **N1** | Callbacks `onLocal{Key}Updated(update: TLocalUpdate<TValue>)` proposés | Préparation de mutations de présentation | Ordre synchrone historiquement proposé ; écriture physique seulement post-validation |
 | **N2/N3** | ⏳ À concevoir en strate 2a : l'ADR-26 alimente les templates par Query, le state local n'y entre pas | Préparation de re-projection via pipeline PDR | Ne remplace ni la validation ni le contrôle d'occurrence |
 
 Les deux mecanismes **ne s'excluent pas**. Un même `updateLocal()` peut declencher
@@ -664,9 +664,9 @@ class WizardView
     this.updateLocal(draft => { draft.currentStep -= 1; });
   }
 
-  onSubmitButtonClick(_fact: TFact, ctx: TFactContext<TWizardViewContract>): void {
+  onSubmitButtonClick(_fact: TFact, context: TFactContext<TWizardViewContract>): void {
     this.updateLocal(draft => { draft.isSubmitting = true; });
-    ctx.trigger('wizard:submit', { step: this.local.currentStep });
+    context.trigger('wizard:submit', { step: this.local.currentStep });
   }
 }
 ```

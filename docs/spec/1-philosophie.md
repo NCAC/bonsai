@@ -91,8 +91,8 @@ Le graphe de dépendances est visible dans les déclarations statiques.
 ### 3.5 Encapsulation stricte du state
 
 Le state vit dans les Entities, détenues par le noyau et mutées exclusivement
-par leur Feature (`ctx.mutate`). Personne d'autre ne lit le state : les
-consommateurs l'interrogent par une Query (`ctx.query`, C5), et la Feature
+par leur Feature (`context.mutate`). Personne d'autre ne lit le state : les
+consommateurs l'interrogent par une Query (`context.query`, C5), et la Feature
 contrôle ce qu'elle expose par ses handlers `on{Nom}Query` (C4). Une Query est
 synchrone et rend une copie (G2, G5).
 

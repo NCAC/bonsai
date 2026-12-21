@@ -26,7 +26,7 @@
   enonce: Un Command peut être refusé par la Feature qui le traite ; un Event est un fait accompli qui ne peut être refusé.
   mode: run
   # Réalisé par Root : un handler de Command refuse en échouant (unité défaite, aucun Event) ; l'échec d'un abonné
-  # ne révoque ni l'Event ni l'état validé de l'émetteur (root.test.ts, « I27 »).
+  # ne révoque ni l'Event ni l'état validé de l'émetteur (root.rollback.test.ts, « I27 »).
   etat: livre
 
 # I12 et I26 fusionnés ici : même règle vue sous trois angles (émettre sur son Channel,
@@ -58,9 +58,9 @@
   nature: C
   parents: [P3, P2]
   roles: [View, Behavior]
-  enonce: Une View ou un Behavior commande (`ctx.trigger`), écoute et interroge (`ctx.query`) uniquement les Features déclarées dans son contrat — jamais il n'émet.
+  enonce: Une View ou un Behavior commande (`context.trigger`), écoute et interroge (`context.query`) uniquement les Features déclarées dans son contrat — jamais il n'émet.
   mode: type
-  # Livré pour la View (capabilities.types, view.test.ts) ; le Behavior n'existe pas encore (strate 2b).
+  # Livré pour la View (capabilities.types, view.declaration-checks.test.ts) ; le Behavior n'existe pas encore (strate 2b).
   etat: partiel
 
 - id: I13
@@ -71,7 +71,7 @@
   mode: run
   # D18, A4.a/A4.d, C.4, §9.11 ; transversal à toute l'interface, adaptateurs compris.
   # Réalisé par Root : droit de commander porté par le contexte (fait indépendant, continuation corrélée autorisée) ;
-  # refus NOT_AUTHORIZED en réaction à un Event, à un relais local ou à un antécédent inconnu (permissions.test.ts, « D18, I13 ») ;
+  # refus NOT_AUTHORIZED en réaction à un Event, à un relais local ou à un antécédent inconnu (permissions.admission-and-commands.test.ts, « D18, I13 ») ;
   # le contexte d'un handler d'Event de View n'offre pas `trigger`. Le Composer ne commande jamais (I35).
   etat: livre
 
@@ -88,9 +88,9 @@
   nature: C
   parents: [P3, P2]
   roles: [Feature]
-  enonce: Une Feature n'interroge (`ctx.query`) que les Channels déclarés en `queries`, en lecture seule — sans mutation ni side-effect.
+  enonce: Une Feature n'interroge (`context.query`) que les Channels déclarés en `queries`, en lecture seule — sans mutation ni side-effect.
   mode: type
-  # Lecture seule livrée (READ_ONLY, A3.g) ; `ctx.query` accepte tout jeton typé, sans contrôle contre `queries` (même écart que I14).
+  # Lecture seule livrée (READ_ONLY, A3.g) ; `context.query` accepte tout jeton typé, sans contrôle contre `queries` (même écart que I14).
   etat: partiel
 
 - id: I29
@@ -105,7 +105,7 @@
     restent obligatoires (C.1). Le contrat T | null de l'ADR-02 est historique et doit être remplacé.
   # V0.9.4, 2026-10-30 : livre → partiel ; appel direct livré, contrat complet non réalisé.
   # M1–M6 : livré par Root ; valeur capturée, Promise refusée (NOT_CAPTURABLE), cible absente,
-  # non prête ou active refusée (tests/unit/kernel/root.test.ts).
+  # non prête ou active refusée (tests/unit/kernel/root/root.delivery.test.ts, root.isolation-and-causality.test.ts).
   mode: run
   etat: livre
 
@@ -129,7 +129,7 @@
     Le confinement par null des ADR-02/ADR-05 est incompatible avec cette obligation.
   # V0.9.4, 2026-10-30 : règle historique inversée ; livre → cible.
   # M1–M6 : livré par Root ; l'unité de l'auteur échoue, une récupération locale est refusée
-  # (UNRECOVERABLE, tests/unit/kernel/root.test.ts).
+  # (UNRECOVERABLE, tests/unit/kernel/root/root.rollback.test.ts).
   mode: run
   etat: livre
 
@@ -145,5 +145,5 @@
     non une exigence de la théorie ; le reporting avant retour de null de l'ADR-03 est abandonné.
   mode: run
   # Réalisé par Root : l'échec est inscrit dans la trace (`unit-failed`, contexte de l'auteur), hors transport applicatif ;
-  # l'unité de l'auteur échoue quand même (root.test.ts, « I65 »). Un ErrorReporter injectable reste un choix ouvert.
+  # l'unité de l'auteur échoue quand même (root.rollback.test.ts, « I65 »). Un ErrorReporter injectable reste un choix ouvert.
   etat: livre

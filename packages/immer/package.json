@@ -7,15 +7,15 @@
     "name": "NCAC",
     "email": "dev.ncac@gmail.com"
   },
-  "main": "./src/immer.ts",
-  "types": "./src/immer.ts",
+  "main": "./src/bonsai-immer.ts",
+  "types": "./src/bonsai-immer.ts",
   "exports": {
     ".": {
-      "types": "./src/immer.ts",
-      "default": "./src/immer.ts"
+      "types": "./src/bonsai-immer.ts",
+      "default": "./src/bonsai-immer.ts"
     }
   },
-  "src": "./src/immer.ts",
+  "src": "./src/bonsai-immer.ts",
   "namespace": "Immer",
   "bonsaiUpstream": "immer",
   "dependencies": {

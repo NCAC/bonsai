@@ -55,9 +55,9 @@ const config: Config = {
     "^@bonsai/core$": "<rootDir>/core/src/bonsai.ts",
     // ── Wrappers libs tierces ──
     "^@bonsai/types$": "<rootDir>/packages/types/index.d.ts",
-    "^@bonsai/rxjs$": "<rootDir>/packages/rxjs/src/rxjs.ts",
-    "^@bonsai/immer$": "<rootDir>/packages/immer/src/immer.ts",
-    "^@bonsai/valibot$": "<rootDir>/packages/valibot/src/valibot.ts",
+    "^@bonsai/rxjs$": "<rootDir>/packages/rxjs/src/bonsai-rxjs.ts",
+    "^@bonsai/immer$": "<rootDir>/packages/immer/src/bonsai-immer.ts",
+    "^@bonsai/valibot$": "<rootDir>/packages/valibot/src/bonsai-valibot.ts",
     // ── Alias internes ──
     "^@build/(.*)$": "<rootDir>/lib/build/$1",
     "^@lib/(.*)$": "<rootDir>/lib/$1",
@@ -89,7 +89,7 @@ const config: Config = {
   //
   // At 100: a new uncovered line, branch or function in these files fails the
   // CI. Below 100: the branches left aside on purpose (defensive fallbacks,
-  // edge cases the theory does not settle yet — cf. tests/unit/kernel/root.test.ts).
+  // edge cases the theory does not settle yet — cf. tests/unit/kernel/root/).
   coverageThreshold: {
     global: full,
     "packages/application/src/**/*.ts": full,
@@ -98,7 +98,8 @@ const config: Config = {
     "packages/error/src/**/*.ts": full,
     "packages/feature/src/**/*.ts": full,
     "packages/foundation/src/**/*.ts": full,
-    // root.ts: 98.78 / 96.77 / 98.43 / 100 on 2026-11-03.
+    // root.ts: 98.78 / 96.77 / 98.43 / 100 on 2026-11-03, checked on each file
+    // of packages/kernel/src since Root was split into modules (2026-12-15).
     "packages/kernel/src/**/*.ts": { statements: 98, branches: 96, functions: 98, lines: 100 },
     // history-adapter.ts: 99.12 / 87.09 / 100 / 100 on 2026-11-03.
     "packages/router/src/**/*.ts": { statements: 99, branches: 87, functions: 100, lines: 100 },

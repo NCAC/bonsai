@@ -283,14 +283,15 @@ n'appelle jamais `project()`.
 
 ```text
 .template.pug ──▶ lexer + parser ──▶ AST Pug ──▶ IR (fragments) ──▶ .template.ts
-                  src/pug/ (fork)                 src/ir.ts           src/generate.ts
+                  src/pug/ (fork)       pug-compiler.representation   pug-compiler.generate
 ```
 
 - `src/pug/` — lexer et parser forkés de Pug (TypeScript), erreurs `PugError` avec code `PUG:*`, position et extrait du source.
-- `src/expression.ts` — analyse des expressions JavaScript avec le parser de TypeScript : identifiants libres et renommage.
-- `src/ir.ts` — AST → représentation intermédiaire, et toutes les vérifications du §10.1.
-- `src/generate.ts` — IR → module TypeScript.
-- `cli.ts` — `pnpm pug [chemins]` écrit `x.template.ts` à côté de chaque `x.template.pug` ; `pnpm pug:check` échoue si un module généré est périmé (pre-commit et CI).
+- `src/pug-compiler.expression.ts` — analyse des expressions JavaScript avec le parser de TypeScript : identifiants libres et renommage.
+- `src/representation/` — AST → représentation intermédiaire, et toutes les vérifications du §10.1 : `pug-compiler.representation.ts` (point d'entrée, `//- @data` et définitions de mixins) parcourt les nœuds (`representation-walk`), les éléments (`representation-element`), les `if` et `each` (`representation-control-flow`) et les appels de mixins (`representation-mixins`) ; `pug-compiler.representation-state.ts` porte l'état d'une compilation. Les types de la représentation, partagés avec `generate/`, sont dans `src/pug-compiler.representation.types.ts`.
+- `src/generate/` — IR → module TypeScript : `pug-compiler.generate.ts` (point d'entrée, en-tête et export) enchaîne les évaluateurs (`generate-evaluate`), les fonctions de création (`generate-create`), de localisation (`generate-setup`) et de projection (`generate-project`) ; `pug-compiler.code-writer.class.ts` écrit les lignes et donne les noms locaux, `pug-compiler.generate-calls.ts` les appels entre fragments.
+- `src/pug-compiler.compile.ts` — `compilePug` : enchaîne les étapes ; point d'entrée du compilateur.
+- `pug-compiler.cli.ts` — `pnpm pug [chemins]` écrit `x.template.ts` à côté de chaque `x.template.pug` ; `pnpm pug:check` échoue si un module généré est périmé (pre-commit et CI).
 
 Le module généré est versionné à côté de son template et vérifié par `tsc` comme le reste du code : les expressions du template sont typées contre le type déclaré par `//- @data` (§8).
 
@@ -360,23 +361,27 @@ Le code généré n'importe que `ProjectionList`, `ProjectionSwitch` et `TProjec
 ```typescript
 type TProjectionListOptions<TItem, TItemNodes> = {
   /** Attribut qui porte la clé de chaque élément d'item, ex. "data-item-id". */
-  readonly keyAttr: string;
+  readonly keyAttribute: string;
   /** Clé unique d'un item. */
   readonly key: (item: TItem) => string;
-  /** Crée l'élément d'un nouvel item ; la liste y pose `keyAttr`. */
+  /** Crée l'élément d'un nouvel item ; la liste y pose `keyAttribute`. */
   readonly create: (item: TItem) => HTMLElement;
   /** Localise les nœuds dynamiques d'un élément d'item. */
-  readonly setup: (el: HTMLElement) => TItemNodes;
+  readonly setup: (element: HTMLElement) => TItemNodes;
   /**
    * Met à jour les nœuds d'un item, appelé pour chaque item à chaque
    * réconciliation, qu'il ait changé ou non : gardé par nœud
    * (`if (node.textContent !== value)`), ne crée ni ne supprime de nœud (R5).
    */
-  readonly update: (nodes: TItemNodes, item: TItem, index: number) => void;
+  readonly update: (
+    nodes: TItemNodes,
+    item: TItem,
+    index: number
+  ) => void;
 };
 
 class ProjectionList<TItem, TItemNodes> {
-  /** Adopte les enfants du conteneur qui portent `keyAttr` (rendu de `create()` ou serveur). */
+  /** Adopte les enfants du conteneur qui portent `keyAttribute` (rendu de `create()` ou serveur). */
   constructor(container: HTMLElement, options: TProjectionListOptions<TItem, TItemNodes>);
   /** Réconcilie le conteneur avec `items`, dans cet ordre. */
   reconcile(items: readonly TItem[]): void;
@@ -400,7 +405,7 @@ const CartItemsTemplate: TProjectionTemplate<readonly TCartItem[], ProjectionLis
 
 ### 6.2 Algorithme de réconciliation
 
-1. Pour chaque item, dans l'ordre : clé dupliquée → erreur (`DUPLICATE_KEY`) ; item connu → `update`, puis déplacement par `insertBefore` s'il n'est pas à sa place ; item nouveau → `create`, `keyAttr` posé, `setup`, insertion à sa place, `update`.
+1. Pour chaque item, dans l'ordre : clé dupliquée → erreur (`DUPLICATE_KEY`) ; item connu → `update`, puis déplacement par `insertBefore` s'il n'est pas à sa place ; item nouveau → `create`, `keyAttribute` posé, `setup`, insertion à sa place, `update`.
 2. Les éléments dont la clé a disparu sont retirés, avec leurs nœuds.
 
 Seuls les items mal placés reçoivent un `insertBefore` ; les nœuds texte entre
@@ -443,22 +448,22 @@ jamais via des listeners individuels sur chaque élément.
 import { View, ui, type TUIContract, type TUIElements } from "@bonsai/view";
 
 // ── Module 2 — TUIContract : contrat structurel de la CartView (ADR-14) ──
-// Chaque clé = un nœud d'interaction ; `ui<TEl>()(events)` déclare le
+// Chaque clé = un nœud d'interaction ; `ui<TElement>()(events)` déclare le
 // sous-type HTML ET les events DOM (I85). Le framework auto-dérive les
 // handlers depuis cette déclaration (ADR-15).
 const cartViewUiEvents = {
   items:              ui<HTMLUListElement>()([]),           // Conteneur liste — non-interactif (I86)
   removeButton:       ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onRemoveButtonClick
-  increaseQtyButton:  ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onIncreaseQtyButtonClick
-  decreaseQtyButton:  ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onDecreaseQtyButtonClick
+  increaseQuantityButton:  ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onIncreaseQuantityButtonClick
+  decreaseQuantityButton:  ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onDecreaseQuantityButtonClick
 } satisfies TUIContract;
 
 // ── Module 3 — TUIElements : sélecteurs CSS, 1:1 avec uiEvents ──
 const cartViewUiElements = {
   items:              "[data-ui='items']",
   removeButton:       "[data-ui='removeButton']",
-  increaseQtyButton:  "[data-ui='increaseQtyButton']",
-  decreaseQtyButton:  "[data-ui='decreaseQtyButton']",
+  increaseQuantityButton:  "[data-ui='increaseQuantityButton']",
+  decreaseQuantityButton:  "[data-ui='decreaseQuantityButton']",
 } satisfies TUIElements<typeof cartViewUiEvents>;
 
 class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartViewContract> {
@@ -471,12 +476,12 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   // N'EST PAS la map manuelle nom→handler que ADR-15 supprimait à l'origine.
   // Le framework introspecte `TUIContract` et découvre les handlers par
   // convention :
-  //   clé 'increaseQtyButton' + event 'click'
+  //   clé 'increaseQuantityButton' + event 'click'
   //   → cherche méthode on${Capitalize<key>}${Capitalize<event>}
-  //   → onIncreaseQtyButtonClick
+  //   → onIncreaseQuantityButtonClick
   //
   // La délégation est automatique : le framework attache UN listener 'click'
-  // sur this.el et dispatche via closest() vers le bon @ui.
+  // sur la part de la View et dispatche via closest() vers le bon @ui.
   // ══════════════════════════════════════════════════════════════════
 
   get templates() {
@@ -497,21 +502,21 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   // ────────────────────────────────────────────────────────────────────
 
   // removeButton + click → onRemoveButtonClick
-  onRemoveButtonClick(fact: TFact<"itemId">, ctx: TFactContext<TCartViewContract>): void {
+  onRemoveButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
     const { itemId } = fact.data; // capturé à l'admission sur l'ancêtre data-item-id (C.5)
-    if (itemId !== null) ctx.trigger('cart:removeItem', { itemId });
+    if (itemId !== null) context.trigger('cart:removeItem', { itemId });
   }
 
-  // decreaseQtyButton + click → onDecreaseQtyButtonClick
-  onDecreaseQtyButtonClick(fact: TFact<"itemId">, ctx: TFactContext<TCartViewContract>): void {
+  // decreaseQuantityButton + click → onDecreaseQuantityButtonClick
+  onDecreaseQuantityButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
     const { itemId } = fact.data; // capturé à l'admission sur l'ancêtre data-item-id (C.5)
-    if (itemId !== null) ctx.trigger('cart:decreaseQty', { itemId });
+    if (itemId !== null) context.trigger('cart:decreaseQuantity', { itemId });
   }
 
-  // increaseQtyButton + click → onIncreaseQtyButtonClick
-  onIncreaseQtyButtonClick(fact: TFact<"itemId">, ctx: TFactContext<TCartViewContract>): void {
+  // increaseQuantityButton + click → onIncreaseQuantityButtonClick
+  onIncreaseQuantityButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
     const { itemId } = fact.data; // capturé à l'admission sur l'ancêtre data-item-id (C.5)
-    if (itemId !== null) ctx.trigger('cart:increaseQty', { itemId });
+    if (itemId !== null) context.trigger('cart:increaseQuantity', { itemId });
   }
 }
 ```
@@ -527,8 +532,8 @@ ul.Cart-items
         h3 #{item.name}
         p.price #{item.price} €
       .actions
-        button.CartItem-decreaseQty -
-        button.CartItem-increaseQty +
+        button.CartItem-decreaseQuantity -
+        button.CartItem-increaseQuantity +
         button.CartItem-remove ×
 ```
 
@@ -537,7 +542,7 @@ ul.Cart-items
 ```typescript
 // ❌ INTERDIT — un listener par item (n'existe pas dans Bonsai)
 items.forEach(item => {
-  item.el.addEventListener('click', () => this.onRemove(item.id));
+  item.element.addEventListener('click', () => this.onRemove(item.id));
 });
 
 // ❌ OBSOLÈTE — mapping manuel nom→handler (abandonné, ADR-15)
@@ -559,7 +564,7 @@ const cartViewUiEvents = {
   removeButton: ui<HTMLButtonElement>()(["click"]),
   //                                      ^^^^^^^
   // Le framework dérive : onRemoveButtonClick(event: MouseEvent)
-  // et attache via délégation sur this.el + closest(@ui.removeButton)
+  // et attache via délégation sur la part de la View + closest(@ui.removeButton)
 } satisfies TUIContract;
 ```
 
@@ -579,8 +584,8 @@ const cartViewUiEvents = {
 
 ```typescript
 // ❌ MAUVAIS — Muter les items dans l'Entity
-onFilterByPopularityCommand(payload: null, ctx: TFeatureContext<TProductsDef, ProductsEntity>) {
-  ctx.mutate('products:filterByPopularity', (draft) => {
+onFilterByPopularityCommand(payload: null, context: TFeatureContext<TProductsDef, ProductsEntity>) {
+  context.mutate('products:filterByPopularity', (draft) => {
     draft.items.sort((a, b) => b.popularity - a.popularity);
   });
 }
@@ -609,8 +614,8 @@ type TProductsState = {
   filters: TFilterCriteria;      // Filtres actifs
 };
 
-onFilterByPopularityCommand(payload: null, ctx: TFeatureContext<TProductsDef, ProductsEntity>) {
-  ctx.mutate('products:setSortCriteria', (draft) => {
+onFilterByPopularityCommand(payload: null, context: TFeatureContext<TProductsDef, ProductsEntity>) {
+  context.mutate('products:setSortCriteria', (draft) => {
     draft.sortCriteria = { field: 'popularity', order: 'desc' };
   });
 }
@@ -706,9 +711,9 @@ class WidgetComposer extends Composer<TWidgetComposerContract> {
   get features() { return widgetComposerFeatures; } // dashboard : listens ["widgetsChanged"], queries ["widgets"]
   get views() { return widgetComposerViews; }
 
-  resolve(ctx: TComposeContext<TWidgetComposerContract>): TComposition<TWidgetComposerContract> {
+  resolve(context: TComposeContext<TWidgetComposerContract>): TComposition<TWidgetComposerContract> {
     // Le type de chaque widget vient du domaine, pas d'un attribut du DOM.
-    return ctx.query('dashboard:widgets', null).map((w) => ({
+    return context.query('dashboard:widgets', null).map((w) => ({
       view: w.type,              // "chart" | "table" | "kpi"
       key: w.id,
       params: { widgetId: w.id }
@@ -747,9 +752,9 @@ const uiEvents = {
   cell:   ui<HTMLTableCellElement>()(["click"], { data: ["rowId", "colId"] })
 } satisfies TUIContract;
 
-onCellClick(fact: TFact<"rowId" | "colId">, ctx: TFactContext<TTableViewContract>): void {
+onCellClick(fact: TFact<"rowId" | "colId">, context: TFactContext<TTableViewContract>): void {
   const { rowId, colId } = fact.data;
-  if (rowId !== null && colId !== null) ctx.trigger("table:selectCell", { rowId, colId });
+  if (rowId !== null && colId !== null) context.trigger("table:selectCell", { rowId, colId });
 }
 ```
 
@@ -812,7 +817,7 @@ class OrderSummaryView extends View<TOrderSummaryViewContract> implements TViewC
   }
 
   // Facultatif : un handler reste possible pour un effet N1 ponctuel (sur une clé sans template)
-  onCartItemAddedEvent(payload: { item: TItem }, ctx: TEventContext<TOrderSummaryViewContract>): void {
+  onCartItemAddedEvent(payload: { item: TItem }, context: TEventContext<TOrderSummaryViewContract>): void {
     this.getUI("flash").text(`${payload.item.name} ajouté`);
   }
 }
@@ -832,7 +837,7 @@ ul.Cart-items
   each item in items
     li.Cart-item(data-item-id=item.id)
       span.name #{item.name}
-      span.qty ×#{item.qty}
+      span.quantity ×#{item.quantity}
 ```
 
 ### 7.4 Types TypeScript (`@bonsai/view`)
@@ -844,26 +849,26 @@ type TProjectionTemplate<TData = unknown, TNodes = unknown> = {
   project(nodes: TNodes, data: TData): void; // mutations gardées par nœud (R5)
 };
 
-type TQueryBinding<TVC, K extends TFlatQueries<TVC["features"]> & string, TData, TOn> = {
+type TQueryBinding<TContract, TKey extends TFlatQueries<TContract["features"]> & string, TData, TOn> = {
   readonly template: TProjectionTemplate<TData>;
-  readonly query: K;
-  readonly params?: TQueryParamsFor<TVC["features"], K>
-    | ((viewParams: Readonly<Record<string, unknown>>) => TQueryParamsFor<TVC["features"], K>);
+  readonly query: TKey;
+  readonly params?: TQueryParamsFor<TContract["features"], TKey>
+    | ((viewParams: Readonly<Record<string, unknown>>) => TQueryParamsFor<TContract["features"], TKey>);
   readonly on: TOn;                          // readonly [TFlatListens, ...TFlatListens[]]
-  readonly select?: (result: TQueryResultFor<TVC["features"], K>) => TData;
+  readonly select?: (result: TQueryResultFor<TContract["features"], TKey>) => TData;
 };
 
 type TStaticBinding = { readonly template: TProjectionTemplate<undefined> };
 
-type TViewTemplates<TVC extends TViewContract> =
+type TViewTemplates<TContract extends TViewContract> =
   | null                                                   // mode A
-  | { readonly root: TTemplateBinding<TVC> }               // mode B
-  | { readonly [K in keyof TVC["ui"] & string]?: TTemplateBinding<TVC> }; // mode C
+  | { readonly root: TTemplateBinding<TContract> }               // mode B
+  | { readonly [Key in keyof TContract["ui"] & string]?: TTemplateBinding<TContract> }; // mode C
 ```
 
-`bind<TVC>()({ ... })` construit un `TQueryBinding` en inférant `K`, `TOn`
+`bind<TContract>()({ ... })` construit un `TQueryBinding` en inférant `K`, `TOn`
 (littéral) et `TData` : `select` est typé par le résultat de la Query, le
-template par la sortie de `select`. `TViewCallbacks<TVC, typeof templates>`
+template par la sortie de `select`. `TViewCallbacks<TContract, typeof templates>`
 rend facultatif le handler de chaque Event cité dans un `on` (I82 amendé).
 Sans `params`, la Query reçoit `null`.
 
@@ -911,10 +916,10 @@ complet, du changement de données à la mutation DOM finale.
 ```text
 ┌────────────────── Pipeline de rendu PDR ───────────────────┐
 │                                                          │
-│  1. MUTATION     ctx.mutate() modifie le state (unité)    │
+│  1. MUTATION     context.mutate() modifie le state (unité)    │
 │       │                                                   │
 │       ▼                                                   │
-│  2. EMISSION     ctx.emit(event, payload), différé (G5)   │
+│  2. EMISSION     context.emit(event, payload), différé (G5)   │
 │       │                                                   │
 │       ▼                                                   │
 │  3. QUERY        Event délivré à la View : pour chaque     │
@@ -960,9 +965,9 @@ agit comme un filtre — seules les mutations réellement nécessaires atteignen
 
 | Règle | Nom | Énoncé |
 | --- | --- | --- |
-| **H1** | Détection par nœud | ⏳ À la matérialisation de la part d'une View, le noyau chercherait dans le slot un élément pré-rendu de sa clé (`keyAttr`) → **trouvé** = adopté (mode SSR, `setup()`), **absent** = créé (`<div data-bonsai-part>`, livré). La détection est **par nœud**, pas globale. |
+| **H1** | Détection par nœud | ⏳ À la matérialisation de la part d'une View, le noyau chercherait dans le slot un élément pré-rendu de sa clé (`keyAttribute`) → **trouvé** = adopté (mode SSR, `setup()`), **absent** = créé (`<div data-bonsai-part>`, livré). La détection est **par nœud**, pas globale. |
 | **H2** | `setup()` = hydratation | `setup()` localise les nœuds dynamiques dans un DOM existant. Il n'y a **pas** de procédure d'hydratation séparée — `setup()` EST l'hydratation. Pas de branche `if (SSR)` dans le code applicatif. |
-| **H3** | ProjectionList par `keyAttr` | `ProjectionList.setup()` indexe les items existants par `keyAttr` (`data-item-id` / `data-key`). Les items sont adoptés, jamais recréés. Résultat : `Map<key, { el, nodes }>` — zéro création DOM. |
+| **H3** | ProjectionList par `keyAttribute` | `ProjectionList.setup()` indexe les items existants par `keyAttribute` (`data-item-id` / `data-key`). Les items sont adoptés, jamais recréés. Résultat : `Map<key, { el, nodes }>` — zéro création DOM. |
 | **H4** | Première projection = no-op | Après la création de la View, la première projection passe dans le pipeline L1→L2. Le selector retourne des données identiques au DOM servi → `shallowEqual` → **SKIP**. Zéro mutation DOM après bootstrap. |
 | **H5** | `serverState` unique | `TBootstrapOptions.serverState` est le **seul** mécanisme d'état sérialisé du framework. Le framework ne lit **jamais** le DOM pour extraire du state (esprit I39). Le développeur contrôle l'injection (JSON inline, fetch, localStorage, etc.). |
 
@@ -974,16 +979,16 @@ T0 ─── SSR ─────────────────────
 T1 ─── Bootstrap (setup) ───────────────────────────────────────────────
        élément pré-rendu de la part → TROUVÉ → adopté, mode SSR (H1)
        template.setup(container) → localise nœuds dynamiques (H2)
-       ProjectionList.setup() → indexe items existants par keyAttr (H3)
-       Résultat : Map<key, { el, nodes }> — zéro création DOM
+       ProjectionList.setup() → indexe items existants par keyAttribute (H3)
+       Résultat : Map<key, { element, nodes }> — zéro création DOM
 
 T2 ─── Première projection ─────────────────────────────────────────────
-       Feature.onInit(ctx) → ctx.query / Entity peuplée → Event délivré après le démarrage
+       Feature.onInit(context) → context.query / Entity peuplée → Event délivré après le démarrage
        Selector → données identiques au DOM → shallowEqual → SKIP (H4)
        ✅ Zéro mutation DOM après bootstrap
 
 T3 ─── Interaction utilisateur (ex: tri) ────────────────────────────────
-       ctx.trigger(command) → Feature → ctx.mutate(critères) → ctx.emit(event)
+       context.trigger(command) → Feature → context.mutate(critères) → context.emit(event)
        Query catalog:products → select (tri) → liste réordonnée
        shallowEqual → différent → project()
        ProjectionList.reconcile(items) → déplacements + guards
@@ -994,16 +999,24 @@ T3 ─── Interaction utilisateur (ex: tri) ───────────
 
 ```typescript
 // INTERNE FRAMEWORK — pendant le traitement d'un Event délivré à la View (ADR-26)
-function refreshTemplates(view: View, event: string, ctx: TUnitContext): void {
-  const results = new Map<string, unknown>();               // une Query par couple query/params dans la passe
+function refreshTemplates(
+  view: View,
+  event: string,
+  context: TUnitContext
+): void {
+  const results = new Map<string, unknown>(); // une Query par couple query/params dans la passe
   for (const [uiKey, binding] of view.bindingsListening(event)) {
     const params = view.paramsOf(binding);
     const id = `${binding.query} ${stableKey(params)}`;
-    if (!results.has(id)) results.set(id, ctx.query(binding.query, params));
+    if (!results.has(id)) results.set(id, context.query(binding.query, params));
     const data = (binding.select ?? identity)(results.get(id));
-    if (shallowEqual(view.lastProjected(uiKey), data)) continue;   // L2
-    view.rememberProjected(uiKey, data, ctx);                       // journalisé : défait avec l'unité (G7)
-    ctx.prepareEffect(view.part, () => binding.template.project(view.nodes[uiKey], data)); // engagé après validation (C.3)
+    if (shallowEqual(view.lastProjected(uiKey), data)) continue; // L2
+    view.rememberProjected(
+      uiKey,
+      data,
+      context
+    ); // journalisé : défait avec l'unité (G7)
+    context.prepareEffect(view.part, () => binding.template.project(view.nodes[uiKey], data)); // engagé après validation (C.3)
   }
 }
 ```
@@ -1037,7 +1050,7 @@ ul.Cart-items
     li(data-item-id=item.id) #{item.name.toUpperCase()}
 ```
 
-Le compilateur recopie ce type dans le module généré (`export type TCartItemsTemplateData`) ; `tsc` vérifie chaque expression contre lui, et `bind<TVC>()` vérifie la sortie de `select` contre lui. Sans `select`, le résultat de la Query doit être ce type (`select` devient obligatoire sinon). Un template sans `@data` ne lit aucune donnée (`PUG:NO_DATA_TYPE` sinon).
+Le compilateur recopie ce type dans le module généré (`export type TCartItemsTemplateData`) ; `tsc` vérifie chaque expression contre lui, et `bind<TContract>()` vérifie la sortie de `select` contre lui. Sans `select`, le résultat de la Query doit être ce type (`select` devient obligatoire sinon). Un template sans `@data` ne lit aucune donnée (`PUG:NO_DATA_TYPE` sinon).
 
 **Périmètre.**
 
@@ -1204,13 +1217,26 @@ de `TReconcileHandlers`, combinés avec des transitions CSS natives.
 ```typescript
 type TReconcileHandlers<TItem, TItemNodes> = {
   key: (item: TItem) => string;
-  update: (nodes: TItemNodes, item: TItem, index: number) => void;
-  
+  update: (
+    nodes: TItemNodes,
+    item: TItem,
+    index: number
+  ) => void;
+
   // Callbacks d'animation (optionnels)
-  onInsert?: (el: HTMLElement, item: TItem, index: number) => void;
-  onRemove?: (el: HTMLElement, item: TItem) => void | Promise<void>;  // Promise pour async
-  onMove?: (el: HTMLElement, item: TItem, fromIndex: number, toIndex: number) => void;
-}
+  onInsert?: (
+    element: HTMLElement,
+    item: TItem,
+    index: number
+  ) => void;
+  onRemove?: (element: HTMLElement, item: TItem) => void | Promise<void>; // Promise pour async
+  onMove?: (
+    element: HTMLElement,
+    item: TItem,
+    fromIndex: number,
+    toIndex: number
+  ) => void;
+};
 ```
 
 #### Exemple d'utilisation
@@ -1224,18 +1250,23 @@ class CartView extends View {
         select: (data) => data.cart?.items,
         // Callbacks d'animation passés au reconcile
         reconcileOptions: {
-          onInsert: (el) => {
-            el.dataset.transition = 'entering';
-            void el.offsetHeight;  // Force reflow
-            el.dataset.transition = 'entered';
+          onInsert: (element) => {
+            element.dataset.transition = "entering";
+            void element.offsetHeight; // Force reflow
+            element.dataset.transition = "entered";
           },
-          onRemove: (el) => new Promise((resolve) => {
-            el.dataset.transition = 'leaving';
-            el.addEventListener('transitionend', resolve, { once: true });
-            setTimeout(resolve, 300);  // Fallback
-          }),
-        },
-      },
+          onRemove: (element) =>
+            new Promise((resolve) => {
+              element.dataset.transition = "leaving";
+              element.addEventListener(
+                "transitionend",
+                resolve,
+                { once: true }
+              );
+              setTimeout(resolve, 300); // Fallback
+            })
+        }
+      }
     };
   }
 }
@@ -1250,16 +1281,16 @@ class CartView extends View {
 .Cart-item[data-transition="leaving"]  { opacity: 0; transform: translateX(20px); }
 ```
 
-#### Clarification : `el` = l'item individuel
+#### Clarification : `element` = l'item individuel
 
 ```text
 ┌─────────────────────────────────────────────────────────────┐
 │  ul.Cart-items                   ← Conteneur de la liste   │
 │  ┌─────────────────────────────────────────────────────┐   │
-│  │  li.Cart-item (data-item-id="1")  ← el dans onInsert│   │
+│  │  li.Cart-item (data-item-id="1") ← element, onInsert│   │
 │  └─────────────────────────────────────────────────────┘   │
 │  ┌─────────────────────────────────────────────────────┐   │
-│  │  li.Cart-item (data-item-id="2")  ← el dans onRemove│   │
+│  │  li.Cart-item (data-item-id="2") ← element, onRemove│   │
 │  └─────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -1284,7 +1315,7 @@ each x in data                  //- ✅ OK (peu lisible)
 
 ```typescript
 // Callback — reçoit l'objet data (pas le nom de variable)
-onInsert: (el, item: CartItem) => { /* item = { id, name, qty } */ }
+onInsert: (element, item: CartItem) => { /* item = { id, name, quantity } */ }
 ```
 
 **Le contrat est la structure des données (`CartItem`), pas le nommage.**

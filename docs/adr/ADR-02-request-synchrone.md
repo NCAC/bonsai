@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🔵 Tested |
 | **Invariants impactés** | I29, I55 |
-| **Livré** | ✅ — `Root` rend la valeur capturée du handler ; une cible absente, non prête ou active, ou un handler qui lève, fait échouer l'unité de l'auteur (`tests/unit/kernel/root.test.ts`) |
+| **Livré** | ✅ — `Root` rend la valeur capturée du handler ; une cible absente, non prête ou active, ou un handler qui lève, fait échouer l'unité de l'auteur (`tests/unit/kernel/root/root.delivery.test.ts`, `root.rollback.test.ts`) |
 | **Spec** | [communication.md](../spec/2-architecture/communication.md) · théorie G5, G7, A3.g |
 
 ## Contexte
@@ -17,8 +17,8 @@ traitement fondé sur une lecture qui n'a pas eu lieu (G7).
 
 ## Décision
 
-`on{Nom}Query(params, ctx)` rend **une valeur synchrone** du type déclaré, et
-`ctx.query()` la rend telle quelle, capturée par copie (G2, I29).
+`on{Nom}Query(params, context)` rend **une valeur synchrone** du type déclaré, et
+`context.query()` la rend telle quelle, capturée par copie (G2, I29).
 
 - Le handler **ne lit que l'état en mémoire** de sa Feature. Son contexte ne permet que d'interroger : émettre ou muter est refusé (`READ_ONLY`, A3.g). Tout I/O (`fetch`, `await`, timer) y est un anti-pattern (I64), signalé en revue.
 - La cible doit être **prête et inactive** (C.1) : absente, non prête ou déjà en cours de traitement, la Query est refusée (`UNKNOWN_TARGET`, `TARGET_NOT_READY`, `TARGET_ACTIVE`).
@@ -28,7 +28,7 @@ traitement fondé sur une lecture qui n'a pas eu lieu (G7).
 
 ```ts
 // ❌ handler de Query asynchrone          // ✅ chargement par Command, lecture en mémoire
-async onPriceQuery() { await fetch(…) }    onPricesLoadedCommand(p, ctx) { ctx.mutate("load", (d) => { d.prices = p; }); }
+async onPriceQuery() { await fetch(…) }    onPricesLoadedCommand(p, context) { context.mutate("pricing:loadPrices", (d) => { d.prices = p; }); }
                                            onPriceQuery({ id }) { return this.entity.state.prices[id] ?? null; }
 ```
 

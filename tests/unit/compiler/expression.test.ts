@@ -5,12 +5,12 @@
  * scope variables to unique names without touching anything else.
  */
 
-import { describe, it, expect } from "@jest/globals";
-import { analyzeExpression, staticValue } from "@tools/pug-compiler/src/expression";
+import { describe, expect, it } from "@jest/globals";
+import { analyzeExpression, staticValue } from "@tools/pug-compiler/src/pug-compiler.expression";
 
-const free = (src: string): string[] => [...analyzeExpression(src)!.free].sort();
-const rewrite = (src: string, names: Record<string, string>): string =>
-  analyzeExpression(src)!.rewrite(new Map(Object.entries(names)));
+const free = (source: string): string[] => [...analyzeExpression(source)!.free].sort();
+const rewrite = (source: string, names: Record<string, string>): string =>
+  analyzeExpression(source)!.rewrite(new Map(Object.entries(names)));
 
 describe("analyzeExpression", () => {
   it("free identifiers: references only, not properties, keys, locals nor globals", () => {
@@ -24,7 +24,9 @@ describe("analyzeExpression", () => {
   });
 
   it("rewrite renames scope variables, expanding shorthand properties", () => {
-    expect(rewrite("item.name + item.qty", { item: "item$1" })).toBe("item$1.name + item$1.qty");
+    expect(rewrite("item.name + item.quantity", { item: "item$1" })).toBe(
+      "item$1.name + item$1.quantity"
+    );
     expect(rewrite("{ item, n }", { item: "item$1" })).toBe("{ item: item$1, n }");
     expect(rewrite("xs.map((item) => item.id + other)", { item: "item$1", other: "other$2" })).toBe(
       "xs.map((item) => item.id + other$2)"
@@ -42,7 +44,7 @@ describe("analyzeExpression", () => {
 describe("staticValue", () => {
   it("constants are static, anything else dynamic", () => {
     expect(staticValue("'a'")).toBe("a");
-    expect(staticValue('"b"')).toBe("b");
+    expect(staticValue("\"b\"")).toBe("b");
     expect(staticValue("`c`")).toBe("c");
     expect(staticValue("3.50")).toBe("3.5");
     expect(staticValue("true")).toBe(true);

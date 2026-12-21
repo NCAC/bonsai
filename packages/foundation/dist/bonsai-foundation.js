@@ -1,8 +1,62 @@
 /**
  * @bonsai/foundation - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-05T15:25:01.173Z
+ * Date: 2026-12-16T15:30:19.497Z
  */
+/**
+ * BonsaiError — root of every error raised by the framework (ADR-05).
+ *
+ * `instanceof BonsaiError` separates a violation detected by Bonsai from an
+ * error of application code, which the framework never wraps nor modifies.
+ *
+ * - `code`: stable identifier to match on — a symbolic code (`NOT_AUTHORIZED`)
+ *   or the id of the violated invariant (`I96`). Renaming one is a breaking change.
+ * - `component`: namespace or name of the component involved, `""` if none.
+ * - `suggestion`: actionable hint, `""` if none.
+ * - `context`: causal context of the validation unit or Query where the error
+ *   was born, attached by the kernel (ADR-04); absent outside any unit.
+ */
+class BonsaiError extends Error {
+    constructor(code, message, options = {}) {
+        const component = options.component ?? "";
+        const suggestion = options.suggestion ?? "";
+        super(`[${code}]${component ? ` ${component}` : ""} — ${message}${suggestion ? `\n  → ${suggestion}` : ""}`);
+        this.name = "BonsaiError";
+        this.code = code;
+        this.component = component;
+        this.suggestion = suggestion;
+        if (options.cause !== undefined) {
+            Object.defineProperty(this, "cause", { value: options.cause, enumerable: false, writable: false, configurable: true });
+        }
+    }
+}
+
+/**
+ * Describing a component to the kernel (migration lot M6.2).
+ *
+ * Feature, Foundation, Composer and View are classes written by developers;
+ * the kernel works on component descriptions (`TComponentDeclaration`). Each class
+ * knows how to describe itself through the shared `DESCRIBE` symbol, so that
+ * the packages need not import one another at run time (a View declares
+ * Composers, a Composer creates Views).
+ */
+/** Registered symbol: the same in every package that holds a copy of this module. */
+const DESCRIBE = Symbol.for("bonsai.component.describe");
+/**
+ * @internal Framework use only.
+ *
+ * Builds the kernel description of a component instance.
+ *
+ * @throws when the instance is not a Bonsai component.
+ */
+function describeComponent(instance, options) {
+    const describe = instance[DESCRIBE];
+    if (typeof describe !== "function") {
+        throw new BonsaiError("NOT_A_COMPONENT", `[Bonsai] ${instance.constructor.name} is not a Bonsai component and cannot be created by the framework`);
+    }
+    return describe.call(instance, options);
+}
+
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
 
@@ -1199,123 +1253,24 @@ var immer = new Immer2();
 immer.produce;
 
 /**
- * BonsaiError — root of every error raised by the framework (ADR-05).
+ * The context a treatment receives (A5.a): every operation is checked against
+ * the unit it belongs to, journaled for G7, and its messages and effects are
+ * held back until the unit validates (G5, C.3).
  *
- * `instanceof BonsaiError` separates a violation detected by Bonsai from an
- * error of application code, which the framework never wraps nor modifies.
- *
- * - `code`: stable identifier to match on — a symbolic code (`NOT_AUTHORIZED`)
- *   or the id of the violated invariant (`I96`). Renaming one is a breaking change.
- * - `component`: namespace or name of the component involved, `""` if none.
- * - `suggestion`: actionable hint, `""` if none.
- * - `context`: causal context of the validation unit or Query where the error
- *   was born, attached by the kernel (ADR-04); absent outside any unit.
- */
-class BonsaiError extends Error {
-    constructor(code, message, options = {}) {
-        const component = options.component ?? "";
-        const suggestion = options.suggestion ?? "";
-        super(`[${code}]${component ? ` ${component}` : ""} — ${message}${suggestion ? `\n  → ${suggestion}` : ""}`);
-        this.name = "BonsaiError";
-        this.code = code;
-        this.component = component;
-        this.suggestion = suggestion;
-        if (options.cause !== undefined) {
-            Object.defineProperty(this, "cause", { value: options.cause, enumerable: false, writable: false, configurable: true });
-        }
-    }
-}
-
-/**
- * Execution kernel (migration lots M1–M6) — one Root per model.
- *
- * Realises the guarantees of the communication infrastructure
- * (docs/theorie.md §13 and annex C):
- *
- * - G1  delivery to the Channel owner, to subscription owners, to the author
- *       of a local message; responses to the author only.
- * - G2  values captured by copy at submission, responses at return (C.5).
- * - G3  no delivery to a destroyed Channel, subscription or component;
- *       reservations bound to a determined subscription (C.2, C.6).
- * - G5  deferred messages delivered only after the producing unit validates;
- *       Queries synchronous, refused towards a target not ready or active.
- * - G6  one registry per Root: no message crosses roots.
- * - G7  a failing unit restores what it journaled, drops its creations,
- *       destructions and deferred messages; Query errors poison the unit.
- * - G8  causal contexts created and propagated by the kernel only.
- * - D8  production order; subscription order; rank fixed at emission.
- * - D9  causal depth checked before any submission.
- * - C.3 effects prepared during the unit, engaged in order after it
- *       validates; a synchronous failure closes the resource the effect
- *       aims at (and, for a part, the parts below it), the rest goes on.
- *
- * Later lots added the Entity journal and invariants (M2), structural parts
- * and the host document (M3–M4), closed-world qualification of host sources
- * and D18 (M5).
+ * @internal
  */
 enablePatches();
 
-/**
- * Describing a component to the kernel (migration lot M6.2).
- *
- * Feature, Foundation, Composer and View are classes written by developers;
- * the kernel works on component descriptions (`TComponentSpec`). Each class
- * knows how to describe itself through the shared `DESCRIBE` symbol, so that
- * the packages need not import one another at run time (a View declares
- * Composers, a Composer creates Views).
- */
-/** Registered symbol: the same in every package that holds a copy of this module. */
-const DESCRIBE = Symbol.for("bonsai.component.describe");
-/**
- * @internal Framework use only.
- *
- * Builds the kernel description of a component instance.
- *
- * @throws when the instance is not a Bonsai component.
- */
-function describeComponent(instance, options) {
-    const describe = instance[DESCRIBE];
-    if (typeof describe !== "function") {
-        throw new BonsaiError("NOT_A_COMPONENT", `[Bonsai] ${instance.constructor.name} is not a Bonsai component and cannot be created by the framework`);
-    }
-    return describe.call(instance, options);
-}
-
-/**
- * @bonsai/foundation — Foundation abstract base class (migration lot M6.2)
- *
- * One Foundation per root (G6). It is a child of the root, which owns its
- * existence. It admits one element of the host as a distributable resource —
- * by default `body` — and attributes the content of its declared slots to
- * Composers. It creates no View (D11) and has no Channel in V1.
- *
- *   - `get composers()` — the slots of the admitted element, each with the
- *     Composer that receives its content. Read once, at startup (I67).
- *
- * A slot is a selector that must match exactly one element inside the admitted
- * element; otherwise its materialisation fails and is reported (Foundation §3).
- *
- * Removed with this lot: the `body` / `html` getters (the Foundation holds no
- * host element: theory D3, Foundation §2) and the `onAttach` / `onDetach`
- * hooks (global DOM listeners are a matter for adapters, D7).
- *
- * Invariants:
- *   I20  — Only Composers create or destroy Views
- *   I67  — Structural stability of the Foundation's first level (ADR-20)
- *
- * @packageDocumentation
- */
-// ─── Foundation abstract class ───────────────────────────────────────────────
 class Foundation {
     /** @internal Description given to the kernel by the Application. */
     [DESCRIBE](options) {
         return {
             name: this.constructor.name,
-            init: (c) => {
-                const anchor = c.admitDistributable(options?.anchor ?? "body");
+            init: (context) => {
+                const anchor = context.admitDistributable(options?.anchor ?? "body");
                 for (const [key, { slot, composer }] of Object.entries(this.composers)) {
                     const ComposerClass = composer;
-                    c.create(describeComponent(new ComposerClass()), {
+                    context.create(describeComponent(new ComposerClass()), {
                         part: { resource: anchor, portion: key, host: slot }
                     });
                 }

@@ -37,7 +37,7 @@
   enonce: L'Entity expose des méthodes query pures (lecture seule).
   pourquoi: >
     Séparation commande/requête (CQS) au niveau de l'Entity : une méthode lit ou écrit, jamais
-    les deux. `ctx.mutate()` reste l'unique chemin d'écriture, tracé par son intent ; une query ne
+    les deux. `context.mutate()` reste l'unique chemin d'écriture, tracé par son intent ; une query ne
     peut donc pas porter d'effet caché. C'est ce qui garantit, à la source, qu'une Query est
     sans effet (I17) : son handler n'appelle que des méthodes de lecture (ADR-02), et son contexte
     refuse toute mutation (READ_ONLY, A3.g).

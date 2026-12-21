@@ -1,4 +1,4 @@
-# ADR-09 — Contrat Feature : `Feature<TEntity, TChannelDef, TSelfNS>`
+# ADR-09 — Contrat Feature : `Feature<TEntity, TChannel, TSelfNamespace>`
 
 | Champ | Valeur |
 | --- | --- |
@@ -29,21 +29,26 @@ export class CartFeature
   get queries() { return [PricingFeature.channel] as const; }
   protected get Entity() { return CartEntity; }
 
-  onAddItemCommand(payload: TAddItem, ctx: TFeatureContext<TCartDef, CartEntity>): void { … }
-  onTotalQuery(_params: null, ctx: TFeatureQueryContext): number { … }
-  onInventoryStockUpdatedEvent(payload: TStock, ctx: TFeatureContext<TCartDef, CartEntity>): void { … }
-  onItemsEntityUpdated(previous, next, patches, ctx): void { … }
+  onAddItemCommand(payload: TAddItem, context: TFeatureContext<TCartDef, CartEntity>): void { … }
+  onTotalQuery(_params: null, context: TFeatureQueryContext): number { … }
+  onInventoryStockUpdatedEvent(payload: TStock, context: TFeatureContext<TCartDef, CartEntity>): void { … }
+  onItemsEntityUpdated(
+    previous,
+    next,
+    patches,
+    context
+  ): void { … }
 }
 ```
 
-1. **Générique principal = classe Entity** (`TEntity`), pas la forme du state : `this.entity` est typé sans cast et la relation 1:1:1 (I22) est encodée au type-level. `TEntityState<E>` extrait la structure.
+1. **Générique principal = classe Entity** (`TEntity`), pas la forme du state : `this.entity` est typé sans cast et la relation 1:1:1 (I22) est encodée au type-level. `TEntityState<TEntity>` extrait la structure.
 2. **Déclarations en `abstract get` d'instance** : `listens`, `queries` (I93) et `Entity` ; `dependsOn` facultatif ordonne le démarrage (C.1). Un oubli est une erreur TS2515.
-3. **`implements TFeatureCallbacks<TDef, TListens, TEntity>`** obligatoire (I92) : chaque `on{K}Command`, `on{K}Query`, `on{NS}{Event}Event` dérivé du contrat est imposé avec sa signature. Toute paire `T{X}Contract` a son `T{X}Callbacks` (I88, symétrie avec la View).
+3. **`implements TFeatureCallbacks<TChannel, TListens, TEntity>`** obligatoire (I92) : chaque `on{K}Command`, `on{K}Query`, `on{NS}{Event}Event` dérivé du contrat est imposé avec sa signature. Toute paire `T{X}Contract` a son `T{X}Callbacks` (I88, symétrie avec la View).
 4. **Handlers auto-découverts par convention de nommage** (I48), hérités compris, sans décorateurs ni enregistrement manuel. Le suffixe discrimine la voie.
 5. **Capacités par le contexte** : `TFeatureContext` offre `emit` (propre Channel), `mutate` et `query` ; `TFeatureQueryContext`, reçu par une Query, n'offre que `query` (A3.g). Pas de `trigger` (D17). `entity` est `protected` (I6).
-6. **Notifications Entity** auto-découvertes : `on{Key}EntityUpdated(previous, next, patches, ctx)` par clé racine, puis `onAnyEntityUpdated(event, ctx)` (I51, I96), chacune dans sa propre unité, après la mutation. Une clé inconnue est refusée avant le démarrage.
+6. **Notifications Entity** auto-découvertes : `on{Key}EntityUpdated(previous, next, patches, context)` par clé racine, puis `onAnyEntityUpdated(event, context)` (I51, I96), chacune dans sa propre unité, après la mutation. Une clé inconnue est refusée avant le démarrage.
 7. **Constructeur inerte** (I94) : seulement `assertValidNamespace` + assignation ; l'Entity et les handlers sont décrits au noyau par `Application.start()`.
-8. **`TStrictFeatureClass<NS>`** (I95) : `static channel` présent et `channel.namespace === NS`, vérifié au `satisfies StrictManifest` (ADR-08).
+8. **`TStrictFeatureClass<TNamespace>`** (I95) : `static channel` présent et `channel.namespace === TNamespace`, vérifié au `satisfies StrictManifest` (ADR-08).
 
 ## Alternatives rejetées
 

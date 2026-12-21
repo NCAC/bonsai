@@ -25,7 +25,7 @@ méthodes de lecture) mais ne le contient pas et n'a pas de `mutate`.
 **Une seule API d'écriture**, le contexte d'un handler de la Feature propriétaire :
 
 ```ts
-ctx.mutate("addItem", { payload }, (draft) => {
+context.mutate("cart:addItem", { payload }, (draft) => {
   draft.items.push(payload.item);
 });
 ```

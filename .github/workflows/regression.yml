@@ -58,3 +58,6 @@ jobs:
 
       - name: Compiled Pug templates
         run: pnpm pug:check
+
+      - name: Formatting (dprint, S9)
+        run: pnpm format:check

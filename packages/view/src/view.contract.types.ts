@@ -1,0 +1,55 @@
+/**
+ * @bonsai/view — View contract types (ADR-14, ADR-18)
+ *
+ * The contract a View class is written against: Features it uses, UI keys it
+ * declares, creation parameters its Composer must give, and the structural
+ * type orchestrating components rely on. Types only.
+ *
+ * Invariants:
+ *   I36 — A View never composes other Views directly (only declares Composers)
+ *   I87 — object key ≡ namespace of the referenced Feature
+ */
+
+import type { TComposerClass } from "@bonsai/composer";
+import type { TFeatureContract } from "@bonsai/feature";
+import type { TUIContract } from "./ui/view.ui-contract.types";
+import type { View } from "./view.class";
+
+/** Creation parameters of a View: values only (A3.d), given by its Composer. */
+export type TViewParams = Readonly<Record<string, unknown>>;
+
+/**
+ * Composite View contract — `features` (channel) + `ui` (DOM) + creation
+ * `params` (ADR-18). A single generic on the class: `View<TViewContract<TFeatures, TUI, TParams>>`.
+ * `TParams` defaults to no parameters: the Composer then gives none.
+ */
+export type TViewContract<
+  TFeatures extends TFeatureContract = TFeatureContract,
+  TUI extends TUIContract = TUIContract,
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  TParams extends TViewParams = {}
+> = {
+  readonly features: TFeatures;
+  readonly ui: TUI;
+  readonly params: TParams;
+};
+
+/** Creation parameters declared by the contract of a View class (ADR-18). */
+export type TViewParamsOf<TView extends TViewClass> = 0 extends 1 & TView ? TViewParams
+  : InstanceType<TView> extends View<infer Contract> ? Contract["params"]
+  : never;
+
+/**
+ * Structural type of a concrete View class, independent of its contract.
+ * Used by orchestrating components (Composer) that only depend on the
+ * creation surface, not on the specific contract.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type TViewClass = abstract new (...args: any[]) => View<any>;
+
+/** A slot of the View's part and the Composer that receives its content. */
+export type TViewSlotDeclaration = {
+  /** CSS selector matching exactly one element inside the View's part. */
+  readonly slot: string;
+  readonly composer: TComposerClass;
+};

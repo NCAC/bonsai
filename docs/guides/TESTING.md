@@ -52,10 +52,10 @@ Chaque composant Bonsai est **testable en isolation** grâce à l'architecture d
 | Composant | Dépendances | Comment on le teste aujourd'hui |
 | --- | --- | --- |
 | **Entity** | Aucune (Immer interne) | Instanciation directe (`new CartEntity()`), `mutate()`, `get query()` |
-| **Feature** | Entity, racine du noyau (`Root`) | `drive(features)` (`tests/helpers/drive.ts`) démarre une vraie `Application` ; `d.send()` adresse une Command, `d.ask()` pose une Query, `d.received` liste les Events reçus |
+| **Feature** | Entity, racine du noyau (`Root`) | `drive(features)` (`tests/helpers/drive.ts`) démarre une vraie `Application` ; `driver.send()` adresse une Command, `driver.ask()` pose une Query, `driver.received` liste les Events reçus |
 | **Noyau (`Root`)** | Aucune | `tests/unit/kernel/*.test.ts` — interne, jamais manipulé par le code applicatif (I15) |
 | **View** | DOM (jsdom), Composer, Foundation | `@jest-environment jsdom` en tête de fichier ; `drive(features, { foundation, document })` monte la Foundation, ses Composers et leurs Views |
-| **Composer / Foundation** | DOM, Features, Views | Même approche jsdom, `tests/unit/domain/composer.test.ts` / `foundation.test.ts` |
+| **Composer / Foundation** | DOM, Features, Views | Même approche jsdom, `tests/unit/domain/composer/` / `foundation.test.ts` |
 | **Intégration multi-composants** | Tout | `tests/integration/`, gate E2E `tests/e2e/strate-0.cart-round-trip.test.ts` |
 
 ### Écosystème réel
@@ -73,21 +73,22 @@ Chaque composant Bonsai est **testable en isolation** grâce à l'architecture d
 tests/
 ├── unit/
 │   ├── kernel/                      # noyau d'exécution (Root, @bonsai/kernel)
-│   │   ├── root.test.ts
+│   │   ├── root/                    # un fichier par groupe de garanties, root.fixtures.ts partagé
 │   │   ├── capture.test.ts
 │   │   ├── entity.test.ts
-│   │   ├── host.test.ts
-│   │   ├── permissions.test.ts
+│   │   ├── host/
+│   │   ├── permissions/
 │   │   ├── report.test.ts
 │   │   └── structure.test.ts
 │   ├── domain/                      # classes de base branchées sur le noyau
 │   │   ├── application.test.ts
-│   │   ├── entity.test.ts
-│   │   ├── feature.test.ts
-│   │   ├── view.test.ts
-│   │   ├── composer.test.ts
+│   │   ├── entity/                  # <unité>.<thème>.test.ts et <unité>.fixtures.ts
+│   │   ├── feature/
+│   │   ├── view/
+│   │   ├── view-templates/
+│   │   ├── composer/
 │   │   ├── foundation.test.ts
-│   │   ├── router.test.ts
+│   │   ├── router/
 │   │   └── cart-journey.test.ts
 │   ├── error/
 │   │   └── errors.test.ts           # hiérarchie BonsaiError, helpers invariant
@@ -98,6 +99,7 @@ tests/
 │   └── bundles-dev-prod.test.ts     # bundles de développement et de production (ADR-06)
 ├── e2e/
 │   ├── strate-0.cart-round-trip.test.ts   # GATE strate 0 — ne pas casser
+│   ├── strate-1.catalog-cart-stock.test.ts   # GATE strate 1 ; domaine et interface dans .domain.ts / .interface.ts
 │   └── navigation-round-trip.test.ts
 ├── types/
 │   └── strate-0/                    # tests compile-time (@ts-expect-error)
@@ -106,7 +108,9 @@ tests/
 │       ├── encapsulation.types.test.ts
 │       ├── feature-callbacks.types.test.ts
 │       ├── namespace-manifest.types.test.ts
-│       └── view-contract.types.test.ts
+│       ├── view-contract.fixtures.ts
+│       ├── view-contract.channels.types.test.ts
+│       └── view-contract.ui-events.types.test.ts
 ├── fixtures/
 │   └── cart-feature.fixture.ts      # CartEntity/CartFeature/CartView/Composer/Foundation partagés
 ├── helpers/
@@ -128,7 +132,7 @@ pnpm test:integration                              # tests/integration uniquemen
 pnpm test:e2e                                      # gates E2E (panier, navigation)
 pnpm test:regression                               # tests/unit/strate-0/strate-0.regression.test.ts
 pnpm test:ci                                       # suite complète avec seuils de couverture (CI)
-npx jest tests/unit/domain/feature.test.ts         # un fichier précis
+npx jest tests/unit/domain/feature/feature.handlers.test.ts   # un fichier précis
 pnpm tsc:check:tests                               # type-check des tests (@ts-expect-error) — SÉPARÉ de `pnpm test`
 ```
 
@@ -137,16 +141,16 @@ pnpm tsc:check:tests                               # type-check des tests (@ts-e
 ## 3. Test d'une Entity
 
 Une Entity ne se mute pas seule : son état est tenu par la racine du noyau et
-ne change que par `ctx.mutate(intent, recipe)` dans un handler de sa Feature
+ne change que par `context.mutate(intent, recipe)` dans un handler de sa Feature
 (ADR-10). On la teste donc **à travers sa Feature**, démarrée par `drive()`
 (voir §4), en observant l'état par une Query. C'est la pratique de
-`tests/unit/domain/entity.test.ts` :
+`tests/unit/domain/entity/` :
 
 ```typescript
-import { describe, it, expect } from "@jest/globals";
-import { Feature, type TFeatureContext } from "@bonsai/feature";
 import { Entity } from "@bonsai/entity";
+import { Feature, type TFeatureContext } from "@bonsai/feature";
 import type { TChannelToken } from "@bonsai/kernel";
+import { describe, expect, it } from "@jest/globals";
 import { drive } from "../../helpers/drive";
 
 type TState = { count: number };
@@ -157,30 +161,40 @@ class CounterEntity extends Entity<TState> {
   }
   // Business invariants (A4.a): checked at the end of every unit that touched the state.
   override get invariants() {
-    return [{ name: "count-never-negative", check: (s: TState) => s.count >= 0 }];
+    return [{ name: "count-never-negative", check: (state: TState) => state.count >= 0 }];
   }
 }
 
-type TDef = {
-  commands: { inc: { by: number }; noop: null };
+type TChannel = {
+  commands: { increment: { by: number }; noop: null };
   events: {};
   queries: { count: { params: null; result: number } };
 };
-type TCtx = TFeatureContext<TDef, CounterEntity>;
+type TContext = TFeatureContext<TChannel, CounterEntity>;
 
 const log: string[] = []; // observations made outside the Feature
 
-class CounterFeature extends Feature<CounterEntity, TDef, "counter"> {
-  static readonly channel: TChannelToken<TDef, "counter"> = { namespace: "counter" };
-  get listens() { return [] as const; }
-  get queries() { return [] as const; }
-  protected get Entity() { return CounterEntity; }
-
-  onIncCommand(p: { by: number }, ctx: TCtx): void {
-    ctx.mutate("inc", (d) => { d.count += p.by; });
+class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
+  static readonly channel: TChannelToken<TChannel, "counter"> = { namespace: "counter" };
+  get listens() {
+    return [] as const;
   }
-  onNoopCommand(_p: null, ctx: TCtx): void {
-    log.push(String(ctx.mutate("noop", (d) => { d.count = d.count; })));
+  get queries() {
+    return [] as const;
+  }
+  protected get Entity() {
+    return CounterEntity;
+  }
+
+  onIncrementCommand(payload: { by: number }, context: TContext): void {
+    context.mutate("counter:incrementCount", (draft) => {
+      draft.count += payload.by;
+    });
+  }
+  onNoopCommand(_payload: null, context: TContext): void {
+    log.push(String(context.mutate("counter:rewriteCount", (draft) => {
+      draft.count = draft.count;
+    })));
   }
   onCountQuery(): number {
     return this.entity.state.count;
@@ -188,23 +202,43 @@ class CounterFeature extends Feature<CounterEntity, TDef, "counter"> {
 }
 
 describe("CounterEntity", () => {
-  it("ctx.mutate applique la recette de façon immuable", () => {
-    const d = drive({ counter: CounterFeature });
-    d.send("counter", "inc", { by: 2 });
-    expect(d.ask<number>("counter", "count", null)).toBe(2);
+  it("context.mutate applique la recette de façon immuable", () => {
+    const driver = drive({ counter: CounterFeature });
+    driver.send(
+      "counter",
+      "increment",
+      { by: 2 }
+    );
+    expect(driver.ask<number>(
+      "counter",
+      "count",
+      null
+    )).toBe(2);
   });
 
   it("une recette sans effet renvoie null", () => {
-    const d = drive({ counter: CounterFeature });
-    d.send("counter", "noop", null);
+    const driver = drive({ counter: CounterFeature });
+    driver.send(
+      "counter",
+      "noop",
+      null
+    );
     expect(log).toEqual(["null"]);
   });
 
   it("un invariant violé fait échouer l'unité, et l'état est restauré (G7)", () => {
-    const d = drive({ counter: CounterFeature });
-    d.send("counter", "inc", { by: -1 });
-    expect(d.failures()).toHaveLength(1);
-    expect(d.ask<number>("counter", "count", null)).toBe(0);
+    const driver = drive({ counter: CounterFeature });
+    driver.send(
+      "counter",
+      "increment",
+      { by: -1 }
+    );
+    expect(driver.failures()).toHaveLength(1);
+    expect(driver.ask<number>(
+      "counter",
+      "count",
+      null
+    )).toBe(0);
   });
 });
 ```
@@ -215,7 +249,7 @@ describe("CounterEntity", () => {
 > le fait le noyau.
 >
 > **Anti-pattern** : appeler des méthodes de mutation nommées sur l'Entity
-> (`entity.addItem()`). Seule `ctx.mutate(intent, params?, recipe)` est
+> (`entity.addItem()`). Seule `context.mutate(intent, params?, recipe)` est
 > autorisée (ADR-10). Elle retourne `TEntityEvent<TStructure> | null` —
 > `null` si la recette ne produit aucun patch (no-op).
 
@@ -231,10 +265,10 @@ ferait un clic (faits indépendants, A5.b). Chaque appel à `drive()` crée sa
 propre racine : rien ne fuit d'un test à l'autre.
 
 ```typescript
-import { describe, it, expect } from "@jest/globals";
-import { Feature, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/feature";
 import { Entity } from "@bonsai/entity";
+import { Feature, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/feature";
 import type { TChannelToken } from "@bonsai/kernel";
+import { describe, expect, it } from "@jest/globals";
 import { drive } from "../../helpers/drive";
 
 type TCartState = { items: { productId: string; price: number }[]; total: number };
@@ -253,21 +287,32 @@ type TCartDef = {
 
 const cartListens = [] as const;
 
-class CartFeature
-  extends Feature<CartEntity, TCartDef, "cart">
+class CartFeature extends Feature<CartEntity, TCartDef, "cart">
   implements TFeatureCallbacks<TCartDef, typeof cartListens, CartEntity>
 {
-  static readonly channel: TChannelToken<TCartDef, "cart"> = { namespace: "cart", events: ["itemAdded"] };
-  get listens() { return cartListens; }
-  get queries() { return [] as const; }
-  protected get Entity() { return CartEntity; }
+  static readonly channel: TChannelToken<TCartDef, "cart"> = {
+    namespace: "cart",
+    events: ["itemAdded"]
+  };
+  get listens() {
+    return cartListens;
+  }
+  get queries() {
+    return [] as const;
+  }
+  protected get Entity() {
+    return CartEntity;
+  }
 
-  onAddItemCommand(payload: TCartDef["commands"]["addItem"], ctx: TFeatureContext<TCartDef, CartEntity>): void {
-    ctx.mutate("addItem", (draft) => {
+  onAddItemCommand(
+    payload: TCartDef["commands"]["addItem"],
+    context: TFeatureContext<TCartDef, CartEntity>
+  ): void {
+    context.mutate("cart:addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price;
     });
-    ctx.emit("itemAdded", { productId: payload.productId });
+    context.emit("itemAdded", { productId: payload.productId });
   }
 
   onTotalQuery(): number {
@@ -277,20 +322,34 @@ class CartFeature
 
 describe("CartFeature", () => {
   it("émet itemAdded quand addItem est traité", () => {
-    const d = drive({ cart: CartFeature }, { listen: [{ namespace: "cart", event: "itemAdded" }] });
+    const driver = drive({ cart: CartFeature }, {
+      listen: [{ namespace: "cart", event: "itemAdded" }]
+    });
 
-    d.send("cart", "addItem", { productId: "1", price: 10 });
+    driver.send(
+      "cart",
+      "addItem",
+      { productId: "1", price: 10 }
+    );
 
-    expect(d.received).toEqual([{ namespace: "cart", event: "itemAdded", payload: { productId: "1" } }]);
-    expect(d.ask<number>("cart", "total", null)).toBe(10);
-    expect(d.failures()).toEqual([]);
+    expect(driver.received).toEqual([{
+      namespace: "cart",
+      event: "itemAdded",
+      payload: { productId: "1" }
+    }]);
+    expect(driver.ask<number>(
+      "cart",
+      "total",
+      null
+    )).toBe(10);
+    expect(driver.failures()).toEqual([]);
   });
 });
 ```
 
 > L'état de l'Entity n'est lisible que **pendant** un traitement (I6) : un
-> test l'observe en posant une Query (`d.ask()`), jamais en lisant
-> `feature.entity`. `d.failures()` liste les unités échouées (et donc
+> test l'observe en posant une Query (`driver.ask()`), jamais en lisant
+> `feature.entity`. `driver.failures()` liste les unités échouées (et donc
 > annulées) : un test qui attend un refus l'y cherche.
 
 ---
@@ -307,10 +366,10 @@ et observe le domaine par des Queries :
 /**
  * @jest-environment jsdom
  */
-import { describe, it, expect, beforeEach } from "@jest/globals";
-import { drive } from "../../helpers/drive";
+import { beforeEach, describe, expect, it } from "@jest/globals";
+import { AppFoundation, CartFeature } from "../../fixtures/cart-feature.fixture";
 import { resetDOM } from "../../helpers/dom-setup";
-import { CartFeature, AppFoundation } from "../../fixtures/cart-feature.fixture";
+import { drive } from "../../helpers/drive";
 
 describe("CartView", () => {
   beforeEach(() => {
@@ -319,13 +378,17 @@ describe("CartView", () => {
   });
 
   it("adresse cart:addItem au clic sur addButton", () => {
-    const d = drive({ cart: CartFeature }, { foundation: AppFoundation, document });
+    const driver = drive({ cart: CartFeature }, { foundation: AppFoundation, document });
 
     (document.querySelector("[data-ui='addButton']") as HTMLButtonElement).click();
 
-    expect(d.ask<number>("cart", "getItemCount", null)).toBe(1);
+    expect(driver.ask<number>(
+      "cart",
+      "itemCount",
+      null
+    )).toBe(1);
     expect(document.querySelector("[data-ui='itemCount']")!.textContent).toBe("1");
-    expect(d.failures()).toEqual([]);
+    expect(driver.failures()).toEqual([]);
   });
 });
 ```
@@ -333,8 +396,8 @@ describe("CartView", () => {
 > Pas de `userEvent.click(...)` ni de `createTestView()` : `element.click()`
 > et les méthodes DOM natives suffisent, jsdom les implémente directement.
 > La fixture partagée (`tests/fixtures/cart-feature.fixture.ts`) est celle de
-> la gate E2E ; `tests/unit/domain/view.test.ts` montre une View déclarée dans
-> le fichier de test lui-même.
+> la gate E2E ; `tests/unit/domain/view/view.fixtures.ts` déclare une View
+> propre aux tests de la View.
 
 ---
 
@@ -386,7 +449,7 @@ pnpm tsc:check:tests   # = tsc --noEmit -p tsconfig.test.json
 | --- | --- |
 | ✅ Un `describe` par composant/invariant, citant l'invariant prouvé en commentaire d'en-tête | ADR-32 — un test documente l'invariant qu'il prouve |
 | ✅ Un `drive()` par test pour les tests Feature/View/Composer | Chaque appel crée sa propre racine du noyau : aucune fuite entre tests |
-| ✅ Observer l'état par une Query (`d.ask()`), jamais par `feature.entity` | I6 — l'état n'est lisible que pendant un traitement |
+| ✅ Observer l'état par une Query (`driver.ask()`), jamais par `feature.entity` | I6 — l'état n'est lisible que pendant un traitement |
 | ✅ `@jest-environment jsdom` uniquement sur les fichiers qui en ont besoin | `testEnvironment: "node"` par défaut — coût jsdom évité ailleurs |
 | ✅ Fixtures partagées (`tests/fixtures/`) pour les mini-domaines réutilisés (Cart) | DRY, cohérence avec la gate E2E |
 
@@ -396,7 +459,7 @@ pnpm tsc:check:tests   # = tsc --noEmit -p tsconfig.test.json
 | --- | --- | --- |
 | ❌ Croire que `pnpm test` type-check `tests/types/` | `ts-jest` tourne en `isolatedModules: true` — aucun type-check | `pnpm tsc:check:tests` (§7) |
 | ❌ Mocker la racine du noyau avec un objet fait main | Le test ne prouverait plus les garanties du noyau (unités, file, annulation) | `drive()` et une vraie `Application` (§4–§5) |
-| ❌ Accéder à `feature.entity` depuis un test | `protected` (I6) — ne compile pas, et l'état est refusé hors traitement | Une Query via `d.ask()` |
+| ❌ Accéder à `feature.entity` depuis un test | `protected` (I6) — ne compile pas, et l'état est refusé hors traitement | Une Query via `driver.ask()` |
 | ❌ Référencer `createTestFeature`/`createTestView`/`MockChannel`/`@bonsai/testing` | N'existe pas dans le code livré | `drive()` (§4–§5) |
 | ❌ Tests de View sans `@jest-environment jsdom` | `document` est `undefined` en environnement `node` | Ajouter le docblock en tête de fichier |
 
@@ -410,17 +473,17 @@ pnpm tsc:check:tests   # = tsc --noEmit -p tsconfig.test.json
 > d'invariant `I<n>` numéroté à citer dans les tests). **Aucun ADR n'emprunte
 > cette voie aujourd'hui** : les cinq ADR `🔵 Tested` (ADR-02, 07, 08, 09, 10)
 > portent tous une ligne d'invariants, vérifiée par
-> `lib/check-adr-tested-status.ts`. La table ci-dessous trace néanmoins la
+> `lib/adr-tested-status.cli.ts`. La table ci-dessous trace néanmoins la
 > couverture **sémantique** complémentaire de trois d'entre eux et de
 > l'ADR-03 (🟢 Accepted, ⚠️ partiel — donc non promouvable), que le script ne
 > peut pas vérifier.
 
 | ADR | Décision testée | Fichier(s) de test |
 | --- | --- | --- |
-| [ADR-10](../adr/ADR-10-entity-mutation.md) | `mutate()` unique via Immer, détection no-op, notification diff | `tests/unit/domain/entity.test.ts` (`describe("ctx.mutate — immutable update (ADR-10)")`) |
-| [ADR-03](../adr/ADR-03-channel-runtime.md) | Tri-lane (Commands/Events/Queries) porté par la racine du noyau, livraison différée | `tests/unit/kernel/root.test.ts` (`describe("G5 and D8 — deferred delivery in production order")`) |
+| [ADR-10](../adr/ADR-10-entity-mutation.md) | `mutate()` unique via Immer, détection no-op, notification diff | `tests/unit/domain/entity/entity.state-and-mutation.test.ts` (`describe("context.mutate — immutable update (ADR-10)")`) |
+| [ADR-03](../adr/ADR-03-channel-runtime.md) | Tri-lane (Commands/Events/Queries) porté par la racine du noyau, livraison différée | `tests/unit/kernel/root/root.delivery.test.ts` (`describe("G5 and D8 — deferred delivery in production order")`) |
 | [ADR-07](../adr/ADR-07-application-bootstrap.md) | Ordre de bootstrap et dépendances entre phases | `tests/unit/domain/application.test.ts` (`describe("C.1 — start order by initial dependencies (\`dependsOn\`)")`, `describe("§2.5 — startup")`) |
-| [ADR-02](../adr/ADR-02-request-synchrone.md) | Queries **synchrones** — pas de `Promise` | `tests/unit/kernel/root.test.ts` (`describe("G5 — synchronous Queries towards a ready, inactive target")`) |
+| [ADR-02](../adr/ADR-02-request-synchrone.md) | Queries **synchrones** — pas de `Promise` | `tests/unit/kernel/root/root.delivery.test.ts` (`describe("G5, I29 — synchronous Queries towards a ready, inactive target")`) |
 
 > À maintenir manuellement — contrairement à l'annexe A.3 (invariants numérotés),
 > rien ne vérifie automatiquement que ces citations restent à jour si les
@@ -434,7 +497,7 @@ pnpm tsc:check:tests   # = tsc --noEmit -p tsconfig.test.json
 > illustrative, pas une décision actée — à ne pas anticiper dans du code
 > applicatif. Elle a été laissée ici à titre d'inspiration, corrigée sur les
 > points qui ne correspondraient de toute façon à aucune API réelle (ex.
-> `TDef['requests'][K]['result']`, pas `.response`).
+> `TChannel['requests'][K]['result']`, pas `.response`).
 
 ### Idée générale
 

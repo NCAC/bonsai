@@ -4,12 +4,12 @@
 > dans l'architecture Bonsai : 3 patterns + 1 complément combinable, 1 arbre de décision.**
 
 > 🟠 **Guide cible, écrit avec l'API livrée (4 novembre 2026).** Les exemples
-> utilisent les contextes de handler réels (`ctx.mutate`, `ctx.emit`,
-> `ctx.trigger`, `ctx.query`, `on{Nom}Query`) et le pattern modulaire
+> utilisent les contextes de handler réels (`context.mutate`, `context.emit`,
+> `context.trigger`, `context.query`, `on{Nom}Query`) et le pattern modulaire
 > (ADR-08, ADR-09, ADR-14). Ils **ne s'exécutent pas encore**, pour trois raisons :
 >
 > 1. **`localState`** (`get localState()`, `updateLocal()`, `this.local`,
->    `onLocal{Key}Updated`, `View<TVC, TLocal>`) n'existe pas : strate 2,
+>    `onLocal{Key}Updated`, `View<TContract, TLocal>`) n'existe pas : strate 2,
 >    [ADR-17](../adr/ADR-17-local-state.md). Les patterns B, C et D en dépendent.
 > 2. **Behavior** n'existe pas (`@bonsai/behavior`) : strate 2,
 >    [ADR-21](../adr/ADR-21-behavior-reutilisation.md). Le pattern C en dépend.
@@ -30,7 +30,7 @@
 | Champ | Valeur |
 | ----- | ------- |
 | **ADR source** | [ADR-25 — Formulaires](../adr/ADR-25-formulaires.md) |
-| **Pré-requis** | [ADR-10](../adr/ADR-10-entity-mutation.md) (mutate), [ADR-17](../adr/ADR-17-local-state.md) (localState, cible), [behavior.md](../spec/4-couche-concrete/behavior.md) (Behavior, cible), [ADR-04](../adr/ADR-04-metas-explicites.md) (contexte causal, `ctx.cause`) |
+| **Pré-requis** | [ADR-10](../adr/ADR-10-entity-mutation.md) (mutate), [ADR-17](../adr/ADR-17-local-state.md) (localState, cible), [behavior.md](../spec/4-couche-concrete/behavior.md) (Behavior, cible), [ADR-04](../adr/ADR-04-metas-explicites.md) (contexte causal, `context.cause`) |
 | **Créé le** | 2026-04-01 |
 | **Mis à jour** | 2026-11-04 (API du noyau) |
 
@@ -96,7 +96,13 @@ Le formulaire est-il réutilisé sur plusieurs pages ?
 Le Channel est **minimal** : seule la soumission est une Command. Aucun message pour la saisie en cours. Cette partie s'exécute déjà.
 
 ```typescript
-import { Entity, Feature, type TChannelToken, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/core";
+import {
+  Entity,
+  Feature,
+  type TChannelToken,
+  type TFeatureCallbacks,
+  type TFeatureContext
+} from "@bonsai/core";
 
 // ─── Contrat Channel (ADR-14) ──────────────────────────────────────────────
 
@@ -123,8 +129,7 @@ class NewsletterEntity extends Entity<TNewsletterState> {
 
 const newsletterListens = [] as const;
 
-class NewsletterFeature
-  extends Feature<NewsletterEntity, TNewsletterDef, "newsletter">
+class NewsletterFeature extends Feature<NewsletterEntity, TNewsletterDef, "newsletter">
   implements TFeatureCallbacks<TNewsletterDef, typeof newsletterListens, NewsletterEntity>
 {
   static readonly channel: TChannelToken<TNewsletterDef, "newsletter"> = {
@@ -132,18 +137,31 @@ class NewsletterFeature
     events: ["subscribed"]
   };
 
-  get listens() { return newsletterListens; }
-  get queries() { return [] as const; }
+  get listens() {
+    return newsletterListens;
+  }
+  get queries() {
+    return [] as const;
+  }
 
-  protected get Entity() { return NewsletterEntity; }
+  protected get Entity() {
+    return NewsletterEntity;
+  }
 
-  onSubscribeCommand(payload: { email: string }, ctx: TFeatureContext<TNewsletterDef, NewsletterEntity>): void {
+  onSubscribeCommand(
+    payload: { email: string },
+    context: TFeatureContext<TNewsletterDef, NewsletterEntity>
+  ): void {
     // Validation métier définitive : une Command dont le handler lève est refusée (I27, G7)
     if (!payload.email.includes("@")) throw new Error("invalid email");
-    ctx.mutate("newsletter:subscribe", { payload }, (draft) => {
-      draft.subscribers.push({ email: payload.email, subscribedAt: Date.now() });
-    });
-    ctx.emit("subscribed", { email: payload.email });
+    context.mutate(
+      "newsletter:subscribe",
+      { payload },
+      (draft) => {
+        draft.subscribers.push({ email: payload.email, subscribedAt: Date.now() });
+      }
+    );
+    context.emit("subscribed", { email: payload.email });
   }
 }
 ```
@@ -221,7 +239,7 @@ class NewsletterView
 
   // ── I48 UI — handlers imposés par uiEvents ────────────────────────────
 
-  onEmailInputInput(fact: TFact, _ctx: TFactContext<TNewsletterViewContract>): void {
+  onEmailInputInput(fact: TFact, _context: TFactContext<TNewsletterViewContract>): void {
     const value = fact.value; // ⏳ valeur capturée avec le fait (C.5) : notation de ce guide
     this.updateLocal((draft) => {
       draft.email = value;
@@ -229,14 +247,14 @@ class NewsletterView
     });
   }
 
-  onFormSubmit(_fact: TFact, ctx: TFactContext<TNewsletterViewContract>): void {
+  onFormSubmit(_fact: TFact, context: TFactContext<TNewsletterViewContract>): void {
     const email = this.local.email;
     if (!email.includes("@")) {
       this.updateLocal((draft) => { draft.error = "Email invalide"; });
       return;
     }
     // ✅ Seule la soumission franchit la frontière, depuis le handler d'un fait (D18)
-    ctx.trigger("newsletter:subscribe", { email });
+    context.trigger("newsletter:subscribe", { email });
   }
 
   // ── Projections de l'état local (⏳ ADR-17) ─────────────────────────────
@@ -253,7 +271,7 @@ class NewsletterView
   // ── Event écouté — imposé par newsletter.listens: ["subscribed"] ────────
   // Un handler d'Event projette et interroge ; il ne commande pas (D18).
 
-  onNewsletterSubscribedEvent(_payload: { email: string }, _ctx: TEventContext<TNewsletterViewContract>): void {
+  onNewsletterSubscribedEvent(_payload: { email: string }, _context: TEventContext<TNewsletterViewContract>): void {
     this.updateLocal((draft) => { draft.isSubmitted = true; });
   }
 }
@@ -332,7 +350,7 @@ type TContactFormBehaviorContract = TBehaviorContract<
 
 type TContactFormConfig = {
   validators: Record<keyof TContactFields, (v: string) => string | null>;
-  onValidSubmit: (values: TContactFields, ctx: TFactContext) => void;
+  onValidSubmit: (values: TContactFields, context: TFactContext) => void;
 };
 
 class ContactFormBehavior
@@ -378,7 +396,7 @@ class ContactFormBehavior
   onMessageFieldInput(fact: TFact): void { this.#input("message", fact); }
   onMessageFieldBlur(): void             { this.#blur("message"); }
 
-  onFormSubmit(_fact: TFact, ctx: TFactContext): void {
+  onFormSubmit(_fact: TFact, context: TFactContext): void {
     const values = this.local.values;
     const { validators } = this.#config;
     const errors = {
@@ -394,7 +412,7 @@ class ContactFormBehavior
       draft.isSubmitting = !hasErrors;
     });
 
-    if (!hasErrors) this.#config.onValidSubmit({ ...values }, ctx);
+    if (!hasErrors) this.#config.onValidSubmit({ ...values }, context);
   }
 
   onLocalErrorsUpdated(update: TLocalUpdate<Record<keyof TContactFields, string | null>>): void {
@@ -461,7 +479,7 @@ class ContactPageView
           message: (v) => (v.length < 10 ? "Message trop court" : null)
         },
         // Le contexte est celui du fait admis : la Command part de son unité (D18, A5.a)
-        onValidSubmit: (values, ctx) => ctx.trigger("contact:submitContact", values)
+        onValidSubmit: (values, context) => context.trigger("contact:submitContact", values)
       })
     ];
   }
@@ -482,14 +500,14 @@ class ContactPageView
 
 ### Principe
 
-Chaque **étape** utilise le localState pour la saisie en cours. La **validation de l'étape** produit une Command qui persiste dans l'Entity. L'Entity conserve la progression globale ; le Composer affiche l'étape courante en interrogeant la Feature dans `resolve(ctx)`.
+Chaque **étape** utilise le localState pour la saisie en cours. La **validation de l'étape** produit une Command qui persiste dans l'Entity. L'Entity conserve la progression globale ; le Composer affiche l'étape courante en interrogeant la Feature dans `resolve(context)`.
 
 ```text
 ┌─────────────────────────┐     ┌─────────────────────────┐
 │  ShippingStepView       │     │  PaymentStepView        │
 │  localState: saisie     │     │  localState: saisie     │
 │  ─────────────────────  │     │  ─────────────────────  │
-│  ✅ → ctx.trigger(      │     │  ✅ → ctx.trigger(      │
+│  ✅ → context.trigger(      │     │  ✅ → context.trigger(      │
 │    "checkout:           │     │    "checkout:           │
 │     completeShipping")  │     │     completePayment")   │
 └───────────┬─────────────┘     └───────────┬─────────────┘
@@ -498,7 +516,7 @@ Chaque **étape** utilise le localState pour la saisie en cours. La **validation
 ┌─────────────────────────────────────────────────────────┐
 │  CheckoutFeature                                         │
 │  Entity: { currentStep, steps: { shipping, payment } }  │
-│  Event stepCompleted → CheckoutComposer.resolve(ctx)     │
+│  Event stepCompleted → CheckoutComposer.resolve(context)     │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -524,35 +542,54 @@ type TCheckoutDef = {
   readonly queries: { currentStep: { params: null; result: number } };
 };
 
-class CheckoutFeature
-  extends Feature<CheckoutEntity, TCheckoutDef, "checkout">
+class CheckoutFeature extends Feature<CheckoutEntity, TCheckoutDef, "checkout">
   implements TFeatureCallbacks<TCheckoutDef, readonly [], CheckoutEntity>
 {
   static readonly channel: TChannelToken<TCheckoutDef, "checkout"> = {
     namespace: "checkout",
     events: ["stepCompleted"]
   };
-  get listens() { return [] as const; }
-  get queries() { return [] as const; }
-  protected get Entity() { return CheckoutEntity; }
-
-  onCompleteShippingCommand(payload: TShipping, ctx: TFeatureContext<TCheckoutDef, CheckoutEntity>): void {
-    ctx.mutate("checkout:completeShipping", { payload }, (draft) => {
-      draft.steps.shipping = payload;
-      draft.currentStep = 1;
-    });
-    ctx.emit("stepCompleted", { step: 0 });
+  get listens() {
+    return [] as const;
+  }
+  get queries() {
+    return [] as const;
+  }
+  protected get Entity() {
+    return CheckoutEntity;
   }
 
-  onCompletePaymentCommand(payload: TCheckoutDef["commands"]["completePayment"], ctx: TFeatureContext<TCheckoutDef, CheckoutEntity>): void {
-    ctx.mutate("checkout:completePayment", { payload }, (draft) => {
-      draft.steps.payment = payload;
-      draft.currentStep = 2;
-    });
-    ctx.emit("stepCompleted", { step: 1 });
+  onCompleteShippingCommand(
+    payload: TShipping,
+    context: TFeatureContext<TCheckoutDef, CheckoutEntity>
+  ): void {
+    context.mutate(
+      "checkout:completeShipping",
+      { payload },
+      (draft) => {
+        draft.steps.shipping = payload;
+        draft.currentStep = 1;
+      }
+    );
+    context.emit("stepCompleted", { step: 0 });
   }
 
-  onCurrentStepQuery(_params: null, _ctx: TFeatureQueryContext): number {
+  onCompletePaymentCommand(
+    payload: TCheckoutDef["commands"]["completePayment"],
+    context: TFeatureContext<TCheckoutDef, CheckoutEntity>
+  ): void {
+    context.mutate(
+      "checkout:completePayment",
+      { payload },
+      (draft) => {
+        draft.steps.payment = payload;
+        draft.currentStep = 2;
+      }
+    );
+    context.emit("stepCompleted", { step: 1 });
+  }
+
+  onCurrentStepQuery(_params: null, _context: TFeatureQueryContext): number {
     return this.entity.state.currentStep;
   }
 }
@@ -596,11 +633,11 @@ class ShippingStepView
     this.updateLocal((draft) => { draft.values.zip = fact.value; });
   }
 
-  onNextBtnClick(_fact: TFact, ctx: TFactContext<TShippingStepViewContract>): void {
+  onNextBtnClick(_fact: TFact, context: TFactContext<TShippingStepViewContract>): void {
     const { values } = this.local;
     if (Object.values(values).every((v) => v.length > 0)) {
       // ✅ L'étape validée franchit la frontière → Command → Entity
-      ctx.trigger("checkout:completeShipping", { ...values });
+      context.trigger("checkout:completeShipping", { ...values });
     }
   }
 }
@@ -618,8 +655,8 @@ class CheckoutComposer extends Composer<TComposerContract<typeof checkoutCompose
   get features() { return checkoutComposerFeatures; }
   get views() { return checkoutComposerViews; }
 
-  resolve(ctx: TComposeContext<TCheckoutComposerContract>): TComposition<TCheckoutComposerContract> {
-    const step = ctx.query("checkout:currentStep", null);
+  resolve(context: TComposeContext<TCheckoutComposerContract>): TComposition<TCheckoutComposerContract> {
+    const step = context.query("checkout:currentStep", null);
     const view = (["shipping", "payment", "summary"] as const)[step]!;
     return [{ view, key: view }];
   }
@@ -643,9 +680,9 @@ Une Query est **synchrone** (G5) et rend une valeur, jamais une `Promise` ni un
 **directement dans le handler du fait de saisie**, sans debounce.
 
 ```typescript
-onUsernameInputInput(fact: TFact, ctx: TFactContext<TRegistrationViewContract>): void {
+onUsernameInputInput(fact: TFact, context: TFactContext<TRegistrationViewContract>): void {
   const username = fact.value; // ⏳ C.5
-  const available = username.length >= 3 && ctx.query("registration:usernameAvailable", { username });
+  const available = username.length >= 3 && context.query("registration:usernameAvailable", { username });
   this.updateLocal((draft) => { // ⏳ ADR-17
     draft.values.username = username;
     draft.errors.username =
@@ -655,7 +692,7 @@ onUsernameInputInput(fact: TFact, ctx: TFactContext<TRegistrationViewContract>):
 ```
 
 > ❌ **Pas de `setTimeout` dans une View.** Un callback de minuterie s'exécute hors
-> de toute unité : son `ctx.query` est refusé (`NO_UNIT`, A5.a). Une minuterie est
+> de toute unité : son `context.query` est refusé (`NO_UNIT`, A5.a). Une minuterie est
 > une source de l'hôte : elle doit être admise par un adaptateur (D7), dont le
 > résultat revient comme un message (⏳ non livré).
 >
@@ -665,7 +702,7 @@ onUsernameInputInput(fact: TFact, ctx: TFactContext<TRegistrationViewContract>):
 
 ### Points clés
 
-- **`ctx.query("ns:name", params)`** est typé depuis le contrat `features` (`TFlatQueries<F>`)
+- **`context.query("ns:name", params)`** est typé depuis le contrat `features` (`TFlatQueries<TContract>`)
 - **Une Query qui échoue fait échouer l'unité du fait** : ne pas l'entourer d'un `try/catch` (G7, `UNRECOVERABLE`)
 - **Pas d'état « en attente réseau »** : la réponse est immédiate
 
@@ -675,30 +712,30 @@ onUsernameInputInput(fact: TFact, ctx: TFactContext<TRegistrationViewContract>):
 
 | ❌ Interdit | ✅ Correct | Raison |
 | --- | --- | --- |
-| `this.entity.state.values[field] = value` | `ctx.mutate("ns:update", { payload }, (draft) => { … })` | ADR-10 |
-| `this.entity.mutate(…)`, `this.emit(…)`, `this.trigger(…)` | `ctx.mutate`, `ctx.emit`, `ctx.trigger` (contexte du handler) | A3, A5.a |
-| `ctx.trigger("ns:cmd", …)` dans un handler d'Event | La Command part du handler d'un fait du DOM | D18 |
-| `ctx.trigger("ns:cmd", …)` sans `ns` dans `get features()` | `ns` référencé dans `get features()` avec `triggers: ["cmd"]` | I77, I87 |
+| `this.entity.state.values[field] = value` | `context.mutate("ns:update", { payload }, (draft) => { … })` | ADR-10 |
+| `this.entity.mutate(…)`, `this.emit(…)`, `this.trigger(…)` | `context.mutate`, `context.emit`, `context.trigger` (contexte du handler) | A3, A5.a |
+| `context.trigger("ns:cmd", …)` dans un handler d'Event | La Command part du handler d'un fait du DOM | D18 |
+| `context.trigger("ns:cmd", …)` sans `ns` dans `get features()` | `ns` référencé dans `get features()` avec `triggers: ["cmd"]` | I77, I87 |
 | `(e.currentTarget as HTMLInputElement).value` | La valeur capturée avec le fait (⏳ C.5) | I39 |
 | `event.preventDefault()` dans le handler | `ui()(["submit"], { cancelDefault: ["submit"] })` | D20 |
-| `this.getUI("btn").prop("disabled", true)` | `this.getUI("btn").attr("disabled", "")` | I41 |
+| `this.getUI("button").prop("disabled", true)` | `this.getUI("button").attr("disabled", "")` | I41 |
 | `toggleClass("is-invalid", …)` | `attr("data-state", "invalid")` | conventions DOM |
 | `document.querySelector(".x")` | `this.getUI("x")` | I39 |
-| `setTimeout(() => ctx.query(…))` | Query synchrone dans le handler du fait | A5.a |
-| `onSubmitCommand(payload, metas)` | `onSubmitCommand(payload, ctx)` ; contexte causal lu par `ctx.cause` | ADR-04 |
+| `setTimeout(() => context.query(…))` | Query synchrone dans le handler du fait | A5.a |
+| `onSubmitCommand(payload, metas)` | `onSubmitCommand(payload, context)` ; contexte causal lu par `context.cause` | ADR-04 |
 | État `touched`/`errors` dans l'Entity | `localState` dans la View/Behavior (⏳) | I30, I42, ADR-25 |
-| `static readonly namespace = …` | `static readonly channel: TChannelToken<TDef, NS>` | I68 |
+| `static readonly namespace = …` | `static readonly channel: TChannelToken<TChannel, TNamespace>` | I68 |
 
 ---
 
 ## 7. Checklist formulaire
 
 - [ ] **Pattern choisi** selon l'arbre de décision (§1)
-- [ ] **`uiEvents` complet** : champs, formulaire, zones d'erreur via `ui<TEl>()(events)`, `uiElements` en 1:1
+- [ ] **`uiEvents` complet** : champs, formulaire, zones d'erreur via `ui<TElement>()(events)`, `uiElements` en 1:1
 - [ ] **`implements TFeatureCallbacks<…>` / `TViewCallbacks<…>`** : pas de handler manquant (erreur compile)
-- [ ] **Soumission par `ctx.trigger("ns:cmd", payload)`** depuis le handler d'un fait (D18)
+- [ ] **Soumission par `context.trigger("ns:cmd", payload)`** depuis le handler d'un fait (D18)
 - [ ] **Action par défaut du `submit` annulée par déclaration** (`cancelDefault`, D20)
-- [ ] **Feature** : `onXCommand(payload, ctx)`, mutation par `ctx.mutate("ns:intent", { payload }, recipe)`, validation métier qui lève si la Command doit être refusée
+- [ ] **Feature** : `onXCommand(payload, context)`, mutation par `context.mutate("ns:intent", { payload }, recipe)`, validation métier qui lève si la Command doit être refusée
 - [ ] **États dynamiques en `data-*`**, projections par `.attr()`, `.text()`, `.visible()`
 - [ ] **Aucun accès brut au DOM**, aucune minuterie dans la View
 - [ ] **Clés `uiElements` du Behavior** sans collision avec la View hôte (I43)

@@ -29,7 +29,7 @@
 | Une chaîne refusée par la borne causale (`CAUSAL_BOUND`, D9) | La chaîne des contextes jusqu'à l'origine |
 | Un Event émis mais une View non mise à jour | La délivrance a-t-elle eu lieu, ou a-t-elle été abandonnée (destinataire détruit) ? |
 | Une Query en échec | L'unité de l'auteur, son contexte (I65) |
-| Un Composer qui ne compose pas la bonne View | Ce que `resolve(ctx)` a rendu, et les effets engagés |
+| Un Composer qui ne compose pas la bonne View | Ce que `resolve(context)` a rendu, et les effets engagés |
 | Une projection sans effet visible | L'effet a-t-il été engagé, a-t-il échoué (élément absent) ? |
 
 L'observabilité est **hors du transport applicatif** (O2) : elle n'admet rien, ne pilote pas la racine, et ne crée aucun message.
@@ -81,7 +81,7 @@ type TCausalContext = {
 };
 ```
 
-Le noyau crée et gèle chaque contexte (G8) : le démarrage est une origine (`startup`), une saisie indépendante dans une part aussi (`spontaneous`), une notification non corrélable est d'origine inconnue (`unknown`). `depth` est contrôlée contre `causalBound` (D9). L'exposition de ce contexte au code applicatif (`ctx.metas`) est strate 1b ([metas.md](2-architecture/metas.md)).
+Le noyau crée et gèle chaque contexte (G8) : le démarrage est une origine (`startup`), une saisie indépendante dans une part aussi (`spontaneous`), une notification non corrélable est d'origine inconnue (`unknown`). `depth` est contrôlée contre `causalBound` (D9). L'exposition de ce contexte au code applicatif (`context.metas`) est strate 1b ([metas.md](2-architecture/metas.md)).
 
 ### 3.3 Configuration
 
@@ -164,7 +164,7 @@ Le canal livré est l'entrée `unit-failed` de la trace : elle porte l'erreur, l
 
 ## 6. Entities — cible
 
-L'état d'une Entity est détenu par le noyau et gelé : une mutation hors `ctx.mutate` est déjà impossible, il n'y a pas de « mode debug » de gel à ajouter. L'inspection visée :
+L'état d'une Entity est détenu par le noyau et gelé : une mutation hors `context.mutate` est déjà impossible, il n'y a pas de « mode debug » de gel à ajouter. L'inspection visée :
 
 ```typescript
 // ⏳ Strate 2c

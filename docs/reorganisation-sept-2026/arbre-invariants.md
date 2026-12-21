@@ -125,7 +125,7 @@
 
 - `E` I69 — le manifest est l'unique source de vérité de l'identité
 - `C` I68 — pas de `static namespace` sur la classe
-- `C` I72 — `TSelfNS` = clé du manifest
+- `C` I72 — `TSelfNamespace` = clé du manifest
 - `C` I87 — clé de `TFeatureContract` = namespace de la Feature référencée
 - `D` I21 — enregistrement obligatoire, clé `camelCase` sans chiffre
   - `V` I24 — unicité au compile-time, format et cohérence au bootstrap
@@ -141,7 +141,7 @@
 
 - `E` I66 — le bootstrap est la frontière de confiance
 - `C` I75 — aucun `any`/`unknown` dans les signatures publiques
-- `C` I76 — messages de Channel typés par `TDef` ↔ P3
+- `C` I76 — messages de Channel typés par `TChannel` ↔ P3
 - `C` I77 — `View.trigger()` n'accepte que `"ns:cmd"` typé ↔ P2
 - `C` I78 — `getUI()` n'accepte qu'une clé déclarée ↔ P6
 - `C` I79 — `Feature.request()` n'accepte qu'un token typé ↔ P2
@@ -157,11 +157,11 @@
 - `D` I93 — `listens`/`queries` en `abstract get`
 - `D` I81 — getters modulaires évalués une fois au `mount()`
 - `D` I83 — pattern modulaire des contrats consommateurs
-- `D` I85 — `ui<TEl>()(events)`, helper officiel
+- `D` I85 — `ui<TElement>()(events)`, helper officiel
   - `D` I86 — `events` toujours présent, tableau
-  - `D` I89 — events restreints à `TEventsFor<TEl>` (pas de `CustomEvent`) ↔ P2
+  - `D` I89 — events restreints à `TEventsFor<TElement>` (pas de `CustomEvent`) ↔ P2
   - `C` I90 — pas de doublon dans `events`
-  - `D` I91 — `TEventsFor<TEl>`, table officielle
+  - `D` I91 — `TEventsFor<TElement>`, table officielle
 
 ---
 

@@ -1,7 +1,7 @@
 /**
  * @bonsai/entity - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-11-04T22:22:05.512Z
+ * Date: 2026-12-16T15:30:04.989Z
  */
 import { BonsaiError } from '@bonsai/error';
 
@@ -40,32 +40,7 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
     return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
 };
 
-/**
- * @bonsai/entity — Entity base class
- *
- * The Entity describes the domain state of a Feature (theory 11.3, A4.a):
- *   - its initial state (`defineInitialState`)
- *   - its business invariants (`invariants`), verified by the kernel at the
- *     successful end of every validation unit that touched the state
- *   - its read methods (`query`-style getters), which read the current state
- *
- * The state itself is **owned by the kernel** (migration lot M6.1): it lives in
- * the root, is mutated only through the handler context (`ctx.mutate`), and is
- * journaled so that a failed unit leaves it intact (G7). The Entity holds no
- * mutable state and no `mutate` method: a mutation outside a unit is not
- * expressible (A5.a).
- *
- * `state` is readable only while a handler of the owning Feature is running
- * (the Feature binds the Entity to the kernel's current state for the duration
- * of the handler). Anywhere else it throws: the current state is observed
- * through a Query (G5), never by holding the Entity.
- *
- * Notifications `on<Key>EntityUpdated` / `onAnyEntityUpdated` are not sent by
- * the Entity any more: after a mutation the Feature delivers them to itself as
- * a deferred local message (G5, D8). An Entity never knows its Feature (I6).
- */
-var _Entity_initialState;
-// ─── Internal binding to the kernel state ────────────────────────────────────
+/** Source of the current state of each bound Entity. */
 const stateSources = new WeakMap();
 /**
  * @internal Framework use only (`@bonsai/feature`).
@@ -84,20 +59,12 @@ function bindEntityState(entity, source) {
             stateSources.set(entity, previous);
     };
 }
-/**
- * @internal Framework use only (`@bonsai/feature`).
- *
- * What the kernel needs to own the state of an Entity: its name, its initial
- * state and its invariants.
- */
-function describeEntity(entity) {
-    return {
-        name: entity.constructor.name,
-        initial: entity.initialState,
-        invariants: entity.invariants
-    };
+/** Source of the current state of an Entity, when a handler of its Feature is running. */
+function boundStateSource(entity) {
+    return stateSources.get(entity);
 }
-// ─── Abstract Entity class ───────────────────────────────────────────────────
+
+var _Entity_initialState;
 /**
  * Entity — description of the domain state of a Feature (I6, I22, I46).
  *
@@ -129,7 +96,7 @@ class Entity {
      * @throws outside a handler: the current state is observed through a Query.
      */
     get state() {
-        const source = stateSources.get(this);
+        const source = boundStateSource(this);
         if (source === undefined) {
             throw new BonsaiError("OUTSIDE_HANDLER", `"${this.constructor.name}".state is readable only inside a handler of its Feature. ` +
                 "Observe the current state through a Query (G5, I6).");
@@ -144,5 +111,19 @@ class Entity {
     }
 }
 _Entity_initialState = new WeakMap();
+
+/**
+ * @internal Framework use only (`@bonsai/feature`).
+ *
+ * What the kernel needs to own the state of an Entity: its name, its initial
+ * state and its invariants.
+ */
+function describeEntity(entity) {
+    return {
+        name: entity.constructor.name,
+        initial: entity.initialState,
+        invariants: entity.invariants
+    };
+}
 
 export { Entity, bindEntityState, describeEntity };

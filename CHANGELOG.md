@@ -17,6 +17,17 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Changed
 
+- Paramètre de handler : `ctx` devient `context` (S1, [guide de style](docs/guides/CODE-STYLE-GUIDE.md)) — `context.mutate`, `context.emit`, `context.query`, `context.trigger`, `context.cause`, `resolve(context)`. Renommage du paramètre seulement : aucun appelant n'est cassé
+- Paramètres de type de la View : `TVC` devient `TContract`, `TEl` devient `TElement`, `TEvts` devient `TEvents` (S1) — `TViewCallbacks<TContract>`, `bind<TContract>()`, `ui<TElement>()`. Renommage des paramètres de type seulement : aucun appelant n'est cassé
+- Paramètres de type de la Feature : `TChannelDef` devient `TChannel`, `TSelfNS` devient `TSelfNamespace` (S1) — `Feature<TEntity, TChannel, TSelfNamespace>`. Renommage des paramètres de type seulement : aucun appelant n'est cassé
+- `@bonsai/router` : `TRouterDef` devient `TRouterChannel` (S1). Le type n'était cité dans aucune documentation
+- Types exportés renommés en mots entiers (S1) : `TFeatureRef` devient `TFeatureReference`, `TFeatureRefForNS` devient `TFeatureReferenceForNamespace` (`@bonsai/feature`), `TTokenDef` devient `TTokenChannel`, `TComponentSpec` devient `TComponentDeclaration` (`@bonsai/kernel`)
+- `@bonsai/error` : `invariant(condition, message, invariantId, component)` et `hardInvariant` deviennent `invariant(condition, { message, invariant, component })` (type `TInvariantDetails`, FRAMEWORK-STYLE-GUIDE §2.4)
+- `@bonsai/router` : l'intent de mutation de la Feature `router` devient `router:setRoute` (`navigate` auparavant), selon la forme `namespace:verbNoun`
+- `ProjectionList` : l'option `keyAttr` devient `keyAttribute`, et le type `ExtractEl` devient `ExtractElement` (`@bonsai/view`, S1) ; les modules générés par `pnpm pug` émettent `keyAttribute`
+- Les wrappers `@bonsai/immer`, `@bonsai/rxjs` et `@bonsai/valibot` ont pour point d'entrée `src/bonsai-<nom>.ts` (S4) ; leurs artefacts deviennent `dist/bonsai-<nom>.js`
+- `Root.admit(target, local, payload, admission)` devient `Root.admit(target, { local, payload, admission })` : la cible puis un objet nommé ([FRAMEWORK-STYLE-GUIDE §2.4](docs/guides/FRAMEWORK-STYLE-GUIDE.md))
+- `@bonsai/kernel` et `@bonsai/types` : les 15 `interface` exportées (`TUnitContext`, `TReadContext`, `TComponentDeclaration`, `TCausalContext`…) deviennent des `type`, clos ([conventions-typage §3](docs/spec/6-transversal/conventions-typage.md)) : on ne peut plus les étendre par fusion de déclarations
 - `bind<TVC>()` : sans `select`, le résultat de la Query doit être le type des données du template
 - `ProjectionList` : `create(item, index)` reçoit l'index de l'item
 - Composer : une View dont l'élément n'a pas pu être créé (matérialisation en échec ou non tentée) est détruite par son Composer, qui reçoit le bilan de ses effets de composition (`$effects`, C.3) ; elle restait vivante
@@ -24,7 +35,9 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Removed
 
+- `@bonsai/types` et `@bonsai/core` : les utilitaires de types que le framework n'utilisait pas (une soixantaine, recopiés de utility-types, type-fest et lodash : `ValuesType`, `TDictionary`, `TJsonValue`, `PickByValue`, `TConstructor`…). Restent `CamelCase`, `UnionToIntersection`, `TCausalContext` et `TOriginKind`
 - Prototype `tools/pug-to-ts-template` (compilateur Pug → VDOM), remplacé par `tools/pug-compiler`
+- `tools/build-bonsai-package`, outil de build d'un autre projet que rien n'appelait, et le PoC d'ADR-29 `lib/build/__poc__`, qui ne passait plus
 
 ---
 

@@ -46,7 +46,7 @@ Avant de parler de règles, il faut savoir **de quoi** elles parlent. Bonsai dis
 - **L'infrastructure de communication**, c'est le service postal : elle achemine les messages entre composants. Elle ne fait pas partie du modèle non plus : elle n'est propriétaire de rien et ne prend part à aucune conversation.
 - **Les systèmes extérieurs** sont les services avec lesquels l'application échange des informations : une API de paiement, un serveur de données. Ils ne fournissent pas à l'application ses conditions d'existence, comme l'hôte, et ne transportent pas ses messages, comme l'infrastructure de communication.
 
-**Attention : l'infrastructure de communication n'est pas la seule racine du noyau (`Root`).** Le nom est volontairement celui d'un ensemble : c'est **toute la logique de communication qui n'appartient pas à l'API publique** : la racine du noyau, qui en est la pièce centrale, mais aussi la tuyauterie interne des classes de base, celle qui se cache derrière `trigger()`, `query()`, `emit()` ou l'abonnement aux Events. Quand une View écrit `ctx.trigger("cart:addItem", …)`, elle ne voit jamais la racine du noyau : c'est la classe de base `View`, fournie par Bonsai, qui prend le message en charge, y attache son contexte causal et le fait acheminer. Cette tuyauterie fait partie de l'infrastructure de communication.
+**Attention : l'infrastructure de communication n'est pas la seule racine du noyau (`Root`).** Le nom est volontairement celui d'un ensemble : c'est **toute la logique de communication qui n'appartient pas à l'API publique** : la racine du noyau, qui en est la pièce centrale, mais aussi la tuyauterie interne des classes de base, celle qui se cache derrière `trigger()`, `query()`, `emit()` ou l'abonnement aux Events. Quand une View écrit `context.trigger("cart:addItem", …)`, elle ne voit jamais la racine du noyau : c'est la classe de base `View`, fournie par Bonsai, qui prend le message en charge, y attache son contexte causal et le fait acheminer. Cette tuyauterie fait partie de l'infrastructure de communication.
 
 La frontière est simple : **ce que le développeur écrit appartient au modèle ; ce que Bonsai fait pour transporter ses messages appartient à l'infrastructure de communication.** Le développeur ne peut ni la contourner ni la modifier, et c'est ce qui lui permet de tenir ses garanties.
 
@@ -443,9 +443,9 @@ Un composant de l'interface qui **décide quelle View afficher** dans une zone d
 Son travail tient en une fonction : `resolve`. Bonsai l'appelle à sa création, puis chaque fois qu'il reçoit un des Events qu'il a déclarés. Elle répond à une seule question : « quelle(s) View(s) doivent occuper mon slot maintenant ? », avec une View, plusieurs, ou aucune. Elle ne reçoit pas l'Event qui l'a déclenchée : elle consulte le domaine, si bien qu'un même état donne toujours le même écran (API cible, pas encore livrée) :
 
 ```typescript
-resolve(ctx) {
-  if (!ctx.query("auth:session", {}).loggedIn) return [{ view: "login", key: "login" }];
-  const route = ctx.query("router:currentRoute", {});
+resolve(context) {
+  if (!context.query("auth:session", {}).loggedIn) return [{ view: "login", key: "login" }];
+  const route = context.query("router:currentRoute", {});
   if (route.name === "product") return [{ view: "product", key: `product:${route.params.id}`, params: { productId: route.params.id } }];
   return route.name === "cart" ? [{ view: "cart", key: "cart" }] : [];
 }
@@ -498,8 +498,8 @@ class TrackingBehavior extends Behavior<TTrackingContract> implements TBehaviorC
   get uiElements() { return { tracked: "[data-track]" }; }
 
   // un clic est un fait de l'hôte : le contexte permet d'adresser une Command
-  onTrackedClick(event: MouseEvent, ctx: TFactContext<TTrackingContract>): void {
-    ctx.trigger("analytics:trackInteraction", { category: this.params.category });
+  onTrackedClick(event: MouseEvent, context: TFactContext<TTrackingContract>): void {
+    context.trigger("analytics:trackInteraction", { category: this.params.category });
   }
 }
 
