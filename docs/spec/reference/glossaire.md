@@ -77,7 +77,7 @@ référencée dans toute la documentation.
 | **`TChannelCallbacks<TContract>`** | Mapped type qui génère depuis un `TFeatureContract` les handlers `on{NS}{Event}Event` requis (ADR-14, I48). |
 | **`TCommandPayloadFor<TContract, TKey>`** | Extracteur du payload d'une clé `"ns:cmd"` du contrat (ADR-14), pour `context.trigger`. |
 | **`TComposition<TCC>`** | Retour de `resolve(context)` : `{ view, key, params? }[]`, où `view` est une clé du catalogue `views` (I37). |
-| **`TEntitySchema<T>`** | ⏳ Schéma Valibot d'une Entity (ADR-11), non livré. |
+| **`TEntitySchema<T>`** | Schéma d'une Entity (ADR-11) : interface Standard Schema v1 dont les types d'entrée et de sortie sont `T`. Invariant de forme `"schema"`, vérifié en fin d'unité. |
 | **`TEventPayloadFor<TContract, TKey>`** | Extracteur du payload d'une clé `"ns:event"` du contrat (ADR-14), pour les handlers `on{NS}{Event}Event`. |
 | **`TEventsFor<TElement>`** | Mapping sous-type `HTMLElement` → événements DOM autorisés (ADR-15) ; sous-type de `keyof HTMLElementEventMap` (I89). Contraint `events` dans `ui<TElement>()(events)`, sans doublons (I90). |
 | **TFeatureContract** | Module contractuel des interactions **Feature-groupées** (ADR-14) : `{ cart: { feature: CartFeature; listens: [...]; triggers: [...]; queries: [...] } }`. La clé d'objet DOIT être le namespace de la Feature (I87). |

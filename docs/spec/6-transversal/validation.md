@@ -18,8 +18,11 @@
 > et `warning()` de `@bonsai/error`, et `__DEV__` remplacé par la pipeline
 > (§3.1).
 >
-> **Non livré** : validation des Entities par schéma (`TEntitySchema`, Valibot,
-> ADR-11) ; `warning()` sur les handlers orphelins ; test de taille du bundle.
+> Le schéma d'une Entity (`TEntitySchema`, Valibot, ADR-11) est un invariant de
+> forme : vérifié à la compilation (I63, entrée = sortie = type de l'état) puis
+> en fin d'unité, dans les deux modes.
+>
+> **Non livré** : `warning()` sur les handlers orphelins ; test de taille du bundle.
 
 ## 1. Validation statique (compile-time)
 
