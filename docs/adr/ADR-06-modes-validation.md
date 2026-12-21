@@ -22,7 +22,7 @@ Quatre niveaux, par ordre de préférence : **on vérifie au plus tôt possible.
 | --- | --- | --- | --- |
 | Compile-time | `tsc` | types | nom de message hors contrat, clé de manifest dupliquée |
 | Bootstrap | `start()` | erreur dédiée ou `hardInvariant()` — **toujours actifs** | namespace réservé (`BonsaiNamespaceError`), handler dupliqué (`DuplicateHandlerError`), handler Entity pour une clé inconnue (`hardInvariant`, I96) |
-| Runtime dev | chaque appel | `invariant()` — éliminé en prod | ⏳ `hop > MAX_HOPS`, validation de schema après `mutate()` (ADR-11) : aucun appelant aujourd'hui |
+| Runtime dev | chaque appel | `invariant()` — éliminé en prod | ⏳ `hop > MAX_HOPS` : aucun appelant aujourd'hui (le schéma d'Entity est vérifié dans les deux modes, en fin d'unité, ADR-11) |
 | Avertissement | chaque appel | `warning()` — dev seul, ne throw jamais | ⏳ indices de performance : aucun appelant aujourd'hui |
 
 ```ts
