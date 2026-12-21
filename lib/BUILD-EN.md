@@ -18,7 +18,9 @@ lib/build/
 │   └── build.file-cache.class.ts
 ├── initializing/                          # Initialization phase
 │   ├── build.options.class.ts
-│   └── build.components-registry.class.ts # Package analysis and detection
+│   ├── build.components-registry.class.ts # Package collection
+│   ├── build.components-registry.types.ts
+│   └── build.package-detection.ts         # Types-only and upstream detection
 ├── building/                              # Compilation phase
 │   ├── build.orchestrator.class.ts        # Scheduling (topological sort, parallelism)
 │   ├── build.builder.class.ts             # Per-package build: JS pass then DTS pass
@@ -208,7 +210,7 @@ The deduplication system automatically avoids conflicts, but in case of issues:
 To add a new package type:
 
 1. Extend the `TPackage` type in `build.types.ts`
-2. Add detection logic in `ComponentsRegistry`
+2. Add detection logic in `build.package-detection.ts`
 3. Implement build strategy in `Builder`
 4. Update bundling phase if necessary
 

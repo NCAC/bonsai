@@ -1,7 +1,7 @@
 import { TFramework, TPackage } from "@build/build.types";
 import { CacheStrategyFactory } from "@build/cache/build.cache-strategy-factory.class";
+import { TOrganizedComponents } from "@build/initializing/build.components-registry.types";
 import { Logger } from "@build/monitoring/build.logger.class";
-import { TOrganizedComponents } from "@lib/build/initializing/build.components-registry.class";
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Builder } from "./build.builder.class";

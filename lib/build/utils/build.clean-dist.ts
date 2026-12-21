@@ -1,4 +1,4 @@
-import { TOrganizedComponents } from "@lib/build/initializing/build.components-registry.class";
+import { TOrganizedComponents } from "@build/initializing/build.components-registry.types";
 import fs from "fs-extra";
 import path from "path";
 

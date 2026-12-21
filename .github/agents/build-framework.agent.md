@@ -19,7 +19,7 @@ Je maintiens la **pipeline de build** : `lib/` et `tools/`. Le framework applica
 lib/build.cli.ts                       point d'entrée (pnpm run build | build:no-watch | build:clean)
 lib/build/
 ├── core/                              PathManager, BuildCache
-├── initializing/                      BuildOptions, ComponentsRegistry (lit bonsai-components.yaml)
+├── initializing/                      BuildOptions, ComponentsRegistry (lit bonsai-components.yaml), détection des packages
 ├── building/
 │   ├── build.orchestrator.class.ts    tri topologique, parallélisme, cache
 │   ├── build.builder.class.ts         par package : passe JS (Rollup) puis passe DTS

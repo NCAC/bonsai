@@ -11,13 +11,13 @@ Ce document fournit une analyse technique approfondie de l'architecture du syst�
 **Responsabilité** : Analyse et classification des packages
 
 ```typescript
-class ComponentsRegistry {
-  // Détection automatique des types de packages
-  static async detectTypesOnlyPackage(
-    packagePath: string,
-    packageJson: IPackageJson
-  ): Promise<boolean>;
+// build.package-detection.ts — détection automatique des types de packages
+async function detectTypesOnlyPackage(
+  packagePath: string,
+  packageJson: IPackageJson
+): Promise<boolean>;
 
+class ComponentsRegistry {
   // Collection et organisation des composants
   async collect(): Promise<TOrganizedComponents>;
 
@@ -218,8 +218,8 @@ export type TPackage = {
 2. **Ajouter la détection** :
 
 ```typescript
-// build.components-registry.class.ts
-static async detectMyNewTypePackage(packagePath: string): Promise<boolean> {
+// build.package-detection.ts
+export async function detectMyNewTypePackage(packagePath: string): Promise<boolean> {
   // Logique de détection
 }
 ```
@@ -280,9 +280,9 @@ this.logger.info(`⏱️  Built in ${duration}ms`);
 ### Tests unitaires
 
 ```typescript
-describe("ComponentsRegistry", () => {
+describe("detectTypesOnlyPackage", () => {
   test("should detect types-only package", async () => {
-    const isTypesOnly = await ComponentsRegistry.detectTypesOnlyPackage(
+    const isTypesOnly = await detectTypesOnlyPackage(
       "/path/to/types-package",
       mockPackageJson
     );

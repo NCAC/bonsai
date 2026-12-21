@@ -18,7 +18,9 @@ lib/build/
 │   └── build.file-cache.class.ts
 ├── initializing/                          # Phase d'initialisation
 │   ├── build.options.class.ts
-│   └── build.components-registry.class.ts # Analyse et détection des packages
+│   ├── build.components-registry.class.ts # Collecte des packages
+│   ├── build.components-registry.types.ts
+│   └── build.package-detection.ts         # Détection types-only et dépendance amont
 ├── building/                              # Phase de compilation
 │   ├── build.orchestrator.class.ts        # Ordonnancement (tri topologique, parallélisme)
 │   ├── build.builder.class.ts             # Build par package : passe JS puis passe DTS
@@ -210,7 +212,7 @@ Le système de déduplication évite automatiquement les conflits, mais en cas d
 Pour ajouter un nouveau type de package :
 
 1. Étendre le type `TPackage` dans `build.types.ts`
-2. Ajouter la logique de détection dans `ComponentsRegistry`
+2. Ajouter la logique de détection dans `build.package-detection.ts`
 3. Implémenter la stratégie de build dans `Builder`
 4. Mettre à jour la phase de bundling si nécessaire
 
