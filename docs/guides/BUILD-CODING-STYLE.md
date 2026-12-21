@@ -10,7 +10,7 @@
 | **Ne couvre pas** | Le framework applicatif (voir [FRAMEWORK-STYLE-GUIDE](FRAMEWORK-STYLE-GUIDE.md)) |
 | **Statut** | 🟢 Active |
 | **Créé le** | 2026-03-10 |
-| **Mis à jour** | 2026-09-25 |
+| **Mis à jour** | 2026-12-21 (fichiers nommés selon S4, découpage selon S3 et S7) |
 
 > ## Périmètre
 >
@@ -134,14 +134,10 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
 
 ### Organisation des fichiers
 
-- Un module par fichier
-- Nommer les fichiers en kebab-case (ex: `build-event-manager.ts`)
-- Utiliser des suffixes pour indiquer le type de contenu:
-  - `.class.ts` pour les classes
-  - `.interface.ts` pour les interfaces
-  - `.type.ts` pour les types complexes
-  - `.enum.ts` pour les énumérations
-  - `.utils.ts` pour les fonctions utilitaires
+- Les règles S2 à S7 du [guide de style du code](CODE-STYLE-GUIDE.md#3-organisation-des-fichiers) s'appliquent à `lib/` et `tools/` comme au framework : une responsabilité par fichier, 400 lignes au plus (SHOULD)
+- Nom de fichier `unité.responsabilité[.catégorie].ts` (S4) ; le tiret sépare les mots d'un segment. L'unité de `lib/build/` est `build` (`build.orchestrator.class.ts`, `build.package-cache.class.ts`), celle d'un outil de `tools/` est son dossier (`pug-compiler.generate.ts`)
+- Catégories : la liste fermée de S4 (`class`, `types`, `constants`, `errors`). Les interfaces et les types vont dans `.types.ts` ; un module de fonctions n'a pas de catégorie (`build.clean-dist.ts`, et non `clean-dist.utils.ts`)
+- Un script lancé en ligne de commande porte la responsabilité `cli` (`build.cli.ts`, `invariants.cli.ts`)
 
 ### Structure des répertoires
 
@@ -167,8 +163,8 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
 - **Fonctions**: camelCase (ex: `getFrameworkPackages`)
 - **Variables**: camelCase (ex: `buildOptions`)
 - **Constantes**: UPPER_SNAKE_CASE (ex: `DEFAULT_TIMEOUT`)
-- **Fichiers**: kebab-case (ex: `build-store-config.ts`)
-- **Dossiers**: kebab-case (ex: `rollup-plugin-dts`)
+- **Fichiers**: `unité.responsabilité[.catégorie].ts`, mots séparés par un tiret (S4, ex: `build.path-manager.class.ts`)
+- **Dossiers**: kebab-case (ex: `pug-compiler`)
 
 ## Formatage
 
