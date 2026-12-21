@@ -9,14 +9,11 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 | Invariants | ✅ livré | ⚠️ partiel | ⏳ cible | 📐 convention |
 | --- | --- | --- | --- | --- |
-| 12 | 8 | 0 | 2 | 2 |
+| 12 | 9 | 0 | 1 | 2 |
 
 ## Écarts
 
 - `C` I63 — Un schema Entity ne contient ni `v.transform()` ni coercion — c'est un garde-fou en lecture, la transformation reste dans le command handler. ⟨revue · ⏳ · ·⟩
-- `D` I104 — L'intent de `context.mutate()` appartient à la liste fermée que déclare l'Entity (`Entity<TStructure, TIntent>`), de forme `ns:verbe`, et son préfixe est le namespace de la Feature propriétaire. ⟨type · ⏳ · ·⟩
-  > Type seul : un cast contourne la liste, aucun contrôle à l'exécution. La grammaire verbNoun
-  > reste une convention de revue.
 
 ## Invariants par principe
 
@@ -33,7 +30,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 ### P9 — Garantie au plus tôt
 
-- `D` I104 — L'intent de `context.mutate()` appartient à la liste fermée que déclare l'Entity (`Entity<TStructure, TIntent>`), de forme `ns:verbe`, et son préfixe est le namespace de la Feature propriétaire. ⟨type · ⏳ · ·⟩
+- `D` I104 — L'intent de `context.mutate()` appartient à la liste fermée que déclare l'Entity (`Entity<TStructure, TIntent>`), de forme `ns:verbe`, et son préfixe est le namespace de la Feature propriétaire. ⟨type · ✅ · T⟩
 
 ### P10 — Une responsabilité, un rôle
 

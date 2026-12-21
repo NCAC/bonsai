@@ -84,9 +84,9 @@
     casse rien à l'exécution, elle fausse la trace. L'Entity ignore son namespace (I22) : elle ne
     vérifie que la forme, la Feature, qui le connaît, vérifie le préfixe (ADR-12).
   # Type seul : un cast contourne la liste, aucun contrôle à l'exécution. La grammaire verbNoun
-  # reste une convention de revue.
+  # reste une convention de revue. Une Entity jamais mutée déclare `never`.
   mode: type
-  etat: cible
+  etat: livre
 
 - id: I77
   nature: C

@@ -9,7 +9,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 | Invariants | ✅ livré | ⚠️ partiel | ⏳ cible | 📐 convention |
 | --- | --- | --- | --- | --- |
-| 26 | 21 | 2 | 1 | 2 |
+| 26 | 22 | 2 | 0 | 2 |
 
 ## Écarts
 
@@ -17,9 +17,6 @@ tests : `R` runtime · `T` type · `·` aucun.
   > Lecture seule livrée (READ_ONLY, A3.g) ; `context.query` accepte tout jeton typé, sans contrôle contre `queries` (même écart que I14).
 - `C` I75 — Aucun `any` ni `unknown` dans les signatures publiques de `Channel`, `Feature` ou `View`. ⟨revue · ⚠️ · T⟩
   > Tests de type seulement ; aucune configuration ESLint dans le dépôt.
-- `D` I104 — L'intent de `context.mutate()` appartient à la liste fermée que déclare l'Entity (`Entity<TStructure, TIntent>`), de forme `ns:verbe`, et son préfixe est le namespace de la Feature propriétaire. ⟨type · ⏳ · ·⟩
-  > Type seul : un cast contourne la liste, aucun contrôle à l'exécution. La grammaire verbNoun
-  > reste une convention de revue.
 
 ## Invariants par principe
 
@@ -58,7 +55,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 ### P9 — Garantie au plus tôt
 
 - `C` I75 — Aucun `any` ni `unknown` dans les signatures publiques de `Channel`, `Feature` ou `View`. ⟨revue · ⚠️ · T⟩
-- `D` I104 — L'intent de `context.mutate()` appartient à la liste fermée que déclare l'Entity (`Entity<TStructure, TIntent>`), de forme `ns:verbe`, et son préfixe est le namespace de la Feature propriétaire. ⟨type · ⏳ · ·⟩
+- `D` I104 — L'intent de `context.mutate()` appartient à la liste fermée que déclare l'Entity (`Entity<TStructure, TIntent>`), de forme `ns:verbe`, et son préfixe est le namespace de la Feature propriétaire. ⟨type · ✅ · T⟩
 - `C` I79 — Le `context.query` d'une Feature n'accepte qu'un `TChannelToken` typé, jamais un namespace `string` libre. ⟨type · ✅ · T⟩
 - `D` I48 — Les handlers sont des méthodes nommées par convention (`on<Name>Command`, `on<Name>Query`, `on<Channel><Event>Event`, handlers DOM), découvertes et câblées par le framework. ⟨boot · ✅ · R⟩
 - `D` I88 — Tout package qui expose un `T{Component}Contract` expose aussi le `T{Component}Callbacks` qui en dérive les handlers requis. ⟨type · ✅ · T⟩

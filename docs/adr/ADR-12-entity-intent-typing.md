@@ -2,9 +2,9 @@
 
 | Champ | Valeur |
 | --- | --- |
-| **Statut** | 🟢 Accepted |
+| **Statut** | 🔵 Tested |
 | **Invariants impactés** | I104 |
-| **Livré** | ⏳ avant la strate 2 (statu quo : `intent: string`) |
+| **Livré** | ✅ (`tests/types/strate-0/entity-intents.types.test.ts`) |
 | **Spec** | [entity.md](../spec/3-couche-abstraite/entity.md) |
 
 ## Contexte
@@ -35,7 +35,7 @@ class CartFeature extends Feature<CartEntity, TCartChannel, "cart"> {
 - **Forme** : `TIntent extends `${string}:${string}``. L'Entity ignore son namespace (I6, I22).
 - **Namespace** : `Feature<TEntity, TChannel, TSelfNamespace>` exige que chaque intent de `TEntity` commence par `${TSelfNamespace}:`. Une Feature déclarée sans namespace ne vérifie que la forme.
 - **Type seul** : la liste n'existe pas à l'exécution, le noyau ne la contrôle pas. L'Entity la porte dans un membre fantôme à clé symbole, invisible à l'exécution et dans IntelliSense.
-- `TEntityIntent<TEntity>` extrait la liste ; `context.mutate` est typé par elle.
+- `TEntityIntent<TEntity>` extrait la liste ; `context.mutate` est typé par elle. Une Entity jamais mutée déclare `never`.
 
 ## Alternatives rejetées
 
@@ -46,7 +46,7 @@ class CartFeature extends Feature<CartEntity, TCartChannel, "cart"> {
 
 ## Conséquences
 
-- Changement cassant : toute Entity déclare ses intents (27 dans le dépôt, exemples de la documentation) ; entrée au CHANGELOG. La v1 n'étant pas publiée, la contrainte initiale « ne pas casser les Entities existantes » est levée.
-- Le défaut de `Feature` devient `Entity<TJsonSerializable, any>` : un défaut ne peut pas dépendre de `TSelfNamespace`.
+- Changement cassant : toute Entity déclare ses intents (20 dans le dépôt, dont `RouteEntity`, et les exemples de la documentation) ; entrée au CHANGELOG. La v1 n'étant pas publiée, la contrainte initiale « ne pas casser les Entities existantes » est levée.
+- `TAnyEntity` (`Entity<TJsonSerializable, any>`) désigne n'importe quelle Entity et sert de défaut à `Feature` : un défaut ne peut pas dépendre de `TSelfNamespace`, et une liste `any` satisfait toute contrainte de préfixe.
 - Un cast (`as never`) contourne la liste : aucun contrôle à l'exécution ne le rattrape.
 - La grammaire `verbNoun` reste une convention de revue.

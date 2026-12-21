@@ -106,6 +106,7 @@ tests/
 │       ├── capabilities.types.test.ts
 │       ├── contract-callbacks.types.test.ts
 │       ├── encapsulation.types.test.ts
+│       ├── entity-intents.types.test.ts
 │       ├── feature-callbacks.types.test.ts
 │       ├── namespace-manifest.types.test.ts
 │       ├── view-contract.fixtures.ts

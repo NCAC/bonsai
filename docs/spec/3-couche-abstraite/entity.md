@@ -51,7 +51,7 @@ class CartEntity extends Entity<TCartState, TCartIntent> {
 - `TStructure extends TJsonSerializable` (I46) : chaînes, nombres, booléens, `null`, tableaux et objets simples. Ni classe, ni fonction, ni `Date`, `Map`, `Set`. Une `interface` est rejetée (pas de signature d'index implicite) : déclarer l'état par `type`.
 - Limites du type : les cycles ne sont pas détectables à la compilation, et les champs `undefined` ou optionnels, supprimés par `JSON.stringify`, sont à éviter par revue.
 - `TEntityState<TEntity>` extrait le type du state d'une classe d'Entity.
-- **Intents** (ADR-12, I104) : le second paramètre, obligatoire, est la liste fermée des intents de `context.mutate`, de forme `ns:verbe` (`TIntent extends `${string}:${string}``). La Feature exige que chacun commence par son namespace : `Feature<CartEntity, TCartChannel, "user">` ne compile pas. `TEntityIntent<TEntity>` extrait la liste. Type seul : rien n'existe à l'exécution.
+- **Intents** (ADR-12, I104) : le second paramètre, obligatoire, est la liste fermée des intents de `context.mutate`, de forme `ns:verbe` (`TIntent extends `${string}:${string}``). La Feature exige que chacun commence par son namespace : `Feature<CartEntity, TCartChannel, "user">` ne compile pas. `TEntityIntent<TEntity>` extrait la liste. Une Entity jamais mutée déclare `never`. Type seul : rien n'existe à l'exécution.
 - `initialState` renvoie la copie de l'état initial prise à la construction (ADR-10).
 
 ## 3. Écrire : `context.mutate`
