@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T15:30:06.929Z
+ * Date: 2026-12-21T15:30:08.232Z
  */
 import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';

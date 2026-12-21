@@ -118,7 +118,7 @@ type TNewsletterState = {
   subscribers: Array<{ email: string; subscribedAt: number }>;
 };
 
-class NewsletterEntity extends Entity<TNewsletterState> {
+class NewsletterEntity extends Entity<TNewsletterState, "newsletter:subscribe"> {
   protected defineInitialState(): TNewsletterState {
     return { subscribers: [] };
   }

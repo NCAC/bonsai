@@ -1,4 +1,5 @@
 import type { Entity } from "./entity.class";
+import type { TIntentForm } from "./entity.intent.types";
 import type { TEntityInvariant, TJsonSerializable } from "./entity.state.types";
 
 /**
@@ -8,7 +9,7 @@ import type { TEntityInvariant, TJsonSerializable } from "./entity.state.types";
  * state and its invariants.
  */
 export function describeEntity<TStructure extends TJsonSerializable>(
-  entity: Entity<TStructure>
+  entity: Entity<TStructure, TIntentForm>
 ): {
   readonly name: string;
   readonly initial: TStructure;

@@ -17,6 +17,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Changed
 
+- **Cassant** — `Entity<TStructure>` devient `Entity<TStructure, TIntent>` ([ADR-12](docs/adr/ADR-12-entity-intent-typing.md)) : chaque Entity déclare la liste fermée de ses intents, de forme `ns:verbe` (`never` pour une Entity jamais mutée) ; l'intent de `context.mutate` est typé par cette liste (`TEntityIntent<TEntity>`) et `Feature<TEntity, TChannel, "ns">` exige que chaque intent commence par `ns:`. `TAnyEntity` désigne n'importe quelle Entity. Migration : `class CartEntity extends Entity<TCartState, "cart:addItem" | "cart:removeItem">`
 - Paramètre de handler : `ctx` devient `context` (S1, [guide de style](docs/guides/CODE-STYLE-GUIDE.md)) — `context.mutate`, `context.emit`, `context.query`, `context.trigger`, `context.cause`, `resolve(context)`. Renommage du paramètre seulement : aucun appelant n'est cassé
 - Paramètres de type de la View : `TVC` devient `TContract`, `TEl` devient `TElement`, `TEvts` devient `TEvents` (S1) — `TViewCallbacks<TContract>`, `bind<TContract>()`, `ui<TElement>()`. Renommage des paramètres de type seulement : aucun appelant n'est cassé
 - Paramètres de type de la Feature : `TChannelDef` devient `TChannel`, `TSelfNS` devient `TSelfNamespace` (S1) — `Feature<TEntity, TChannel, TSelfNamespace>`. Renommage des paramètres de type seulement : aucun appelant n'est cassé

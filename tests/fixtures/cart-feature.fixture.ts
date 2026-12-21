@@ -56,7 +56,7 @@ export type TCartState = {
 
 // ─── Entity ─────────────────────────────────────────────────────────────────
 
-export class CartEntity extends Entity<TCartState> {
+export class CartEntity extends Entity<TCartState, "cart:addItem"> {
   protected defineInitialState(): TCartState {
     return { items: [], total: 0 };
   }

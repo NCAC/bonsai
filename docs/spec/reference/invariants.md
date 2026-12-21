@@ -14,9 +14,9 @@
 >
 > Numérotation séquentielle stricte, identifiants **stables** : un invariant dont
 > la règle évolue est réécrit en place, jamais renuméroté. Prochain numéro libre :
-> **I104** (I99 — périmètres admis ou attribués de l’interface, hors parts attribuées —, I100 — une
+> **I105** (I99 — périmètres admis ou attribués de l’interface, hors parts attribuées —, I100 — une
 > responsabilité par rôle —, I101 — Entity sans logique métier —, I102 — garde runtime
-> fail-fast — et I103 — clés de message en `camelCase` sans chiffre — sont définis dans le
+> fail-fast —, I103 — clés de message en `camelCase` sans chiffre —, et I104 — intent de `mutate` en liste fermée — sont définis dans le
 > registre `docs/invariants/`). I46–I56 sont définis dans [conventions-typage.md](../6-transversal/conventions-typage.md#6-invariants-de-contrats-typescript-i46i56).
 > I59–I62 sont réservés à titre provisoire aux extensions de la Foundation
 > ([roadmap](../../ROADMAP.md)) ; seul un ADR accepté attribue définitivement un numéro.

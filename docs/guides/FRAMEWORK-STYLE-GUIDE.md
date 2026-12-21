@@ -58,7 +58,7 @@ Bonsai repose sur un pattern universel, applicable à **chaque composant** du fr
 │                                                                  │
 │     Feature / Entity                                            │
 │       → TChannelDefinition : Commands, Events, Queries typés    │
-│       → Entity<TStructure> : état jsonifiable (ADR-10)             │
+│       → Entity<TStructure, TIntent> : état, intents (ADR-10, 12) │
 │                                                                  │
 │     View / Behavior / Composer (consommateurs — ADR-14)       │
 │       → TFeatureContract : Features consommées (Feature-groupé) │
@@ -140,7 +140,7 @@ DOM/CSS/HTML (le détail d'implémentation).
 Les **sélecteurs CSS**, les `id`, les `data-*` sont des **détails d'implémentation**
 qui vivent dans `get uiElements()` — overridables par le Composer (ADR-21, ADR-14).
 Les modules contractuels (`TFeatureContract`, `TUIContract`, `TChannelDefinition`,
-`TStructure` d'`Entity<TStructure>`) sont le contrat immuable.
+`TStructure` et `TIntent` d'`Entity<TStructure, TIntent>`) sont le contrat immuable.
 
 ---
 
@@ -199,7 +199,7 @@ method(
 ```typescript
 // ══════════════════════════════════════════════════════════════
 // context.mutate() — ADR-10, dans un handler de la Feature
-// L'intent est un string libre namespace:verbNoun
+// L'intent appartient à la liste fermée de l'Entity, namespace:verbNoun (ADR-12)
 // ══════════════════════════════════════════════════════════════
 
 // Forme complète (trois arguments : un par ligne, S9)

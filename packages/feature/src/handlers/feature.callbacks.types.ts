@@ -1,4 +1,4 @@
-import type { Entity, TJsonSerializable } from "@bonsai/entity";
+import type { TAnyEntity } from "@bonsai/entity";
 import type { TChannelDefinition, TChannelToken } from "@bonsai/kernel";
 import type { UnionToIntersection } from "@bonsai/types";
 import type { TFeatureContext, TFeatureQueryContext } from "./feature.handler-contexts.types";
@@ -16,7 +16,7 @@ import type { TFeatureContext, TFeatureQueryContext } from "./feature.handler-co
  */
 export type TCommandCallbacks<
   TChannel extends TChannelDefinition,
-  TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>
+  TEntity extends TAnyEntity = TAnyEntity
 > = {
   [CommandName in keyof TChannel["commands"] & string as `on${Capitalize<CommandName>}Command`]: (
     payload: TChannel["commands"][CommandName],
@@ -53,7 +53,7 @@ export type TQueryCallbacks<TChannel extends TChannelDefinition> = {
 export type TListenCallbacks<
   TListens extends readonly TChannelToken<TChannelDefinition, string>[],
   TChannel extends TChannelDefinition = TChannelDefinition,
-  TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>
+  TEntity extends TAnyEntity = TAnyEntity
 > = UnionToIntersection<
   TListens[number] extends infer Token
     ? Token extends TChannelToken<infer Definition, infer Namespace> ? {
@@ -93,7 +93,7 @@ export type TListenCallbacks<
 export type TFeatureCallbacks<
   TChannel extends TChannelDefinition,
   TListens extends readonly TChannelToken<TChannelDefinition, string>[] = readonly [],
-  TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>
+  TEntity extends TAnyEntity = TAnyEntity
 > =
   & TCommandCallbacks<TChannel, TEntity>
   & TQueryCallbacks<TChannel>

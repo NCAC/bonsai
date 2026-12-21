@@ -7,7 +7,21 @@ import type { TCausalContext, TChannelToken } from "@bonsai/kernel";
 
 export type TState = { count: number; label: string; tags: string[] };
 
-export class CounterEntity extends Entity<TState> {
+/** Closed list of the intents of the test Entity (ADR-12, I104). */
+export type TCounterIntent =
+  | "counter:addTag"
+  | "counter:breakCount"
+  | "counter:changeCount"
+  | "counter:explodeRecipe"
+  | "counter:incrementCount"
+  | "counter:incrementWithPayload"
+  | "counter:reenterCount"
+  | "counter:repairCount"
+  | "counter:rewriteCount"
+  | "counter:setLabel"
+  | "counter:setLabelAndCount";
+
+export class CounterEntity extends Entity<TState, TCounterIntent> {
   protected defineInitialState(): TState {
     return { count: 0, label: "start", tags: [] };
   }

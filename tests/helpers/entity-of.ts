@@ -6,11 +6,11 @@
  * par ce helper — cast structurel explicite, réservé à `tests/`.
  */
 
-import type { Entity, TJsonSerializable } from "@bonsai/entity";
+import type { TAnyEntity } from "@bonsai/entity";
 import type { Feature } from "@bonsai/feature";
 import type { TChannelDefinition } from "@bonsai/kernel";
 
-export function entityOf<TEntity extends Entity<TJsonSerializable>>(
+export function entityOf<TEntity extends TAnyEntity>(
   feature: Feature<TEntity, TChannelDefinition, string>
 ): TEntity {
   return (feature as unknown as { entity: TEntity }).entity;

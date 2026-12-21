@@ -15,7 +15,7 @@ export const seen: Array<{ step: string; cause: TCausalContext }> = [];
 // ─── catalog ────────────────────────────────────────────────────────────────
 
 export type TProduct = { id: string; name: string; price: number; discontinued: boolean };
-export class CatalogEntity extends Entity<{ products: TProduct[] }> {
+export class CatalogEntity extends Entity<{ products: TProduct[] }, "catalog:discontinueProduct"> {
   protected defineInitialState() {
     return {
       products: [
@@ -75,7 +75,7 @@ export class CatalogFeature extends Feature<CatalogEntity, TCatalogChannel, "cat
 // ─── cart (reads the price in catalog) ──────────────────────────────────────
 
 export type TLine = { productId: string; quantity: number; price: number };
-export class CartEntity extends Entity<{ lines: TLine[] }> {
+export class CartEntity extends Entity<{ lines: TLine[] }, "cart:addProduct"> {
   protected defineInitialState() {
     return { lines: [] };
   }
@@ -129,7 +129,9 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
 
 // ─── stock (listens to cart) ────────────────────────────────────────────────
 
-export class StockEntity extends Entity<{ levels: Record<string, number> }> {
+export class StockEntity
+  extends Entity<{ levels: Record<string, number> }, "stock:decrementLevel">
+{
   protected defineInitialState() {
     return { levels: { firstCard: 3, p2: 5, thirdCard: 1 } };
   }

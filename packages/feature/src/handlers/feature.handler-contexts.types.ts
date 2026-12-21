@@ -1,9 +1,9 @@
 import type {
-  Entity,
+  TAnyEntity,
   TEntityEvent,
+  TEntityIntent,
   TEntityRecipe,
   TEntityState,
-  TJsonSerializable,
   TMutationParams
 } from "@bonsai/entity";
 import type { TCausalContext, TChannelDefinition, TChannelToken } from "@bonsai/kernel";
@@ -35,7 +35,7 @@ export type TFeatureQueryContext = {
  */
 export type TFeatureContext<
   TChannel extends TChannelDefinition = TChannelDefinition,
-  TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>
+  TEntity extends TAnyEntity = TAnyEntity
 > = TFeatureQueryContext & {
   /** Emits an Event on the Feature's own Channel (A3.e); delivered after the unit validates (G5). */
   emit<TEventName extends keyof TChannel["events"] & string>(
@@ -44,14 +44,15 @@ export type TFeatureContext<
   ): void;
   /**
    * Mutates the Entity (A4.a, G7). Returns the notification event, or `null`
-   * when the recipe changed nothing. Two overloads, as in ADR-10.
+   * when the recipe changed nothing. Two overloads, as in ADR-10. The intent
+   * belongs to the closed list of the Entity (ADR-12, I104).
    */
   mutate(
-    intent: string,
+    intent: TEntityIntent<TEntity>,
     recipe: TEntityRecipe<TEntityState<TEntity>>
   ): TEntityEvent<TEntityState<TEntity>> | null;
   mutate(
-    intent: string,
+    intent: TEntityIntent<TEntity>,
     params: TMutationParams,
     recipe: TEntityRecipe<TEntityState<TEntity>>
   ): TEntityEvent<TEntityState<TEntity>> | null;

@@ -23,7 +23,7 @@ import { describe, expect, it } from "@jest/globals";
 
 type TCounterState = { count: number };
 
-class CounterEntity extends Entity<TCounterState> {
+class CounterEntity extends Entity<TCounterState, never> {
   protected defineInitialState(): TCounterState {
     return { count: 0 };
   }

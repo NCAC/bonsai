@@ -13,7 +13,7 @@
 | **Composant** | Entity |
 | **Couche** | Abstraite (persistante) |
 | **Paquet** | `@bonsai/entity` |
-| **Décisions** | [ADR-10](../../adr/ADR-10-entity-mutation.md) (mutation), [ADR-11](../../adr/ADR-11-entity-schema-valibot.md) (schema, cible), [ADR-12](../../adr/ADR-12-entity-intent-typing.md) (intent, 🟡), [ADR-04](../../adr/ADR-04-metas-explicites.md) (contexte causal) ; théorie 11.3, A4.a, D4 |
+| **Décisions** | [ADR-10](../../adr/ADR-10-entity-mutation.md) (mutation), [ADR-11](../../adr/ADR-11-entity-schema-valibot.md) (schema, cible), [ADR-12](../../adr/ADR-12-entity-intent-typing.md) (intent), [ADR-04](../../adr/ADR-04-metas-explicites.md) (contexte causal) ; théorie 11.3, A4.a, D4 |
 
 ## Table des matières
 
@@ -39,8 +39,9 @@ L'Entity **décrit** l'état du domaine d'une Feature ; elle ne le détient pas.
 
 ```typescript
 type TCartState = { items: TCartItem[]; total: number };   // `type`, pas `interface` (I46)
+type TCartIntent = "cart:addItem" | "cart:removeItem";     // liste fermée des intents (ADR-12)
 
-class CartEntity extends Entity<TCartState> {
+class CartEntity extends Entity<TCartState, TCartIntent> {
   protected defineInitialState(): TCartState {
     return { items: [], total: 0 };
   }
@@ -50,6 +51,7 @@ class CartEntity extends Entity<TCartState> {
 - `TStructure extends TJsonSerializable` (I46) : chaînes, nombres, booléens, `null`, tableaux et objets simples. Ni classe, ni fonction, ni `Date`, `Map`, `Set`. Une `interface` est rejetée (pas de signature d'index implicite) : déclarer l'état par `type`.
 - Limites du type : les cycles ne sont pas détectables à la compilation, et les champs `undefined` ou optionnels, supprimés par `JSON.stringify`, sont à éviter par revue.
 - `TEntityState<TEntity>` extrait le type du state d'une classe d'Entity.
+- **Intents** (ADR-12, I104) : le second paramètre, obligatoire, est la liste fermée des intents de `context.mutate`, de forme `ns:verbe` (`TIntent extends `${string}:${string}``). La Feature exige que chacun commence par son namespace : `Feature<CartEntity, TCartChannel, "user">` ne compile pas. `TEntityIntent<TEntity>` extrait la liste. Une Entity jamais mutée déclare `never`. Type seul : rien n'existe à l'exécution.
 - `initialState` renvoie la copie de l'état initial prise à la construction (ADR-10).
 
 ## 3. Écrire : `context.mutate`
@@ -67,6 +69,7 @@ onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, Cart
 ```
 
 - Deux formes : `mutate(intent, recipe)` et `mutate(intent, { payload? }, recipe)` (ADR-10).
+- `intent` est typé par `TEntityIntent<TEntity>` : un intent hors de la liste de l'Entity ne compile pas (ADR-12).
 - La recette s'applique à un brouillon Immer ; le résultat est un nouvel état gelé.
 - **Sans effet** : une recette qui ne change rien renvoie `null`, ne modifie pas l'état et ne notifie personne.
 - **Annulation** : si l'unité échoue (une recette qui lève, un invariant violé, un autre handler qui lève), l'état est restauré tel qu'il était (G7) ; l'erreur est celle de la recette.
@@ -88,7 +91,7 @@ type TEntityEvent<TStructure> = {
 `entity.state` est lisible **seulement pendant un handler de la Feature propriétaire** ; ailleurs il lève une erreur explicite (le state courant s'observe par une Query, G5). Les méthodes de lecture de l'Entity s'appuient sur lui :
 
 ```typescript
-class CartEntity extends Entity<TCartState> {
+class CartEntity extends Entity<TCartState, TCartIntent> {
   get query() {
     return {
       total: () => this.state.total,
@@ -133,7 +136,6 @@ Le noyau ne notifie personne directement. Chaque mutation effective envoie à la
 | Schema de validation Valibot de l'état ([ADR-11](../../adr/ADR-11-entity-schema-valibot.md)) | Cible : les règles métier passent aujourd'hui par `invariants` |
 | `toJSON`, `fromJSON`, `populateFromServer` (snapshot, SSR, [ADR-24](../../adr/ADR-24-hydratation-ssr.md)) | Cible |
 | Event Sourcing (`eventLog`, replay) : `TEntityEvent` porte déjà `patches` et `inversePatches` | Cible |
-| Typage de l'`intent` ([ADR-12](../../adr/ADR-12-entity-intent-typing.md)) | Proposé |
 
 ---
 

@@ -1,4 +1,4 @@
-import type { Entity, TJsonSerializable } from "@bonsai/entity";
+import type { Entity, TAnyEntity, TJsonSerializable } from "@bonsai/entity";
 import type { TChannelDefinition, TChannelToken } from "@bonsai/kernel";
 import type { CamelCase } from "@bonsai/types";
 import type { Feature } from "../feature.class";
@@ -56,7 +56,7 @@ export type TStrictFeatureClass<
 > =
   & (new (
     namespace: TNamespace
-  ) => Feature<Entity<TJsonSerializable>, TChannel, TNamespace>)
+  ) => Feature<TAnyEntity, TChannel, TNamespace>)
   & {
     readonly channel: TChannelToken<TChannel, TNamespace>;
   };
@@ -98,7 +98,7 @@ export type StrictManifest<TManifest> = {
  * registration key (I72).
  */
 export type TFeatureClass<
-  TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>,
+  TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity,
   TChannel extends TChannelDefinition = TChannelDefinition,
   TSelfNamespace extends string = string
 > = new (namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;

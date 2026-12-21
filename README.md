@@ -17,7 +17,7 @@ Framework TypeScript pour applications frontend opinionées — architecture év
 La plupart des frameworks frontend te _laissent_ structurer une app. Bonsai te **force** à la structurer correctement — le type system rejette de lui-même les architectures qui violent le flux unidirectionnel.
 
 - **Une seule direction, sans exception** : `View → Command → Feature → Event → View`. Les Views n'émettent jamais. Les Features ne touchent jamais le DOM. Le compilateur l'impose.
-- **State encapsulé** : chaque Feature possède exactement une Entity. La mutation passe par une unique méthode `mutate(intent, recipe)` (Immer en interne). Pas de setters, pas de proxies réactifs qui fuient.
+- **State encapsulé** : chaque Feature possède exactement une Entity. La mutation passe par une unique méthode `mutate(intent, recipe)` (Immer en interne), dont l'intent appartient à la liste fermée que déclare l'Entity. Pas de setters, pas de proxies réactifs qui fuient.
 - **Traitements transactionnels** : chaque traitement s'exécute dans une unité de validation. Un échec la défait entièrement — état et messages — et aucun de ses effets sur le DOM n'est engagé : ils ne le sont qu'après validation.
 - **TypeScript DX-first** : les handlers sont auto-découverts par leur nom (`onAddItemCommand`, `onCartItemAddedEvent`). Pas de boilerplate d'enregistrement, pas de décorateurs, IntelliSense complète.
 - **DOM chirurgical** : les vues se mettent à jour par projections N1 (`getUI("total").text("9.99")`) — pas de virtual DOM, pas de diffing. Les templates Pug (N2/N3) sont ⏳ strate 1c.
@@ -44,7 +44,7 @@ Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)) : strate 0 ✅ · 1a
 
 ```ts
 // Entity — l'état d'une Feature, modifié uniquement par des recettes Immer.
-class CartEntity extends Entity<TCartState> {
+class CartEntity extends Entity<TCartState, "cart:addItem"> {
   protected defineInitialState(): TCartState {
     return { items: [], total: 0 };
   }
@@ -62,7 +62,7 @@ class CartFeature
   protected get Entity() { return CartEntity; }
 
   onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartDef, CartEntity>): void {
-    context.mutate("addItem", (draft) => {
+    context.mutate("cart:addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price * payload.quantity;
     });

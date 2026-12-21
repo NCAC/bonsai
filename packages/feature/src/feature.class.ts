@@ -2,6 +2,7 @@ import {
   bindEntityState,
   describeEntity,
   type Entity,
+  type TAnyEntity,
   type TEntityEvent,
   type TEntityRecipe,
   type TJsonSerializable,
@@ -55,7 +56,8 @@ const lowerFirst = (text: string): string => text[0]!.toLowerCase() + text.slice
  * not declared.
  */
 export abstract class Feature<
-  TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>,
+  // ADR-12, I104: every intent of the Entity starts with the Feature's namespace.
+  TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity,
   TChannel extends TChannelDefinition = TChannelDefinition,
   TSelfNamespace extends string = string
 > {

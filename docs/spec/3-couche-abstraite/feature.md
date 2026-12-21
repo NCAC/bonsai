@@ -99,7 +99,7 @@ type TFeatureQueryContext = {
 };
 type TFeatureContext<TChannel, TEntity> = TFeatureQueryContext & {
   emit(event, payload): void;                // sur son propre Channel, délivré après validation (G5)
-  mutate(intent, recipe): TEntityEvent | null;          // null si la recette ne change rien
+  mutate(intent, recipe): TEntityEvent | null;          // intent : TEntityIntent<TEntity> (ADR-12) ; null si rien ne change
   // TEntityEvent.context = context.cause
   mutate(
     intent,

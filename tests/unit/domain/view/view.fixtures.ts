@@ -29,7 +29,7 @@ import { drive } from "../../../helpers/drive";
 
 // ─── A small domain: a counter ──────────────────────────────────────────────
 
-export class CounterEntity extends Entity<{ count: number }> {
+export class CounterEntity extends Entity<{ count: number }, "counter:incrementCount"> {
   protected defineInitialState() {
     return { count: 0 };
   }

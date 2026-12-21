@@ -33,7 +33,7 @@ import { describe, it } from "@jest/globals";
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
 type TNoopState = Record<string, never>;
-class NoopEntity extends Entity<TNoopState> {
+class NoopEntity extends Entity<TNoopState, never> {
   protected defineInitialState(): TNoopState {
     return {};
   }
