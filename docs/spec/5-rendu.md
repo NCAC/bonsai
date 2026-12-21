@@ -288,7 +288,7 @@ n'appelle jamais `project()`.
 
 - `src/pug/` — lexer et parser forkés de Pug (TypeScript), erreurs `PugError` avec code `PUG:*`, position et extrait du source.
 - `src/pug-compiler.expression.ts` — analyse des expressions JavaScript avec le parser de TypeScript : identifiants libres et renommage.
-- `src/pug-compiler.representation.ts` — AST → représentation intermédiaire, et toutes les vérifications du §10.1 ; ses types dans `pug-compiler.representation.types.ts`.
+- `src/representation/` — AST → représentation intermédiaire, et toutes les vérifications du §10.1 : `pug-compiler.representation.ts` (point d'entrée, `//- @data` et définitions de mixins) parcourt les nœuds (`representation-walk`), les éléments (`representation-element`), les `if` et `each` (`representation-control-flow`) et les appels de mixins (`representation-mixins`) ; `pug-compiler.representation-state.ts` porte l'état d'une compilation. Les types de la représentation, partagés avec `generate/`, sont dans `src/pug-compiler.representation.types.ts`.
 - `src/generate/` — IR → module TypeScript : `pug-compiler.generate.ts` (point d'entrée, en-tête et export) enchaîne les évaluateurs (`generate-evaluate`), les fonctions de création (`generate-create`), de localisation (`generate-setup`) et de projection (`generate-project`) ; `pug-compiler.code-writer.class.ts` écrit les lignes et donne les noms locaux, `pug-compiler.generate-calls.ts` les appels entre fragments.
 - `src/pug-compiler.compile.ts` — `compilePug` : enchaîne les étapes ; point d'entrée du compilateur.
 - `pug-compiler.cli.ts` — `pnpm pug [chemins]` écrit `x.template.ts` à côté de chaque `x.template.pug` ; `pnpm pug:check` échoue si un module généré est périmé (pre-commit et CI).

@@ -14,9 +14,9 @@
  */
 import { basename } from "node:path";
 import { generate } from "./generate/pug-compiler.generate";
-import { buildRepresentation } from "./pug-compiler.representation";
 import { lex } from "./pug/lexer";
 import { parse } from "./pug/parser";
+import { buildRepresentation } from "./representation/pug-compiler.representation";
 
 export { PugError } from "./pug/error";
 

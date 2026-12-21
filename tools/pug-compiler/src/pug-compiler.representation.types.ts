@@ -1,4 +1,4 @@
-/** Types of the intermediate representation of a projection template (see pug-compiler.representation.ts). */
+/** Types of the intermediate representation of a projection template (see representation/pug-compiler.representation.ts). */
 
 /** Variable of the template scope, under its unique generated name. */
 export type TVariable = { readonly id: string; readonly type: string };
