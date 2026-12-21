@@ -2,6 +2,7 @@ import { BonsaiError } from "@bonsai/error";
 import type { TIntentForm } from "./entity.intent.types";
 import { boundStateSource } from "./entity.state-binding";
 import type { TEntityInvariant, TJsonSerializable } from "./entity.state.types";
+import type { TEntitySchema } from "./schema/entity.schema.types";
 
 /** Key of the type-only member that carries the intent list (ADR-12). */
 declare const INTENTS: unique symbol;
@@ -49,6 +50,15 @@ export abstract class Entity<TStructure extends TJsonSerializable, TIntent exten
    */
   get invariants(): ReadonlyArray<TEntityInvariant<TStructure>> {
     return [];
+  }
+
+  /**
+   * Schema of the state (ADR-11): a shape invariant, named `"schema"`, verified
+   * with the other invariants. Optional: `null` by default. It validates and
+   * never transforms (I63): its input and output types are `TStructure`.
+   */
+  get schema(): TEntitySchema<TStructure> | null {
+    return null;
   }
 
   // ─── Public API ──────────────────────────────────────────────────────

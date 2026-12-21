@@ -24,14 +24,22 @@ export type TComponentHandle = {
   readonly name: string;
 };
 
+/** One problem found by an invariant: where in the state, and what (ADR-11). */
+export type TInvariantIssue = {
+  /** Dotted path in the state (`items.0.quantity`); empty for the whole state. */
+  readonly path: string;
+  readonly message: string;
+};
+
 /**
- * A business invariant on an Entity state (11.3). `check` returns `true` when
- * satisfied; it is verified at the successful end of each validation unit
+ * A business invariant on an Entity state (11.3). `check` returns `true`, or
+ * an empty list, when satisfied; `false`, or the list of the problems found,
+ * when violated. It is verified at the successful end of each validation unit
  * that touched the Entity, and at the end of startup (A4.a).
  */
 export type TInvariant<TState> = {
   readonly name: string;
-  readonly check: (state: TState) => boolean;
+  readonly check: (state: TState) => boolean | ReadonlyArray<TInvariantIssue>;
 };
 
 /** State of the domain owned by a Feature, with its invariants (16.2). */

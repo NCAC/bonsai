@@ -9,11 +9,11 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 | Invariants | ✅ livré | ⚠️ partiel | ⏳ cible | 📐 convention |
 | --- | --- | --- | --- | --- |
-| 12 | 9 | 0 | 1 | 2 |
+| 12 | 10 | 0 | 0 | 2 |
 
 ## Écarts
 
-- `C` I63 — Un schema Entity ne contient ni `v.transform()` ni coercion — c'est un garde-fou en lecture, la transformation reste dans le command handler. ⟨revue · ⏳ · ·⟩
+*Aucun écart.*
 
 ## Invariants par principe
 
@@ -35,7 +35,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 ### P10 — Une responsabilité, un rôle
 
 - `C` I101 — Une Entity ne porte aucune logique métier : elle garde l'état, applique les mutations que sa Feature lui fournit et expose des lectures pures ; toute décision (validation métier, transformation, refus d'une intention) appartient à la Feature. ⟨revue · 📐 · ·⟩
-- `C` I63 — Un schema Entity ne contient ni `v.transform()` ni coercion — c'est un garde-fou en lecture, la transformation reste dans le command handler. ⟨revue · ⏳ · ·⟩
+- `C` I63 — Un schéma d'Entity valide sans transformer — ni `v.transform()`, ni défaut dans `v.optional()`, ni coercion ; la transformation reste dans le command handler, avant `context.mutate()`. ⟨type · ✅ · R T⟩
 - `D` I52 — L'Entity expose des méthodes query pures (lecture seule). ⟨revue · 📐 · ·⟩
 
 ## Règles transversales

@@ -8,7 +8,7 @@
 
 import { attachContext } from "../../kernel.error-context";
 import { InvariantError, TransportError } from "../../kernel.errors";
-import type { TCausalContext } from "../../types/kernel.component.types";
+import type { TCausalContext, TInvariantIssue } from "../../types/kernel.component.types";
 import type { TUnitContext } from "../../types/kernel.contexts.types";
 import { createUnitContext } from "../contexts/root.unit-context";
 import type { TComponentRecord, TUnit } from "../root.records.types";
@@ -98,14 +98,21 @@ function checkInvariants(unit: TUnit): { error: unknown } | null {
   for (const record of unit.touched) {
     if (record.status === "destroyed" || record.entity === null) continue;
     for (const invariant of record.entity.definition.invariants ?? []) {
-      let satisfied: boolean;
+      let result: boolean | ReadonlyArray<TInvariantIssue>;
       try {
-        satisfied = invariant.check(record.entity.state);
+        result = invariant.check(record.entity.state);
       } catch (error) {
         return { error };
       }
-      if (!satisfied) {
-        return { error: new InvariantError(record.entity.definition.name, invariant.name) };
+      const issues = typeof result === "boolean" ? [] : result;
+      if (result === false || issues.length > 0) {
+        return {
+          error: new InvariantError(
+            record.entity.definition.name,
+            invariant.name,
+            issues
+          )
+        };
       }
     }
   }

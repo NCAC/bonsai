@@ -162,7 +162,7 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
 
 - `E` I100 — Chaque rôle porte une seule responsabilité : Entity garde et mute l'état, Feature décide du métier, View projette, Composer décide du placement, Behavior enrichit le comportement, Foundation porte le layout racine, Application amorce. ⟨revue · 📐 · ·⟩
   - `C` I101 — Une Entity ne porte aucune logique métier : elle garde l'état, applique les mutations que sa Feature lui fournit et expose des lectures pures ; toute décision (validation métier, transformation, refus d'une intention) appartient à la Feature. ↔ P1 ⟨revue · 📐 · ·⟩
-    - `C` I63 — Un schema Entity ne contient ni `v.transform()` ni coercion — c'est un garde-fou en lecture, la transformation reste dans le command handler. ↔ P1 ⟨revue · ⏳ · ·⟩
+    - `C` I63 — Un schéma d'Entity valide sans transformer — ni `v.transform()`, ni défaut dans `v.optional()`, ni coercion ; la transformation reste dans le command handler, avant `context.mutate()`. ↔ P1 ⟨type · ✅ · R T⟩
     - `D` I52 — L'Entity expose des méthodes query pures (lecture seule). ↔ P1 ⟨revue · 📐 · ·⟩
 
 *Rattachés en second parent :* I22, I44, I35, I45, I36, I67, I23

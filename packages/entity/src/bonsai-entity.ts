@@ -29,3 +29,4 @@ export type { TAnyEntity, TEntityIntent, TIntentForm } from "./entity.intent.typ
 export type { TEntityEvent, TEntityRecipe, TMutationParams } from "./entity.mutation.types";
 export { bindEntityState } from "./entity.state-binding";
 export type { TEntityInvariant, TEntityState, TJsonSerializable } from "./entity.state.types";
+export type { TEntitySchema, TSchemaIssue, TSchemaResult } from "./schema/entity.schema.types";

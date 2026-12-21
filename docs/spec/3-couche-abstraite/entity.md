@@ -2,7 +2,7 @@
 
 > **Description de l'état d'une Feature : état initial, invariants, lectures. Le noyau détient l'état.**
 
-> 🟢 **Aligné sur la théorie V0.9.5 et sur le code livré (lot M6.1, 1er novembre 2026).** Hors périmètre : schema Valibot, snapshot, Event Sourcing (§7). En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
+> 🟢 **Aligné sur la théorie V0.9.5 et sur le code livré (lot M6.1, 1er novembre 2026).** Hors périmètre : snapshot, Event Sourcing (§7). En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
 
 [← Retour à la couche abstraite](README.md) · [Feature](feature.md) · [Application](application.md)
 
@@ -13,7 +13,7 @@
 | **Composant** | Entity |
 | **Couche** | Abstraite (persistante) |
 | **Paquet** | `@bonsai/entity` |
-| **Décisions** | [ADR-10](../../adr/ADR-10-entity-mutation.md) (mutation), [ADR-11](../../adr/ADR-11-entity-schema-valibot.md) (schema, cible), [ADR-12](../../adr/ADR-12-entity-intent-typing.md) (intent), [ADR-04](../../adr/ADR-04-metas-explicites.md) (contexte causal) ; théorie 11.3, A4.a, D4 |
+| **Décisions** | [ADR-10](../../adr/ADR-10-entity-mutation.md) (mutation), [ADR-11](../../adr/ADR-11-entity-schema-valibot.md) (schéma), [ADR-12](../../adr/ADR-12-entity-intent-typing.md) (intent), [ADR-04](../../adr/ADR-04-metas-explicites.md) (contexte causal) ; théorie 11.3, A4.a, D4 |
 
 ## Table des matières
 
@@ -118,6 +118,30 @@ override get invariants() {
 
 Chaque invariant `{ name, check(state) }` est vérifié **à la fin de toute unité qui a touché l'état** et à la fin du démarrage. Une violation fait échouer l'unité (`InvariantError`) : tout est annulé. Une violation intermédiaire réparée avant la fin est acceptée.
 
+### Schéma : l'invariant de forme
+
+Le schéma décrit la forme métier de l'état ; il est facultatif (`null` par défaut) ([ADR-11](../../adr/ADR-11-entity-schema-valibot.md)) :
+
+```typescript
+import { Valibot as v, type TEntitySchema } from "@bonsai/core";
+
+const cartSchema = v.object({
+  items: v.array(v.object({ id: v.string(), quantity: v.pipe(v.number(), v.minValue(1)) })),
+  total: v.pipe(v.number(), v.minValue(0))
+});
+
+class CartEntity extends Entity<TCartState, TCartIntent> {
+  override get schema(): TEntitySchema<TCartState> {
+    return cartSchema;
+  }
+}
+```
+
+- Le schéma est un **invariant nommé `"schema"`**, vérifié au même moment que les autres (fin d'unité, fin du démarrage), en développement comme en production. Une violation lève une `InvariantError` dont `issues` liste chaque problème (`{ path, message }`, chemin pointé comme `items.0.quantity`).
+- **Il valide, il ne transforme jamais** (I63) : `TEntitySchema<TStructure>` exige des types d'entrée et de sortie égaux à `TStructure`. Un `v.transform()` qui change le type, un défaut dans `v.optional()`, une coercion ou un schéma qui diverge du type de l'état ne compilent pas. Une transformation qui garde le type (`v.trim()`) échappe au compilateur : revue.
+- `TEntitySchema` est l'interface Standard Schema v1 (`~standard.validate`) : le noyau ne dépend pas de Valibot. Un schéma asynchrone fait échouer l'unité.
+- Règles transverses (total égal à la somme des lignes) : `invariants`. Règles de forme d'un champ : schéma.
+
 ## 6. Notifications
 
 Le noyau ne notifie personne directement. Chaque mutation effective envoie à la **Feature** un message local différé (G5, D8), que celle-ci reçoit dans `on<Clé>EntityUpdated(previous, next, patches, context)` puis `onAnyEntityUpdated(event, context)` ([feature.md §4](feature.md#4-lentity-et-ses-notifications)). Aucun autre composant ne s'abonne à une Entity : il écoute l'Event que la Feature décide d'émettre (A3.e).
@@ -133,7 +157,6 @@ Le noyau ne notifie personne directement. Chaque mutation effective envoie à la
 
 | Élément | Statut |
 | --- | --- |
-| Schema de validation Valibot de l'état ([ADR-11](../../adr/ADR-11-entity-schema-valibot.md)) | Cible : les règles métier passent aujourd'hui par `invariants` |
 | `toJSON`, `fromJSON`, `populateFromServer` (snapshot, SSR, [ADR-24](../../adr/ADR-24-hydratation-ssr.md)) | Cible |
 | Event Sourcing (`eventLog`, replay) : `TEntityEvent` porte déjà `patches` et `inversePatches` | Cible |
 

@@ -39,4 +39,4 @@ app.start({
 
 - Le même code de View sert en SSR et en SPA.
 - Sans `serverState`, les Features rechargent leurs données au démarrage ; H4 évite le clignotement.
-- `populateFromServer()` sur l'Entity et `TBootstrapOptions` restent à créer.
+- `populateFromServer()` sur l'Entity et `TBootstrapOptions` restent à créer. L'état reçu passe par le schéma de chaque Entity, comme tout état entré de l'extérieur (ADR-11).

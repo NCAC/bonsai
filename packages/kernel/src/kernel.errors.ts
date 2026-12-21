@@ -10,6 +10,7 @@
  */
 
 import { BonsaiError } from "@bonsai/error";
+import type { TInvariantIssue } from "./types/kernel.component.types";
 
 export type TTransportErrorCode =
   | "UNKNOWN_TARGET" // no such Channel in this root (G6)
@@ -70,16 +71,34 @@ export class InvariantError extends BonsaiError {
   declare readonly code: "INVARIANT_VIOLATED";
   readonly entity: string;
   readonly invariant: string;
+  /** Problems reported by the invariant, such as those of a schema (ADR-11); empty otherwise. */
+  readonly issues: ReadonlyArray<TInvariantIssue>;
 
-  constructor(entity: string, invariant: string) {
+  constructor(
+    entity: string,
+    invariant: string,
+    issues: ReadonlyArray<TInvariantIssue> = []
+  ) {
     super(
       "INVARIANT_VIOLATED",
-      `invariant "${invariant}" violated at the end of the validation unit (A4.a)`,
+      `invariant "${invariant}" violated at the end of the validation unit (A4.a)${
+        describeIssues(issues)
+      }`,
       { component: entity }
     );
     this.entity = entity;
     this.invariant = invariant;
+    this.issues = issues;
   }
+}
+
+/** `: items.0.quantity — message; total — message` for the error message, or nothing. */
+function describeIssues(issues: ReadonlyArray<TInvariantIssue>): string {
+  if (issues.length === 0) return "";
+  return `: ${
+    issues.map((issue) => (issue.path === "" ? issue.message : `${issue.path} — ${issue.message}`))
+      .join("; ")
+  }`;
 }
 
 export type TManifestErrorCode =
