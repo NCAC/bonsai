@@ -13,7 +13,7 @@
  * @packageDocumentation
  */
 import { basename } from "node:path";
-import { generate } from "./pug-compiler.generate";
+import { generate } from "./generate/pug-compiler.generate";
 import { buildRepresentation } from "./pug-compiler.representation";
 import { lex } from "./pug/lexer";
 import { parse } from "./pug/parser";
