@@ -3,12 +3,15 @@ import { join } from "node:path";
 // 2. Dépendances externes
 import fileSystem from "fs-extra";
 // 3. Modules internes du framework
-import { hashFileContent } from "@build/cache/hash-utils";
-import { LibraryCache } from "@build/cache/library-cache.class";
-import { PackageCache } from "@build/cache/package-cache.class";
-import { PathManager } from "@build/core/path-manager.class";
-import { ComponentsRegistry, componentsRegistry } from "@build/initializing/components-registry";
-import { Logger } from "@build/monitoring/logger.class";
+import { hashFileContent } from "@build/cache/build.hash";
+import { LibraryCache } from "@build/cache/build.library-cache.class";
+import { PackageCache } from "@build/cache/build.package-cache.class";
+import { PathManager } from "@build/core/build.path-manager.class";
+import {
+  ComponentsRegistry,
+  componentsRegistry
+} from "@build/initializing/build.components-registry.class";
+import { Logger } from "@build/monitoring/build.logger.class";
 
 /**
  * Interface pour une entrée de cache

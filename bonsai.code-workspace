@@ -129,7 +129,7 @@
         "name": "Debug Build No-Watch (tsx)",
         "skipFiles": ["<node_internals>/**"],
         "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/tsx",
-        "program": "${workspaceFolder}/lib/build.ts",
+        "program": "${workspaceFolder}/lib/build.cli.ts",
         "args": ["--no-watch"],
         "runtimeArgs": ["--expose-gc"],
         "sourceMaps": true,

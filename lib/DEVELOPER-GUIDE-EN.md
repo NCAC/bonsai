@@ -284,7 +284,7 @@ cat bonsai-components.yaml | node -e "console.log(JSON.stringify(require('js-yam
 
 ```bash
 # Build single package (if tool available)
-node lib/build.ts --package "@bonsai/types"
+node lib/build.cli.ts --package "@bonsai/types"
 ```
 
 #### Analyze Dependencies

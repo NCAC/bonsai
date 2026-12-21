@@ -15,7 +15,7 @@
  *
  * Sortie : 0 toujours (script informatif, jamais bloquant).
  *
- * Usage : `npx tsx lib/check-adr-tested-status.ts`
+ * Usage : `npx tsx lib/adr-tested-status.cli.ts`
  *
  * @see ADR-32 — Statut `Tested` comme gate de preuve d'architecture
  */

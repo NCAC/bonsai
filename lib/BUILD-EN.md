@@ -14,20 +14,20 @@ The Bonsai build system is designed to automatically and intelligently handle tw
 ```
 lib/build/
 ├── core/                    # Core classes
-│   ├── path-manager.class.ts    # Path management
-│   └── build-cache.class.ts
+│   ├── build.path-manager.class.ts    # Path management
+│   └── build.file-cache.class.ts
 ├── initializing/            # Initialization phase
-│   ├── build-options.class.ts
-│   └── components-registry.ts   # Package analysis and detection
+│   ├── build.options.class.ts
+│   └── build.components-registry.class.ts   # Package analysis and detection
 ├── building/                # Compilation phase
-│   ├── build-orchestrator.class.ts  # Scheduling (topological sort, parallelism)
-│   ├── builder.class.ts         # Per-package build: JS pass then DTS pass
-│   └── dts-config.ts            # rollup-plugin-dts config + post-processing
+│   ├── build.orchestrator.class.ts  # Scheduling (topological sort, parallelism)
+│   ├── build.builder.class.ts         # Per-package build: JS pass then DTS pass
+│   └── build.dts-config.ts            # rollup-plugin-dts config + post-processing
 ├── cache/                   # PackageCache, LibraryCache
-├── plugins/                 # rollup-plugin-postprocess
+├── plugins/                 # build.rollup-plugin-define.ts (__DEV__, ADR-06)
 ├── utils/
 └── monitoring/              # Monitoring tools
-    └── logger.class.ts          # Logging system
+    └── build.logger.class.ts          # Logging system
 ```
 
 ## Configuration
@@ -204,7 +204,7 @@ The deduplication system automatically avoids conflicts, but in case of issues:
 
 To add a new package type:
 
-1. Extend the `TPackage` type in `build.type.ts`
+1. Extend the `TPackage` type in `build.types.ts`
 2. Add detection logic in `ComponentsRegistry`
 3. Implement build strategy in `Builder`
 4. Update bundling phase if necessary

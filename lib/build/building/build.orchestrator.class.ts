@@ -1,10 +1,10 @@
-import { TFramework, TPackage } from "@build/build.type";
-import { CacheStrategyFactory } from "@build/cache/cache-strategy.factory";
-import { Logger } from "@build/monitoring/logger.class";
-import { TOrganizedComponents } from "@lib/build/initializing/components-registry";
+import { TFramework, TPackage } from "@build/build.types";
+import { CacheStrategyFactory } from "@build/cache/build.cache-strategy-factory.class";
+import { Logger } from "@build/monitoring/build.logger.class";
+import { TOrganizedComponents } from "@lib/build/initializing/build.components-registry.class";
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
-import { Builder } from "./builder.class";
+import { Builder } from "./build.builder.class";
 
 /**
  * The artefact a component's build leaves on disk. A cache entry only proves the

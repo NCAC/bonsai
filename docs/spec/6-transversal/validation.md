@@ -168,7 +168,7 @@ export function isDev(): boolean {
   return typeof __DEV__ === "undefined" || __DEV__;
 }
 
-// La pipeline (lib/build/plugins/rollup-plugin-define.ts) remplace __DEV__
+// La pipeline (lib/build/plugins/build.rollup-plugin-define.ts) remplace __DEV__
 // dans l'AST : `true` pour core/dist/bonsai.js, `false` pour
 // core/dist/bonsai.prod.js. Rollup replie alors la constante :
 //   if (isDev() && !condition) { ... }  ->  supprimé en production

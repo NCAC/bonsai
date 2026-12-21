@@ -5,10 +5,10 @@
  * nécessaire pour produire un .d.ts flat à partir des déclarations
  * individuelles générées par tsc.
  *
- * @module dts-config
+ * @module build.dts-config
  */
 
-import { Logger } from "@build/monitoring/logger.class";
+import { Logger } from "@build/monitoring/build.logger.class";
 import { readFileSync, writeFileSync } from "node:fs";
 import { OutputOptions, RollupOptions } from "rollup";
 import dts from "rollup-plugin-dts";

@@ -28,7 +28,7 @@ Voir la [règle de confiance](../../docs/README.md#règle-de-confiance-et-dalign
 - Modèle : [`docs/adr/TEMPLATE.md`](../../docs/adr/TEMPLATE.md), fichier `ADR-NN-titre.md`, **30 à 80 lignes** : en-tête (Statut, Invariants impactés, **Livré** ✅/⚠️/⏳, Spec), Contexte, Décision avec un exemple minimal, Alternatives rejetées (une ligne chacune), Conséquences.
 - **Vivant** : une décision qui évolue est réécrite en place ; git garde l'historique. Une décision abandonnée disparaît, une piste reportée va dans `docs/ROADMAP.md`.
 - **Écrit depuis le code livré** : la ligne **Livré** dit ce que le code réalise, écarts compris.
-- Statuts : 🟡 Proposed → 🟢 Accepted → 🔵 Tested. `Tested` exige **Livré** ✅ et chaque invariant impacté cité dans un test (ADR-32, `npx tsx lib/check-adr-tested-status.ts`).
+- Statuts : 🟡 Proposed → 🟢 Accepted → 🔵 Tested. `Tested` exige **Livré** ✅ et chaque invariant impacté cité dans un test (ADR-32, `npx tsx lib/adr-tested-status.cli.ts`).
 - Un ADR ne rouvre pas un arbitrage déjà fixé par la théorie ; il justifie un choix de réalisation compatible.
 
 ## Maintenir la spec et le registre

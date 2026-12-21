@@ -574,7 +574,7 @@ cart.init();                    // ❌ Logique exécutée à l'import
 | Déclaration TypeScript | `{nom}.d.ts` | `cart.feature.d.ts` |
 | Source map JS | `{nom}.esm.js.map` | `cart.feature.esm.js.map` |
 | ⏳ Runtime Bonsai ESM (cible ; livré : `core/dist/bonsai.js` et `bonsai.prod.js`) | `bonsai.esm.js` | — |
-| ⏳ Runtime Bonsai IIFE (cible, non produit — `lib/build/building/builder.class.ts` ne génère que `format: "es"`) | `bonsai.iife.js` | — |
+| ⏳ Runtime Bonsai IIFE (cible, non produit — `lib/build/building/build.builder.class.ts` ne génère que `format: "es"`) | `bonsai.iife.js` | — |
 | ⏳ Bundle IIFE applicatif (cible, non produit) | `{app}.bundle.iife.js` | `app.bundle.iife.js` |
 
 > **Règle** : distribuer un `*.esm.js` sans son `*.d.ts` est **interdit**

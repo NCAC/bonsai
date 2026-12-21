@@ -124,8 +124,8 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
 - Exemple :
 
   ```ts
-  import { Logger } from "@build/monitoring/logger.class";
-  // et non : import { Logger } from "../monitoring/logger.class";
+  import { Logger } from "@build/monitoring/build.logger.class";
+  // et non : import { Logger } from "../monitoring/build.logger.class";
   ```
 
 - Cette règle est obligatoire pour garantir la maintenabilité, la clarté et la robustesse des imports dans tout le projet.
@@ -136,7 +136,7 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
 
 - Les règles S2 à S7 du [guide de style du code](CODE-STYLE-GUIDE.md#3-organisation-des-fichiers) s'appliquent à `lib/` et `tools/` comme au framework : une responsabilité par fichier, 400 lignes au plus (SHOULD)
 - Nom de fichier `unité.responsabilité[.catégorie].ts` (S4) ; le tiret sépare les mots d'un segment. L'unité de `lib/build/` est `build` (`build.orchestrator.class.ts`, `build.package-cache.class.ts`), celle d'un outil de `tools/` est son dossier (`pug-compiler.generate.ts`)
-- Catégories : la liste fermée de S4 (`class`, `types`, `constants`, `errors`). Les interfaces et les types vont dans `.types.ts` ; un module de fonctions n'a pas de catégorie (`build.clean-dist.ts`, et non `clean-dist.utils.ts`)
+- Catégories : la liste fermée de S4 (`class`, `types`, `constants`, `errors`). Les interfaces et les types vont dans `.types.ts` ; un module de fonctions n'a pas de catégorie (`build.clean-dist.ts`, et non `build.clean-dist.ts`)
 - Un script lancé en ligne de commande porte la responsabilité `cli` (`build.cli.ts`, `invariants.cli.ts`)
 
 ### Structure des répertoires
@@ -252,7 +252,7 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
     // et non : import { promises as fs } from 'node:fs';
     ```
 
-  - **Note** : conformément à la convention de nommage verbeux (§ Imports par défaut), le nom `fileSystem` est préféré à `fs`. ⚠️ Écart : `lib/build/core/build-cache.class.ts` et `lib/check-adr-tested-status.ts` utilisent encore `node:fs`.
+  - **Note** : conformément à la convention de nommage verbeux (§ Imports par défaut), le nom `fileSystem` est préféré à `fs`. ⚠️ Écart : `lib/build/core/build.file-cache.class.ts` et `lib/adr-tested-status.cli.ts` utilisent encore `node:fs`.
   - Cela simplifie le code, améliore la compatibilité et réduit les erreurs potentielles.
 
 ### Pattern Singleton pour les services
@@ -278,7 +278,7 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
     ```
 
 - Ce pattern permet d’injecter d’autres services dans le constructeur privé et garantit l’unicité de l’instance dans tout le projet.
-- Voir les exemples dans `/bonsai/lib/build/initializing/build-options.class.ts` et `/bonsai/lib/build/initializing/components-registry.ts`.
+- Voir les exemples dans `/bonsai/lib/build/initializing/build.options.class.ts` et `/bonsai/lib/build/initializing/build.components-registry.class.ts`.
 
 ## Ressources
 

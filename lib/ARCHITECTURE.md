@@ -72,7 +72,7 @@ async buildPackage(package: TPackage): Promise<void> {
 **Responsabilité** : produire `core/dist/bonsai.d.ts`, un bundle de types plat (ADR-29).
 
 1. `tsc --emitDeclarationOnly` émet les `.d.ts` individuels dans `.dts-temp/` ;
-2. `rollup` + `rollup-plugin-dts` (configuré par `building/dts-config.ts`) les assemble, `external: []` ;
+2. `rollup` + `rollup-plugin-dts` (configuré par `building/build.dts-config.ts`) les assemble, `external: []` ;
 3. `postProcessDts()` retire les directives triple-slash et renomme les namespaces tiers.
 
 La déduplication des types est assurée par Rollup ; il n'y a plus de code d'analyse AST maison.
@@ -208,7 +208,7 @@ En cas d'erreur pendant le build :
 1. **Étendre les types** :
 
 ```typescript
-// build.type.ts
+// build.types.ts
 export type TPackage = {
   // ...existing properties...
   isMyNewType?: boolean;
@@ -218,7 +218,7 @@ export type TPackage = {
 2. **Ajouter la détection** :
 
 ```typescript
-// components-registry.ts
+// build.components-registry.class.ts
 static async detectMyNewTypePackage(packagePath: string): Promise<boolean> {
   // Logique de détection
 }
@@ -227,7 +227,7 @@ static async detectMyNewTypePackage(packagePath: string): Promise<boolean> {
 3. **Implémenter la stratégie de build** :
 
 ```typescript
-// builder.class.ts
+// build.builder.class.ts
 private async buildMyNewTypePackage(package: TPackage): Promise<void> {
   // Logique de build spécifique
 }

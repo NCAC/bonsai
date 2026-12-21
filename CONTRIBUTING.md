@@ -73,7 +73,7 @@ docs(spec): S5 — référence et devtools alignés sur les ADR
 | Hook | Vérifie | Bloquant |
 | --- | --- | --- |
 | `commit-msg` | format Conventional Commits | local |
-| `pre-commit` | `tsc --noEmit` (⚠️ `lib/` seulement), `pnpm tsc:check:tests`, `pnpm invariants:check`, `pnpm pug:check`, `pnpm format:check` (dprint et S9), `pnpm test:regression`, puis `lib/check-adr-tested-status.ts` (informatif) | local (`--no-verify` possible) |
+| `pre-commit` | `tsc --noEmit` (⚠️ `lib/` seulement), `pnpm tsc:check:tests`, `pnpm invariants:check`, `pnpm pug:check`, `pnpm format:check` (dprint et S9), `pnpm test:regression`, puis `lib/adr-tested-status.cli.ts` (informatif) | local (`--no-verify` possible) |
 | `pre-push` | suite complète `pnpm test` | local |
 
 ### CI
@@ -133,7 +133,7 @@ pnpm invariants:check                      # cohérence du registre des invarian
 ```
 
 - **TDD** : écrire le test d'abord, dans `tests/unit/kernel/` (noyau) ou `tests/unit/domain/` (composants).
-- **Citer l'invariant prouvé** (`I<N>`) dans l'en-tête du fichier et dans les `describe`/`it` (ADR-32) ; `lib/check-adr-tested-status.ts` liste les ADR promouvables.
+- **Citer l'invariant prouvé** (`I<N>`) dans l'en-tête du fichier et dans les `describe`/`it` (ADR-32) ; `lib/adr-tested-status.cli.ts` liste les ADR promouvables.
 - **Jest ne type-check pas** : les tests de `tests/types/` (`@ts-expect-error`) ne sont vérifiés que par `pnpm tsc:check:tests`, lancé au commit et en CI.
 - **Gate de non-régression cumulative** (ADR-33) : chaque PR ajoute ses suites validées à `tests/unit/strate-0/strate-0.regression.test.ts`, avec le numéro de PR :
 

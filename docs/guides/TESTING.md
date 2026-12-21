@@ -469,7 +469,7 @@ pnpm tsc:check:tests   # = tsc --noEmit -p tsconfig.test.json
 > d'invariant `I<n>` numéroté à citer dans les tests). **Aucun ADR n'emprunte
 > cette voie aujourd'hui** : les cinq ADR `🔵 Tested` (ADR-02, 07, 08, 09, 10)
 > portent tous une ligne d'invariants, vérifiée par
-> `lib/check-adr-tested-status.ts`. La table ci-dessous trace néanmoins la
+> `lib/adr-tested-status.cli.ts`. La table ci-dessous trace néanmoins la
 > couverture **sémantique** complémentaire de trois d'entre eux et de
 > l'ADR-03 (🟢 Accepted, ⚠️ partiel — donc non promouvable), que le script ne
 > peut pas vérifier.

@@ -1,4 +1,4 @@
-import { Logger } from "@build/monitoring/logger.class";
+import { Logger } from "@build/monitoring/build.logger.class";
 import minimist from "minimist";
 import * as v from "valibot";
 

@@ -1,7 +1,7 @@
 // Factory that instantiates the right cache strategy for a component type
-import { BuildCache } from "@build/cache/build-cache.class";
-import { ICacheStrategy } from "@build/cache/cache-strategy.interface";
-import { PackageCache } from "@build/cache/package-cache.class";
+import { ICacheStrategy } from "@build/cache/build.cache-strategy.types";
+import { BuildCache } from "@build/cache/build.cache.class";
+import { PackageCache } from "@build/cache/build.package-cache.class";
 
 export type CacheType = "library" | "package";
 

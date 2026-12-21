@@ -3,7 +3,7 @@ import fileSystem from "fs-extra";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { ICacheStrategy } from "@build/cache/cache-strategy.interface";
+import { ICacheStrategy } from "@build/cache/build.cache-strategy.types";
 
 export class PackageCache implements ICacheStrategy<{ packageRoot: string }> {
   private static instance: PackageCache;

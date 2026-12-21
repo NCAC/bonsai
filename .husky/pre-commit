@@ -43,6 +43,6 @@ pnpm test:regression || {
 
 # ── Informatif : statut Tested des ADRs (ADR-32) ────────
 # Non-bloquant — purement indicatif.
-npx tsx lib/check-adr-tested-status.ts || true
+npx tsx lib/adr-tested-status.cli.ts || true
 
 echo "✅ Pre-commit checks passed."

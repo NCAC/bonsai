@@ -1,14 +1,14 @@
-import { BuildOrchestrator } from "@build/building/build-orchestrator.class";
-import { BuildCache } from "@build/cache/build-cache.class";
-import { buildCache } from "@build/core/build-cache.class";
-import { PathManager } from "@build/core/path-manager.class";
-import { BuildOptions } from "@build/initializing/build-options.class";
-import { Logger, LogLevel } from "@build/monitoring/logger.class";
-import { cleanAllDistFromComponents } from "@build/utils/clean-dist.utils";
+import { BuildOrchestrator } from "@build/building/build.orchestrator.class";
+import { BuildCache } from "@build/cache/build.cache.class";
+import { buildCache } from "@build/core/build.file-cache.class";
+import { PathManager } from "@build/core/build.path-manager.class";
+import { BuildOptions } from "@build/initializing/build.options.class";
+import { Logger, LogLevel } from "@build/monitoring/build.logger.class";
+import { cleanAllDistFromComponents } from "@build/utils/build.clean-dist";
 import {
   componentsRegistry,
   TOrganizedComponents
-} from "@lib/build/initializing/components-registry";
+} from "@lib/build/initializing/build.components-registry.class";
 import chalk from "chalk";
 
 /**

@@ -18,7 +18,7 @@
   ],
   "scripts": {
     "preinstall": "npx only-allow pnpm",
-    "build": "NODE_OPTIONS='--max-old-space-size=4096' tsx --expose-gc ./lib/build.ts",
+    "build": "NODE_OPTIONS='--max-old-space-size=4096' tsx --expose-gc ./lib/build.cli.ts",
     "build:clean": "pnpm run build --clean",
     "build:no-watch": "pnpm run build --no-watch",
     "test": "npx jest",

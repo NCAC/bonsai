@@ -57,5 +57,5 @@ Règle de choix : si la violation laisse le framework dans un **état incohéren
 ## Conséquences
 
 - Dépend du bundler pour l'élimination de code mort (Rollup, `define`).
-- La pipeline (ADR-29) construit deux bundles du framework ; le remplacement porte sur l'AST (`lib/build/plugins/rollup-plugin-define.ts`), jamais sur les commentaires ni les chaînes. Preuve : `tests/integration/bundles-dev-prod.test.ts`.
+- La pipeline (ADR-29) construit deux bundles du framework ; le remplacement porte sur l'AST (`lib/build/plugins/build.rollup-plugin-define.ts`), jamais sur les commentaires ni les chaînes. Preuve : `tests/integration/bundles-dev-prod.test.ts`.
 - Le `define` du bundler applicatif ne s'applique plus au framework : seule la condition `production` choisit le bundle. Vite et webpack 5 la posent en build de production ; esbuild (`--conditions=production`) et `@rollup/plugin-node-resolve` (`exportConditions`) doivent la déclarer.

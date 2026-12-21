@@ -14,20 +14,20 @@ Le système de build Bonsai est conçu pour gérer de manière automatique et in
 ```text
 lib/build/
 ├── core/                    # Classes centrales
-│   ├── path-manager.class.ts    # Gestion des chemins
-│   └── build-cache.class.ts
+│   ├── build.path-manager.class.ts    # Gestion des chemins
+│   └── build.file-cache.class.ts
 ├── initializing/            # Phase d'initialisation
-│   ├── build-options.class.ts
-│   └── components-registry.ts   # Analyse et détection des packages
+│   ├── build.options.class.ts
+│   └── build.components-registry.class.ts   # Analyse et détection des packages
 ├── building/                # Phase de compilation
-│   ├── build-orchestrator.class.ts  # Ordonnancement (tri topologique, parallélisme)
-│   ├── builder.class.ts         # Build par package : passe JS puis passe DTS
-│   └── dts-config.ts            # Configuration rollup-plugin-dts + post-traitement
+│   ├── build.orchestrator.class.ts  # Ordonnancement (tri topologique, parallélisme)
+│   ├── build.builder.class.ts         # Build par package : passe JS puis passe DTS
+│   └── build.dts-config.ts            # Configuration rollup-plugin-dts + post-traitement
 ├── cache/                   # PackageCache, LibraryCache
-├── plugins/                 # rollup-plugin-postprocess, rollup-plugin-define (__DEV__, ADR-06)
+├── plugins/                 # build.rollup-plugin-define.ts (__DEV__, ADR-06)
 ├── utils/
 └── monitoring/              # Outils de monitoring
-    └── logger.class.ts          # Système de logs
+    └── build.logger.class.ts          # Système de logs
 ```
 
 ## Configuration
@@ -129,7 +129,7 @@ async buildPackage(package: TPackage): Promise<void> {
 
 ### 3. Phase de bundling
 
-Passe JS : deux bundles ESM du framework, `core/dist/bonsai.js` (développement) et `core/dist/bonsai.prod.js` (production). Le plugin `plugins/rollup-plugin-define.ts` remplace `__DEV__` dans l'AST (`true`, puis `false`) ; Rollup élimine ensuite les branches mortes (ADR-06). `core/package.json` les expose par les conditions `default` et `production` de `exports`.
+Passe JS : deux bundles ESM du framework, `core/dist/bonsai.js` (développement) et `core/dist/bonsai.prod.js` (production). Le plugin `plugins/build.rollup-plugin-define.ts` remplace `__DEV__` dans l'AST (`true`, puis `false`) ; Rollup élimine ensuite les branches mortes (ADR-06). `core/package.json` les expose par les conditions `default` et `production` de `exports`.
 
 Passe DTS : génération du bundle de déclarations (`core/dist/bonsai.d.ts`) avec :
 
@@ -206,7 +206,7 @@ Le système de déduplication évite automatiquement les conflits, mais en cas d
 
 Pour ajouter un nouveau type de package :
 
-1. Étendre le type `TPackage` dans `build.type.ts`
+1. Étendre le type `TPackage` dans `build.types.ts`
 2. Ajouter la logique de détection dans `ComponentsRegistry`
 3. Implémenter la stratégie de build dans `Builder`
 4. Mettre à jour la phase de bundling si nécessaire

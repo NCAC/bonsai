@@ -1,7 +1,7 @@
 // Cache management class for `library` components
-import { ICacheStrategy } from "@build/cache/cache-strategy.interface";
-import { PathManager } from "@build/core/path-manager.class";
-import { ComponentsRegistry } from "@build/initializing/components-registry";
+import { ICacheStrategy } from "@build/cache/build.cache-strategy.types";
+import { PathManager } from "@build/core/build.path-manager.class";
+import { ComponentsRegistry } from "@build/initializing/build.components-registry.class";
 import { execa } from "execa";
 import fileSystem from "fs-extra";
 import { load as loadYaml } from "js-yaml";

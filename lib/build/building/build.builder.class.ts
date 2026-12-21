@@ -1,18 +1,18 @@
-import { TFramework, TPackage } from "@build/build.type";
-import { PathManager } from "@build/core/path-manager.class";
-import { Logger } from "@build/monitoring/logger.class";
-import { BuildOptions } from "@lib/build/initializing/build-options.class";
-import { ComponentsRegistry } from "@lib/build/initializing/components-registry";
+import { TFramework, TPackage } from "@build/build.types";
+import { PathManager } from "@build/core/build.path-manager.class";
+import { Logger } from "@build/monitoring/build.logger.class";
+import { ComponentsRegistry } from "@lib/build/initializing/build.components-registry.class";
+import { BuildOptions } from "@lib/build/initializing/build.options.class";
 import fs from "fs-extra";
 import { execSync } from "node:child_process";
 import { dirname, join, relative } from "node:path";
 import { rollup, RollupOptions } from "rollup";
 
-import { define } from "@build/plugins/rollup-plugin-define";
+import { define } from "@build/plugins/build.rollup-plugin-define";
 import commonjs from "@rollup/plugin-commonjs";
 import nodeResolve from "@rollup/plugin-node-resolve";
 import typescript from "rollup-plugin-typescript2";
-import { createDtsRollupConfig, postProcessDts } from "./dts-config";
+import { createDtsRollupConfig, postProcessDts } from "./build.dts-config";
 
 /**
  * Classe principale pour le build des composants

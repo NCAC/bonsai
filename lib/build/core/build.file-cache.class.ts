@@ -1,5 +1,5 @@
-import { PathManager } from "@build/core/path-manager.class";
-import { Logger } from "@build/monitoring/logger.class";
+import { PathManager } from "@build/core/build.path-manager.class";
+import { Logger } from "@build/monitoring/build.logger.class";
 import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { join } from "node:path";

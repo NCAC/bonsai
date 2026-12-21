@@ -1,6 +1,6 @@
-import { TFramework, TPackage } from "@build/build.type";
-import { PathManager } from "@build/core/path-manager.class";
-import { Logger } from "@build/monitoring/logger.class";
+import { TFramework, TPackage } from "@build/build.types";
+import { PathManager } from "@build/core/build.path-manager.class";
+import { Logger } from "@build/monitoring/build.logger.class";
 import fileSystem from "fs-extra";
 import { load as yamlLoad } from "js-yaml";
 import { join } from "node:path";
