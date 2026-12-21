@@ -11,23 +11,26 @@ The Bonsai build system is designed to automatically and intelligently handle tw
 
 ### Architecture
 
-```
+```text
 lib/build/
-├── core/                    # Core classes
-│   ├── build.path-manager.class.ts    # Path management
+├── core/                                  # Core classes
+│   ├── build.path-manager.class.ts        # Path management
 │   └── build.file-cache.class.ts
-├── initializing/            # Initialization phase
+├── initializing/                          # Initialization phase
 │   ├── build.options.class.ts
-│   └── build.components-registry.class.ts   # Package analysis and detection
-├── building/                # Compilation phase
-│   ├── build.orchestrator.class.ts  # Scheduling (topological sort, parallelism)
-│   ├── build.builder.class.ts         # Per-package build: JS pass then DTS pass
-│   └── build.dts-config.ts            # rollup-plugin-dts config + post-processing
-├── cache/                   # PackageCache, LibraryCache
-├── plugins/                 # build.rollup-plugin-define.ts (__DEV__, ADR-06)
+│   └── build.components-registry.class.ts # Package analysis and detection
+├── building/                              # Compilation phase
+│   ├── build.orchestrator.class.ts        # Scheduling (topological sort, parallelism)
+│   ├── build.builder.class.ts             # Per-package build: JS pass then DTS pass
+│   ├── build.js-rollup-config.ts          # Rollup options of the JS pass
+│   ├── build.framework-dts.ts             # DTS pass of the framework
+│   ├── build.dts-config.ts                # rollup-plugin-dts config + post-processing
+│   └── build.output-directory.ts          # Cleaning and creating output directories
+├── cache/                                 # PackageCache, LibraryCache
+├── plugins/                               # build.rollup-plugin-define.ts (__DEV__, ADR-06)
 ├── utils/
-└── monitoring/              # Monitoring tools
-    └── build.logger.class.ts          # Logging system
+└── monitoring/                            # Monitoring tools
+    └── build.logger.class.ts              # Logging system
 ```
 
 ## Configuration

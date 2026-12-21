@@ -16,18 +16,21 @@ Je maintiens la **pipeline de build** : `lib/` et `tools/`. Le framework applica
 ## La pipeline (ADR-29, livrée au commit `08c0da5`)
 
 ```text
-lib/build.cli.ts                         point d'entrée (pnpm run build | build:no-watch | build:clean)
+lib/build.cli.ts                       point d'entrée (pnpm run build | build:no-watch | build:clean)
 lib/build/
-├── core/                            PathManager, BuildCache
-├── initializing/                    BuildOptions, ComponentsRegistry (lit bonsai-components.yaml)
+├── core/                              PathManager, BuildCache
+├── initializing/                      BuildOptions, ComponentsRegistry (lit bonsai-components.yaml)
 ├── building/
-│   ├── build.orchestrator.class.ts  tri topologique, parallélisme, cache
-│   ├── build.builder.class.ts             par package : passe JS (Rollup) puis passe DTS
-│   └── build.dts-config.ts                rollup-plugin-dts et post-traitement
-├── cache/                           PackageCache (hash des sources), LibraryCache (version) — CACHE.md
-├── plugins/                         build.rollup-plugin-define.ts (__DEV__, ADR-06)
-├── monitoring/                      Logger
-└── utils/                           clean-dist
+│   ├── build.orchestrator.class.ts    tri topologique, parallélisme, cache
+│   ├── build.builder.class.ts         par package : passe JS (Rollup) puis passe DTS
+│   ├── build.js-rollup-config.ts      options Rollup de la passe JS
+│   ├── build.framework-dts.ts         passe DTS du framework (tsc puis rollup-plugin-dts)
+│   ├── build.dts-config.ts            rollup-plugin-dts et post-traitement
+│   └── build.output-directory.ts      nettoyage des dossiers de sortie
+├── cache/                             PackageCache (hash des sources), LibraryCache (version) — CACHE.md
+├── plugins/                           build.rollup-plugin-define.ts (__DEV__, ADR-06)
+├── monitoring/                        Logger
+└── utils/                             build.clean-dist.ts
 ```
 
 - **Liste des packages** : `bonsai-components.yaml` (bibliothèques tierces `rxjs`, `immer`, `valibot` en parallèle, puis packages internes dans l'ordre topologique).
