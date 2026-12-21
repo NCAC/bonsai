@@ -197,7 +197,7 @@ et testés** (`packages/feature/src/handlers/feature.callbacks.types.ts`) :
 
 ```typescript
 // Handlers Command REQUIS — un par clé de TChannel["commands"] ; reçoivent le contexte de l'unité
-type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends Entity<TJsonSerializable>> = {
+type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity> = {
   [CommandName in keyof TChannel["commands"] & string as `on${Capitalize<CommandName>}Command`]: (
     payload: TChannel["commands"][CommandName],
     context: TFeatureContext<TChannel, TEntity>
@@ -219,7 +219,7 @@ type TQueryCallbacks<TChannel extends TChannelDefinition> = {
 type TListenCallbacks<
   TListens extends readonly TChannelToken<TChannelDefinition, string>[],
   TChannel extends TChannelDefinition,
-  TEntity extends Entity<TJsonSerializable>
+  TEntity extends TAnyEntity
 > = UnionToIntersection<
   TListens[number] extends infer Token
     ? Token extends TChannelToken<infer Definition, infer Namespace>
@@ -287,9 +287,19 @@ Une clé hors contrat donne `never` : l'appel `context.trigger(key, payload)` es
 rejeté à la compilation (I77, I87).
 
 ```typescript
+/** Forme d'un intent : `ns:verbe` (ADR-12). */
+type TIntentForm = `${string}:${string}`;
+
+/** N'importe quelle Entity, quels que soient son état et ses intents. */
+type TAnyEntity = Entity<TJsonSerializable, TIntentForm>;
+
 /** Structure d'état d'une classe Entity concrète (ADR-09). */
-type TEntityState<TEntity extends Entity<TJsonSerializable>> =
-  TEntity extends Entity<infer State> ? State : never;
+type TEntityState<TEntity extends TAnyEntity> =
+  TEntity extends Entity<infer State, TIntentForm> ? State : never;
+
+/** Liste fermée des intents d'une classe Entity concrète (ADR-12). */
+type TEntityIntent<TEntity extends TAnyEntity> =
+  TEntity extends Entity<TJsonSerializable, infer Intent> ? Intent : never;
 
 type TCartState = TEntityState<CartEntity>;
 ```

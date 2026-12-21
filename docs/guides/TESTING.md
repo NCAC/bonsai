@@ -155,7 +155,7 @@ import { drive } from "../../helpers/drive";
 
 type TState = { count: number };
 
-class CounterEntity extends Entity<TState> {
+class CounterEntity extends Entity<TState, "counter:incrementCount" | "counter:rewriteCount"> {
   protected defineInitialState(): TState {
     return { count: 0 };
   }
@@ -273,7 +273,7 @@ import { drive } from "../../helpers/drive";
 
 type TCartState = { items: { productId: string; price: number }[]; total: number };
 
-class CartEntity extends Entity<TCartState> {
+class CartEntity extends Entity<TCartState, "cart:addItem"> {
   protected defineInitialState(): TCartState {
     return { items: [], total: 0 };
   }
