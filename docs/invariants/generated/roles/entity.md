@@ -9,11 +9,14 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 | Invariants | ✅ livré | ⚠️ partiel | ⏳ cible | 📐 convention |
 | --- | --- | --- | --- | --- |
-| 11 | 8 | 0 | 1 | 2 |
+| 12 | 8 | 0 | 2 | 2 |
 
 ## Écarts
 
 - `C` I63 — Un schema Entity ne contient ni `v.transform()` ni coercion — c'est un garde-fou en lecture, la transformation reste dans le command handler. ⟨revue · ⏳ · ·⟩
+- `D` I104 — L'intent de `context.mutate()` appartient à la liste fermée que déclare l'Entity (`Entity<TStructure, TIntent>`), de forme `ns:verbe`, et son préfixe est le namespace de la Feature propriétaire. ⟨type · ⏳ · ·⟩
+  > Type seul : un cast contourne la liste, aucun contrôle à l'exécution. La grammaire verbNoun
+  > reste une convention de revue.
 
 ## Invariants par principe
 
@@ -27,6 +30,10 @@ tests : `R` runtime · `T` type · `·` aucun.
 - `D` I96 — Le dispatch des notifications suit un ordre déterministe (clés changées par ordre alphabétique, puis catch-all) via une souscription unique, avec isolation des erreurs par handler. ⟨boot · ✅ · R⟩
 - `V` I53 — Une clé de handler `on<Key>EntityUpdated` inconnue du state de l'Entity est rejetée au bootstrap. ⟨boot · ✅ · R⟩
 - `D` I98 — Une mutation effective notifie sa Feature par un message local différé, délivré après la validation de l'unité, dans sa propre unité ; une mutation faite pendant une notification produit la sienne, et la chaîne est bornée par la borne causale (D9). ⟨run · ✅ · R⟩
+
+### P9 — Garantie au plus tôt
+
+- `D` I104 — L'intent de `context.mutate()` appartient à la liste fermée que déclare l'Entity (`Entity<TStructure, TIntent>`), de forme `ns:verbe`, et son préfixe est le namespace de la Feature propriétaire. ⟨type · ⏳ · ·⟩
 
 ### P10 — Une responsabilité, un rôle
 

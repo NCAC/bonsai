@@ -73,6 +73,21 @@
   mode: type
   etat: cible
 
+- id: I104
+  nature: D
+  parents: [I76, I6]
+  roles: [Entity, Feature]
+  enonce: "L'intent de `context.mutate()` appartient à la liste fermée que déclare l'Entity (`Entity<TStructure, TIntent>`), de forme `ns:verbe`, et son préfixe est le namespace de la Feature propriétaire."
+  pourquoi: >
+    Même symétrie que I76 : un discriminant d'API est une clé déclarée, jamais une `string` libre.
+    L'intent est la clé de l'audit, des DevTools et de l'undo (ADR-10) ; une faute de frappe ne
+    casse rien à l'exécution, elle fausse la trace. L'Entity ignore son namespace (I22) : elle ne
+    vérifie que la forme, la Feature, qui le connaît, vérifie le préfixe (ADR-12).
+  # Type seul : un cast contourne la liste, aucun contrôle à l'exécution. La grammaire verbNoun
+  # reste une convention de revue.
+  mode: type
+  etat: cible
+
 - id: I77
   nature: C
   parents: [P9, P2]
