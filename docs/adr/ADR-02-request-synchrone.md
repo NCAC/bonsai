@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🔵 Tested |
 | **Invariants impactés** | I29, I55 |
-| **Livré** | ✅ — `Root` rend la valeur capturée du handler ; une cible absente, non prête ou active, ou un handler qui lève, fait échouer l'unité de l'auteur (`tests/unit/kernel/root.test.ts`) |
+| **Livré** | ✅ — `Root` rend la valeur capturée du handler ; une cible absente, non prête ou active, ou un handler qui lève, fait échouer l'unité de l'auteur (`tests/unit/kernel/root/root.delivery.test.ts`, `root.rollback.test.ts`) |
 | **Spec** | [communication.md](../spec/2-architecture/communication.md) · théorie G5, G7, A3.g |
 
 ## Contexte

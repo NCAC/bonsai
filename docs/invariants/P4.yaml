@@ -14,7 +14,7 @@
   mode: run
   # A5.b, G8, §9.11, §10.2/§10.5 et C.4 ; aucun format de champs n'est prescrit ici.
   # Réalisé par Root : contexte gelé créé par le noyau (démarrage, spontané, inconnu), un parent par message,
-  # une Query conserve le contexte de son auteur (root.test.ts, « G8, I7, I8 »).
+  # une Query conserve le contexte de son auteur (root.isolation-and-causality.test.ts, « G8, I7, I8 »).
   etat: livre
 
 - id: I8
@@ -25,7 +25,7 @@
   mode: run
   # G8, C.4 et D19 : un appel trigger n'est pas à lui seul une origine spontanée.
   # Réalisé par Root : admission qualifiée (corrélée, indépendante, inconnue), jeton de corrélation lié à l'occurrence,
-  # occurrence simulée corrélée, jamais indépendante (permissions.test.ts, « C.4, I8 »).
+  # occurrence simulée corrélée, jamais indépendante (permissions.closed-world.test.ts, « C.4, I8 »).
   # Aucune politique de sélection D19 n'est livrée : l'interdiction vaut sans mécanisme à contrôler.
   etat: livre
 
@@ -44,7 +44,7 @@
   mode: run
   # Fan-out : les branches d'un Event partagent sa profondeur, le nombre d'abonnés ne l'incrémente pas.
   # Réalisé par Root : borne `causalBound` du Manifest (option d'Application, 50 par défaut), contrôlée à la soumission
-  # de Command, Query, Event et local, avant la réservation des branches ; refus au préambule tracé (root.test.ts, « D9, I9 »).
+  # de Command, Query, Event et local, avant la réservation des branches ; refus au préambule tracé (root.isolation-and-causality.test.ts, « D9, I9 »).
   etat: livre
 
 - id: I54
@@ -62,5 +62,5 @@
   # Réalisé par Root : contexte établi, dérivé et gelé par le noyau ; conservé jusqu'au résultat corrélé ; restitué après une Query.
   # Strate 1b (ADR-04) : reçu par les handlers via `context.cause` (Command, Event, Query, fait du DOM, resolve du Composer) ; propagé par `context`
   # par construction ; joint au `TEntityEvent` (`context`) et à toute `BonsaiError` (`context`, ADR-05) ; `metas` libre de `context.mutate` retiré
-  # (feature.test.ts et view.test.ts, « I54 / ADR-04 » ; entity.test.ts « I54 » ; root.test.ts « ADR-04, I54 »).
+  # (feature.queries-and-lifecycle.test.ts et view.facts-and-projections.test.ts, « I54 / ADR-04 » ; entity.state-and-mutation.test.ts « I54 » ; root.refusals.test.ts « ADR-04, I54 »).
   etat: livre

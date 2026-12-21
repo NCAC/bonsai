@@ -14,7 +14,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 ## Écarts
 
 - `C` I4 — Une View ou un Behavior commande (`context.trigger`), écoute et interroge (`context.query`) uniquement les Features déclarées dans son contrat — jamais il n'émet. ⟨type · ⚠️ · R T⟩
-  > Livré pour la View (capabilities.types, view.test.ts) ; le Behavior n'existe pas encore (strate 2b).
+  > Livré pour la View (capabilities.types, view.declaration-checks.test.ts) ; le Behavior n'existe pas encore (strate 2b).
 - `C` I30 — Une View et un Behavior ne portent aucun domain state — seul un state local de présentation borné (I42) est toléré. ⟨type · ⚠️ · ·⟩
 - `C` I32 — La View ne détruit ni ne remplace son élément racine ; elle peut en modifier les attributs et dispose de son contenu hors contenu attribué aux Composers. Avant de retirer un élément de slot, elle détruit le Composer concerné pour en obtenir restitution. ⟨run · ⚠️ · ·⟩
   > Livré : aucun accès brut à l'élément racine (pas de `el`) ; la View ne peut ni le retirer ni le remplacer.
@@ -23,7 +23,7 @@ tests : `R` runtime · `T` type · `·` aucun.
   > Livré : projections de la View dans sa part, composition structurelle du Composer, Foundation bornée à son élément admis.
   > Non livré : exclusion du contenu des slots pour les projections (I40), imputation du Behavior (strate 2).
 - `C` I40 — La View conserve son élément racine et les éléments de ses slots, mais le contenu attribué à ses Composers est soustrait à sa part ; toute lecture, écriture ou admission respecte cette exclusion pendant l'attribution. ⟨run · ⚠️ · ·⟩
-  > Livré : un fait du DOM est admis par la View de la part la plus intérieure (permissions.test.ts, view.test.ts).
+  > Livré : un fait du DOM est admis par la View de la part la plus intérieure (permissions.admission-and-commands.test.ts, view.facts-and-projections.test.ts).
   > Non livré : `getUI` résout son sélecteur dans toute la part, contenu des slots compris ; rien n'empêche une projection
   > d'atteindre un élément d'une View enfant.
 - `C` I75 — Aucun `any` ni `unknown` dans les signatures publiques de `Channel`, `Feature` ou `View`. ⟨revue · ⚠️ · T⟩

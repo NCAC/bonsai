@@ -10,7 +10,7 @@
  *
  * The handler-by-handler coverage is proven elsewhere:
  *   Feature → feature-callbacks.types.test.ts (I92)
- *   View    → view-contract.types.test.ts (I84)
+ *   View    → view-contract.channels.types.test.ts (I84)
  *
  * @jest-environment node
  */

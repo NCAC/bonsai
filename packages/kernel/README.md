@@ -69,4 +69,4 @@ src/
 
 ## Tests
 
-`tests/unit/kernel/` : `root.test.ts` (M1), `entity.test.ts` (M2), `structure.test.ts` (M3), `host.test.ts` (M4, jsdom), `permissions.test.ts` (M5, jsdom).
+`tests/unit/kernel/` : `root/` (M1), `entity.test.ts` (M2), `structure.test.ts` (M3), `host/` (M4, jsdom), `permissions/` (M5, jsdom).

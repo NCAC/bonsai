@@ -9,7 +9,7 @@
  *   I1  — a Feature emits only on its own Channel, through its handler context
  *         (`context.emit`); the Feature itself has no `emit()` any more (lot M6.1).
  *   I4  — a View has no `emit()` (the declared-Channels part is I77,
- *         view-contract.types.test.ts).
+ *         view-contract.channels.types.test.ts).
  *   I23 — Application exposes no Channel capability (dormant at runtime).
  *   I25 — only Views (and Behaviors, ⏳) have `trigger()`: not Feature
  *         (nor its handler context, D17), Composer nor Foundation.

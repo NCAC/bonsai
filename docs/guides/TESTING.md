@@ -55,7 +55,7 @@ Chaque composant Bonsai est **testable en isolation** grâce à l'architecture d
 | **Feature** | Entity, racine du noyau (`Root`) | `drive(features)` (`tests/helpers/drive.ts`) démarre une vraie `Application` ; `driver.send()` adresse une Command, `driver.ask()` pose une Query, `driver.received` liste les Events reçus |
 | **Noyau (`Root`)** | Aucune | `tests/unit/kernel/*.test.ts` — interne, jamais manipulé par le code applicatif (I15) |
 | **View** | DOM (jsdom), Composer, Foundation | `@jest-environment jsdom` en tête de fichier ; `drive(features, { foundation, document })` monte la Foundation, ses Composers et leurs Views |
-| **Composer / Foundation** | DOM, Features, Views | Même approche jsdom, `tests/unit/domain/composer.test.ts` / `foundation.test.ts` |
+| **Composer / Foundation** | DOM, Features, Views | Même approche jsdom, `tests/unit/domain/composer/` / `foundation.test.ts` |
 | **Intégration multi-composants** | Tout | `tests/integration/`, gate E2E `tests/e2e/strate-0.cart-round-trip.test.ts` |
 
 ### Écosystème réel
@@ -73,21 +73,22 @@ Chaque composant Bonsai est **testable en isolation** grâce à l'architecture d
 tests/
 ├── unit/
 │   ├── kernel/                      # noyau d'exécution (Root, @bonsai/kernel)
-│   │   ├── root.test.ts
+│   │   ├── root/                    # un fichier par groupe de garanties, root.fixtures.ts partagé
 │   │   ├── capture.test.ts
 │   │   ├── entity.test.ts
-│   │   ├── host.test.ts
-│   │   ├── permissions.test.ts
+│   │   ├── host/
+│   │   ├── permissions/
 │   │   ├── report.test.ts
 │   │   └── structure.test.ts
 │   ├── domain/                      # classes de base branchées sur le noyau
 │   │   ├── application.test.ts
-│   │   ├── entity.test.ts
-│   │   ├── feature.test.ts
-│   │   ├── view.test.ts
-│   │   ├── composer.test.ts
+│   │   ├── entity/                  # <unité>.<thème>.test.ts et <unité>.fixtures.ts
+│   │   ├── feature/
+│   │   ├── view/
+│   │   ├── view-templates/
+│   │   ├── composer/
 │   │   ├── foundation.test.ts
-│   │   ├── router.test.ts
+│   │   ├── router/
 │   │   └── cart-journey.test.ts
 │   ├── error/
 │   │   └── errors.test.ts           # hiérarchie BonsaiError, helpers invariant
@@ -98,6 +99,7 @@ tests/
 │   └── bundles-dev-prod.test.ts     # bundles de développement et de production (ADR-06)
 ├── e2e/
 │   ├── strate-0.cart-round-trip.test.ts   # GATE strate 0 — ne pas casser
+│   ├── strate-1.catalog-cart-stock.test.ts   # GATE strate 1 ; domaine et interface dans .domain.ts / .interface.ts
 │   └── navigation-round-trip.test.ts
 ├── types/
 │   └── strate-0/                    # tests compile-time (@ts-expect-error)
@@ -106,7 +108,9 @@ tests/
 │       ├── encapsulation.types.test.ts
 │       ├── feature-callbacks.types.test.ts
 │       ├── namespace-manifest.types.test.ts
-│       └── view-contract.types.test.ts
+│       ├── view-contract.fixtures.ts
+│       ├── view-contract.channels.types.test.ts
+│       └── view-contract.ui-events.types.test.ts
 ├── fixtures/
 │   └── cart-feature.fixture.ts      # CartEntity/CartFeature/CartView/Composer/Foundation partagés
 ├── helpers/
@@ -128,7 +132,7 @@ pnpm test:integration                              # tests/integration uniquemen
 pnpm test:e2e                                      # gates E2E (panier, navigation)
 pnpm test:regression                               # tests/unit/strate-0/strate-0.regression.test.ts
 pnpm test:ci                                       # suite complète avec seuils de couverture (CI)
-npx jest tests/unit/domain/feature.test.ts         # un fichier précis
+npx jest tests/unit/domain/feature/feature.handlers.test.ts   # un fichier précis
 pnpm tsc:check:tests                               # type-check des tests (@ts-expect-error) — SÉPARÉ de `pnpm test`
 ```
 
@@ -140,7 +144,7 @@ Une Entity ne se mute pas seule : son état est tenu par la racine du noyau et
 ne change que par `context.mutate(intent, recipe)` dans un handler de sa Feature
 (ADR-10). On la teste donc **à travers sa Feature**, démarrée par `drive()`
 (voir §4), en observant l'état par une Query. C'est la pratique de
-`tests/unit/domain/entity.test.ts` :
+`tests/unit/domain/entity/` :
 
 ```typescript
 import { Entity } from "@bonsai/entity";
@@ -392,8 +396,8 @@ describe("CartView", () => {
 > Pas de `userEvent.click(...)` ni de `createTestView()` : `element.click()`
 > et les méthodes DOM natives suffisent, jsdom les implémente directement.
 > La fixture partagée (`tests/fixtures/cart-feature.fixture.ts`) est celle de
-> la gate E2E ; `tests/unit/domain/view.test.ts` montre une View déclarée dans
-> le fichier de test lui-même.
+> la gate E2E ; `tests/unit/domain/view/view.fixtures.ts` déclare une View
+> propre aux tests de la View.
 
 ---
 
@@ -476,10 +480,10 @@ pnpm tsc:check:tests   # = tsc --noEmit -p tsconfig.test.json
 
 | ADR | Décision testée | Fichier(s) de test |
 | --- | --- | --- |
-| [ADR-10](../adr/ADR-10-entity-mutation.md) | `mutate()` unique via Immer, détection no-op, notification diff | `tests/unit/domain/entity.test.ts` (`describe("context.mutate — immutable update (ADR-10)")`) |
-| [ADR-03](../adr/ADR-03-channel-runtime.md) | Tri-lane (Commands/Events/Queries) porté par la racine du noyau, livraison différée | `tests/unit/kernel/root.test.ts` (`describe("G5 and D8 — deferred delivery in production order")`) |
+| [ADR-10](../adr/ADR-10-entity-mutation.md) | `mutate()` unique via Immer, détection no-op, notification diff | `tests/unit/domain/entity/entity.state-and-mutation.test.ts` (`describe("context.mutate — immutable update (ADR-10)")`) |
+| [ADR-03](../adr/ADR-03-channel-runtime.md) | Tri-lane (Commands/Events/Queries) porté par la racine du noyau, livraison différée | `tests/unit/kernel/root/root.delivery.test.ts` (`describe("G5 and D8 — deferred delivery in production order")`) |
 | [ADR-07](../adr/ADR-07-application-bootstrap.md) | Ordre de bootstrap et dépendances entre phases | `tests/unit/domain/application.test.ts` (`describe("C.1 — start order by initial dependencies (\`dependsOn\`)")`, `describe("§2.5 — startup")`) |
-| [ADR-02](../adr/ADR-02-request-synchrone.md) | Queries **synchrones** — pas de `Promise` | `tests/unit/kernel/root.test.ts` (`describe("G5 — synchronous Queries towards a ready, inactive target")`) |
+| [ADR-02](../adr/ADR-02-request-synchrone.md) | Queries **synchrones** — pas de `Promise` | `tests/unit/kernel/root/root.delivery.test.ts` (`describe("G5, I29 — synchronous Queries towards a ready, inactive target")`) |
 
 > À maintenir manuellement — contrairement à l'annexe A.3 (invariants numérotés),
 > rien ne vérifie automatiquement que ces citations restent à jour si les

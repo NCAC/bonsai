@@ -116,7 +116,7 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 **Viole** : I6
 
-**Détection** : `[Compile]` + `[Runtime]` — `entity` est un getter `protected` de la Feature : tout accès externe produit `TS2445`. Les types `View`, `Composer` n'ont pas de propriété `entity`. À l'exécution, `entity.state` n'est lisible que pendant un handler de la Feature, et l'état n'est modifiable que par `context.mutate`. Preuves : `tests/types/strate-0/encapsulation.types.test.ts`, `tests/unit/domain/feature.test.ts`.
+**Détection** : `[Compile]` + `[Runtime]` — `entity` est un getter `protected` de la Feature : tout accès externe produit `TS2445`. Les types `View`, `Composer` n'ont pas de propriété `entity`. À l'exécution, `entity.state` n'est lisible que pendant un handler de la Feature, et l'état n'est modifiable que par `context.mutate`. Preuves : `tests/types/strate-0/encapsulation.types.test.ts`, `tests/unit/domain/feature/feature.handlers.test.ts`.
 
 **Alternative** : La Feature expose son état par ses handlers de Query (C4) ; les consommateurs l'interrogent par `context.query` (C5).
 

@@ -10,7 +10,7 @@
   enonce: La View ne décide ni de sa création, ni de sa destruction, ni de son remplacement ; son existence appartient exclusivement à son Composer parent, y compris pendant une cascade annulable de destruction.
   mode: run
   # La View n'a ni `mount()` ni méthode de destruction : le noyau la crée quand son Composer la résout et la détruit
-  # sur décision de ce parent seul (root.test.ts, composer.test.ts, « I19 »). Une instance construite hors Composer reste inerte.
+  # sur décision de ce parent seul (root.rollback.test.ts, composer.reconciliation.test.ts, « I19 »). Une instance construite hors Composer reste inerte.
   etat: livre
 
 - id: I20
@@ -24,7 +24,7 @@
     et reste annulable avec son unité avant validation (C.2).
   mode: run
   # La Foundation et la View ne créent que des Composers (`get composers()`), le Composer que les Views de son catalogue ;
-  # la destruction suit la cascade du noyau, de bas en haut (structure.test.ts, composer.test.ts, « I20 »).
+  # la destruction suit la cascade du noyau, de bas en haut (structure.test.ts, composer.reconciliation.test.ts, « I20 »).
   etat: livre
 
 - id: I36
@@ -36,7 +36,7 @@
     Si la View composait, elle recouvrirait le rôle du Composer et brouillerait la frontière entre
     décider et rendre (ADR-18).
   mode: run
-  # La View déclare ses slots (`get composers()`) et n'a aucune méthode de composition (view.test.ts, « I36 »).
+  # La View déclare ses slots (`get composers()`) et n'a aucune méthode de composition (view.composition.test.ts, « I36 »).
   etat: livre
 
 - id: I37
@@ -50,7 +50,7 @@
     les frontières de propriété indépendamment de la forme du résultat.
   mode: type
   # Une seule classe `Composer` ; `resolve(context)` rend une composition ordonnée de 0..N Views par clé ;
-  # le noyau refuse une portion déjà attribuée (T7) (composer.test.ts, structure.test.ts, « I37 »).
+  # le noyau refuse une portion déjà attribuée (T7) (composer.reconciliation.test.ts, structure.test.ts, « I37 »).
   etat: livre
 
 # I58 (durée de l'attribution du Composer) : P6.yaml sous I99, second parent I20.
@@ -89,7 +89,7 @@
     cycle de vie existant plutôt qu'un mécanisme de bootstrap à part (ADR-13).
   mode: type+boot
   # `RouterFeature` (@bonsai/router) est créée par Application avec `router: true` ; le namespace `router` est réservé (I71),
-  # un manifest applicatif ne peut donc pas la déclarer (router.test.ts, namespace-manifest.types).
+  # un manifest applicatif ne peut donc pas la déclarer (router.adapter-rules.test.ts, namespace-manifest.types).
   etat: livre
 
 - id: I94

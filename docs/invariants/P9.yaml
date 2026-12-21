@@ -20,7 +20,7 @@
   enonce: Le bootstrap est la frontière de confiance — après `app.start()` les garanties sont vérifiées, avant, aucun `trigger`/`emit`/`request` n'est accepté.
   mode: boot
   # Aucun contexte n'existe hors d'une unité de la racine démarrée ; un contexte conservé et utilisé après son unité
-  # est refusé (NO_UNIT, root.test.ts, « A5.a, I66 »).
+  # est refusé (NO_UNIT, root.unit-lifecycle.test.ts, « A5.a, I66 »).
   etat: livre
 
 - id: I102
@@ -34,7 +34,7 @@
     la faute et son diagnostic. Une dégradation silencieuse repousserait le symptôme loin de sa cause.
   # Réalisé : toute erreur du framework est une `BonsaiError` à code stable, levée à la première violation et datée
   # par le contexte causal de son unité (`context`, ADR-04, ADR-05) ; I65 : échec signalé dans la trace, hors transport
-  # (composer.test.ts, « ADR-05, I102 » ; root.test.ts, « ADR-04, I54 »).
+  # (composer.reconciliation.test.ts, « ADR-05, I102 » ; root.refusals.test.ts, « ADR-04, I54 »).
   mode: run
   etat: livre
 
@@ -144,7 +144,7 @@
   mode: type+boot
   # Livré : handler exigé pour chaque Event écouté et chaque événement DOM déclaré ; facultatif pour un Event
   # d'un `on` via `TViewCallbacks<TContract, typeof templates>` et le filet de description (ADR-26 ;
-  # view-templates.types.test.ts, view-templates.test.ts, « I82 »).
+  # view-templates.types.test.ts, view-templates.projection.test.ts, « I82 »).
   etat: livre
 
 - id: I84
@@ -201,7 +201,7 @@
     Une lecture unique fige les dépendances déclarées au moment du montage : un composant ne peut
     pas élargir ses canaux en cours d'exécution (ADR-14).
   mode: boot
-  # Lecture unique dans la description de la View (view.test.ts, « I81 »).
+  # Lecture unique dans la description de la View (view.facts-and-projections.test.ts, « I81 »).
   etat: livre
 
 - id: I83

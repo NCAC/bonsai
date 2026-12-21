@@ -89,7 +89,7 @@ const config: Config = {
   //
   // At 100: a new uncovered line, branch or function in these files fails the
   // CI. Below 100: the branches left aside on purpose (defensive fallbacks,
-  // edge cases the theory does not settle yet — cf. tests/unit/kernel/root.test.ts).
+  // edge cases the theory does not settle yet — cf. tests/unit/kernel/root/).
   coverageThreshold: {
     global: full,
     "packages/application/src/**/*.ts": full,
