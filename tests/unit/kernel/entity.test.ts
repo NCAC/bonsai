@@ -227,6 +227,43 @@ describe("M2 — business invariants at the end of each unit (A4.a)", () => {
     expect(total).toBe(2);
   });
 
+  it("an invariant may report its problems: a non-empty list fails the unit and goes into the error (ADR-11)", () => {
+    const listed: TEntityDefinition<TCart> = {
+      ...cartEntity,
+      invariants: [{
+        name: "shape",
+        check: (state) =>
+          state.lines.filter((line) => line < 0).map((line) => ({
+            path: `lines.${state.lines.indexOf(line)}`,
+            message: "negative line"
+          }))
+      }]
+    };
+    const root = new Root({ causalBound: 10 });
+    let cart!: TComponentHandle;
+    root.start((context) => {
+      cart = context.create({
+        name: "cart",
+        entity: listed,
+        locals: {
+          add: (payload, context) => {
+            context.mutate<TCart>((draft) => {
+              draft.lines.push(payload as number);
+              draft.total += payload as number;
+            });
+          }
+        }
+      });
+    });
+    root.admit(cart, { local: "add", payload: 2, admission: click }); // empty list: satisfied
+    root.admit(cart, { local: "add", payload: -1, admission: click });
+    const errors = failures(root) as InvariantError[];
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.invariant).toBe("shape");
+    expect(errors[0]!.issues).toEqual([{ path: "lines.1", message: "negative line" }]);
+    expect(errors[0]!.message).toMatch(/lines\.1 — negative line/);
+  });
+
   it("allows an intermediate state inside the unit: a nested Query does not validate its author", () => {
     const log: string[] = [];
     const { root, seen, send } = start(log);

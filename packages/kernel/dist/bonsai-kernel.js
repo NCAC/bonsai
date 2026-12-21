@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-21T15:30:00.278Z
+ * Date: 2026-12-21T15:46:30.931Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -34,12 +34,20 @@ class StartupError extends BonsaiError {
  * Not a transport error: the unit fails and is rolled back (G7).
  */
 class InvariantError extends BonsaiError {
-    constructor(entity, invariant) {
-        super("INVARIANT_VIOLATED", `invariant "${invariant}" violated at the end of the validation unit (A4.a)`, { component: entity });
+    constructor(entity, invariant, issues = []) {
+        super("INVARIANT_VIOLATED", `invariant "${invariant}" violated at the end of the validation unit (A4.a)${describeIssues(issues)}`, { component: entity });
         this.name = "InvariantError";
         this.entity = entity;
         this.invariant = invariant;
+        this.issues = issues;
     }
+}
+/** `: items.0.quantity — message; total — message` for the error message, or nothing. */
+function describeIssues(issues) {
+    if (issues.length === 0)
+        return "";
+    return `: ${issues.map((issue) => (issue.path === "" ? issue.message : `${issue.path} — ${issue.message}`))
+        .join("; ")}`;
 }
 /** The Manifest cannot be ordered: unknown or cyclic initial dependency (C.1). */
 class ManifestError extends BonsaiError {
@@ -1243,15 +1251,18 @@ function checkInvariants(unit) {
         if (record.status === "destroyed" || record.entity === null)
             continue;
         for (const invariant of record.entity.definition.invariants ?? []) {
-            let satisfied;
+            let result;
             try {
-                satisfied = invariant.check(record.entity.state);
+                result = invariant.check(record.entity.state);
             }
             catch (error) {
                 return { error };
             }
-            if (!satisfied) {
-                return { error: new InvariantError(record.entity.definition.name, invariant.name) };
+            const issues = typeof result === "boolean" ? [] : result;
+            if (result === false || issues.length > 0) {
+                return {
+                    error: new InvariantError(record.entity.definition.name, invariant.name, issues)
+                };
             }
         }
     }

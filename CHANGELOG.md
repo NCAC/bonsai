@@ -13,6 +13,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 ### Added
 
 - **Strate 1c — rendu PDR** : templates N2/N3 alimentés par une Query déclarée et relancés par les Events de `on` (`get templates()`, `bind<TVC>()`, ADR-26) ; `ProjectionList` et item capturé dans le fait (`ui()(events, { data })`, ADR-23) ; compilateur Pug `tools/pug-compiler` (`pnpm pug`, `pnpm pug:check`) qui produit un `TProjectionTemplate` typé par `//- @data`, et `ProjectionSwitch` pour les `if` (ADR-22)
+- **Schéma d'Entity** ([ADR-11](docs/adr/ADR-11-entity-schema-valibot.md)) : `get schema(): TEntitySchema<TStructure> | null` (facultatif), invariant de forme `"schema"` vérifié avec les `invariants` en fin d'unité et de démarrage, dans les deux modes. `TEntitySchema` est l'interface Standard Schema v1 (Valibot l'implémente) et impose des types d'entrée et de sortie égaux à l'état : un schéma qui transforme ne compile pas (I63). `InvariantError.issues` liste les problèmes (`{ path, message }`) ; un invariant peut aussi les rendre (`check` → `boolean` ou liste)
 - **Strate 1d — composition** : une View déclare ses paramètres de création en troisième paramètre de son contrat (`TViewContract<F, U, P>`) ; le Composer doit les donner exactement (`TViewParamsOf<V>`, ADR-18)
 
 ### Changed

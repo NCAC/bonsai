@@ -1,7 +1,7 @@
 /**
  * @bonsai/entity - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-21T15:30:05.452Z
+ * Date: 2026-12-21T15:51:43.855Z
  */
 import { BonsaiError } from '@bonsai/error';
 
@@ -92,6 +92,14 @@ class Entity {
     get invariants() {
         return [];
     }
+    /**
+     * Schema of the state (ADR-11): a shape invariant, named `"schema"`, verified
+     * with the other invariants. Optional: `null` by default. It validates and
+     * never transforms (I63): its input and output types are `TStructure`.
+     */
+    get schema() {
+        return null;
+    }
     // ─── Public API ──────────────────────────────────────────────────────
     /**
      * Current state, frozen, while a handler of the owning Feature is running.
@@ -115,17 +123,51 @@ class Entity {
 }
 _Entity_initialState = new WeakMap();
 
+/** Name of the invariant a schema becomes (ADR-11). */
+const SCHEMA_INVARIANT = "schema";
+/**
+ * Turns the schema of an Entity into a shape invariant (ADR-11): verified with
+ * the other invariants, at the end of every unit that touched the state and at
+ * the end of startup (A4.a). An asynchronous schema violates it: a validation
+ * unit is synchronous.
+ */
+function schemaInvariant(schema) {
+    return {
+        name: SCHEMA_INVARIANT,
+        check: (state) => {
+            const result = schema["~standard"].validate(state);
+            if (result instanceof Promise) {
+                return [{
+                        path: "",
+                        message: "asynchronous schema: an Entity schema validates synchronously (ADR-11)"
+                    }];
+            }
+            return (result.issues ?? []).map(toInvariantIssue);
+        }
+    };
+}
+/** `{ message, path: [{ key: "items" }, 0] }` → `{ path: "items.0", message }`. */
+function toInvariantIssue(issue) {
+    const path = (issue.path ?? [])
+        .map((segment) => String(typeof segment === "object" ? segment.key : segment))
+        .join(".");
+    return { path, message: issue.message };
+}
+
 /**
  * @internal Framework use only (`@bonsai/feature`).
  *
  * What the kernel needs to own the state of an Entity: its name, its initial
- * state and its invariants.
+ * state and its invariants. The schema, when there is one, becomes the first
+ * invariant (ADR-11): the shape is checked before the rules that rely on it.
  */
 function describeEntity(entity) {
     return {
         name: entity.constructor.name,
         initial: entity.initialState,
-        invariants: entity.invariants
+        invariants: entity.schema === null
+            ? entity.invariants
+            : [schemaInvariant(entity.schema), ...entity.invariants]
     };
 }
 

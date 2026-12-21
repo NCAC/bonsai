@@ -24083,14 +24083,21 @@ type TComponentHandle = {
     readonly occurrence: string;
     readonly name: string;
 };
+/** One problem found by an invariant: where in the state, and what (ADR-11). */
+type TInvariantIssue = {
+    /** Dotted path in the state (`items.0.quantity`); empty for the whole state. */
+    readonly path: string;
+    readonly message: string;
+};
 /**
- * A business invariant on an Entity state (11.3). `check` returns `true` when
- * satisfied; it is verified at the successful end of each validation unit
+ * A business invariant on an Entity state (11.3). `check` returns `true`, or
+ * an empty list, when satisfied; `false`, or the list of the problems found,
+ * when violated. It is verified at the successful end of each validation unit
  * that touched the Entity, and at the end of startup (A4.a).
  */
 type TInvariant<TState> = {
     readonly name: string;
-    readonly check: (state: TState) => boolean;
+    readonly check: (state: TState) => boolean | ReadonlyArray<TInvariantIssue>;
 };
 /** State of the domain owned by a Feature, with its invariants (16.2). */
 type TEntityDefinition<TState> = {
@@ -24509,6 +24516,45 @@ type TAnyEntity = Entity<TJsonSerializable, any>;
  */
 type TEntityIntent<TEntity extends TAnyEntity> = TEntity extends Entity<TJsonSerializable, infer Intent> ? Intent : never;
 
+/**
+ * One problem reported by a schema, as Standard Schema v1 describes it: a
+ * message, and the path to the faulty value when it is not the whole state.
+ */
+type TSchemaIssue = {
+    readonly message: string;
+    readonly path?: ReadonlyArray<PropertyKey | {
+        readonly key: PropertyKey;
+    }> | undefined;
+};
+/** Result of a validation: the value, or the problems found (Standard Schema v1). */
+type TSchemaResult = {
+    readonly value: unknown;
+    readonly issues?: undefined;
+} | {
+    readonly issues: ReadonlyArray<TSchemaIssue>;
+};
+/**
+ * Schema of an Entity state (ADR-11): the Standard Schema v1 interface, which
+ * Valibot implements, so the framework does not depend on Valibot.
+ *
+ * Its input and output types must both be `TStructure`: a schema that
+ * transforms (`v.transform()` changing the type, a default in `v.optional()`,
+ * a coercion) or that diverges from the state type does not compile (I63).
+ *
+ * @example
+ *   const cartSchema = v.object({ total: v.pipe(v.number(), v.minValue(0)) });
+ *   override get schema(): TEntitySchema<TCartState> { return cartSchema; }
+ */
+type TEntitySchema<TStructure> = {
+    readonly "~standard": {
+        readonly validate: (value: unknown) => TSchemaResult | Promise<TSchemaResult>;
+        readonly types?: {
+            readonly input: TStructure;
+            readonly output: TStructure;
+        } | undefined;
+    };
+};
+
 /** Key of the type-only member that carries the intent list (ADR-12). */
 declare const INTENTS: unique symbol;
 /**
@@ -24541,6 +24587,12 @@ declare abstract class Entity<TStructure extends TJsonSerializable, TIntent exte
      */
     get invariants(): ReadonlyArray<TEntityInvariant<TStructure>>;
     /**
+     * Schema of the state (ADR-11): a shape invariant, named `"schema"`, verified
+     * with the other invariants. Optional: `null` by default. It validates and
+     * never transforms (I63): its input and output types are `TStructure`.
+     */
+    get schema(): TEntitySchema<TStructure> | null;
+    /**
      * Current state, frozen, while a handler of the owning Feature is running.
      *
      * @throws outside a handler: the current state is observed through a Query.
@@ -24556,12 +24608,13 @@ declare abstract class Entity<TStructure extends TJsonSerializable, TIntent exte
  * @internal Framework use only (`@bonsai/feature`).
  *
  * What the kernel needs to own the state of an Entity: its name, its initial
- * state and its invariants.
+ * state and its invariants. The schema, when there is one, becomes the first
+ * invariant (ADR-11): the shape is checked before the rules that rely on it.
  */
 declare function describeEntity<TStructure extends TJsonSerializable>(entity: Entity<TStructure, TIntentForm>): {
     readonly name: string;
     readonly initial: TStructure;
-    readonly invariants: ReadonlyArray<TEntityInvariant<TStructure>>;
+    readonly invariants: ReadonlyArray<TInvariant<TStructure>>;
 };
 
 /**
@@ -25913,4 +25966,4 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
 }
 
 export { Application, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, Valibot, View, assertValidNamespace, bind, bindEntityState, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TAnyEntity, TApplicationOptions, TBind, TBindingEvents, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THistoryAdapterOptions, THistoryObservation, TIntentForm, TInvariantDetails, TJsonSerializable, TListenCallbacks, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TAnyEntity, TApplicationOptions, TBind, TBindingEvents, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THistoryAdapterOptions, THistoryObservation, TIntentForm, TInvariantDetails, TJsonSerializable, TListenCallbacks, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };

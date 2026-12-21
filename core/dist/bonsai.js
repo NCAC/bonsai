@@ -14541,6 +14541,14 @@ class Entity {
     get invariants() {
         return [];
     }
+    /**
+     * Schema of the state (ADR-11): a shape invariant, named `"schema"`, verified
+     * with the other invariants. Optional: `null` by default. It validates and
+     * never transforms (I63): its input and output types are `TStructure`.
+     */
+    get schema() {
+        return null;
+    }
     // ─── Public API ──────────────────────────────────────────────────────
     /**
      * Current state, frozen, while a handler of the owning Feature is running.
@@ -14564,17 +14572,51 @@ class Entity {
 }
 _Entity_initialState = new WeakMap();
 
+/** Name of the invariant a schema becomes (ADR-11). */
+const SCHEMA_INVARIANT = "schema";
+/**
+ * Turns the schema of an Entity into a shape invariant (ADR-11): verified with
+ * the other invariants, at the end of every unit that touched the state and at
+ * the end of startup (A4.a). An asynchronous schema violates it: a validation
+ * unit is synchronous.
+ */
+function schemaInvariant(schema) {
+    return {
+        name: SCHEMA_INVARIANT,
+        check: (state) => {
+            const result = schema["~standard"].validate(state);
+            if (result instanceof Promise) {
+                return [{
+                        path: "",
+                        message: "asynchronous schema: an Entity schema validates synchronously (ADR-11)"
+                    }];
+            }
+            return (result.issues ?? []).map(toInvariantIssue);
+        }
+    };
+}
+/** `{ message, path: [{ key: "items" }, 0] }` → `{ path: "items.0", message }`. */
+function toInvariantIssue(issue) {
+    const path = (issue.path ?? [])
+        .map((segment) => String(typeof segment === "object" ? segment.key : segment))
+        .join(".");
+    return { path, message: issue.message };
+}
+
 /**
  * @internal Framework use only (`@bonsai/feature`).
  *
  * What the kernel needs to own the state of an Entity: its name, its initial
- * state and its invariants.
+ * state and its invariants. The schema, when there is one, becomes the first
+ * invariant (ADR-11): the shape is checked before the rules that rely on it.
  */
 function describeEntity(entity) {
     return {
         name: entity.constructor.name,
         initial: entity.initialState,
-        invariants: entity.invariants
+        invariants: entity.schema === null
+            ? entity.invariants
+            : [schemaInvariant(entity.schema), ...entity.invariants]
     };
 }
 
@@ -14892,12 +14934,20 @@ class StartupError extends BonsaiError {
  * Not a transport error: the unit fails and is rolled back (G7).
  */
 class InvariantError extends BonsaiError {
-    constructor(entity, invariant) {
-        super("INVARIANT_VIOLATED", `invariant "${invariant}" violated at the end of the validation unit (A4.a)`, { component: entity });
+    constructor(entity, invariant, issues = []) {
+        super("INVARIANT_VIOLATED", `invariant "${invariant}" violated at the end of the validation unit (A4.a)${describeIssues(issues)}`, { component: entity });
         this.name = "InvariantError";
         this.entity = entity;
         this.invariant = invariant;
+        this.issues = issues;
     }
+}
+/** `: items.0.quantity — message; total — message` for the error message, or nothing. */
+function describeIssues(issues) {
+    if (issues.length === 0)
+        return "";
+    return `: ${issues.map((issue) => (issue.path === "" ? issue.message : `${issue.path} — ${issue.message}`))
+        .join("; ")}`;
 }
 /** The Manifest cannot be ordered: unknown or cyclic initial dependency (C.1). */
 class ManifestError extends BonsaiError {
@@ -16066,15 +16116,18 @@ function checkInvariants(unit) {
         if (record.status === "destroyed" || record.entity === null)
             continue;
         for (const invariant of record.entity.definition.invariants ?? []) {
-            let satisfied;
+            let result;
             try {
-                satisfied = invariant.check(record.entity.state);
+                result = invariant.check(record.entity.state);
             }
             catch (error) {
                 return { error };
             }
-            if (!satisfied) {
-                return { error: new InvariantError(record.entity.definition.name, invariant.name) };
+            const issues = typeof result === "boolean" ? [] : result;
+            if (result === false || issues.length > 0) {
+                return {
+                    error: new InvariantError(record.entity.definition.name, invariant.name, issues)
+                };
             }
         }
     }
