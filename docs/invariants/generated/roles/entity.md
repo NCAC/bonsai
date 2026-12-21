@@ -9,14 +9,11 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 | Invariants | ✅ livré | ⚠️ partiel | ⏳ cible | 📐 convention |
 | --- | --- | --- | --- | --- |
-| 12 | 9 | 0 | 1 | 2 |
+| 12 | 10 | 0 | 0 | 2 |
 
 ## Écarts
 
-- `C` I63 — Un schéma d'Entity valide sans transformer — ni `v.transform()`, ni défaut dans `v.optional()`, ni coercion ; la transformation reste dans le command handler, avant `context.mutate()`. ⟨type · ⏳ · ·⟩
-  > `TEntitySchema<TStructure>` exige des types d'entrée et de sortie égaux à `TStructure` (ADR-11) :
-  > tout ce qui change le type ne compile pas. Une transformation qui garde le type (`v.trim()`)
-  > échappe au compilateur et reste un sujet de revue.
+*Aucun écart.*
 
 ## Invariants par principe
 
@@ -38,7 +35,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 ### P10 — Une responsabilité, un rôle
 
 - `C` I101 — Une Entity ne porte aucune logique métier : elle garde l'état, applique les mutations que sa Feature lui fournit et expose des lectures pures ; toute décision (validation métier, transformation, refus d'une intention) appartient à la Feature. ⟨revue · 📐 · ·⟩
-- `C` I63 — Un schéma d'Entity valide sans transformer — ni `v.transform()`, ni défaut dans `v.optional()`, ni coercion ; la transformation reste dans le command handler, avant `context.mutate()`. ⟨type · ⏳ · ·⟩
+- `C` I63 — Un schéma d'Entity valide sans transformer — ni `v.transform()`, ni défaut dans `v.optional()`, ni coercion ; la transformation reste dans le command handler, avant `context.mutate()`. ⟨type · ✅ · R T⟩
 - `D` I52 — L'Entity expose des méthodes query pures (lecture seule). ⟨revue · 📐 · ·⟩
 
 ## Règles transversales
