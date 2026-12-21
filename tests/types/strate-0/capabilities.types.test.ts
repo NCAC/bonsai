@@ -32,7 +32,7 @@ import { describe, it } from "@jest/globals";
 
 type TCounterState = { count: number };
 
-class CounterEntity extends Entity<TCounterState> {
+class CounterEntity extends Entity<TCounterState, never> {
   protected defineInitialState(): TCounterState {
     return { count: 0 };
   }
@@ -193,7 +193,7 @@ describe("Application is dormant [I23]", () => {
 describe("Entity state is JSON-serializable [I46]", () => {
   it("I46 — a plain `type` alias is accepted", () => {
     type TSerializableState = { items: string[]; total: number; meta: null };
-    class OkEntity extends Entity<TSerializableState> {
+    class OkEntity extends Entity<TSerializableState, never> {
       protected defineInitialState(): TSerializableState {
         return { items: [], total: 0, meta: null };
       }

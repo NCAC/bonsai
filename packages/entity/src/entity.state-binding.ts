@@ -1,5 +1,4 @@
-import type { Entity } from "./entity.class";
-import type { TJsonSerializable } from "./entity.state.types";
+import type { TAnyEntity } from "./entity.intent.types";
 
 /** Source of the current state of each bound Entity. */
 const stateSources = new WeakMap<object, () => unknown>();
@@ -12,7 +11,7 @@ const stateSources = new WeakMap<object, () => unknown>();
  * a Query reaches the same Feature again).
  */
 export function bindEntityState(
-  entity: Entity<TJsonSerializable>,
+  entity: TAnyEntity,
   source: () => unknown
 ): () => void {
   const previous = stateSources.get(entity);

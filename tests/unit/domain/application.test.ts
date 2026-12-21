@@ -29,7 +29,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 // ─── Fixtures ──────────────────────────────────────────────────────────────
 
-class EmptyEntity extends Entity<{ n: number }> {
+class EmptyEntity extends Entity<{ n: number }, never> {
   protected defineInitialState() {
     return { n: 0 };
   }

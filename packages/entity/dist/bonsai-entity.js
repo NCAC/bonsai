@@ -1,7 +1,7 @@
 /**
  * @bonsai/entity - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T15:30:04.989Z
+ * Date: 2026-12-21T15:30:05.452Z
  */
 import { BonsaiError } from '@bonsai/error';
 
@@ -71,6 +71,9 @@ var _Entity_initialState;
  * Abstract class: subclasses must implement `defineInitialState()`.
  *
  * @template TStructure - The state type, constrained to TJsonSerializable.
+ * @template TIntent - The closed list of intents of `context.mutate`, of the
+ *   form `namespace:verbNoun` (ADR-12, I104). Required: an Entity that declares
+ *   no intents does not compile.
  */
 class Entity {
     constructor() {

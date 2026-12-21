@@ -48,7 +48,7 @@ import { drive } from "../helpers/drive";
 
 const FIXTURE = join(__dirname, "../fixtures/templates/todo-list.template.pug");
 
-class TodoEntity extends Entity<{ todos: TTodo[] }> {
+class TodoEntity extends Entity<{ todos: TTodo[] }, "todo:removeItem" | "todo:toggleItem"> {
   protected defineInitialState() {
     return {
       todos: [

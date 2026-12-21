@@ -36,7 +36,7 @@ import { drive } from "../../../helpers/drive";
 export type TItem = { id: string; quantity: number };
 export type TListState = { items: TItem[]; label: string };
 
-export class ListEntity extends Entity<TListState> {
+export class ListEntity extends Entity<TListState, "list:addItem" | "list:setLabel"> {
   protected defineInitialState(): TListState {
     return { items: [{ id: "a", quantity: 1 }], label: "start" };
   }

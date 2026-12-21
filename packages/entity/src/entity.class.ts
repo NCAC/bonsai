@@ -1,6 +1,10 @@
 import { BonsaiError } from "@bonsai/error";
+import type { TIntentForm } from "./entity.intent.types";
 import { boundStateSource } from "./entity.state-binding";
 import type { TEntityInvariant, TJsonSerializable } from "./entity.state.types";
+
+/** Key of the type-only member that carries the intent list (ADR-12). */
+declare const INTENTS: unique symbol;
 
 /**
  * Entity — description of the domain state of a Feature (I6, I22, I46).
@@ -8,8 +12,17 @@ import type { TEntityInvariant, TJsonSerializable } from "./entity.state.types";
  * Abstract class: subclasses must implement `defineInitialState()`.
  *
  * @template TStructure - The state type, constrained to TJsonSerializable.
+ * @template TIntent - The closed list of intents of `context.mutate`, of the
+ *   form `namespace:verbNoun` (ADR-12, I104). Required: an Entity that declares
+ *   no intents does not compile.
  */
-export abstract class Entity<TStructure extends TJsonSerializable> {
+export abstract class Entity<TStructure extends TJsonSerializable, TIntent extends TIntentForm> {
+  /**
+   * Type-level only: carries `TIntent` so that the list takes part in type
+   * checks (an unused type parameter would be ignored). Nothing exists at runtime.
+   */
+  declare readonly [INTENTS]?: TIntent;
+
   /**
    * Copy of the initial state, returned by `initialState` (ADR-10).
    */

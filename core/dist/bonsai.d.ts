@@ -24481,7 +24481,7 @@ type TJsonSerializable = string | number | boolean | null | TJsonSerializable[] 
  * @example
  *   type TCartState = TEntityState<CartEntity>;  // = { items: [...]; total: number }
  */
-type TEntityState<TEntity extends Entity<TJsonSerializable>> = TEntity extends Entity<infer State> ? State : never;
+type TEntityState<TEntity extends TAnyEntity> = TEntity extends Entity<infer State, any> ? State : never;
 /**
  * A business invariant: `check` returns `true` when the state satisfies it.
  * Verified at the end of every validation unit that touched the state (A4.a).
@@ -24492,14 +24492,42 @@ type TEntityInvariant<TStructure extends TJsonSerializable> = {
 };
 
 /**
+ * Form of an intent: `namespace:verbNoun` (ADR-12, I104). The Entity checks the
+ * form only; the Feature, which knows its namespace, checks the prefix.
+ */
+type TIntentForm = `${string}:${string}`;
+/**
+ * Any Entity, whatever its state and intents. The intent list is `any` so that
+ * it also satisfies the namespace constraint of `Feature` (ADR-12).
+ */
+type TAnyEntity = Entity<TJsonSerializable, any>;
+/**
+ * Extracts the closed list of intents of a concrete Entity class (ADR-12).
+ *
+ * @example
+ *   type TCartIntent = TEntityIntent<CartEntity>;  // = "cart:addItem" | "cart:removeItem"
+ */
+type TEntityIntent<TEntity extends TAnyEntity> = TEntity extends Entity<TJsonSerializable, infer Intent> ? Intent : never;
+
+/** Key of the type-only member that carries the intent list (ADR-12). */
+declare const INTENTS: unique symbol;
+/**
  * Entity — description of the domain state of a Feature (I6, I22, I46).
  *
  * Abstract class: subclasses must implement `defineInitialState()`.
  *
  * @template TStructure - The state type, constrained to TJsonSerializable.
+ * @template TIntent - The closed list of intents of `context.mutate`, of the
+ *   form `namespace:verbNoun` (ADR-12, I104). Required: an Entity that declares
+ *   no intents does not compile.
  */
-declare abstract class Entity<TStructure extends TJsonSerializable> {
+declare abstract class Entity<TStructure extends TJsonSerializable, TIntent extends TIntentForm> {
     #private;
+    /**
+     * Type-level only: carries `TIntent` so that the list takes part in type
+     * checks (an unused type parameter would be ignored). Nothing exists at runtime.
+     */
+    readonly [INTENTS]?: TIntent;
     constructor();
     /**
      * Returns the initial state of the Entity.
@@ -24530,7 +24558,7 @@ declare abstract class Entity<TStructure extends TJsonSerializable> {
  * What the kernel needs to own the state of an Entity: its name, its initial
  * state and its invariants.
  */
-declare function describeEntity<TStructure extends TJsonSerializable>(entity: Entity<TStructure>): {
+declare function describeEntity<TStructure extends TJsonSerializable>(entity: Entity<TStructure, TIntentForm>): {
     readonly name: string;
     readonly initial: TStructure;
     readonly invariants: ReadonlyArray<TEntityInvariant<TStructure>>;
@@ -24572,7 +24600,7 @@ type TEntityRecipe<TStructure extends TJsonSerializable> = (draft: Draft<TStruct
  * Returns the function that restores the previous binding (bindings nest when
  * a Query reaches the same Feature again).
  */
-declare function bindEntityState(entity: Entity<TJsonSerializable>, source: () => unknown): () => void;
+declare function bindEntityState(entity: TAnyEntity, source: () => unknown): () => void;
 
 /** Key of the method through which a Feature describes itself to the kernel. */
 declare const DESCRIBE: unique symbol;
@@ -24601,15 +24629,16 @@ type TFeatureQueryContext = {
  * Channel and mutate its own Entity. There is no `trigger`: a Feature never
  * addresses a Command (D17).
  */
-type TFeatureContext<TChannel extends TChannelDefinition = TChannelDefinition, TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = TFeatureQueryContext & {
+type TFeatureContext<TChannel extends TChannelDefinition = TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity> = TFeatureQueryContext & {
     /** Emits an Event on the Feature's own Channel (A3.e); delivered after the unit validates (G5). */
     emit<TEventName extends keyof TChannel["events"] & string>(event: TEventName, payload: TChannel["events"][TEventName]): void;
     /**
      * Mutates the Entity (A4.a, G7). Returns the notification event, or `null`
-     * when the recipe changed nothing. Two overloads, as in ADR-10.
+     * when the recipe changed nothing. Two overloads, as in ADR-10. The intent
+     * belongs to the closed list of the Entity (ADR-12, I104).
      */
-    mutate(intent: string, recipe: TEntityRecipe<TEntityState<TEntity>>): TEntityEvent<TEntityState<TEntity>> | null;
-    mutate(intent: string, params: TMutationParams, recipe: TEntityRecipe<TEntityState<TEntity>>): TEntityEvent<TEntityState<TEntity>> | null;
+    mutate(intent: TEntityIntent<TEntity>, recipe: TEntityRecipe<TEntityState<TEntity>>): TEntityEvent<TEntityState<TEntity>> | null;
+    mutate(intent: TEntityIntent<TEntity>, params: TMutationParams, recipe: TEntityRecipe<TEntityState<TEntity>>): TEntityEvent<TEntityState<TEntity>> | null;
 };
 
 /**
@@ -24637,7 +24666,7 @@ type TFeatureContext<TChannel extends TChannelDefinition = TChannelDefinition, T
  * channel` token** (`events`, D16): the kernel refuses an emission that was
  * not declared.
  */
-declare abstract class Feature<TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>, TChannel extends TChannelDefinition = TChannelDefinition, TSelfNamespace extends string = string> {
+declare abstract class Feature<TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity, TChannel extends TChannelDefinition = TChannelDefinition, TSelfNamespace extends string = string> {
     #private;
     /**
      * Tokens of the external Channels this Feature listens to (C3 — I2, ADR-14,
@@ -24750,7 +24779,7 @@ type ValidatedManifest<TManifest> = {
  * // ❌ channel.namespace ≠ "cart" → compile error
  * ```
  */
-type TStrictFeatureClass<TNamespace extends string, TChannel extends TChannelDefinition = TChannelDefinition> = (new (namespace: TNamespace) => Feature<Entity<TJsonSerializable>, TChannel, TNamespace>) & {
+type TStrictFeatureClass<TNamespace extends string, TChannel extends TChannelDefinition = TChannelDefinition> = (new (namespace: TNamespace) => Feature<TAnyEntity, TChannel, TNamespace>) & {
     readonly channel: TChannelToken<TChannel, TNamespace>;
 };
 /**
@@ -24785,7 +24814,7 @@ type StrictManifest<TManifest> = {
  * `StrictManifest<TManifest>` check at compile time that the class matches its
  * registration key (I72).
  */
-type TFeatureClass<TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>, TChannel extends TChannelDefinition = TChannelDefinition, TSelfNamespace extends string = string> = new (namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;
+type TFeatureClass<TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity, TChannel extends TChannelDefinition = TChannelDefinition, TSelfNamespace extends string = string> = new (namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;
 
 /** Runtime camelCase format check. */
 declare function isCamelCaseNamespace(namespace: string): boolean;
@@ -24832,7 +24861,7 @@ declare class BonsaiNamespaceError extends BonsaiError {
  *   TCommandCallbacks<{ commands: { addItem: { productId: string } }; ... }>
  *   → { onAddItemCommand(payload: { productId: string }): void }
  */
-type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = {
+type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity> = {
     [CommandName in keyof TChannel["commands"] & string as `on${Capitalize<CommandName>}Command`]: (payload: TChannel["commands"][CommandName], context: TFeatureContext<TChannel, TEntity>) => void;
 };
 /**
@@ -24857,7 +24886,7 @@ type TQueryCallbacks<TChannel extends TChannelDefinition> = {
  * (TS2422). `UnionToIntersection` merges them into an intersection usable
  * as an `implements` target.
  */
-type TListenCallbacks<TListens extends readonly TChannelToken<TChannelDefinition, string>[], TChannel extends TChannelDefinition = TChannelDefinition, TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = UnionToIntersection<TListens[number] extends infer Token ? Token extends TChannelToken<infer Definition, infer Namespace> ? {
+type TListenCallbacks<TListens extends readonly TChannelToken<TChannelDefinition, string>[], TChannel extends TChannelDefinition = TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity> = UnionToIntersection<TListens[number] extends infer Token ? Token extends TChannelToken<infer Definition, infer Namespace> ? {
     [EventName in keyof Definition["events"] & string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`]: (payload: Definition["events"][EventName], context: TFeatureContext<TChannel, TEntity>) => void;
 } : never : never>;
 /**
@@ -24880,7 +24909,7 @@ type TListenCallbacks<TListens extends readonly TChannelToken<TChannelDefinition
  * { … }
  * ```
  */
-type TFeatureCallbacks<TChannel extends TChannelDefinition, TListens extends readonly TChannelToken<TChannelDefinition, string>[] = readonly [], TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = TCommandCallbacks<TChannel, TEntity> & TQueryCallbacks<TChannel> & TListenCallbacks<TListens, TChannel, TEntity>;
+type TFeatureCallbacks<TChannel extends TChannelDefinition, TListens extends readonly TChannelToken<TChannelDefinition, string>[] = readonly [], TEntity extends TAnyEntity = TAnyEntity> = TCommandCallbacks<TChannel, TEntity> & TQueryCallbacks<TChannel> & TListenCallbacks<TListens, TChannel, TEntity>;
 
 /**
  * Minimal structural constraint on any Feature a consumer component
@@ -25103,7 +25132,7 @@ type TRouterChannel = {
 };
 
 /** The navigation state: the parsed address (D15). */
-declare class RouteEntity extends Entity<TRoute> {
+declare class RouteEntity extends Entity<TRoute, "router:setRoute"> {
     protected defineInitialState(): TRoute;
 }
 
@@ -25884,4 +25913,4 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
 }
 
 export { Application, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, Valibot, View, assertValidNamespace, bind, bindEntityState, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TApplicationOptions, TBind, TBindingEvents, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityInvariant, TEntityRecipe, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THistoryAdapterOptions, THistoryObservation, TInvariantDetails, TJsonSerializable, TListenCallbacks, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TAnyEntity, TApplicationOptions, TBind, TBindingEvents, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THistoryAdapterOptions, THistoryObservation, TIntentForm, TInvariantDetails, TJsonSerializable, TListenCallbacks, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };

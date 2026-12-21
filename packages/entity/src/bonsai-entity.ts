@@ -25,6 +25,7 @@
 
 export { Entity } from "./entity.class";
 export { describeEntity } from "./entity.description";
+export type { TAnyEntity, TEntityIntent, TIntentForm } from "./entity.intent.types";
 export type { TEntityEvent, TEntityRecipe, TMutationParams } from "./entity.mutation.types";
 export { bindEntityState } from "./entity.state-binding";
 export type { TEntityInvariant, TEntityState, TJsonSerializable } from "./entity.state.types";

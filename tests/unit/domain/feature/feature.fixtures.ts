@@ -13,7 +13,7 @@ import type { TChannelToken } from "@bonsai/kernel";
 export type TItem = { productId: string; quantity: number; price: number };
 export type TCartState = { items: TItem[]; total: number };
 
-export class CartEntity extends Entity<TCartState> {
+export class CartEntity extends Entity<TCartState, "cart:addItem"> {
   protected defineInitialState(): TCartState {
     return { items: [], total: 0 };
   }
@@ -27,7 +27,7 @@ export class CartEntity extends Entity<TCartState> {
 
 export type TPricingState = { prices: Record<string, number> };
 
-export class PricingEntity extends Entity<TPricingState> {
+export class PricingEntity extends Entity<TPricingState, never> {
   protected defineInitialState(): TPricingState {
     return { prices: { "prod-1": 9.99, "prod-2": 19.99 } };
   }
@@ -159,7 +159,7 @@ export type TListenerChannel = {
 };
 export type TListenerState = { lastEvent: string | null };
 
-export class ListenerEntity extends Entity<TListenerState> {
+export class ListenerEntity extends Entity<TListenerState, "listener:recordEvent"> {
   protected defineInitialState(): TListenerState {
     return { lastEvent: null };
   }

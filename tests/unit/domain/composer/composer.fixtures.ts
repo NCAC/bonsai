@@ -16,7 +16,7 @@ import { drive } from "../../../helpers/drive";
 // ─── Domain: an ordered list of names, with a "variant" per name ────────────
 
 export type TRow = { id: string; variant: string };
-export class ListEntity extends Entity<{ rows: TRow[] }> {
+export class ListEntity extends Entity<{ rows: TRow[] }, "list:setRows"> {
   protected defineInitialState() {
     return { rows: [{ id: "a", variant: "x" }, { id: "b", variant: "x" }] };
   }

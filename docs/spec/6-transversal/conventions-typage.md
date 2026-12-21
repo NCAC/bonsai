@@ -290,12 +290,12 @@ rejeté à la compilation (I77, I87).
 /** Forme d'un intent : `ns:verbe` (ADR-12). */
 type TIntentForm = `${string}:${string}`;
 
-/** N'importe quelle Entity, quels que soient son état et ses intents. */
-type TAnyEntity = Entity<TJsonSerializable, TIntentForm>;
+/** N'importe quelle Entity, quels que soient son état et ses intents (défaut de `Feature`). */
+type TAnyEntity = Entity<TJsonSerializable, any>;
 
 /** Structure d'état d'une classe Entity concrète (ADR-09). */
 type TEntityState<TEntity extends TAnyEntity> =
-  TEntity extends Entity<infer State, TIntentForm> ? State : never;
+  TEntity extends Entity<infer State, any> ? State : never;
 
 /** Liste fermée des intents d'une classe Entity concrète (ADR-12). */
 type TEntityIntent<TEntity extends TAnyEntity> =

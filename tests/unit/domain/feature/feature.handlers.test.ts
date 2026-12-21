@@ -21,7 +21,7 @@ import {
   CartFeature,
   features,
   item,
-  ListenerEntity,
+  PricingEntity,
   PricingFeature,
   TItem
 } from "./feature.fixtures";
@@ -138,7 +138,7 @@ describe("Feature on the kernel — lot M6.1", () => {
     });
 
     it("a method named exactly on{Channel}Event (empty event name) is ignored", () => {
-      class Observer extends Feature<ListenerEntity, TChannelDefinition, "observer"> {
+      class Observer extends Feature<PricingEntity, TChannelDefinition, "observer"> {
         static readonly channel: TChannelToken<TChannelDefinition, "observer"> = {
           namespace: "observer"
         };
@@ -149,7 +149,7 @@ describe("Feature on the kernel — lot M6.1", () => {
           return [] as const;
         }
         protected get Entity() {
-          return ListenerEntity;
+          return PricingEntity;
         }
         onCartEvent(): void {
           throw new Error("must be ignored");

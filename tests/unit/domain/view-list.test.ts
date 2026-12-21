@@ -45,7 +45,7 @@ import { drive } from "../../helpers/drive";
 
 type TTodo = { id: string; title: string };
 
-class TodoEntity extends Entity<{ todos: TTodo[] }> {
+class TodoEntity extends Entity<{ todos: TTodo[] }, "todo:removeItem" | "todo:reverseItems"> {
   protected defineInitialState() {
     return {
       todos: [{ id: "t1", title: "one" }, { id: "t2", title: "two" }, { id: "t3", title: "three" }]
