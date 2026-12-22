@@ -70,7 +70,7 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
 **L'interface utilisateur projette le domaine sans décider ni valider son état métier. Ses décisions restent de présentation ou de composition, et son état local ne crée aucune autorité métier. Une Command exige un déclencheur autorisé par D18 ; ni Event, ni relais ou résultat d'effet corrélé à un Event, ni observation d'antécédent inconnu ne l'autorise. Une Query préalable conserve la permission de son auteur sans l'accorder au traitement consulté ; Composer n'adresse aucune Command.**
 
 - `C` I56 — La couche abstraite (Features, Entities) est active avant la couche concrète (Views). ⟨boot · ✅ · R⟩
-- `D` I42 — Une View peut déclarer un state local de présentation — typé, réactif, encapsulé, non diffusable, défait avec son unité, détruit avec elle ; celui d'un Behavior en est une partie. ⟨type+boot · ⏳ · ·⟩
+- `D` I42 — Une View peut déclarer un state local de présentation — typé, réactif, encapsulé, non diffusable, défait avec son unité, détruit avec elle ; celui d'un Behavior en est une partie. ⟨type+boot · ⏳ · R T⟩
   - `D` I57 — Le namespace `local` est réservé au mécanisme de state local ; aucun Channel, Feature ou Entity ne peut le déclarer. ↔ P8 ⟨type+boot · ✅ · T⟩
 
 *Rattachés en second parent :* I30, I25, I13
