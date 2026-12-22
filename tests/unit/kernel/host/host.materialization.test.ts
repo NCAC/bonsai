@@ -168,4 +168,59 @@ describe("M6.2 — declared slots and UI keys", () => {
       ui: null
     }]);
   });
+
+  it("D13 — several keys designating the target: admitted once, with every key and its own values", () => {
+    document.body.innerHTML = `<div id="app"></div>`;
+    const seen: unknown[] = [];
+    const root = new Root({ causalBound: 10, document });
+    root.start((context) => {
+      context.create({
+        name: "foundation",
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          foundationContext.create({
+            name: "view",
+            ui: true,
+            dom: {
+              click: {
+                local: "fact",
+                keys: { add: ".add", tracked: "[data-track]" },
+                data: { add: [], tracked: ["track"] }
+              }
+            },
+            locals: {
+              fact: (fact) => {
+                seen.push(fact);
+              }
+            },
+            init: (viewContext) => {
+              viewContext.project(
+                viewContext.resolve(viewContext.designation()!),
+                "fill",
+                (element) => {
+                  element.innerHTML =
+                    `<button class="add" data-track="cta">+</button><p class="add">only</p>`;
+                }
+              );
+            }
+          }, { part: { resource: app, portion: "v" } });
+        }
+      });
+    });
+    const part = document.querySelector("[data-bonsai-part='v']")!;
+    for (const selector of ["button", "p"]) {
+      part.querySelector(selector)!.dispatchEvent(
+        new window.MouseEvent("click", { bubbles: true })
+      );
+    }
+    expect(seen).toEqual([
+      {
+        type: "click",
+        ui: "add",
+        data: {},
+        matches: [{ ui: "add", data: {} }, { ui: "tracked", data: { track: "cta" } }]
+      },
+      { type: "click", ui: "add", data: {} }
+    ]);
+  });
 });

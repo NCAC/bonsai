@@ -98,14 +98,17 @@ export type TComponentDeclaration = {
  * Admission of a host event type with the UI keys it can be attributed to: the
  * payload is `{ type, ui }` (plus `data`, see below); `ui` is the first key, in declaration order, whose selector matches
  * the target or an ancestor inside the part; without `keys`, it is the target's
- * `data-ui` attribute.
+ * `data-ui` attribute. When several keys designate the target (D13), the
+ * payload also carries `matches`: every such key, in declaration order, with
+ * its own captured `data`; the occurrence is still admitted once.
  */
 export type TDomAdmission = {
   readonly local: string;
   readonly keys?: Readonly<Record<string, string>>;
   /**
    * UI keys whose occurrences of this type have the host's default action
-   * cancelled at capture, before any treatment and whatever its outcome (D20).
+   * cancelled at capture, before any treatment and whatever its outcome (D20):
+   * cancelled when one of the keys designating the target is listed.
    */
   readonly cancelDefault?: readonly string[];
   /**

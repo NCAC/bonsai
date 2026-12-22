@@ -22,8 +22,9 @@ Ces sujets ont un ADR accepté ; seule la livraison est reportée.
 
 *Origine : ADR-0006.* Un package de test officiel pour les applications :
 `createTestFeature()` (Channels déclarés simulés, accès au state),
-`createTestView()` (DOM simulé, assertions sur les `trigger`), `MockChannel`,
-et un `contractTest()` déclaratif, compatibles Jest et Vitest. Le framework se
+`createTestView()` (DOM simulé, assertions sur les `trigger`), `createTestBehavior()`
+(un Behavior seul sur un fragment DOM portant ses clés, promesse d'origine d'ADR-21),
+`MockChannel`, et un `contractTest()` déclaratif, compatibles Jest et Vitest. Le framework se
 teste déjà sans eux ; la question est l'ergonomie côté application, à trancher
 quand l'API publique sera stable.
 

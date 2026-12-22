@@ -1,7 +1,7 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-22T07:38:49.742Z
+ * Date: 2026-12-22T10:06:58.798Z
  */
 import { isDev, BonsaiError } from '@bonsai/error';
 import { BonsaiNamespaceError, describeFeature, assertValidNamespace } from '@bonsai/feature';

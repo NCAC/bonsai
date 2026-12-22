@@ -1,138 +1,88 @@
 import { BonsaiError } from "@bonsai/error";
-import type { TFeatureContract } from "@bonsai/feature";
 import {
   describeComponent,
   type TComponentDeclaration,
-  type TResourceHandle,
+  type TDomAdmission,
   type TUnitContext
 } from "@bonsai/kernel";
 import { channelHandlerName, uiHandlerName } from "./handlers/view.handler-names";
 import type { TFact } from "./handlers/view.handlers.types";
+import type { TPartRuntime } from "./part/view.part.types";
 import type { TCheckedBinding } from "./render/view.template-check.types";
-import type { TUIContract } from "./ui/view.ui-contract.types";
 import type { TViewSlotDeclaration } from "./view.contract.types";
 import { admitDomEvents } from "./view.dom-admission";
 
+/** One reaction of a treatment: a part, and what its handler does. */
+type TReaction = { readonly part: TPartRuntime; readonly action: () => void };
+
+/** A fact as the kernel admits it: one key, or `matches` when several designate the target. */
+type TAdmittedFact = TFact<string> & {
+  readonly matches?: ReadonlyArray<{ readonly ui: string; readonly data?: TFact<string>["data"] }>;
+};
+
 /**
- * Builds the description given to the kernel (I48): the DOM admissions, one
- * handler per listened Event, the fact dispatch and the creation of the part.
- * The View keeps its state; what it must do with it comes in as `run`,
- * `handle`, `startLocal` and `projectBindings`.
+ * Builds the description given to the kernel (I48) for a View and its
+ * Behaviors (ADR-21): the merged DOM admissions, one subscription per Event,
+ * the fact dispatch and the creation of the part. Each part keeps its state;
+ * the description drives it through its runtime (`TPartRuntime`).
  */
 export function describeView(parameters: {
   component: string;
-  features: TFeatureContract;
-  uiEvents: TUIContract;
-  selectors: Readonly<Record<string, string>>;
   initial: string;
-  bindings: readonly TCheckedBinding[];
   composers: () => Readonly<Record<string, TViewSlotDeclaration>>;
-  methods: readonly string[];
-  /** The View itself, receiver of its handlers. */
-  receiver: Record<string, (...args: unknown[]) => void>;
-  /** Makes the unit context available to `getUI` and `params` while the action runs. */
-  run: <Result>(context: TUnitContext, action: () => Result) => Result;
-  /**
-   * Runs a handler, then, at its end, the reactions to its changes of the
-   * local state (ADR-17) and one pass on `rerun` and on the bindings those
-   * changes re-run.
-   */
-  handle: (
-    context: TUnitContext,
-    action: () => void,
-    rerun: readonly TCheckedBinding[]
-  ) => void;
-  /** Evaluates the initial local state, in the unit that creates the View (§2.5). */
-  startLocal: (context: TUnitContext) => void;
-  /** Contexts given to the handlers, typed by the View's contract. */
-  eventContext: (context: TUnitContext) => unknown;
-  factContext: (context: TUnitContext) => unknown;
-  projectBindings: (
-    context: TUnitContext,
-    bindings: readonly TCheckedBinding[],
-    creation: boolean,
-    part?: TResourceHandle
-  ) => void;
+  /** The View first, then its Behaviors in declaration order. */
+  parts: readonly TPartRuntime[];
 }): TComponentDeclaration {
-  const {
-    component,
-    features,
-    uiEvents,
-    selectors,
-    initial,
-    bindings,
-    composers,
-    methods,
-    receiver,
-    run,
-    handle,
-    startLocal,
-    eventContext,
-    factContext,
-    projectBindings
-  } = parameters;
+  const { component, initial, composers, parts } = parameters;
+  const [view] = parts as [TPartRuntime, ...TPartRuntime[]];
+  checkKeys(parts, component);
 
-  // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
-  const dom = admitDomEvents({ uiEvents, selectors, methods, component });
-
-  // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
-  // on the bindings it re-runs (ADR-26). The handler is optional for an
-  // Event cited in an `on` (I82 amended).
-  const listens: NonNullable<TComponentDeclaration["listens"]>[number][] = [];
-  for (const [namespace, entry] of Object.entries(features)) {
-    for (const event of entry.listens) {
-      const handlerName = channelHandlerName(namespace, event);
-      const rerun = bindings.filter((binding) => binding.on.includes(`${namespace}:${event}`));
-      const handler = typeof receiver[handlerName] === "function" ? receiver[handlerName] : null;
-      if (handler === null && rerun.length === 0) {
-        throw new BonsaiError(
-          "MISSING_HANDLER",
-          `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
-            `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, ` +
-            `or remove "${event}" from features.${namespace}.listens.`
-        );
-      }
-      listens.push({
-        namespace,
-        event,
-        handler: (payload, context) =>
-          handle(
-            context,
-            () => {
-              if (handler !== null) {
-                handler.call(
-                  receiver,
-                  payload,
-                  eventContext(context)
-                );
-              }
-            },
-            rerun
-          )
-      });
-    }
-  }
+  // I48 UI — one handler per declared (key, event) of each part, merged per host event type.
+  const dom = mergeAdmissions(parts.map((part) =>
+    admitDomEvents({
+      uiEvents: part.uiEvents,
+      selectors: part.selectors,
+      methods: part.methods,
+      component: part.name
+    })
+  ));
 
   return {
     name: component,
     ui: true,
     dom,
-    listens,
+    listens: describeListens(parts),
     locals: {
       fact: (payload, context) => {
-        const fact = payload as TFact;
-        if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type as never)) return;
-        const handlerName = uiHandlerName(fact.ui, fact.type);
-        handle(
-          context,
-          () => receiver[handlerName]!(fact, factContext(context)),
-          []
-        );
+        const fact = payload as TAdmittedFact;
+        const matches: ReadonlyArray<
+          { readonly ui: string | null; readonly data?: TFact<string>["data"] }
+        > = fact.matches ?? [fact];
+        const reactions: TReaction[] = [];
+        for (const part of parts) {
+          // A3.d / D13: each part receives the fact with its own key, the first that designates the target.
+          const match = matches.find((candidate) =>
+            part.uiEvents[candidate.ui!]?.events.includes(fact.type as never) === true
+          );
+          if (match === undefined) continue;
+          const own = { type: fact.type, ui: match.ui, data: match.data } as TFact<string>;
+          const handler = part.receiver[uiHandlerName(match.ui!, fact.type)]!;
+          reactions.push({
+            part,
+            action: () =>
+              handler.call(
+                part.receiver,
+                own,
+                part.factContext(context)
+              )
+          });
+        }
+        treat(context, { parts, reactions, rerun: new Map() });
       }
     },
     init: (context) => {
-      run(context, () => {
-        startLocal(context);
+      for (const part of parts) part.startLocal(context);
+      view.run(context, () => {
         const part = context.resolve(context.designation()!);
         if (initial !== "") {
           context.project(
@@ -143,19 +93,30 @@ export function describeView(parameters: {
             }
           );
         }
-        if (bindings.length > 0) {
-          projectBindings(
-            context,
-            bindings,
-            true,
-            part
-          );
+        for (const each of parts) {
+          if (each.bindings.length > 0) {
+            each.run(context, () =>
+              each.project(
+                context,
+                each.bindings,
+                true,
+                part
+              ));
+          }
         }
         for (const [key, { slot, composer }] of Object.entries(composers())) {
-          if (key in uiEvents) {
+          if (key in view.uiEvents) {
             throw new BonsaiError(
               "SLOT_KEY_COLLISION",
               `slot key "${key}" collides with a UI key (D13)`
+            );
+          }
+          const owner = parts.find((each) => key in each.uiEvents);
+          if (owner !== undefined) {
+            throw new BonsaiError(
+              "BEHAVIOR_KEY_COLLISION",
+              `slot key "${key}" of ${component} collides with a UI key of ${owner.name} (D13, I43)`,
+              { component }
             );
           }
           const ComposerClass = composer as unknown as new () => object;
@@ -166,4 +127,150 @@ export function describeView(parameters: {
       });
     }
   };
+}
+
+/** I43 — the UI keys of the View and of each of its Behaviors are disjoint, between Behaviors too. */
+function checkKeys(parts: readonly TPartRuntime[], component: string): void {
+  const owners = new Map<string, string>();
+  for (const part of parts) {
+    for (const key of Object.keys(part.uiEvents)) {
+      const owner = owners.get(key);
+      if (owner !== undefined) {
+        throw new BonsaiError(
+          "BEHAVIOR_KEY_COLLISION",
+          `UI key "${key}" is declared by ${owner} and by ${part.name} (D13, I43).`,
+          {
+            component,
+            suggestion: "Rename one of the keys; two names may designate the same element."
+          }
+        );
+      }
+      owners.set(key, part.name);
+    }
+  }
+}
+
+/** Merges the admissions of the parts per host event type, the View's keys first. */
+function mergeAdmissions(
+  admissions: ReadonlyArray<Record<string, TDomAdmission>>
+): Record<string, TDomAdmission> {
+  const merged: Record<string, TDomAdmission> = {};
+  for (const admission of admissions) {
+    for (const [type, entry] of Object.entries(admission)) {
+      const previous = merged[type];
+      if (previous === undefined) {
+        merged[type] = entry;
+        continue;
+      }
+      const cancelDefault = [...(previous.cancelDefault ?? []), ...(entry.cancelDefault ?? [])];
+      merged[type] = {
+        local: "fact",
+        keys: { ...previous.keys, ...entry.keys },
+        data: { ...previous.data, ...entry.data },
+        ...(cancelDefault.length > 0 ? { cancelDefault } : {})
+      };
+    }
+  }
+  return merged;
+}
+
+/**
+ * I48 channel — one subscription per listened Event, whatever the number of
+ * parts listening; each part has a handler, or cites the Event in the `on` of
+ * one of its bindings (I82 amended).
+ */
+function describeListens(
+  parts: readonly TPartRuntime[]
+): NonNullable<TComponentDeclaration["listens"]>[number][] {
+  const order: Array<{ namespace: string; event: string }> = [];
+  const byEvent = new Map<
+    string,
+    Array<
+      {
+        part: TPartRuntime;
+        handler: ((...args: unknown[]) => void) | null;
+        rerun: TCheckedBinding[];
+      }
+    >
+  >();
+  for (const part of parts) {
+    for (const [namespace, entry] of Object.entries(part.features)) {
+      for (const event of entry.listens) {
+        const key = `${namespace}:${event}`;
+        const handlerName = channelHandlerName(namespace, event);
+        const rerun = part.bindings.filter((binding) => binding.on.includes(key));
+        const candidate = part.receiver[handlerName];
+        const handler = typeof candidate === "function" ? candidate : null;
+        if (handler === null && rerun.length === 0) {
+          throw new BonsaiError(
+            "MISSING_HANDLER",
+            `Missing handler "${handlerName}" in ${part.name} for declared listen "${key}". ` +
+              `Add the method, cite "${key}" in the \`on\` of a template binding, ` +
+              `or remove "${event}" from features.${namespace}.listens.`
+          );
+        }
+        if (!byEvent.has(key)) {
+          byEvent.set(key, []);
+          order.push({ namespace, event });
+        }
+        byEvent.get(key)!.push({ part, handler, rerun });
+      }
+    }
+  }
+  return order.map(({ namespace, event }) => {
+    const listeners = byEvent.get(`${namespace}:${event}`)!;
+    return {
+      namespace,
+      event,
+      handler: (payload: unknown, context: TUnitContext) =>
+        treat(context, {
+          parts,
+          reactions: listeners
+            .filter((listener) => listener.handler !== null)
+            .map(({ part, handler }) => ({
+              part,
+              action: () =>
+                handler!.call(
+                  part.receiver,
+                  payload,
+                  part.eventContext(context)
+                )
+            })),
+          rerun: new Map(listeners.map(({ part, rerun }) => [part, rerun]))
+        })
+    };
+  });
+}
+
+/**
+ * One treatment (théorie 16.7, ADR-17): the reactions, the View's first, then
+ * the N1 callbacks of each part whose local state changed, then one pass on
+ * the bindings re-run by the Event or by those changes — all in the same unit.
+ */
+function treat(
+  context: TUnitContext,
+  { parts, reactions, rerun }: {
+    readonly parts: readonly TPartRuntime[];
+    readonly reactions: readonly TReaction[];
+    readonly rerun: ReadonlyMap<TPartRuntime, readonly TCheckedBinding[]>;
+  }
+): void {
+  const before = parts.map((part) => part.snapshot());
+  for (const { part, action } of reactions) part.run(context, action);
+  const changed = parts.map((part, index) => part.notify(context, before[index]!));
+  parts.forEach((part, index) => {
+    const keys = changed[index]!;
+    const events = rerun.get(part) ?? [];
+    const bindings = part.bindings.filter((binding) =>
+      events.includes(binding) || binding.local.some((key) => keys.has(key))
+    );
+    if (bindings.length > 0) {
+      part.run(context, () =>
+        part.project(
+          context,
+          bindings,
+          false
+        ));
+    }
+  });
 }

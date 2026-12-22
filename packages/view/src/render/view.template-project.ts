@@ -10,8 +10,10 @@ export type TProjectionState = {
   readonly nodes: WeakMap<Element, unknown>;
   /** CSS selector of each UI key. */
   readonly selectors: Readonly<Record<string, string>>;
-  /** Current local state of the View, frozen (ADR-17); `null` when it declares none. */
+  /** Current local state of the part, frozen (ADR-17). */
   readonly local: () => unknown;
+  /** Creation parameters of the part: the View's, or a Behavior's (`with()`). */
+  readonly params: () => Readonly<Record<string, unknown>>;
 };
 
 /** Shallow equality of two projected outputs (5-rendu §7bis R4). */
@@ -100,7 +102,7 @@ export function projectBindings(parameters: {
       if (readsLocal) data = binding.select === null ? local : binding.select(local);
     } else {
       const { namespace, name, key } = binding.query;
-      const viewParameters = context.params<Readonly<Record<string, unknown>>>() ?? {};
+      const viewParameters = state.params();
       const queryParameters = typeof binding.params === "function"
         ? (binding.params as (...arguments_: unknown[]) => unknown)(
           ...(readsLocal ? [viewParameters, local] : [viewParameters])

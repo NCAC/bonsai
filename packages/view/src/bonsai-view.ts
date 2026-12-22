@@ -50,6 +50,15 @@
  * @packageDocumentation
  */
 
+export { Behavior } from "./behavior/behavior.class";
+export type {
+  TBehaviorCallbacks,
+  TBehaviorClass,
+  TBehaviorContract,
+  TBehaviorEntry,
+  TBehaviorParamsOf,
+  TBehaviorWith
+} from "./behavior/behavior.types";
 export { ProjectionList } from "./projection/view.projection-list.class";
 export type { TProjectionListOptions } from "./projection/view.projection-list.types";
 export { ProjectionSwitch } from "./projection/view.projection-switch.class";

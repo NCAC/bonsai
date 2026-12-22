@@ -62,6 +62,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 | `uiElements` | oui | `TUIElements` : clé → sélecteur (ADR-21) ; une clé de `uiEvents` à événements doit y figurer |
 | `template` | non | HTML du contenu initial de la part, projeté à la création ; vide par défaut. Emplacement provisoire du rendu (annexe A) |
 | `composers` | non | Slots de la part (§6) |
+| `behaviors` | non | ⏳ Strate 2b. Tuple des Behaviors de la View, `X` ou `X.with(valeurs)`, lu une fois ; ils réagissent après elle, dans cet ordre ([behavior.md](behavior.md)) |
 
 Les paramètres de création que le Composer a donnés sont lisibles dans un handler par le getter protégé `params` (copie gelée, A3.d), typés par le troisième paramètre du contrat (§7).
 
@@ -197,7 +198,7 @@ Une View dont l'élément n'a pas pu être créé (matérialisation de sa part e
 - Une View dont la part n'a pas été matérialisée n'a jamais d'élément : la matérialisation d'une part n'est préparée qu'une fois, à son attribution, et rien ne la reprend si l'élément apparaît plus tard dans le document.
 - **Projections et contenu des slots (I40, I32 partiels)** : `getUI` résout son sélecteur dans toute la part, contenu des slots compris. Une projection peut donc atteindre un élément d'une View enfant, et `text()` sur un ancêtre d'un slot en efface le contenu. Ne déclarer comme clé d'interface aucun élément qui contient un slot.
 - **Valeur d'une saisie** : un fait du DOM ne transporte que `{ type, ui }` ; la valeur d'un champ n'est pas capturée avec lui (théorie C.5, forme non fixée), et la View ne lit pas le DOM (I39). Les formulaires attendent cette capture ([FORMS-GUIDE](../../guides/FORMS-GUIDE.md)).
-- `template` est provisoire en attendant le rendu (annexe A) ; pas de Behaviors (package absent).
+- `template` est provisoire en attendant le rendu (annexe A) ; pas encore de Behaviors (strate 2b).
 
 ---
 

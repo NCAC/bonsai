@@ -15268,18 +15268,20 @@ function registerHostSources(state, { record, element }) {
             if (target === null || target.closest("[data-bonsai-part]") !== element)
                 return; // innermost part only (A5.d)
             let ui = target.getAttribute("data-ui");
+            // Every declared key designating the target, in declaration order: several
+            // names may designate one element (D13); the occurrence is admitted once.
+            const hits = [];
             if (keys !== undefined) {
-                ui = null;
                 for (const [key, selector] of Object.entries(keys)) {
                     const hit = target.closest(selector);
-                    if (hit !== null && element.contains(hit)) {
-                        ui = key;
-                        break;
-                    }
+                    if (hit !== null && element.contains(hit))
+                        hits.push(key);
                 }
+                ui = hits[0] ?? null;
             }
             // D20: cancelled at capture by declaration, never by the treatment, whatever its outcome.
-            if (ui !== null && cancelDefault?.includes(ui) === true)
+            const designating = keys === undefined ? (ui === null ? [] : [ui]) : hits;
+            if (designating.some((key) => cancelDefault?.includes(key) === true))
                 event.preventDefault();
             const pending = state.simulating;
             // Closed world (C.4): an occurrence no instrumented operation could have produced is independent.
@@ -15287,17 +15289,22 @@ function registerHostSources(state, { record, element }) {
                 ? { kind: "correlated", token: pending.token }
                 : { kind: "independent" };
             // C.5: values are captured in the preamble, detached from the host; never re-read at delivery.
-            let payload = { type, ui };
-            if (captured !== undefined) {
+            const capture = (key) => {
                 const data = {};
-                for (const name of (ui === null ? undefined : captured[ui]) ?? []) {
+                for (const name of (key === null ? undefined : captured?.[key]) ?? []) {
                     const attribute = `data-${name.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)}`;
                     const carrier = target.closest(`[${attribute}]`);
                     data[name] = carrier !== null && element.contains(carrier)
                         ? carrier.getAttribute(attribute)
                         : null;
                 }
-                payload = { type, ui, data };
+                return data;
+            };
+            let payload = captured === undefined
+                ? { type, ui }
+                : { type, ui, data: capture(ui) };
+            if (hits.length > 1) {
+                payload = { ...payload, matches: hits.map((key) => ({ ui: key, data: capture(key) })) };
             }
             admit(state, { target: record.handle, local, payload, admission });
         });
@@ -16736,6 +16743,613 @@ RouterFeature.channel = {
     events: ["routeChanged"]
 };
 
+/** Splits a `"namespace:name"` key; a malformed key is an error (MALFORMED_KEY). */
+function parseNamespacedKey(key) {
+    const separatorIndex = key.indexOf(":");
+    if (separatorIndex <= 0 || separatorIndex === key.length - 1) {
+        throw new BonsaiError("MALFORMED_KEY", `Malformed namespaced key "${key}". Expected "namespace:name".`);
+    }
+    return { namespace: key.slice(0, separatorIndex), name: key.slice(separatorIndex + 1) };
+}
+
+/** What every View handler can do: read the cause, ask Queries. */
+function queryContextOf(context) {
+    return {
+        cause: context.cause,
+        query: (key, parameters) => {
+            const { namespace, name } = parseNamespacedKey(key);
+            return context.query(namespace, name, parameters);
+        }
+    };
+}
+/** Read access to the local state (ADR-17). */
+function withLocalRead(target, local) {
+    return Object.defineProperty(target, "local", {
+        enumerable: true,
+        get: () => local.value
+    });
+}
+/** Read and write access to the local state, when the View declares one (ADR-17). */
+function withLocalAccess(target, context, local) {
+    if (!local.declared)
+        return target;
+    withLocalRead(target, local);
+    target["updateLocal"] = (recipe) => local.update(context, recipe);
+    return target;
+}
+/** Context given to the handler of an Event (D18): the cause and Queries, no `trigger`. */
+function eventContextOf(context, local) {
+    return withLocalAccess(queryContextOf(context), context, local);
+}
+/** Context given to the handler of a host fact: the Event context, plus `trigger`. */
+function factContextOf(context, local) {
+    const target = withLocalAccess(queryContextOf(context), context, local);
+    target["trigger"] = (key, payload) => {
+        const { namespace, name } = parseNamespacedKey(key);
+        context.trigger(namespace, name, payload);
+    };
+    return target;
+}
+/**
+ * Context given to a callback `onLocal{Key}Updated` (ADR-17): reads and Queries
+ * only. Called only on a change, hence for a View that declares a local state.
+ */
+function localContextOf(context, local) {
+    return withLocalRead(queryContextOf(context), local);
+}
+
+/**
+ * Handler names of a View, by the I48 convention. Single place where the
+ * convention is written: the description, the fact dispatch and the error
+ * messages all derive the name from here.
+ */
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+/** I48 UI — handler of a host fact: `on{UiKey}{DomEvent}` (`onAddButtonClick`). */
+function uiHandlerName(uiKey, domEvent) {
+    return `on${capitalize(uiKey)}${capitalize(domEvent)}`;
+}
+/** I48 channel — handler of an external Event: `on{Namespace}{Event}Event` (`onCartItemAddedEvent`). */
+function channelHandlerName(namespace, event) {
+    return `on${capitalize(namespace)}${capitalize(event)}Event`;
+}
+/** ADR-17 — N1 callback of a local state key: `onLocal{Key}Updated` (`onLocalStepUpdated`). */
+function localHandlerName(key) {
+    return `onLocal${capitalize(key)}Updated`;
+}
+/**
+ * Names of the methods an instance inherits from its subclasses, up to (and
+ * excluding) the abstract base: the candidates for I48 handler discovery.
+ */
+function declaredMethodNames(instance, base) {
+    const names = new Set();
+    for (let prototype = Object.getPrototypeOf(instance); prototype !== null && prototype !== base; prototype = Object.getPrototypeOf(prototype)) {
+        for (const name of Object.getOwnPropertyNames(prototype))
+            names.add(name);
+    }
+    return [...names];
+}
+
+var _LocalStateHolder_component, _LocalStateHolder_value, _LocalStateHolder_declared, _LocalStateHolder_notifying;
+/**
+ * Holder of the local state of a View instance (16.5, ADR-17). Every update
+ * is journaled in the unit that makes it, so a failed unit restores the
+ * previous state (G7); the state ends with the instance (T3).
+ */
+class LocalStateHolder {
+    constructor(component) {
+        _LocalStateHolder_component.set(this, void 0);
+        _LocalStateHolder_value.set(this, null);
+        _LocalStateHolder_declared.set(this, false);
+        /** Set while N1 callbacks run: they may read, never update (no loop). */
+        _LocalStateHolder_notifying.set(this, false);
+        __classPrivateFieldSet(this, _LocalStateHolder_component, component, "f");
+    }
+    /** Whether the View declares a local state: its initial state has at least one key. */
+    get declared() {
+        return __classPrivateFieldGet(this, _LocalStateHolder_declared, "f");
+    }
+    /** Current state, frozen; `null` before the View is initialised. */
+    get value() {
+        return __classPrivateFieldGet(this, _LocalStateHolder_value, "f");
+    }
+    /**
+     * Sets the initial state, in the unit that creates the View (§2.5). A
+     * creation that fails never publishes the View, so nothing needs undoing.
+     */
+    start(initial) {
+        if (typeof initial !== "object" || initial === null || Array.isArray(initial)) {
+            throw new BonsaiError("INVALID_LOCAL_STATE", `${__classPrivateFieldGet(this, _LocalStateHolder_component, "f")}.localState must return an object of top-level keys.`, { component: __classPrivateFieldGet(this, _LocalStateHolder_component, "f") });
+        }
+        __classPrivateFieldSet(this, _LocalStateHolder_value, freeze(initial, true), "f");
+        __classPrivateFieldSet(this, _LocalStateHolder_declared, Object.keys(initial).length > 0, "f");
+    }
+    /** Applies an Immer recipe; a recipe that changes nothing records nothing. */
+    update(context, recipe) {
+        if (__classPrivateFieldGet(this, _LocalStateHolder_notifying, "f")) {
+            throw new BonsaiError("LOCAL_UPDATE_IN_CALLBACK", `updateLocal is refused in a callback onLocal…Updated of ${__classPrivateFieldGet(this, _LocalStateHolder_component, "f")} (ADR-17).`, {
+                component: __classPrivateFieldGet(this, _LocalStateHolder_component, "f"),
+                suggestion: "Change the local state in the handler of the fact or of the Event."
+            });
+        }
+        // `updateLocal` is offered only once the View is created with a declared state.
+        const previous = __classPrivateFieldGet(this, _LocalStateHolder_value, "f");
+        const next = produce(previous, recipe);
+        if (next === previous)
+            return;
+        // Journal first: outside a unit it throws, and the state stays untouched (A5.a).
+        context.journal(() => {
+            __classPrivateFieldSet(this, _LocalStateHolder_value, previous, "f");
+        });
+        __classPrivateFieldSet(this, _LocalStateHolder_value, next, "f");
+    }
+    /**
+     * Top-level keys whose value differs from `before`, in the order of the
+     * current state. Handlers run only after creation: both states exist.
+     */
+    changesSince(before) {
+        const after = __classPrivateFieldGet(this, _LocalStateHolder_value, "f");
+        if (before === after)
+            return [];
+        const previous = before;
+        const changes = [];
+        for (const key of Object.keys(after)) {
+            if (!Object.is(previous[key], after[key])) {
+                changes.push({ key, previous: previous[key], actual: after[key] });
+            }
+        }
+        return changes;
+    }
+    /** Runs N1 callbacks; `update` is refused while they run. */
+    notifying(action) {
+        const previous = __classPrivateFieldGet(this, _LocalStateHolder_notifying, "f");
+        __classPrivateFieldSet(this, _LocalStateHolder_notifying, true, "f");
+        try {
+            action();
+        }
+        finally {
+            __classPrivateFieldSet(this, _LocalStateHolder_notifying, previous, "f");
+        }
+    }
+}
+_LocalStateHolder_component = new WeakMap(), _LocalStateHolder_value = new WeakMap(), _LocalStateHolder_declared = new WeakMap(), _LocalStateHolder_notifying = new WeakMap();
+
+/**
+ * Checks the declared `templates` against the contract (O2, ADR-26): keys are
+ * UI keys or a lone `root`, every `query` and every Event of `on` is declared,
+ * a binding with a Query has a non-empty `on` or `local`, a binding without
+ * Query reads the local state or nothing (ADR-17). The keys of `local` are
+ * checked against the local state when the View is created.
+ */
+function checkTemplates(parameters) {
+    const { declared, features, selectors, initial, allowRoot, component } = parameters;
+    if (declared === null)
+        return [];
+    const fail = (code, message, suggestion) => {
+        throw new BonsaiError(code, message, suggestion === undefined ? { component } : { component, suggestion });
+    };
+    const keys = Object.keys(declared);
+    if (keys.includes("root") && !allowRoot) {
+        fail("UNKNOWN_TEMPLATE_KEY", "templates.root is refused: a Behavior has no part, it binds templates on its own UI keys only (ADR-21).");
+    }
+    if (keys.includes("root")) {
+        if (keys.length > 1) {
+            fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((key) => key !== "root").join(", ")}.`);
+        }
+        if (initial !== "") {
+            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
+        }
+    }
+    return keys.map((key) => {
+        const binding = declared[key];
+        if (key !== "root" && selectors[key] === undefined) {
+            fail("UNKNOWN_TEMPLATE_KEY", `templates.${key} is neither a UI key nor "root".`, `Declare "${key}" in uiEvents and uiElements.`);
+        }
+        if (typeof binding.template?.create !== "function") {
+            fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
+        }
+        const local = (binding.local ?? []);
+        if (!Array.isArray(local) || local.some((name) => typeof name !== "string")) {
+            fail("INVALID_LOCAL_KEYS", `templates.${key}.local must be a list of local state keys.`);
+        }
+        const select = binding.select ?? null;
+        if (binding.query === undefined) {
+            if (binding.on !== undefined || binding.params !== undefined ||
+                (select !== null && local.length === 0)) {
+                fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query nor local keys.`, "Add the Query that feeds it, list in `local` the local state keys it reads, or make it static.");
+            }
+            return { key, template: binding.template, query: null, params: null, on: [], local, select };
+        }
+        const query = parseNamespacedKey(binding.query);
+        if (!features[query.namespace]?.queries.includes(query.name)) {
+            fail("UNDECLARED_QUERY", `templates.${key} reads "${binding.query}", which is not declared.`, `Add "${query.name}" to features.${query.namespace}.queries.`);
+        }
+        const on = (binding.on ?? []);
+        if (on.length === 0 && local.length === 0) {
+            fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event nor local key re-runs it.`, "List in `on` the Events that change its result, or in `local` the local state keys it depends on.");
+        }
+        for (const eventKey of on) {
+            const event = parseNamespacedKey(eventKey);
+            if (!features[event.namespace]?.listens.includes(event.name)) {
+                fail("UNDECLARED_LISTEN", `templates.${key} is re-run by "${eventKey}", which is not listened to.`, `Add "${event.name}" to features.${event.namespace}.listens.`);
+            }
+        }
+        return {
+            key,
+            template: binding.template,
+            query: { ...query, key: binding.query },
+            params: binding.params ?? null,
+            on,
+            local,
+            select
+        };
+    });
+}
+
+/** Shallow equality of two projected outputs (5-rendu §7bis R4). */
+function shallowEqual(first, second) {
+    if (Object.is(first, second))
+        return true;
+    if (typeof first !== "object" || typeof second !== "object" || first === null || second === null)
+        return false;
+    if (Array.isArray(first) !== Array.isArray(second))
+        return false;
+    const firstKeys = Object.keys(first);
+    const secondKeys = Object.keys(second);
+    if (firstKeys.length !== secondKeys.length)
+        return false;
+    const firstRecord = first;
+    const secondRecord = second;
+    return firstKeys.every((key) => Object.prototype.hasOwnProperty.call(secondRecord, key) &&
+        Object.is(firstRecord[key], secondRecord[key]));
+}
+/** Identity of a Query asked with its parameters, for one pass; `null` when not comparable. */
+function queryIdentity(query, parameters) {
+    try {
+        return `${query}\u0000${String(JSON.stringify(parameters))}`;
+    }
+    catch {
+        return null;
+    }
+}
+/** Records the last projected output of a binding, undone if the unit fails (G7). */
+function remember(context, projected, key, data) {
+    const had = projected.has(key);
+    const previous = projected.get(key);
+    projected.set(key, data);
+    context.journal(() => {
+        if (had)
+            projected.set(key, previous);
+        else
+            projected.delete(key);
+    });
+}
+/** Container of a binding at engagement: the part itself, or its UI key element. */
+function containerOf(root, key, selectors) {
+    if (key === "root")
+        return root;
+    const selector = selectors[key];
+    const element = root.querySelector(selector);
+    if (element === null) {
+        throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
+    }
+    return element;
+}
+/**
+ * One pass on bindings (ADR-26): Query (once per Query and parameters),
+ * `select`, skip when shallow-equal to the last projected output, then a
+ * prepared projection (C.3). At creation the content is created instead.
+ * A binding that declares `local` keys reads the local state (ADR-17): as the
+ * second argument of `params` and `select`, or as its data when it has no Query.
+ */
+function projectBindings(parameters) {
+    const { context, bindings, creation, state } = parameters;
+    const part = parameters.part ?? context.resolve(context.designation());
+    const results = new Map();
+    for (const binding of bindings) {
+        let data = undefined;
+        const readsLocal = binding.local.length > 0;
+        const local = readsLocal ? state.local() : undefined;
+        if (binding.query === null) {
+            if (readsLocal)
+                data = binding.select === null ? local : binding.select(local);
+        }
+        else {
+            const { namespace, name, key } = binding.query;
+            const viewParameters = state.params();
+            const queryParameters = typeof binding.params === "function"
+                ? binding.params(...(readsLocal ? [viewParameters, local] : [viewParameters]))
+                : binding.params;
+            const identity = queryIdentity(key, queryParameters);
+            let result;
+            if (identity !== null && results.has(identity)) {
+                result = results.get(identity);
+            }
+            else {
+                result = context.query(namespace, name, queryParameters);
+                if (identity !== null)
+                    results.set(identity, result);
+            }
+            data = binding.select === null
+                ? result
+                : readsLocal
+                    ? binding.select(result, local)
+                    : binding.select(result);
+        }
+        if (!creation && shallowEqual(state.projected.get(binding.key), data))
+            continue;
+        remember(context, state.projected, binding.key, data);
+        const { template } = binding;
+        context.project(part, `templates.${binding.key}`, (root) => {
+            const container = containerOf(root, binding.key, state.selectors);
+            if (creation) {
+                container.replaceChildren(template.create(data));
+                state.nodes.set(container, template.setup(container));
+                return;
+            }
+            let nodes = state.nodes.get(container);
+            if (nodes === undefined) {
+                nodes = template.setup(container);
+                state.nodes.set(container, nodes);
+            }
+            template.project(nodes, data);
+        });
+    }
+}
+
+var _PresentationPart_instances, _PresentationPart_current, _PresentationPart_selectors, _PresentationPart_templated, _PresentationPart_hostRoot, _PresentationPart_projected, _PresentationPart_nodes, _PresentationPart_local, _PresentationPart_bindings, _PresentationPart_projectBindings, _PresentationPart_startLocal, _PresentationPart_notify, _PresentationPart_unit, _PresentationPart_run, _PresentationPart_eventContext, _PresentationPart_factContext;
+/** @internal Reads the declarations of a part and gives the description its runtime. */
+const DESCRIBE_PART = Symbol("bonsai.describePart");
+/** @internal Creation parameters of a part: the View's from its Composer, a Behavior's from `with()`. */
+const PART_PARAMS = Symbol("bonsai.partParams");
+/**
+ * What a View and its Behaviors share (ADR-21): declarations of the same form
+ * (`features`, `uiEvents`, `uiElements`, `localState`, `templates`), projection
+ * on their own keys, a confined part of the local state (ADR-17) and the
+ * handler context machinery. Not exported: a part is either a View or a Behavior.
+ *
+ * @internal
+ */
+class PresentationPart {
+    constructor() {
+        _PresentationPart_instances.add(this);
+        /** The unit context of the handler being run, for `getUI` and `params`. */
+        _PresentationPart_current.set(this, null);
+        _PresentationPart_selectors.set(this, {});
+        /** Keys covered by a template binding (`root` covers the whole part), I41. */
+        _PresentationPart_templated.set(this, new Set());
+        /** The host View covers its whole part with `templates.root`: this part projects nothing. */
+        _PresentationPart_hostRoot.set(this, false);
+        /**
+         * Last output projected by each binding: confined local state of the View
+         * (16.5), journaled so that a failed unit restores it (G7).
+         */
+        _PresentationPart_projected.set(this, new Map());
+        /** Nodes located by `setup()`, per container; read and written only at engagement (C.3). */
+        _PresentationPart_nodes.set(this, new WeakMap());
+        /** This part of the local state of the View (16.5, ADR-17): journaled, ended with the View (T3). */
+        _PresentationPart_local.set(this, new LocalStateHolder(this.constructor.name));
+        _PresentationPart_bindings.set(this, []);
+    }
+    // ─── Optional declarations ──────────────────────────────────────────
+    /**
+     * Template bindings (ADR-26): for each zone, the template, the declared
+     * Query that feeds it and the Events that re-run it. `null` (default): no
+     * template. Projected when the View is created, then after each Event of
+     * an `on`, unless the output is shallow-equal to the last one projected.
+     */
+    get templates() {
+        return null;
+    }
+    /**
+     * Initial local state (ADR-17), typed by `TContract["local"]`. Evaluated
+     * once, when the View is created, in the unit of its creator (§2.5); the
+     * handlers then read it by `context.local` and change it by
+     * `context.updateLocal(recipe)`. Without a `local` in the contract: none.
+     */
+    get localState() {
+        return {};
+    }
+    // ─── Handler-only API ───────────────────────────────────────────────
+    /** Creation parameters, frozen (6.2, A3.d). Only inside a handler. */
+    get params() {
+        return this[PART_PARAMS](__classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_unit).call(this, "params"));
+    }
+    /**
+     * I39 — typed projection on a UI key. Every operation is *prepared*: it is
+     * engaged after the unit validates (C.3). Only inside a handler.
+     */
+    getUI(key) {
+        const context = __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_unit).call(this, `getUI("${key}")`);
+        if (__classPrivateFieldGet(this, _PresentationPart_templated, "f").has(key) || __classPrivateFieldGet(this, _PresentationPart_templated, "f").has("root") || __classPrivateFieldGet(this, _PresentationPart_hostRoot, "f")) {
+            throw new BonsaiError("TEMPLATE_OWNED_KEY", `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`, {
+                component: this.constructor.name,
+                suggestion: "Project this zone through its template, or remove the binding."
+            });
+        }
+        const selector = __classPrivateFieldGet(this, _PresentationPart_selectors, "f")[key];
+        if (selector === undefined) {
+            throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(__classPrivateFieldGet(this, _PresentationPart_selectors, "f")).join(", ")}`);
+        }
+        const part = context.resolve(context.designation());
+        const write = (label, apply) => {
+            context.project(part, `${key}.${label}`, (root) => {
+                const element = root.querySelector(selector);
+                if (element === null) {
+                    throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
+                }
+                apply(element);
+            });
+        };
+        return {
+            text: (value) => write("text", (element) => {
+                element.textContent = value;
+            }),
+            attribute: (name, value) => write(`attr:${name}`, (element) => {
+                element.setAttribute(name, value);
+            }),
+            toggleClass: (className, force) => write(`class:${className}`, (element) => {
+                element.classList.toggle(className, force);
+            }),
+            visible: (show) => write("visible", (element) => {
+                element.style.display = show ? "" : "none";
+            }),
+            style: (property, value) => write(`style:${property}`, (element) => {
+                element.style.setProperty(property, value);
+            })
+        };
+    }
+    /** @internal Reads the declarations once (I81) and returns what the description drives. */
+    [(_PresentationPart_current = new WeakMap(), _PresentationPart_selectors = new WeakMap(), _PresentationPart_templated = new WeakMap(), _PresentationPart_hostRoot = new WeakMap(), _PresentationPart_projected = new WeakMap(), _PresentationPart_nodes = new WeakMap(), _PresentationPart_local = new WeakMap(), _PresentationPart_bindings = new WeakMap(), _PresentationPart_instances = new WeakSet(), DESCRIBE_PART)](options, base) {
+        const features = this.features;
+        const uiEvents = this.uiEvents;
+        const selectors = this.uiElements;
+        __classPrivateFieldSet(this, _PresentationPart_selectors, selectors, "f");
+        __classPrivateFieldSet(this, _PresentationPart_hostRoot, options.hostRoot, "f");
+        const bindings = checkTemplates({
+            declared: this.templates,
+            features,
+            selectors,
+            initial: options.initial,
+            allowRoot: options.allowRoot,
+            component: this.constructor.name
+        });
+        __classPrivateFieldSet(this, _PresentationPart_templated, new Set(bindings.map((binding) => binding.key)), "f");
+        __classPrivateFieldSet(this, _PresentationPart_bindings, bindings, "f");
+        return {
+            name: this.constructor.name,
+            features,
+            uiEvents,
+            selectors,
+            bindings,
+            methods: declaredMethodNames(this, base),
+            receiver: this,
+            run: (context, action) => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_run).call(this, context, action),
+            startLocal: (context) => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_run).call(this, context, () => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_startLocal).call(this)),
+            snapshot: () => __classPrivateFieldGet(this, _PresentationPart_local, "f").value,
+            notify: (context, before) => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_notify).call(this, context, before),
+            project: (context, checked, creation, part) => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_projectBindings).call(this, context, checked, creation, part),
+            eventContext: (context) => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_eventContext).call(this, context),
+            factContext: (context) => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_factContext).call(this, context)
+        };
+    }
+}
+_PresentationPart_projectBindings = function _PresentationPart_projectBindings(context, bindings, creation, part) {
+    projectBindings({
+        context,
+        bindings,
+        creation,
+        state: {
+            projected: __classPrivateFieldGet(this, _PresentationPart_projected, "f"),
+            nodes: __classPrivateFieldGet(this, _PresentationPart_nodes, "f"),
+            selectors: __classPrivateFieldGet(this, _PresentationPart_selectors, "f"),
+            local: () => __classPrivateFieldGet(this, _PresentationPart_local, "f").value,
+            params: () => this[PART_PARAMS](context)
+        },
+        ...(part === undefined ? {} : { part })
+    });
+}, _PresentationPart_startLocal = function _PresentationPart_startLocal() {
+    __classPrivateFieldGet(this, _PresentationPart_local, "f").start(this.localState);
+    const keys = Object.keys(__classPrivateFieldGet(this, _PresentationPart_local, "f").value);
+    for (const binding of __classPrivateFieldGet(this, _PresentationPart_bindings, "f")) {
+        const unknown = binding.local.filter((key) => !keys.includes(key));
+        if (unknown.length > 0) {
+            throw new BonsaiError("UNDECLARED_LOCAL_KEY", `templates.${binding.key} is re-run by the local keys ${unknown.join(", ")}, ` +
+                `which localState does not declare.`, {
+                component: this.constructor.name,
+                suggestion: "Declare these keys in localState, or remove them from `local`."
+            });
+        }
+    }
+}, _PresentationPart_notify = function _PresentationPart_notify(context, before) {
+    const changes = __classPrivateFieldGet(this, _PresentationPart_local, "f").changesSince(before);
+    if (changes.length > 0) {
+        const receiver = this;
+        __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_run).call(this, context, () => __classPrivateFieldGet(this, _PresentationPart_local, "f").notifying(() => {
+            for (const { key, previous, actual } of changes) {
+                const callback = receiver[localHandlerName(key)];
+                if (typeof callback === "function") {
+                    callback.call(this, { actual, previous }, localContextOf(context, __classPrivateFieldGet(this, _PresentationPart_local, "f")));
+                }
+            }
+        }));
+    }
+    return new Set(changes.map((change) => change.key));
+}, _PresentationPart_unit = function _PresentationPart_unit(operation) {
+    if (__classPrivateFieldGet(this, _PresentationPart_current, "f") === null) {
+        throw new BonsaiError("OUTSIDE_HANDLER", `${operation} is usable only inside a handler of the View (C.3)`);
+    }
+    return __classPrivateFieldGet(this, _PresentationPart_current, "f");
+}, _PresentationPart_run = function _PresentationPart_run(context, action) {
+    const previous = __classPrivateFieldGet(this, _PresentationPart_current, "f");
+    __classPrivateFieldSet(this, _PresentationPart_current, context, "f");
+    try {
+        return action();
+    }
+    finally {
+        __classPrivateFieldSet(this, _PresentationPart_current, previous, "f");
+    }
+}, _PresentationPart_eventContext = function _PresentationPart_eventContext(context) {
+    return eventContextOf(context, __classPrivateFieldGet(this, _PresentationPart_local, "f"));
+}, _PresentationPart_factContext = function _PresentationPart_factContext(context) {
+    return factContextOf(context, __classPrivateFieldGet(this, _PresentationPart_local, "f"));
+};
+
+var _Behavior_params;
+/** @internal Gives a Behavior instance the parameters its View declared. */
+const GIVE_PARAMS = Symbol("bonsai.giveParams");
+/**
+ * Behavior — reusable, blind part of the code of a View (ADR-21, théorie 16.7).
+ * Same declarations as a View (`features`, `uiEvents`, `uiElements`,
+ * `localState`, `templates` on its own keys) and the same handler contexts;
+ * no `template`, no `composers`, no `behaviors`: it has no part.
+ *
+ * ```ts
+ * class TooltipBehavior
+ *   extends Behavior<TTooltipContract>
+ *   implements TBehaviorCallbacks<TTooltipContract>
+ * {
+ *   get features()   { return {}; }
+ *   get uiEvents()   { return tooltipUi; }
+ *   get uiElements() { return { tip: "[data-tip]" }; }
+ *   get localState() { return { shown: 0 }; }
+ *   onTipMouseenter(_fact: TFact, context: TFactContext<TTooltipContract>): void {
+ *     context.updateLocal((draft) => { draft.shown += 1; });
+ *   }
+ * }
+ *
+ * class CartView extends View<TCartContract> {
+ *   get behaviors() { return [TooltipBehavior, TrackingBehavior.with({ category: "cart" })] as const; }
+ * }
+ * ```
+ *
+ * Its code designates neither its View nor the View's keys (I44): `getUI`,
+ * `context.local` and `this.params` are its own.
+ */
+class Behavior extends PresentationPart {
+    constructor() {
+        super(...arguments);
+        _Behavior_params.set(this, Object.freeze({}));
+    }
+    /**
+     * Declares this Behavior with its parameters, for `get behaviors()`:
+     * values only, captured and frozen (A3.d). Read by `this.params`.
+     */
+    static with(params) {
+        return Object.freeze({
+            behavior: this,
+            params: capture(params)
+        });
+    }
+    /** @internal */
+    [(_Behavior_params = new WeakMap(), PART_PARAMS)]() {
+        return __classPrivateFieldGet(this, _Behavior_params, "f");
+    }
+    /** @internal */
+    [GIVE_PARAMS](params) {
+        __classPrivateFieldSet(this, _Behavior_params, params, "f");
+    }
+}
+
 /**
  * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
  *
@@ -16925,354 +17539,32 @@ _a = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwitc
     });
 };
 
-/** Splits a `"namespace:name"` key; a malformed key is an error (MALFORMED_KEY). */
-function parseNamespacedKey(key) {
-    const separatorIndex = key.indexOf(":");
-    if (separatorIndex <= 0 || separatorIndex === key.length - 1) {
-        throw new BonsaiError("MALFORMED_KEY", `Malformed namespaced key "${key}". Expected "namespace:name".`);
-    }
-    return { namespace: key.slice(0, separatorIndex), name: key.slice(separatorIndex + 1) };
-}
-
-/** What every View handler can do: read the cause, ask Queries. */
-function queryContextOf(context) {
-    return {
-        cause: context.cause,
-        query: (key, parameters) => {
-            const { namespace, name } = parseNamespacedKey(key);
-            return context.query(namespace, name, parameters);
+/**
+ * Reads the `behaviors` of a View once (ADR-21): one instance per entry, given
+ * its parameters, in declaration order. The same Behavior twice is refused.
+ *
+ * @internal
+ */
+function readBehaviors(parameters) {
+    const { entries, component } = parameters;
+    const seen = new Set();
+    return entries.map((entry) => {
+        const declared = typeof entry === "function" ? { behavior: entry, params: {} } : entry;
+        if (typeof declared?.behavior !== "function") {
+            throw new BonsaiError("INVALID_BEHAVIOR", `${component}.behaviors lists something that is neither a Behavior class nor Behavior.with(values).`, { component });
         }
-    };
-}
-/** Read access to the local state (ADR-17). */
-function withLocalRead(target, local) {
-    return Object.defineProperty(target, "local", {
-        enumerable: true,
-        get: () => local.value
-    });
-}
-/** Read and write access to the local state, when the View declares one (ADR-17). */
-function withLocalAccess(target, context, local) {
-    if (!local.declared)
-        return target;
-    withLocalRead(target, local);
-    target["updateLocal"] = (recipe) => local.update(context, recipe);
-    return target;
-}
-/** Context given to the handler of an Event (D18): the cause and Queries, no `trigger`. */
-function eventContextOf(context, local) {
-    return withLocalAccess(queryContextOf(context), context, local);
-}
-/** Context given to the handler of a host fact: the Event context, plus `trigger`. */
-function factContextOf(context, local) {
-    const target = withLocalAccess(queryContextOf(context), context, local);
-    target["trigger"] = (key, payload) => {
-        const { namespace, name } = parseNamespacedKey(key);
-        context.trigger(namespace, name, payload);
-    };
-    return target;
-}
-/**
- * Context given to a callback `onLocal{Key}Updated` (ADR-17): reads and Queries
- * only. Called only on a change, hence for a View that declares a local state.
- */
-function localContextOf(context, local) {
-    return withLocalRead(queryContextOf(context), local);
-}
-
-/**
- * Handler names of a View, by the I48 convention. Single place where the
- * convention is written: the description, the fact dispatch and the error
- * messages all derive the name from here.
- */
-const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-/** I48 UI — handler of a host fact: `on{UiKey}{DomEvent}` (`onAddButtonClick`). */
-function uiHandlerName(uiKey, domEvent) {
-    return `on${capitalize(uiKey)}${capitalize(domEvent)}`;
-}
-/** I48 channel — handler of an external Event: `on{Namespace}{Event}Event` (`onCartItemAddedEvent`). */
-function channelHandlerName(namespace, event) {
-    return `on${capitalize(namespace)}${capitalize(event)}Event`;
-}
-/** ADR-17 — N1 callback of a local state key: `onLocal{Key}Updated` (`onLocalStepUpdated`). */
-function localHandlerName(key) {
-    return `onLocal${capitalize(key)}Updated`;
-}
-/**
- * Names of the methods an instance inherits from its subclasses, up to (and
- * excluding) the abstract base: the candidates for I48 handler discovery.
- */
-function declaredMethodNames(instance, base) {
-    const names = new Set();
-    for (let prototype = Object.getPrototypeOf(instance); prototype !== null && prototype !== base; prototype = Object.getPrototypeOf(prototype)) {
-        for (const name of Object.getOwnPropertyNames(prototype))
-            names.add(name);
-    }
-    return [...names];
-}
-
-var _LocalStateHolder_component, _LocalStateHolder_value, _LocalStateHolder_declared, _LocalStateHolder_notifying;
-/**
- * Holder of the local state of a View instance (16.5, ADR-17). Every update
- * is journaled in the unit that makes it, so a failed unit restores the
- * previous state (G7); the state ends with the instance (T3).
- */
-class LocalStateHolder {
-    constructor(component) {
-        _LocalStateHolder_component.set(this, void 0);
-        _LocalStateHolder_value.set(this, null);
-        _LocalStateHolder_declared.set(this, false);
-        /** Set while N1 callbacks run: they may read, never update (no loop). */
-        _LocalStateHolder_notifying.set(this, false);
-        __classPrivateFieldSet(this, _LocalStateHolder_component, component, "f");
-    }
-    /** Whether the View declares a local state: its initial state has at least one key. */
-    get declared() {
-        return __classPrivateFieldGet(this, _LocalStateHolder_declared, "f");
-    }
-    /** Current state, frozen; `null` before the View is initialised. */
-    get value() {
-        return __classPrivateFieldGet(this, _LocalStateHolder_value, "f");
-    }
-    /**
-     * Sets the initial state, in the unit that creates the View (§2.5). A
-     * creation that fails never publishes the View, so nothing needs undoing.
-     */
-    start(initial) {
-        if (typeof initial !== "object" || initial === null || Array.isArray(initial)) {
-            throw new BonsaiError("INVALID_LOCAL_STATE", `${__classPrivateFieldGet(this, _LocalStateHolder_component, "f")}.localState must return an object of top-level keys.`, { component: __classPrivateFieldGet(this, _LocalStateHolder_component, "f") });
-        }
-        __classPrivateFieldSet(this, _LocalStateHolder_value, freeze(initial, true), "f");
-        __classPrivateFieldSet(this, _LocalStateHolder_declared, Object.keys(initial).length > 0, "f");
-    }
-    /** Applies an Immer recipe; a recipe that changes nothing records nothing. */
-    update(context, recipe) {
-        if (__classPrivateFieldGet(this, _LocalStateHolder_notifying, "f")) {
-            throw new BonsaiError("LOCAL_UPDATE_IN_CALLBACK", `updateLocal is refused in a callback onLocal…Updated of ${__classPrivateFieldGet(this, _LocalStateHolder_component, "f")} (ADR-17).`, {
-                component: __classPrivateFieldGet(this, _LocalStateHolder_component, "f"),
-                suggestion: "Change the local state in the handler of the fact or of the Event."
+        if (seen.has(declared.behavior)) {
+            throw new BonsaiError("DUPLICATE_BEHAVIOR", `${component} declares ${declared.behavior.name} twice (ADR-21).`, {
+                component,
+                suggestion: "For two configurations, declare two subclasses of the Behavior."
             });
         }
-        // `updateLocal` is offered only once the View is created with a declared state.
-        const previous = __classPrivateFieldGet(this, _LocalStateHolder_value, "f");
-        const next = produce(previous, recipe);
-        if (next === previous)
-            return;
-        // Journal first: outside a unit it throws, and the state stays untouched (A5.a).
-        context.journal(() => {
-            __classPrivateFieldSet(this, _LocalStateHolder_value, previous, "f");
-        });
-        __classPrivateFieldSet(this, _LocalStateHolder_value, next, "f");
-    }
-    /**
-     * Top-level keys whose value differs from `before`, in the order of the
-     * current state. Handlers run only after creation: both states exist.
-     */
-    changesSince(before) {
-        const after = __classPrivateFieldGet(this, _LocalStateHolder_value, "f");
-        if (before === after)
-            return [];
-        const previous = before;
-        const changes = [];
-        for (const key of Object.keys(after)) {
-            if (!Object.is(previous[key], after[key])) {
-                changes.push({ key, previous: previous[key], actual: after[key] });
-            }
-        }
-        return changes;
-    }
-    /** Runs N1 callbacks; `update` is refused while they run. */
-    notifying(action) {
-        const previous = __classPrivateFieldGet(this, _LocalStateHolder_notifying, "f");
-        __classPrivateFieldSet(this, _LocalStateHolder_notifying, true, "f");
-        try {
-            action();
-        }
-        finally {
-            __classPrivateFieldSet(this, _LocalStateHolder_notifying, previous, "f");
-        }
-    }
-}
-_LocalStateHolder_component = new WeakMap(), _LocalStateHolder_value = new WeakMap(), _LocalStateHolder_declared = new WeakMap(), _LocalStateHolder_notifying = new WeakMap();
-
-/**
- * Checks the declared `templates` against the contract (O2, ADR-26): keys are
- * UI keys or a lone `root`, every `query` and every Event of `on` is declared,
- * a binding with a Query has a non-empty `on` or `local`, a binding without
- * Query reads the local state or nothing (ADR-17). The keys of `local` are
- * checked against the local state when the View is created.
- */
-function checkTemplates(parameters) {
-    const { declared, features, selectors, initial, component } = parameters;
-    if (declared === null)
-        return [];
-    const fail = (code, message, suggestion) => {
-        throw new BonsaiError(code, message, suggestion === undefined ? { component } : { component, suggestion });
-    };
-    const keys = Object.keys(declared);
-    if (keys.includes("root")) {
-        if (keys.length > 1) {
-            fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((key) => key !== "root").join(", ")}.`);
-        }
-        if (initial !== "") {
-            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
-        }
-    }
-    return keys.map((key) => {
-        const binding = declared[key];
-        if (key !== "root" && selectors[key] === undefined) {
-            fail("UNKNOWN_TEMPLATE_KEY", `templates.${key} is neither a UI key nor "root".`, `Declare "${key}" in uiEvents and uiElements.`);
-        }
-        if (typeof binding.template?.create !== "function") {
-            fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
-        }
-        const local = (binding.local ?? []);
-        if (!Array.isArray(local) || local.some((name) => typeof name !== "string")) {
-            fail("INVALID_LOCAL_KEYS", `templates.${key}.local must be a list of local state keys.`);
-        }
-        const select = binding.select ?? null;
-        if (binding.query === undefined) {
-            if (binding.on !== undefined || binding.params !== undefined ||
-                (select !== null && local.length === 0)) {
-                fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query nor local keys.`, "Add the Query that feeds it, list in `local` the local state keys it reads, or make it static.");
-            }
-            return { key, template: binding.template, query: null, params: null, on: [], local, select };
-        }
-        const query = parseNamespacedKey(binding.query);
-        if (!features[query.namespace]?.queries.includes(query.name)) {
-            fail("UNDECLARED_QUERY", `templates.${key} reads "${binding.query}", which is not declared.`, `Add "${query.name}" to features.${query.namespace}.queries.`);
-        }
-        const on = (binding.on ?? []);
-        if (on.length === 0 && local.length === 0) {
-            fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event nor local key re-runs it.`, "List in `on` the Events that change its result, or in `local` the local state keys it depends on.");
-        }
-        for (const eventKey of on) {
-            const event = parseNamespacedKey(eventKey);
-            if (!features[event.namespace]?.listens.includes(event.name)) {
-                fail("UNDECLARED_LISTEN", `templates.${key} is re-run by "${eventKey}", which is not listened to.`, `Add "${event.name}" to features.${event.namespace}.listens.`);
-            }
-        }
-        return {
-            key,
-            template: binding.template,
-            query: { ...query, key: binding.query },
-            params: binding.params ?? null,
-            on,
-            local,
-            select
-        };
+        seen.add(declared.behavior);
+        const BehaviorClass = declared.behavior;
+        const instance = new BehaviorClass();
+        instance[GIVE_PARAMS](declared.params);
+        return instance;
     });
-}
-
-/** Shallow equality of two projected outputs (5-rendu §7bis R4). */
-function shallowEqual(first, second) {
-    if (Object.is(first, second))
-        return true;
-    if (typeof first !== "object" || typeof second !== "object" || first === null || second === null)
-        return false;
-    if (Array.isArray(first) !== Array.isArray(second))
-        return false;
-    const firstKeys = Object.keys(first);
-    const secondKeys = Object.keys(second);
-    if (firstKeys.length !== secondKeys.length)
-        return false;
-    const firstRecord = first;
-    const secondRecord = second;
-    return firstKeys.every((key) => Object.prototype.hasOwnProperty.call(secondRecord, key) &&
-        Object.is(firstRecord[key], secondRecord[key]));
-}
-/** Identity of a Query asked with its parameters, for one pass; `null` when not comparable. */
-function queryIdentity(query, parameters) {
-    try {
-        return `${query}\u0000${String(JSON.stringify(parameters))}`;
-    }
-    catch {
-        return null;
-    }
-}
-/** Records the last projected output of a binding, undone if the unit fails (G7). */
-function remember(context, projected, key, data) {
-    const had = projected.has(key);
-    const previous = projected.get(key);
-    projected.set(key, data);
-    context.journal(() => {
-        if (had)
-            projected.set(key, previous);
-        else
-            projected.delete(key);
-    });
-}
-/** Container of a binding at engagement: the part itself, or its UI key element. */
-function containerOf(root, key, selectors) {
-    if (key === "root")
-        return root;
-    const selector = selectors[key];
-    const element = root.querySelector(selector);
-    if (element === null) {
-        throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-    }
-    return element;
-}
-/**
- * One pass on bindings (ADR-26): Query (once per Query and parameters),
- * `select`, skip when shallow-equal to the last projected output, then a
- * prepared projection (C.3). At creation the content is created instead.
- * A binding that declares `local` keys reads the local state (ADR-17): as the
- * second argument of `params` and `select`, or as its data when it has no Query.
- */
-function projectBindings(parameters) {
-    const { context, bindings, creation, state } = parameters;
-    const part = parameters.part ?? context.resolve(context.designation());
-    const results = new Map();
-    for (const binding of bindings) {
-        let data = undefined;
-        const readsLocal = binding.local.length > 0;
-        const local = readsLocal ? state.local() : undefined;
-        if (binding.query === null) {
-            if (readsLocal)
-                data = binding.select === null ? local : binding.select(local);
-        }
-        else {
-            const { namespace, name, key } = binding.query;
-            const viewParameters = context.params() ?? {};
-            const queryParameters = typeof binding.params === "function"
-                ? binding.params(...(readsLocal ? [viewParameters, local] : [viewParameters]))
-                : binding.params;
-            const identity = queryIdentity(key, queryParameters);
-            let result;
-            if (identity !== null && results.has(identity)) {
-                result = results.get(identity);
-            }
-            else {
-                result = context.query(namespace, name, queryParameters);
-                if (identity !== null)
-                    results.set(identity, result);
-            }
-            data = binding.select === null
-                ? result
-                : readsLocal
-                    ? binding.select(result, local)
-                    : binding.select(result);
-        }
-        if (!creation && shallowEqual(state.projected.get(binding.key), data))
-            continue;
-        remember(context, state.projected, binding.key, data);
-        const { template } = binding;
-        context.project(part, `templates.${binding.key}`, (root) => {
-            const container = containerOf(root, binding.key, state.selectors);
-            if (creation) {
-                container.replaceChildren(template.create(data));
-                state.nodes.set(container, template.setup(container));
-                return;
-            }
-            let nodes = state.nodes.get(container);
-            if (nodes === undefined) {
-                nodes = template.setup(container);
-                state.nodes.set(container, nodes);
-            }
-            template.project(nodes, data);
-        });
-    }
 }
 
 /**
@@ -17338,69 +17630,69 @@ function admitDomEvents(parameters) {
 }
 
 /**
- * Builds the description given to the kernel (I48): the DOM admissions, one
- * handler per listened Event, the fact dispatch and the creation of the part.
- * The View keeps its state; what it must do with it comes in as `run`,
- * `handle`, `startLocal` and `projectBindings`.
+ * Builds the description given to the kernel (I48) for a View and its
+ * Behaviors (ADR-21): the merged DOM admissions, one subscription per Event,
+ * the fact dispatch and the creation of the part. Each part keeps its state;
+ * the description drives it through its runtime (`TPartRuntime`).
  */
 function describeView(parameters) {
-    const { component, features, uiEvents, selectors, initial, bindings, composers, methods, receiver, run, handle, startLocal, eventContext, factContext, projectBindings } = parameters;
-    // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
-    const dom = admitDomEvents({ uiEvents, selectors, methods, component });
-    // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
-    // on the bindings it re-runs (ADR-26). The handler is optional for an
-    // Event cited in an `on` (I82 amended).
-    const listens = [];
-    for (const [namespace, entry] of Object.entries(features)) {
-        for (const event of entry.listens) {
-            const handlerName = channelHandlerName(namespace, event);
-            const rerun = bindings.filter((binding) => binding.on.includes(`${namespace}:${event}`));
-            const handler = typeof receiver[handlerName] === "function" ? receiver[handlerName] : null;
-            if (handler === null && rerun.length === 0) {
-                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
-                    `Add the method, cite "${namespace}:${event}" in the \`on\` of a template binding, ` +
-                    `or remove "${event}" from features.${namespace}.listens.`);
-            }
-            listens.push({
-                namespace,
-                event,
-                handler: (payload, context) => handle(context, () => {
-                    if (handler !== null) {
-                        handler.call(receiver, payload, eventContext(context));
-                    }
-                }, rerun)
-            });
-        }
-    }
+    const { component, initial, composers, parts } = parameters;
+    const [view] = parts;
+    checkKeys(parts, component);
+    // I48 UI — one handler per declared (key, event) of each part, merged per host event type.
+    const dom = mergeAdmissions(parts.map((part) => admitDomEvents({
+        uiEvents: part.uiEvents,
+        selectors: part.selectors,
+        methods: part.methods,
+        component: part.name
+    })));
     return {
         name: component,
         ui: true,
         dom,
-        listens,
+        listens: describeListens(parts),
         locals: {
             fact: (payload, context) => {
                 const fact = payload;
-                if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type))
-                    return;
-                const handlerName = uiHandlerName(fact.ui, fact.type);
-                handle(context, () => receiver[handlerName](fact, factContext(context)), []);
+                const matches = fact.matches ?? [fact];
+                const reactions = [];
+                for (const part of parts) {
+                    // A3.d / D13: each part receives the fact with its own key, the first that designates the target.
+                    const match = matches.find((candidate) => part.uiEvents[candidate.ui]?.events.includes(fact.type) === true);
+                    if (match === undefined)
+                        continue;
+                    const own = { type: fact.type, ui: match.ui, data: match.data };
+                    const handler = part.receiver[uiHandlerName(match.ui, fact.type)];
+                    reactions.push({
+                        part,
+                        action: () => handler.call(part.receiver, own, part.factContext(context))
+                    });
+                }
+                treat(context, { parts, reactions, rerun: new Map() });
             }
         },
         init: (context) => {
-            run(context, () => {
-                startLocal(context);
+            for (const part of parts)
+                part.startLocal(context);
+            view.run(context, () => {
                 const part = context.resolve(context.designation());
                 if (initial !== "") {
                     context.project(part, "template", (element) => {
                         element.innerHTML = initial;
                     });
                 }
-                if (bindings.length > 0) {
-                    projectBindings(context, bindings, true, part);
+                for (const each of parts) {
+                    if (each.bindings.length > 0) {
+                        each.run(context, () => each.project(context, each.bindings, true, part));
+                    }
                 }
                 for (const [key, { slot, composer }] of Object.entries(composers())) {
-                    if (key in uiEvents) {
+                    if (key in view.uiEvents) {
                         throw new BonsaiError("SLOT_KEY_COLLISION", `slot key "${key}" collides with a UI key (D13)`);
+                    }
+                    const owner = parts.find((each) => key in each.uiEvents);
+                    if (owner !== undefined) {
+                        throw new BonsaiError("BEHAVIOR_KEY_COLLISION", `slot key "${key}" of ${component} collides with a UI key of ${owner.name} (D13, I43)`, { component });
                     }
                     const ComposerClass = composer;
                     context.create(describeComponent(new ComposerClass()), {
@@ -17411,8 +17703,110 @@ function describeView(parameters) {
         }
     };
 }
+/** I43 — the UI keys of the View and of each of its Behaviors are disjoint, between Behaviors too. */
+function checkKeys(parts, component) {
+    const owners = new Map();
+    for (const part of parts) {
+        for (const key of Object.keys(part.uiEvents)) {
+            const owner = owners.get(key);
+            if (owner !== undefined) {
+                throw new BonsaiError("BEHAVIOR_KEY_COLLISION", `UI key "${key}" is declared by ${owner} and by ${part.name} (D13, I43).`, {
+                    component,
+                    suggestion: "Rename one of the keys; two names may designate the same element."
+                });
+            }
+            owners.set(key, part.name);
+        }
+    }
+}
+/** Merges the admissions of the parts per host event type, the View's keys first. */
+function mergeAdmissions(admissions) {
+    const merged = {};
+    for (const admission of admissions) {
+        for (const [type, entry] of Object.entries(admission)) {
+            const previous = merged[type];
+            if (previous === undefined) {
+                merged[type] = entry;
+                continue;
+            }
+            const cancelDefault = [...(previous.cancelDefault ?? []), ...(entry.cancelDefault ?? [])];
+            merged[type] = {
+                local: "fact",
+                keys: { ...previous.keys, ...entry.keys },
+                data: { ...previous.data, ...entry.data },
+                ...(cancelDefault.length > 0 ? { cancelDefault } : {})
+            };
+        }
+    }
+    return merged;
+}
+/**
+ * I48 channel — one subscription per listened Event, whatever the number of
+ * parts listening; each part has a handler, or cites the Event in the `on` of
+ * one of its bindings (I82 amended).
+ */
+function describeListens(parts) {
+    const order = [];
+    const byEvent = new Map();
+    for (const part of parts) {
+        for (const [namespace, entry] of Object.entries(part.features)) {
+            for (const event of entry.listens) {
+                const key = `${namespace}:${event}`;
+                const handlerName = channelHandlerName(namespace, event);
+                const rerun = part.bindings.filter((binding) => binding.on.includes(key));
+                const candidate = part.receiver[handlerName];
+                const handler = typeof candidate === "function" ? candidate : null;
+                if (handler === null && rerun.length === 0) {
+                    throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" in ${part.name} for declared listen "${key}". ` +
+                        `Add the method, cite "${key}" in the \`on\` of a template binding, ` +
+                        `or remove "${event}" from features.${namespace}.listens.`);
+                }
+                if (!byEvent.has(key)) {
+                    byEvent.set(key, []);
+                    order.push({ namespace, event });
+                }
+                byEvent.get(key).push({ part, handler, rerun });
+            }
+        }
+    }
+    return order.map(({ namespace, event }) => {
+        const listeners = byEvent.get(`${namespace}:${event}`);
+        return {
+            namespace,
+            event,
+            handler: (payload, context) => treat(context, {
+                parts,
+                reactions: listeners
+                    .filter((listener) => listener.handler !== null)
+                    .map(({ part, handler }) => ({
+                    part,
+                    action: () => handler.call(part.receiver, payload, part.eventContext(context))
+                })),
+                rerun: new Map(listeners.map(({ part, rerun }) => [part, rerun]))
+            })
+        };
+    });
+}
+/**
+ * One treatment (théorie 16.7, ADR-17): the reactions, the View's first, then
+ * the N1 callbacks of each part whose local state changed, then one pass on
+ * the bindings re-run by the Event or by those changes — all in the same unit.
+ */
+function treat(context, { parts, reactions, rerun }) {
+    const before = parts.map((part) => part.snapshot());
+    for (const { part, action } of reactions)
+        part.run(context, action);
+    const changed = parts.map((part, index) => part.notify(context, before[index]));
+    parts.forEach((part, index) => {
+        const keys = changed[index];
+        const events = rerun.get(part) ?? [];
+        const bindings = part.bindings.filter((binding) => events.includes(binding) || binding.local.some((key) => keys.has(key)));
+        if (bindings.length > 0) {
+            part.run(context, () => part.project(context, bindings, false));
+        }
+    });
+}
 
-var _View_instances, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_local, _View_bindings, _View_checkTemplates, _View_projectBindings, _View_startLocal, _View_handle, _View_unit, _View_run, _View_eventContext, _View_factContext;
 /**
  * View — presentation layer parameterised by a single generic: `TViewContract`.
  *
@@ -17435,27 +17829,8 @@ var _View_instances, _View_current, _View_selectors, _View_templated, _View_proj
  * }
  * ```
  */
-class View {
-    constructor() {
-        _View_instances.add(this);
-        /** The unit context of the handler being run, for `getUI` and `params`. */
-        _View_current.set(this, null);
-        _View_selectors.set(this, {});
-        /** Keys covered by a template binding (`root` covers the whole part), I41. */
-        _View_templated.set(this, new Set());
-        /**
-         * Last output projected by each binding: confined local state of the View
-         * (16.5), journaled so that a failed unit restores it (G7).
-         */
-        _View_projected.set(this, new Map());
-        /** Nodes located by `setup()`, per container; read and written only at engagement (C.3). */
-        _View_nodes.set(this, new WeakMap());
-        /** Local state of the View (16.5, ADR-17): journaled, ended with the instance (T3). */
-        _View_local.set(this, new LocalStateHolder(this.constructor.name));
-        /** Template bindings checked at description, for the passes the local state triggers. */
-        _View_bindings.set(this, []);
-    }
-    // ─── Optional declarations ──────────────────────────────────────────
+class View extends PresentationPart {
+    // ─── Optional declarations of the View only ─────────────────────────
     /** Initial content of the part (HTML). Projected when the part exists. */
     get template() {
         return "";
@@ -17469,178 +17844,40 @@ class View {
         return {};
     }
     /**
-     * Template bindings (ADR-26): for each zone, the template, the declared
-     * Query that feeds it and the Events that re-run it. `null` (default): no
-     * template. Projected when the View is created, then after each Event of
-     * an `on`, unless the output is shallow-equal to the last one projected.
+     * Behaviors of the View (ADR-21), read once: a Behavior class, or
+     * `Behavior.with(values)` for a parameterised one. They react after the
+     * View, in this order, within the same treatment.
      */
-    get templates() {
-        return null;
-    }
-    /**
-     * Initial local state (ADR-17), typed by `TContract["local"]`. Evaluated
-     * once, when the View is created, in the unit of its creator (§2.5); the
-     * handlers then read it by `context.local` and change it by
-     * `context.updateLocal(recipe)`. Without a `local` in the contract: none.
-     */
-    get localState() {
-        return {};
-    }
-    // ─── Handler-only API ───────────────────────────────────────────────
-    /** Creation parameters given by the Composer, frozen (6.2). Only inside a handler. */
-    get params() {
-        return (__classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, "params").params() ?? {});
-    }
-    /**
-     * I39 — typed projection on a UI key. Every operation is *prepared*: it is
-     * engaged after the unit validates (C.3). Only inside a handler.
-     */
-    getUI(key) {
-        const context = __classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, `getUI("${key}")`);
-        if (__classPrivateFieldGet(this, _View_templated, "f").has(key) || __classPrivateFieldGet(this, _View_templated, "f").has("root")) {
-            throw new BonsaiError("TEMPLATE_OWNED_KEY", `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`, {
-                component: this.constructor.name,
-                suggestion: "Project this zone through its template, or remove the binding."
-            });
-        }
-        const selector = __classPrivateFieldGet(this, _View_selectors, "f")[key];
-        if (selector === undefined) {
-            throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(__classPrivateFieldGet(this, _View_selectors, "f")).join(", ")}`);
-        }
-        const part = context.resolve(context.designation());
-        const write = (label, apply) => {
-            context.project(part, `${key}.${label}`, (root) => {
-                const element = root.querySelector(selector);
-                if (element === null) {
-                    throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-                }
-                apply(element);
-            });
-        };
-        return {
-            text: (value) => write("text", (element) => {
-                element.textContent = value;
-            }),
-            attribute: (name, value) => write(`attr:${name}`, (element) => {
-                element.setAttribute(name, value);
-            }),
-            toggleClass: (className, force) => write(`class:${className}`, (element) => {
-                element.classList.toggle(className, force);
-            }),
-            visible: (show) => write("visible", (element) => {
-                element.style.display = show ? "" : "none";
-            }),
-            style: (property, value) => write(`style:${property}`, (element) => {
-                element.style.setProperty(property, value);
-            })
-        };
+    get behaviors() {
+        return [];
     }
     // ─── Kernel description (internal) ─────────────────────────────────
+    /** @internal Creation parameters given by the Composer, frozen (6.2). */
+    [PART_PARAMS](context) {
+        return context.params() ?? {};
+    }
     /** @internal Description given to the kernel by the Composer that creates the View. */
-    [(_View_current = new WeakMap(), _View_selectors = new WeakMap(), _View_templated = new WeakMap(), _View_projected = new WeakMap(), _View_nodes = new WeakMap(), _View_local = new WeakMap(), _View_bindings = new WeakMap(), _View_instances = new WeakSet(), DESCRIBE)]() {
-        const features = this.features;
-        const uiEvents = this.uiEvents;
-        const selectors = this.uiElements;
-        __classPrivateFieldSet(this, _View_selectors, selectors, "f");
+    [DESCRIBE]() {
         const initial = this.template;
-        const bindings = __classPrivateFieldGet(this, _View_instances, "m", _View_checkTemplates).call(this, features, selectors, initial);
+        const view = this[DESCRIBE_PART]({ initial, allowRoot: true, hostRoot: false }, View.prototype);
+        const hostRoot = view.bindings.some((binding) => binding.key === "root");
+        const behaviors = readBehaviors({
+            entries: this.behaviors,
+            component: this.constructor.name
+        }).map((behavior) => behavior[DESCRIBE_PART]({ initial: "", allowRoot: false, hostRoot }, Behavior.prototype));
+        const templated = behaviors.find((behavior) => behavior.bindings.length > 0);
+        if (hostRoot && templated !== undefined) {
+            throw new BonsaiError("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part of ${this.constructor.name}; ` +
+                `its Behavior ${templated.name} cannot bind templates (I41).`, { component: this.constructor.name });
+        }
         return describeView({
             component: this.constructor.name,
-            features,
-            uiEvents,
-            selectors,
             initial,
-            bindings,
             composers: () => this.composers,
-            methods: declaredMethodNames(this, View.prototype),
-            receiver: this,
-            run: (context, action) => __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, context, action),
-            handle: (context, action, rerun) => __classPrivateFieldGet(this, _View_instances, "m", _View_handle).call(this, context, action, rerun),
-            startLocal: () => __classPrivateFieldGet(this, _View_instances, "m", _View_startLocal).call(this),
-            eventContext: (context) => __classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, context),
-            factContext: (context) => __classPrivateFieldGet(this, _View_instances, "m", _View_factContext).call(this, context),
-            projectBindings: (context, checked, creation, part) => __classPrivateFieldGet(this, _View_instances, "m", _View_projectBindings).call(this, context, checked, creation, part)
+            parts: [view, ...behaviors]
         });
     }
 }
-_View_checkTemplates = function _View_checkTemplates(features, selectors, initial) {
-    const checked = checkTemplates({
-        declared: this.templates,
-        features,
-        selectors,
-        initial,
-        component: this.constructor.name
-    });
-    __classPrivateFieldSet(this, _View_templated, new Set(checked.map((binding) => binding.key)), "f");
-    __classPrivateFieldSet(this, _View_bindings, checked, "f");
-    return checked;
-}, _View_projectBindings = function _View_projectBindings(context, bindings, creation, part) {
-    projectBindings({
-        context,
-        bindings,
-        creation,
-        state: {
-            projected: __classPrivateFieldGet(this, _View_projected, "f"),
-            nodes: __classPrivateFieldGet(this, _View_nodes, "f"),
-            selectors: __classPrivateFieldGet(this, _View_selectors, "f"),
-            local: () => __classPrivateFieldGet(this, _View_local, "f").value
-        },
-        ...(part === undefined ? {} : { part })
-    });
-}, _View_startLocal = function _View_startLocal() {
-    __classPrivateFieldGet(this, _View_local, "f").start(this.localState);
-    const keys = Object.keys(__classPrivateFieldGet(this, _View_local, "f").value);
-    for (const binding of __classPrivateFieldGet(this, _View_bindings, "f")) {
-        const unknown = binding.local.filter((key) => !keys.includes(key));
-        if (unknown.length > 0) {
-            throw new BonsaiError("UNDECLARED_LOCAL_KEY", `templates.${binding.key} is re-run by the local keys ${unknown.join(", ")}, ` +
-                `which localState does not declare.`, {
-                component: this.constructor.name,
-                suggestion: "Declare these keys in localState, or remove them from `local`."
-            });
-        }
-    }
-}, _View_handle = function _View_handle(context, action, rerun) {
-    __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, context, () => {
-        const before = __classPrivateFieldGet(this, _View_local, "f").value;
-        action();
-        const changes = __classPrivateFieldGet(this, _View_local, "f").changesSince(before);
-        if (changes.length > 0) {
-            const receiver = this;
-            __classPrivateFieldGet(this, _View_local, "f").notifying(() => {
-                for (const { key, previous, actual } of changes) {
-                    const callback = receiver[localHandlerName(key)];
-                    if (typeof callback === "function") {
-                        callback.call(this, { actual, previous }, localContextOf(context, __classPrivateFieldGet(this, _View_local, "f")));
-                    }
-                }
-            });
-        }
-        const changed = new Set(changes.map((change) => change.key));
-        const bindings = __classPrivateFieldGet(this, _View_bindings, "f").filter((binding) => rerun.includes(binding) || binding.local.some((key) => changed.has(key)));
-        if (bindings.length > 0) {
-            __classPrivateFieldGet(this, _View_instances, "m", _View_projectBindings).call(this, context, bindings, false);
-        }
-    });
-}, _View_unit = function _View_unit(operation) {
-    if (__classPrivateFieldGet(this, _View_current, "f") === null) {
-        throw new BonsaiError("OUTSIDE_HANDLER", `${operation} is usable only inside a handler of the View (C.3)`);
-    }
-    return __classPrivateFieldGet(this, _View_current, "f");
-}, _View_run = function _View_run(context, action) {
-    const previous = __classPrivateFieldGet(this, _View_current, "f");
-    __classPrivateFieldSet(this, _View_current, context, "f");
-    try {
-        return action();
-    }
-    finally {
-        __classPrivateFieldSet(this, _View_current, previous, "f");
-    }
-}, _View_eventContext = function _View_eventContext(context) {
-    return eventContextOf(context, __classPrivateFieldGet(this, _View_local, "f"));
-}, _View_factContext = function _View_factContext(context) {
-    return factContextOf(context, __classPrivateFieldGet(this, _View_local, "f"));
-};
 
 /**
  * @bonsai/view — `ui()`, the builder of a UI entry (ADR-14, ADR-15)
@@ -18001,4 +18238,4 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
     }
 };
 
-export { Application, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, immer$1 as Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, index$1 as RXJS, RouteEntity, RouterFeature, index as Valibot, View, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
+export { Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, immer$1 as Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, index$1 as RXJS, RouteEntity, RouterFeature, index as Valibot, View, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
