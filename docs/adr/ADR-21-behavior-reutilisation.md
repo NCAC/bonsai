@@ -19,7 +19,7 @@ règle qui dise lequel employer.
 
 **Behavior** : plugin UI réutilisable et **aveugle**, attaché à une View hôte.
 
-- Même pattern modulaire que la View (ADR-14) : `features`, `uiEvents`, `uiElements`, handlers auto-découverts (ADR-15), `localState` (ADR-17).
+- Même pattern modulaire que la View (ADR-14) : `features`, `uiEvents`, `uiElements`, handlers auto-découverts (ADR-15), une partie de l'état local de la View (ADR-17).
 - Ses propres Features déclarées : il commande (`context.trigger`, depuis un fait, D18), écoute et interroge (`context.query`), jamais il n'émet.
 - **Aucun accès à la View hôte** : ni `this.view`, ni ses éléments, ni son `getUI()` (I44).
 - Altération **N1 et N2 sur ses propres clés** uniquement, jamais N3 ; pas de `rootElement`, pas de slots (I45).
