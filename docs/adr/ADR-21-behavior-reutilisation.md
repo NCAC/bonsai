@@ -2,9 +2,9 @@
 
 | Champ | Valeur |
 | --- | --- |
-| **Statut** | 🟢 Accepted |
+| **Statut** | 🔵 Tested |
 | **Invariants impactés** | I43, I44, I45 |
-| **Livré** | ⏳ strate 2b — `Behavior` absent |
+| **Livré** | ✅ strate 2b — `Behavior`, `with()`, `get behaviors()` dans `@bonsai/view` ; gate `strate-2.local-state-behavior` ; I45 partiel (exclusion du contenu des slots attendue avec I40) |
 | **Spec** | [behavior.md](../spec/4-couche-concrete/behavior.md) · [view.md](../spec/4-couche-concrete/view.md) |
 
 ## Contexte
@@ -66,3 +66,5 @@ class CartView extends View<TCartContract> {
 - La nature du couplage (nul, partiel, total) choisit l'outil, pas la complexité apparente.
 - Un Behavior se teste à travers une View hôte minimale ; un harnais de test autonome attend les helpers de test publics ([ROADMAP](../ROADMAP.md)).
 - `describeView` réunit les déclarations de la View et de ses Behaviors : admissions, abonnements, parties d'état, bindings.
+- Une base interne commune (`PresentationPart`) porte `getUI`, `params`, la partie d'état et les bindings ; le noyau admet un fait désigné par plusieurs clés une fois, avec `matches`.
+- `templates.root` est refusé au Behavior (`UNKNOWN_TEMPLATE_KEY`) et, sur la View, exclusif des templates de ses Behaviors (`ROOT_TEMPLATE_EXCLUSIVE`).

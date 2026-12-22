@@ -14,9 +14,9 @@
 | **Référence normative** | [Théorie](../../theorie.md), §2.5, C.2–C.6, D10, D11, D13, D16, D18 et §16.5–§16.7 |
 | **Décisions** | [ADR-21](../../adr/ADR-21-behavior-reutilisation.md), [ADR-14](../../adr/ADR-14-contrats-types.md), [ADR-15](../../adr/ADR-15-evenements-ui.md), [ADR-17](../../adr/ADR-17-local-state.md), [ADR-25](../../adr/ADR-25-formulaires.md) |
 
-> ## ⏳ Périmètre d'implémentation
+> ## ✅ Périmètre d'implémentation
 >
-> **Strate 2b, en cours.** L'API du §2.0 (`Behavior<TContract>`, `TBehaviorContract`, `TBehaviorCallbacks`, `get behaviors()`, `with()`) est arrêtée ; la classe vivra dans `@bonsai/view` (`packages/view/src/behavior/`), pas dans un package propre : le Behavior n'est pas un composant (ADR-28 ne s'applique pas) et ses types sont ceux de la View.
+> **Strate 2b, livrée.** L'API du §2.0 (`Behavior<TContract>`, `TBehaviorContract`, `TBehaviorCallbacks`, `get behaviors()`, `with()`) est livrée ; la classe vit dans `@bonsai/view` ([`packages/view/src/behavior/`](../../../packages/view/src/behavior/behavior.class.ts)), pas dans un package propre : le Behavior n'est pas un composant (ADR-28 ne s'applique pas) et ses types sont ceux de la View.
 >
 > [La View livrée](../../../packages/view/src/view.class.ts) est passive : ni hook de cycle de vie. Le noyau la crée et la détruit sur décision de son [Composer](../../../packages/composer/src/composer.class.ts), avec ses sources DOM et ses abonnements ; ses Behaviors s'inscrivent dans ce cycle, inclus dans l'unité de la View.
 

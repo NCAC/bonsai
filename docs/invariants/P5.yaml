@@ -29,7 +29,9 @@
   # Livré (strate 2a) : TViewContract["local"], context.local / context.updateLocal absents sans local,
   # journalisé (G7), callbacks N1 et bindings `local` en fin de handler (view-local.*.test.ts,
   # view-local-state.types.test.ts).
-  # Non livré : partie d'un Behavior (strate 2b) ; aucun contrôle au démarrage des champs ad hoc `this.xxx`.
+  # Livré (strate 2b) : partie d'un Behavior, cloisonnée, N1 par partie puis une passe de bindings en fin
+  # de traitement (behavior.reactions.test.ts, gate strate-2.local-state-behavior).
+  # Non livré : aucun contrôle au démarrage des champs ad hoc `this.xxx`.
   etat: partiel
 
 - id: I57
