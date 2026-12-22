@@ -97,7 +97,7 @@
 
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
-| `TViewContract<TFeatures, TUI, TParams, TLocal>` | Composition `{ features: F; ui: U; params: P; local: L }` (ADR-14) ; `P` facultatif : paramètres de création (ADR-18) ; `L` facultatif : état local de présentation (ADR-17). Un seul générique sur la classe : `View<TContract>` | ✅ livré (3 champs) — `local` ⏳ strate 2a (view.md annexe B.2) | [view.md](../4-couche-concrete/view.md) |
+| `TViewContract<TFeatures, TUI, TParams, TLocal>` | Composition `{ features: F; ui: U; params: P; local: L }` (ADR-14) ; `P` facultatif : paramètres de création (ADR-18) ; `L` facultatif : état local de présentation (ADR-17). Un seul générique sur la classe : `View<TContract>` | ✅ livré (`local` : strate 2a, view.md annexe B.2) | [view.md](../4-couche-concrete/view.md) |
 | `TViewParamsOf<TView>` | Paramètres de création déclarés par le contrat d'une classe de View ; type les `params` d'une composition | ✅ livré (strate 1d) | [composer.md](../4-couche-concrete/composer.md) |
 | `TViewCallbacks<TContract>` | Clause `implements` unique : `TEventCallbacks<TContract> & TUICallbacks<TContract["ui"], TContract>` (I88). Couple imposé : `extends View<TContract>` + `implements TViewCallbacks<TContract>` | ✅ | [view.md](../4-couche-concrete/view.md) |
 | `TViewClass` | `abstract new (...args: any[]) => View<any>` — surface structurelle d'une classe View concrète, indépendante de son contrat. Utilisée par le catalogue du Composer | ✅ | [view.md](../4-couche-concrete/view.md) |
@@ -130,17 +130,18 @@
 
 ## Types localState
 
-> ⏳ **Strate 2a, non livré** ([ADR-17](../../adr/ADR-17-local-state.md)). Champ `local`
+> ✅ **Strate 2a** ([ADR-17](../../adr/ADR-17-local-state.md)). Champ `local`
 > de `TViewContract` (quatrième paramètre) ; lecture et écriture par le contexte du handler
 > ([view.md annexe B](../4-couche-concrete/view.md#annexe-b--localstate-cible)).
 
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
-| `TLocalUpdate<TValue>` | Payload des callbacks N1 localState : `{ actual: TValue; previous: TValue }`. Signature objet nomme (ADR-17) | ⏳ cible strate 2a | [view.md](../4-couche-concrete/view.md) |
-| `TLocalKeyHandlerName<TKey>` | Template literal type : `'isOpen'` -> `'onLocalIsOpenUpdated'`. Génère les noms de callbacks N1 localState per-key (ADR-17) | ⏳ cible strate 2a | [view.md](../4-couche-concrete/view.md) |
-| `TLocalKeyHandlers<TLocal>` | Mapped type **optionnel** : pour chaque clé `Key` du localState, génère `onLocal${Capitalize<Key>}Updated(update: TLocalUpdate<TLocal[Key]>, context: TLocalContext)`. Auto-découvert par le framework (ADR-09, ADR-17) | ⏳ cible strate 2a | [view.md](../4-couche-concrete/view.md) |
-| `TLocalState` | Forme d'un état local : `Record<string, TJsonSerializable>` (ADR-17) | ⏳ cible strate 2a | [view.md](../4-couche-concrete/view.md) |
-| `TLocalContext<TContract>` | Contexte d'un callback `onLocal{Key}Updated` : `local` (gelé) et `query` ; ni `updateLocal` ni `trigger` (ADR-17) | ⏳ cible strate 2a | [view.md](../4-couche-concrete/view.md) |
+| `TLocalUpdate<TValue>` | Payload des callbacks N1 localState : `{ actual: TValue; previous: TValue }`. Signature objet nomme (ADR-17) | ✅ (strate 2a) | [view.md](../4-couche-concrete/view.md) |
+| `TLocalKeyHandlerName<TKey>` | Template literal type : `'isOpen'` -> `'onLocalIsOpenUpdated'`. Génère les noms de callbacks N1 localState per-key (ADR-17) | ✅ (strate 2a) | [view.md](../4-couche-concrete/view.md) |
+| `TLocalCallbacks<TContract>` | Mapped type **optionnel**, inclus dans `TViewCallbacks` : pour chaque clé `Key` du localState, génère `onLocal${Capitalize<Key>}Updated(update: TLocalUpdate<TLocal[Key]>, context: TLocalContext)`. Auto-découvert par le framework (ADR-09, ADR-17) | ✅ (strate 2a) | [view.md](../4-couche-concrete/view.md) |
+| `TLocalState` | Forme d'un état local : `Record<string, TJsonSerializable>` (ADR-17) | ✅ (strate 2a) | [view.md](../4-couche-concrete/view.md) |
+| `bindLocal<TContract>()` | Helper typé d'un binding rejoué par l'état local : `local` (clés non vides), `params(viewParams, local)` et `select(result, local)` avec Query, `select(local)` sans | ✅ (strate 2a) | [view.md](../4-couche-concrete/view.md) |
+| `TLocalContext<TContract>` | Contexte d'un callback `onLocal{Key}Updated` : `local` (gelé) et `query` ; ni `updateLocal` ni `trigger` (ADR-17) | ✅ (strate 2a) | [view.md](../4-couche-concrete/view.md) |
 
 ## Types handlers Entity
 

@@ -9,7 +9,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 | Invariants | ✅ livré | ⚠️ partiel | ⏳ cible | 📐 convention |
 | --- | --- | --- | --- | --- |
-| 12 | 1 | 6 | 4 | 1 |
+| 12 | 1 | 7 | 3 | 1 |
 
 ## Écarts
 
@@ -19,6 +19,11 @@ tests : `R` runtime · `T` type · `·` aucun.
 - `C` I38 — Les droits de modification de l'interface respectent les parts attribuées et les rôles ; la View projette dans sa part hors contenu des slots, les opérations du Behavior lui sont imputées, la Foundation reste bornée à son élément admis hors parts attribuées, et le Composer ne modifie son contenu que pour la composition définie par I35. ⟨run · ⚠️ · ·⟩
   > Livré : projections de la View dans sa part, composition structurelle du Composer, Foundation bornée à son élément admis.
   > Non livré : exclusion du contenu des slots pour les projections (I40), imputation du Behavior (strate 2).
+- `D` I42 — Une View peut déclarer un state local de présentation — typé, réactif, encapsulé, non diffusable, défait avec son unité, détruit avec elle ; celui d'un Behavior en est une partie. ⟨type+boot · ⚠️ · R T⟩
+  > Livré (strate 2a) : TViewContract["local"], context.local / context.updateLocal absents sans local,
+  > journalisé (G7), callbacks N1 et bindings `local` en fin de handler (view-local.*.test.ts,
+  > view-local-state.types.test.ts).
+  > Non livré : partie d'un Behavior (strate 2b) ; aucun contrôle au démarrage des champs ad hoc `this.xxx`.
 - `D` I80 — Les composants consommateurs déclarent leurs dépendances via des classes Feature dans `TFeatureContract`, jamais via un `TChannelToken` direct. ⟨type · ⚠️ · T⟩
   > Livré pour la View (`TFeatureContract`) ; le Behavior n'existe pas encore (strate 2b).
 - `C` I87 — La clé d'un `TFeatureContract` est le namespace de la Feature référencée. ⟨type · ⚠️ · T⟩
@@ -26,7 +31,6 @@ tests : `R` runtime · `T` type · `·` aucun.
   > V0.9.4 : A2, §16.4–§16.7 ; l'admission Foundation n'est pas une attribution par un parent DOM.
   > Livré : élément admis de la Foundation, slots attribués aux Composers, parts des Views (noyau, M3–M6.2).
   > Non livré : exclusion des portions des enfants pour les projections de la View (I40) ; Behavior (strate 2).
-- `D` I42 — Une View peut déclarer un state local de présentation — typé, réactif, encapsulé, non diffusable, défait avec son unité, détruit avec elle ; celui d'un Behavior en est une partie. ⟨type+boot · ⏳ · R T⟩
 - `C` I43 — Les noms des clés de la View et de chacun de ses Behaviors sont tous disjoints, y compris entre Behaviors ; des noms distincts peuvent désigner le même élément, sans multiplier l'admission du fait par la View. ⟨boot · ⏳ · ·⟩
 - `C` I44 — Le code d'un Behavior ne désigne ni la View qui le déclare ni les clés de celle-ci ; ses accès déclarés et ses messages sont imputés à cette View, jamais à un composant autonome. ⟨type · ⏳ · ·⟩
   > Aucun package Behavior n'existe (strate 2b).
@@ -49,7 +53,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 ### P5 — Interface de projection, domaine autonome
 
-- `D` I42 — Une View peut déclarer un state local de présentation — typé, réactif, encapsulé, non diffusable, défait avec son unité, détruit avec elle ; celui d'un Behavior en est une partie. ⟨type+boot · ⏳ · R T⟩
+- `D` I42 — Une View peut déclarer un state local de présentation — typé, réactif, encapsulé, non diffusable, défait avec son unité, détruit avec elle ; celui d'un Behavior en est une partie. ⟨type+boot · ⚠️ · R T⟩
 
 ### P6 — Propriété et parts de l'interface
 

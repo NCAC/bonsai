@@ -73,9 +73,9 @@ Les handlers sont **découverts par leur nom** (I48) et reçoivent un **contexte
 | --- | --- | --- | --- |
 | Fait de l'hôte dans la part | `on{Clé}{Événement}(fact, context)` | `TFactContext<TContract>` | `query`, `trigger` |
 | Event d'une Feature | `on{Ns}{Event}Event(payload, context)` | `TEventContext<TContract>` | `query` |
-| Changement d'une clé de l'état local (⏳ 2a) | `onLocal{Key}Updated(update, context)` | `TLocalContext<TContract>` | `query` |
+| Changement d'une clé de l'état local | `onLocal{Key}Updated(update, context)` | `TLocalContext<TContract>` | `query` |
 
-⏳ Strate 2a : si le contrat déclare `local`, `TFactContext` et `TEventContext` offrent aussi `local` et `updateLocal`, `TLocalContext` seulement `local` (annexe B).
+Si le contrat déclare `local` (annexe B), `TFactContext` et `TEventContext` offrent aussi `local` et `updateLocal`, `TLocalContext` seulement `local` (annexe B).
 
 ```typescript
 // Donnée, jamais l'événement natif ; `data` : attributs capturés à l'admission (ADR-23)
@@ -197,7 +197,7 @@ Une View dont l'élément n'a pas pu être créé (matérialisation de sa part e
 - Une View dont la part n'a pas été matérialisée n'a jamais d'élément : la matérialisation d'une part n'est préparée qu'une fois, à son attribution, et rien ne la reprend si l'élément apparaît plus tard dans le document.
 - **Projections et contenu des slots (I40, I32 partiels)** : `getUI` résout son sélecteur dans toute la part, contenu des slots compris. Une projection peut donc atteindre un élément d'une View enfant, et `text()` sur un ancêtre d'un slot en efface le contenu. Ne déclarer comme clé d'interface aucun élément qui contient un slot.
 - **Valeur d'une saisie** : un fait du DOM ne transporte que `{ type, ui }` ; la valeur d'un champ n'est pas capturée avec lui (théorie C.5, forme non fixée), et la View ne lit pas le DOM (I39). Les formulaires attendent cette capture ([FORMS-GUIDE](../../guides/FORMS-GUIDE.md)).
-- `template` est provisoire en attendant le rendu (annexe A) ; pas de Behaviors (package absent), pas de `localState` (annexe B).
+- `template` est provisoire en attendant le rendu (annexe A) ; pas de Behaviors (package absent).
 
 ---
 
@@ -438,7 +438,7 @@ class AccountView
 
 ## Annexe B — `localState` (cible)
 
-> ⏳ **Strate 2a, non livrée** — décision : [ADR-17](../../adr/ADR-17-local-state.md). Normatif : les noms et règles ci-dessous sont arrêtés ; leur livraison est en cours.
+> ✅ **Livré en strate 2a** — décision : [ADR-17](../../adr/ADR-17-local-state.md). La partie d'un Behavior arrive en strate 2b. Les bindings qui lisent l'état local s'écrivent avec `bindLocal<TContract>()`.
 
 ### B.0 Principe
 
@@ -517,7 +517,7 @@ Un binding de template (§4.5) déclare les clés locales dont il dépend, par u
 ```typescript
 get templates() {
   return {
-    page:  bind<TContract>()({
+    page:  bindLocal<TContract>()({
       template: pageTemplate,
       query:    "catalog:products",
       params:   (viewParams, local) => ({ page: local.page }),
@@ -525,7 +525,7 @@ get templates() {
       local:    ["page"],
       select:   (products, local) => ({ products, page: local.page }),
     }),
-    steps: { template: stepsTemplate, local: ["step", "errors"] },   // sans Query : données = état local
+    steps: bindLocal<TContract>()({ template: stepsTemplate, local: ["step", "errors"] }), // données = état local
   };
 }
 ```

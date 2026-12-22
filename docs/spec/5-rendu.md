@@ -778,7 +778,7 @@ Un binding de template déclare :
 | `query` | Clé `"ns:query"` d'une Query déclarée dans `features[ns].queries`. Absent : template statique, projeté une fois sans données, ou alimenté par l'état local si `local` est déclaré. |
 | `params` | Facultatif : valeur fixe, ou fonction des paramètres de création de la View (capturés, A3.d) et, si `local` est déclaré, de l'état local. |
 | `on` | Clés `"ns:event"` d'Events déclarés dans `features[ns].listens`. Avec `query`, `on` ou `local` est déclaré et non vide. |
-| `local` | ⏳ Strate 2a (ADR-17). Clés de l'état local de la View qui rejouent le binding en fin de handler ; `params` et `select` reçoivent alors l'état local. Obligatoire sans `query` pour un binding alimenté par l'état local ([view.md annexe B.5](4-couche-concrete/view.md#annexe-b--localstate-cible)). |
+| `local` | Strate 2a (ADR-17), avec `bindLocal<TContract>()`. Clés de l'état local de la View qui rejouent le binding en fin de handler ; `params` et `select` reçoivent alors l'état local. Obligatoire sans `query` pour un binding alimenté par l'état local ([view.md annexe B.5](4-couche-concrete/view.md#annexe-b--localstate-cible)). |
 | `select` | Facultatif, pur : dérivation de présentation du résultat (tri, filtre, format), sans autorité métier (A4.d). Par défaut, l'identité. |
 
 La Feature expose une Query par vue de ses données dont un template a besoin ;
