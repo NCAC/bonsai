@@ -161,7 +161,7 @@ L'état utilisé par un Behavior est **une partie de l'état local de la View**.
 
 L'état reste confiné : aucun autre composant ne le lit, ne le modifie ou ne le demande ; il n'est pas diffusé. Une valeur figée peut entrer dans une Command autorisée par D18, sans alias mutable (C.5). Un brouillon ou une validation de saisie n'est pas une certification de l'état métier du domaine. Il prend fin avec la View, pas lors d'un « détachement Behavior » indépendant.
 
-Dans l'API cible, chaque Behavior lit et modifie sa partie par `state` et `setState`, typés par son contrat ; la partie est nommée par la classe du Behavior, ce qui exclut toute collision. Les noms historiques `localState` et `updateLocal()` de [View, annexe B](view.md#annexe-b--localstate-cible) ne sont pas livrés.
+La partie d'un Behavior est nommée par sa classe, ce qui exclut toute collision. La View manipule son état par `localState`, `context.local` et `context.updateLocal()` ([View, annexe B](view.md#annexe-b--localstate-cible), strate 2a) ; les noms de l'API côté Behavior (`state`/`setState` ou vocabulaire de la View) seront arrêtés en strate 2b.
 
 ---
 

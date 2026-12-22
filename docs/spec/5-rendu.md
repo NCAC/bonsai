@@ -775,9 +775,10 @@ Un binding de template déclare :
 | Champ | Rôle |
 | --- | --- |
 | `template` | Template compilé (`setup()`/`create()`/`project()`). |
-| `query` | Clé `"ns:query"` d'une Query déclarée dans `features[ns].queries`. Absent : template statique, projeté une fois sans données. |
-| `params` | Facultatif : valeur fixe, ou fonction des paramètres de création de la View (capturés, A3.d). |
-| `on` | Clés `"ns:event"` d'Events déclarés dans `features[ns].listens`. Obligatoire et non vide quand `query` est présent. |
+| `query` | Clé `"ns:query"` d'une Query déclarée dans `features[ns].queries`. Absent : template statique, projeté une fois sans données, ou alimenté par l'état local si `local` est déclaré. |
+| `params` | Facultatif : valeur fixe, ou fonction des paramètres de création de la View (capturés, A3.d) et, si `local` est déclaré, de l'état local. |
+| `on` | Clés `"ns:event"` d'Events déclarés dans `features[ns].listens`. Avec `query`, `on` ou `local` est déclaré et non vide. |
+| `local` | Strate 2a (ADR-17), avec `bindLocal<TContract>()`. Clés de l'état local de la View qui rejouent le binding en fin de handler ; `params` et `select` reçoivent alors l'état local. Obligatoire sans `query` pour un binding alimenté par l'état local ([view.md annexe B.5](4-couche-concrete/view.md#annexe-b--localstate-cible)). |
 | `select` | Facultatif, pur : dérivation de présentation du résultat (tri, filtre, format), sans autorité métier (A4.d). Par défaut, l'identité. |
 
 La Feature expose une Query par vue de ses données dont un template a besoin ;
@@ -874,7 +875,7 @@ Sans `params`, la Query reçoit `null`.
 
 ### 7.5 Exécution par le framework
 
-1. **Description de la View** (O2) : les clés sont des clés UI, ou `root` seule (sans `template` initial) ; chaque `query` et chaque Event de `on` sont déclarés dans le contrat ; un binding avec `query` a un `on` non vide. Codes : `UNKNOWN_TEMPLATE_KEY`, `ROOT_TEMPLATE_EXCLUSIVE`, `MISSING_TEMPLATE`, `MISSING_QUERY`, `UNDECLARED_QUERY`, `MISSING_ON`, `UNDECLARED_LISTEN`. Un appel de `getUI()` sur une clé couverte (toutes sous `root`) fait échouer l'unité (`TEMPLATE_OWNED_KEY`, I41).
+1. **Description de la View** (O2) : les clés sont des clés UI, ou `root` seule (sans `template` initial) ; chaque `query` et chaque Event de `on` sont déclarés dans le contrat ; un binding avec `query` déclare `on` ou `local` non vide. Codes : `UNKNOWN_TEMPLATE_KEY`, `ROOT_TEMPLATE_EXCLUSIVE`, `MISSING_TEMPLATE`, `MISSING_QUERY`, `UNDECLARED_QUERY`, `MISSING_ON`, `UNDECLARED_LISTEN`. Un appel de `getUI()` sur une clé couverte (toutes sous `root`) fait échouer l'unité (`TEMPLATE_OWNED_KEY`, I41).
 2. **Création** : dans l'unité qui crée la View, pour chaque binding, Query → `select` (rien pour un binding statique) → effet préparé qui insère `create(data)` dans la zone puis y appelle `setup()`. L'adoption d'une part pré-rendue par `setup()` seul relève de la strate 2c (ADR-24).
 3. **Event délivré** : handler `on{NS}{Event}Event` s'il existe, puis **une passe** sur les bindings dont `on` contient cet Event : Query (une seule exécution par couple Query/paramètres dans la passe) → `select` → `shallowEqual` avec la dernière sortie projetée → projection préparée si différente.
 4. **Validation** : les projections sont engagées après la validation de l'unité (C.3) ; si l'unité échoue, elles ne le sont pas et la mémoire des dernières sorties est restaurée (G7).

@@ -25348,6 +25348,74 @@ type TProjectionNode<_TElement extends HTMLElement = HTMLElement> = {
 };
 
 /**
+ * Features a Composer depends on: Events that make it decide again, Queries it
+ * reads. No `triggers` lane: a Composer addresses no Command (D12).
+ */
+type TComposerFeatures = {
+    readonly [Namespace in string]: {
+        readonly feature: TFeatureReferenceForNamespace<Namespace>;
+        readonly listens: readonly string[];
+        readonly queries: readonly string[];
+    };
+};
+/** Finite catalogue of the Views a Composer can create. */
+type TViewCatalog = Readonly<Record<string, TViewClass>>;
+/** The whole contract of a Composer: its Features and its Views. */
+type TComposerContract<TFeatures extends TComposerFeatures = TComposerFeatures, TViews extends TViewCatalog = TViewCatalog> = {
+    readonly features: TFeatures;
+    readonly views: TViews;
+};
+/**
+ * What `resolve` can do: read its causal context, ask Queries. Nothing else —
+ * no Command, no Event, no state (D12).
+ */
+type TComposeContext<TContract extends TComposerContract> = {
+    /** Causal context of the treatment that recomposes, established by the kernel (G8, ADR-04). Read-only. */
+    readonly cause: TCausalContext;
+    query<TKey extends TFlatQueries<TContract["features"]> & string>(key: TKey, params: TQueryParamsFor<TContract["features"], TKey>): TQueryResultFor<TContract["features"], TKey>;
+};
+/**
+ * `params` of a composition entry, as the contract of the View declares them
+ * (ADR-18, A3.d): absent when it declares none, optional when none is required.
+ */
+type TComposedParams<TParams> = [keyof TParams] extends [never] ? {
+    readonly params?: undefined;
+} : {} extends TParams ? {
+    readonly params?: Readonly<TParams>;
+} : {
+    readonly params: Readonly<TParams>;
+};
+/**
+ * One View of the composition: which View of the catalogue, under which
+ * `key` (unique in the composition), with the creation `params` its contract
+ * declares (values only, A3.d).
+ */
+type TComposed<TContract extends TComposerContract> = {
+    [ViewName in keyof TContract["views"] & string]: {
+        readonly view: ViewName;
+        readonly key: string;
+    } & TComposedParams<TViewParamsOf<TContract["views"][ViewName]>>;
+}[keyof TContract["views"] & string];
+/** Ordered composition: the Views of the slot, in display order. */
+type TComposition<TContract extends TComposerContract> = ReadonlyArray<TComposed<TContract>>;
+/** Structural type of a concrete Composer class, independent of its contract. */
+type TComposerClass = abstract new (...args: any[]) => Composer<any>;
+
+declare abstract class Composer<TContract extends TComposerContract = TComposerContract> {
+    /** Features it listens to and queries (no `triggers`, D12). */
+    abstract get features(): TContract["features"];
+    /** Finite catalogue of the Views it can create. */
+    abstract get views(): TContract["views"];
+    /**
+     * The single decision: the ordered composition, computed from Queries only.
+     * Called by the framework, never by application code.
+     */
+    abstract resolve(context: TComposeContext<TContract>): TComposition<TContract>;
+    /** @internal Description given to the kernel by the creator (Foundation or View). */
+    [DESCRIBE$1](): TComponentDeclaration;
+}
+
+/**
  * @bonsai/view — DOM event categories, Bonsai semantic layer (ADR-15)
  *
  * Names the host events a UI key may declare, grouped by category, and maps
@@ -25484,78 +25552,10 @@ type ExtractData<TEntry extends TUIEntry> = TEntry extends {
 } ? (string extends TData ? never : TData & string) : never;
 
 /**
- * Features a Composer depends on: Events that make it decide again, Queries it
- * reads. No `triggers` lane: a Composer addresses no Command (D12).
- */
-type TComposerFeatures = {
-    readonly [Namespace in string]: {
-        readonly feature: TFeatureReferenceForNamespace<Namespace>;
-        readonly listens: readonly string[];
-        readonly queries: readonly string[];
-    };
-};
-/** Finite catalogue of the Views a Composer can create. */
-type TViewCatalog = Readonly<Record<string, TViewClass>>;
-/** The whole contract of a Composer: its Features and its Views. */
-type TComposerContract<TFeatures extends TComposerFeatures = TComposerFeatures, TViews extends TViewCatalog = TViewCatalog> = {
-    readonly features: TFeatures;
-    readonly views: TViews;
-};
-/**
- * What `resolve` can do: read its causal context, ask Queries. Nothing else —
- * no Command, no Event, no state (D12).
- */
-type TComposeContext<TContract extends TComposerContract> = {
-    /** Causal context of the treatment that recomposes, established by the kernel (G8, ADR-04). Read-only. */
-    readonly cause: TCausalContext;
-    query<TKey extends TFlatQueries<TContract["features"]> & string>(key: TKey, params: TQueryParamsFor<TContract["features"], TKey>): TQueryResultFor<TContract["features"], TKey>;
-};
-/**
- * `params` of a composition entry, as the contract of the View declares them
- * (ADR-18, A3.d): absent when it declares none, optional when none is required.
- */
-type TComposedParams<TParams> = [keyof TParams] extends [never] ? {
-    readonly params?: undefined;
-} : {} extends TParams ? {
-    readonly params?: Readonly<TParams>;
-} : {
-    readonly params: Readonly<TParams>;
-};
-/**
- * One View of the composition: which View of the catalogue, under which
- * `key` (unique in the composition), with the creation `params` its contract
- * declares (values only, A3.d).
- */
-type TComposed<TContract extends TComposerContract> = {
-    [ViewName in keyof TContract["views"] & string]: {
-        readonly view: ViewName;
-        readonly key: string;
-    } & TComposedParams<TViewParamsOf<TContract["views"][ViewName]>>;
-}[keyof TContract["views"] & string];
-/** Ordered composition: the Views of the slot, in display order. */
-type TComposition<TContract extends TComposerContract> = ReadonlyArray<TComposed<TContract>>;
-/** Structural type of a concrete Composer class, independent of its contract. */
-type TComposerClass = abstract new (...args: any[]) => Composer<any>;
-
-declare abstract class Composer<TContract extends TComposerContract = TComposerContract> {
-    /** Features it listens to and queries (no `triggers`, D12). */
-    abstract get features(): TContract["features"];
-    /** Finite catalogue of the Views it can create. */
-    abstract get views(): TContract["views"];
-    /**
-     * The single decision: the ordered composition, computed from Queries only.
-     * Called by the framework, never by application code.
-     */
-    abstract resolve(context: TComposeContext<TContract>): TComposition<TContract>;
-    /** @internal Description given to the kernel by the creator (Foundation or View). */
-    [DESCRIBE$1](): TComponentDeclaration;
-}
-
-/**
  * @bonsai/view — View contract types (ADR-14, ADR-18)
  *
  * The contract a View class is written against: Features it uses, UI keys it
- * declares, creation parameters its Composer must give, and the structural
+ * declares, creation parameters its Composer must give, its local state, and the structural
  * type orchestrating components rely on. Types only.
  *
  * Invariants:
@@ -25567,13 +25567,16 @@ declare abstract class Composer<TContract extends TComposerContract = TComposerC
 type TViewParams = Readonly<Record<string, unknown>>;
 /**
  * Composite View contract — `features` (channel) + `ui` (DOM) + creation
- * `params` (ADR-18). A single generic on the class: `View<TViewContract<TFeatures, TUI, TParams>>`.
+ * `params` (ADR-18) + `local` state (ADR-17). A single generic on the class:
+ * `View<TViewContract<TFeatures, TUI, TParams, TLocal>>`.
  * `TParams` defaults to no parameters: the Composer then gives none.
+ * `TLocal` defaults to no local state: the handlers then have no `local`.
  */
-type TViewContract<TFeatures extends TFeatureContract = TFeatureContract, TUI extends TUIContract = TUIContract, TParams extends TViewParams = {}> = {
+type TViewContract<TFeatures extends TFeatureContract = TFeatureContract, TUI extends TUIContract = TUIContract, TParams extends TViewParams = {}, TLocal extends TLocalState = {}> = {
     readonly features: TFeatures;
     readonly ui: TUI;
     readonly params: TParams;
+    readonly local: TLocal;
 };
 /** Creation parameters declared by the contract of a View class (ADR-18). */
 type TViewParamsOf<TView extends TViewClass> = 0 extends 1 & TView ? TViewParams : InstanceType<TView> extends View<infer Contract> ? Contract["params"] : never;
@@ -25591,6 +25594,54 @@ type TViewSlotDeclaration = {
 };
 
 /**
+ * @bonsai/view — local state of a View (ADR-17, view.md annex B)
+ *
+ * The local state is an internal resource of the View (16.5): declared by the
+ * `local` field of its contract, read and changed through the context of its
+ * handlers, undone with a failed unit (G7) and ended with the View (T3). Types only.
+ *
+ * Invariants:
+ *   I42 — typed and declared, reactive, confined, never broadcast, ended with the View
+ *   I45 — the state of a Behavior is a part of it (strate 2b)
+ *   I57 — `local` is a reserved key, not a Channel
+ */
+
+/** Shape of a local state: top-level keys, serializable values (like an Entity state). */
+type TLocalState = {
+    readonly [key: string]: TJsonSerializable;
+};
+/**
+ * Whether a contract declares a local state: `{}` (the default) declares none.
+ * `any` (a View of unknown contract, `TViewClass`) declares none either, so
+ * that every View class stays assignable to it.
+ */
+type THasLocal<TContract extends TViewContract> = 0 extends 1 & TContract ? false : keyof TContract["local"] extends never ? false : true;
+/** Keys of the local state of a contract. */
+type TLocalKey<TContract extends TViewContract> = keyof TContract["local"] & string;
+/** The local state as handlers read it: frozen. */
+type TLocalValue<TContract extends TViewContract> = Immutable<TContract["local"]>;
+/** Read access, given to every handler of a View that declares a local state. */
+type TLocalRead<TContract extends TViewContract> = THasLocal<TContract> extends true ? {
+    /** Current local state, frozen; reflects every `updateLocal` already made. */
+    readonly local: TLocalValue<TContract>;
+} : {};
+/** Read and write access, given to the handlers of host facts and Events. */
+type TLocalAccess<TContract extends TViewContract> = THasLocal<TContract> extends true ? TLocalRead<TContract> & {
+    /**
+     * Changes the local state with an Immer recipe; journaled, undone if the
+     * unit fails (G7). Callbacks and bindings react at the end of the handler.
+     */
+    updateLocal(recipe: (draft: Draft<TContract["local"]>) => void): void;
+} : {};
+/** Payload of a callback `onLocal{Key}Updated` (N1). */
+type TLocalUpdate<TValue> = {
+    readonly actual: TValue;
+    readonly previous: TValue;
+};
+/** Name of the N1 callback of a key: `"currentStep"` → `"onLocalCurrentStepUpdated"`. */
+type TLocalKeyHandlerName<TKey extends string> = `onLocal${Capitalize<TKey>}Updated`;
+
+/**
  * @bonsai/view — handler contexts and callbacks required by the contract (D18, I48)
  *
  * What every View handler receives (a fact or an Event, and a context), and the
@@ -25599,6 +25650,9 @@ type TViewSlotDeclaration = {
  * Every handler receives a context as its second argument (D18):
  *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — `context.query` and `context.trigger`
  *   - `on{Namespace}{Event}Event(payload, context: TEventContext)` — `context.query` only
+ *   - `onLocal{Key}Updated(update, context: TLocalContext)` — `context.query` only
+ * With a local state (ADR-17), the first two also offer `local` and `updateLocal`,
+ * the last one `local` only.
  *
  * Invariants:
  *   I48 — Handlers are auto-discovered by naming convention
@@ -25631,7 +25685,7 @@ type TQueryContext<TContract extends TViewContract> = {
  * Context of the reaction to a fact of the host. It offers `trigger`: the
  * right to command is checked at run time (D18, C.4).
  */
-type TFactContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract> & {
+type TFactContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract> & TLocalAccess<TContract> & {
     /** Addresses a Command of a declared Feature; delivered after the unit validates (G5). */
     trigger<TKey extends TFlatTriggers<TContract["features"]> & string>(key: TKey, payload: TCommandPayloadFor<TContract["features"], TKey>): void;
 };
@@ -25639,7 +25693,19 @@ type TFactContext<TContract extends TViewContract = TViewContract> = TQueryConte
  * Context of the reaction to an Event. No `trigger`: an Event, its local relay
  * or an effect correlated to it grants no right to command (D18).
  */
-type TEventContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract>;
+type TEventContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract> & TLocalAccess<TContract>;
+/**
+ * Context of a callback `onLocal{Key}Updated` (ADR-17): a presentation
+ * reaction. It reads and queries; no `updateLocal` (no loop), no `trigger`.
+ */
+type TLocalContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract> & TLocalRead<TContract>;
+/**
+ * N1 callbacks of the local state (ADR-17): optional, one per top-level key,
+ * called at the end of a handler when the value of that key changed.
+ */
+type TLocalCallbacks<TContract extends TViewContract> = {
+    [Key in TLocalKey<TContract> as TLocalKeyHandlerName<Key>]?: (update: TLocalUpdate<TLocalValue<TContract>[Key]>, context: TLocalContext<TContract>) => void;
+};
 /**
  * Maps a DOM event name to its native type in HTMLElementEventMap.
  * Kept for the contract types; a handler receives a `TFact`, not this event.
@@ -25689,6 +25755,13 @@ type TProjectionTemplate<TData = unknown, TNodes = unknown> = {
     /** Surgical mutations from data, guarded per node (5-rendu §7bis R5). */
     project(nodes: TNodes, data: TData): void;
 };
+/** Non-empty list of the local state keys a binding is re-run by (ADR-17). */
+type TBindingLocalKeys<TContract extends TViewContract> = readonly [
+    TLocalKey<TContract>,
+    ...TLocalKey<TContract>[]
+];
+/** Parameters of a Query binding: a value, or a function of the creation parameters (A3.d). */
+type TQueryParams<TContract extends TViewContract, TKey extends string, TLocalArgument> = TQueryParamsFor<TContract["features"], TKey> | ((viewParams: Readonly<TContract["params"]>, ...local: [TLocalArgument] extends [never] ? [] : [local: TLocalArgument]) => TQueryParamsFor<TContract["features"], TKey>);
 /**
  * Binding fed by a declared Query and re-run by the Events of `on` (ADR-26).
  * Built with `bind<TContract>()(...)` for `select` and the template to be typed by
@@ -25699,11 +25772,37 @@ type TQueryBinding<TContract extends TViewContract, TKey extends TFlatQueries<TC
     /** `"ns:query"` key of a Query declared in `features[ns].queries`. */
     readonly query: TKey;
     /** Parameters of the Query: a value, or a function of the View's creation parameters (A3.d). */
-    readonly params?: TQueryParamsFor<TContract["features"], TKey> | ((viewParams: Readonly<TContract["params"]>) => TQueryParamsFor<TContract["features"], TKey>);
+    readonly params?: TQueryParams<TContract, TKey, never>;
     /** Events that re-run the Query: declared in `features[ns].listens`, never empty. */
     readonly on: TOn;
+    readonly local?: undefined;
     /** Pure presentation derivation of the result, without business authority (A4.d). */
     readonly select?: (result: TQueryResultFor<TContract["features"], TKey>) => TData;
+};
+/**
+ * Binding fed by a declared Query and re-run by keys of the local state (ADR-17),
+ * and by the Events of `on` if any. `params` and `select` receive the local state.
+ */
+type TQueryLocalBinding<TContract extends TViewContract, TKey extends TFlatQueries<TContract["features"]> & string, TData = TQueryResultFor<TContract["features"], TKey>, TOn extends TBindingEvents<TContract> | undefined = TBindingEvents<TContract> | undefined> = {
+    readonly template: TProjectionTemplate<TData>;
+    readonly query: TKey;
+    readonly params?: TQueryParams<TContract, TKey, TLocalValue<TContract>>;
+    readonly on?: TOn;
+    /** Keys of the local state that re-run the binding at the end of a handler, never empty. */
+    readonly local: TBindingLocalKeys<TContract>;
+    readonly select?: (result: TQueryResultFor<TContract["features"], TKey>, local: TLocalValue<TContract>) => TData;
+};
+/**
+ * Binding fed by the local state alone (ADR-17): no Query; its data is the
+ * local state, or what `select` derives from it.
+ */
+type TLocalBinding<TContract extends TViewContract, TData = TLocalValue<TContract>> = {
+    readonly template: TProjectionTemplate<TData>;
+    readonly query?: never;
+    readonly on?: never;
+    readonly params?: never;
+    readonly local: TBindingLocalKeys<TContract>;
+    readonly select?: (local: TLocalValue<TContract>) => TData;
 };
 /** Non-empty list of `"ns:event"` keys a binding is re-run by. */
 type TBindingEvents<TContract extends TViewContract> = readonly [
@@ -25715,10 +25814,11 @@ type TStaticBinding = {
     readonly template: TProjectionTemplate<undefined>;
     readonly query?: never;
     readonly on?: never;
+    readonly local?: never;
 };
-/** Any binding of a View: static, or fed by one of its declared Queries. */
-type TTemplateBinding<TContract extends TViewContract> = TStaticBinding | {
-    [Key in TFlatQueries<TContract["features"]> & string]: TQueryBinding<TContract, Key, unknown>;
+/** Any binding of a View: static, fed by one of its declared Queries, or by its local state. */
+type TTemplateBinding<TContract extends TViewContract> = TStaticBinding | TLocalBinding<TContract, unknown> | {
+    [Key in TFlatQueries<TContract["features"]> & string]: TQueryBinding<TContract, Key, unknown> | TQueryLocalBinding<TContract, Key, unknown>;
 }[TFlatQueries<TContract["features"]> & string];
 /**
  * Template bindings of a View (ADR-22 modes):
@@ -25734,8 +25834,8 @@ type TViewTemplates<TContract extends TViewContract> = null | {
 /** Union of the `"ns:event"` keys cited in the `on` of some bindings. */
 type TTemplateEvents<TTemplates> = TTemplates extends null ? never : {
     [Key in keyof TTemplates]: TTemplates[Key] extends {
-        readonly on: readonly (infer EventName)[];
-    } ? EventName & string : never;
+        readonly on?: infer On;
+    } ? On extends readonly (infer EventName)[] ? EventName & string : never : never;
 }[keyof TTemplates];
 /**
  * Signatures of the helper returned by `bind<TContract>()`: with `select`, the
@@ -25751,12 +25851,32 @@ type TBind<TContract extends TViewContract> = {
     }): TQueryBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn>;
 };
 /**
- * Single `implements` clause of a View (ADR-14, I88): the handlers of the
- * Events it listens to and of the host events it declares. With the type of
- * its `templates`, the handler of an Event cited in an `on` becomes optional
- * (I82 amended, ADR-26).
+ * Signatures of the helper returned by `bindLocal<TContract>()` (ADR-17): a
+ * binding re-run by keys of the local state. With a Query, `params` and
+ * `select` receive the local state and `on` may be left out; without, its
+ * data is the local state, or what `select` derives from it.
  */
-type TViewCallbacks<TContract extends TViewContract, TTemplates = null> = TEventCallbacks<TContract, TTemplateEvents<TTemplates>> & TUICallbacks<TContract["ui"], TContract>;
+type TBindLocal<TContract extends TViewContract> = {
+    <TKey extends TFlatQueries<TContract["features"]> & string, TData, const TOn extends TBindingEvents<TContract> | undefined = undefined>(binding: TQueryLocalBinding<TContract, TKey, TData, TOn> & {
+        readonly select: (result: TQueryResultFor<TContract["features"], TKey>, local: TLocalValue<TContract>) => TData;
+    }): TQueryLocalBinding<TContract, TKey, TData, TOn>;
+    <TKey extends TFlatQueries<TContract["features"]> & string, const TOn extends TBindingEvents<TContract> | undefined = undefined>(binding: TQueryLocalBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn> & {
+        readonly select?: undefined;
+    }): TQueryLocalBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn>;
+    <TData>(binding: TLocalBinding<TContract, TData> & {
+        readonly select: (local: TLocalValue<TContract>) => TData;
+    }): TLocalBinding<TContract, TData>;
+    (binding: TLocalBinding<TContract> & {
+        readonly select?: undefined;
+    }): TLocalBinding<TContract>;
+};
+/**
+ * Single `implements` clause of a View (ADR-14, I88): the handlers of the
+ * Events it listens to and of the host events it declares, and the optional
+ * N1 callbacks of its local state (ADR-17). With the type of its `templates`,
+ * the handler of an Event cited in an `on` becomes optional (I82 amended, ADR-26).
+ */
+type TViewCallbacks<TContract extends TViewContract, TTemplates = null> = TEventCallbacks<TContract, TTemplateEvents<TTemplates>> & TUICallbacks<TContract["ui"], TContract> & TLocalCallbacks<TContract>;
 
 /**
  * View — presentation layer parameterised by a single generic: `TViewContract`.
@@ -25803,6 +25923,13 @@ declare abstract class View<TContract extends TViewContract = TViewContract> {
      * an `on`, unless the output is shallow-equal to the last one projected.
      */
     get templates(): TViewTemplates<TContract>;
+    /**
+     * Initial local state (ADR-17), typed by `TContract["local"]`. Evaluated
+     * once, when the View is created, in the unit of its creator (§2.5); the
+     * handlers then read it by `context.local` and change it by
+     * `context.updateLocal(recipe)`. Without a `local` in the contract: none.
+     */
+    get localState(): TContract["local"];
     /** Creation parameters given by the Composer, frozen (6.2). Only inside a handler. */
     protected get params(): Readonly<TContract["params"]>;
     /**
@@ -25857,6 +25984,22 @@ declare function ui<TElement extends HTMLElement = HTMLElement>(): <const TEvent
  * ```
  */
 declare function bind<TContract extends TViewContract>(): TBind<TContract>;
+/**
+ * Typed helper of a binding re-run by the local state (ADR-17): `params` and
+ * `select` receive the local state, the template receives the output of
+ * `select`, or the local state itself for a binding without Query.
+ *
+ * ```ts
+ * const page = bindLocal<TCatalogViewContract>()({
+ *   template: PageTemplate,
+ *   query: "catalog:products",
+ *   params: (_viewParams, local) => ({ page: local.page }),
+ *   local: ["page"],
+ *   select: (products, local) => ({ products, page: local.page })
+ * });
+ * ```
+ */
+declare function bindLocal<TContract extends TViewContract>(): TBindLocal<TContract>;
 
 /** A slot of the admitted element and the Composer that receives its content. */
 type TSlotDeclaration = {
@@ -25965,5 +26108,5 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
     get started(): boolean;
 }
 
-export { Application, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, Valibot, View, assertValidNamespace, bind, bindEntityState, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TAnyEntity, TApplicationOptions, TBind, TBindingEvents, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THistoryAdapterOptions, THistoryObservation, TIntentForm, TInvariantDetails, TJsonSerializable, TListenCallbacks, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };
+export { Application, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, Valibot, View, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TAnyEntity, TApplicationOptions, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryAdapterOptions, THistoryObservation, TIntentForm, TInvariantDetails, TJsonSerializable, TListenCallbacks, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };

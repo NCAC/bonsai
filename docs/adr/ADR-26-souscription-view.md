@@ -55,7 +55,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 ## Conséquences
 
 - La Feature expose une Query par vue de ses données dont un template a besoin ; la dérivation de présentation (tri, filtre, format) reste dans `select`, sans autorité métier (A4.d).
-- La description de la View vérifie (O2) que chaque `query` et chaque Event de `on` sont déclarés dans le contrat, et qu'un binding avec `query` a un `on` non vide.
+- La description de la View vérifie (O2) que chaque `query` et chaque Event de `on` sont déclarés dans le contrat, et qu'un binding avec `query` déclare `on`, `local` (état local, ADR-17) ou les deux, l'un au moins non vide.
 - `bind<TContract>()` type `select` par le résultat de la Query et le template par la sortie de `select` ; le type de `templates` passé à `TViewCallbacks` rend facultatifs les handlers des Events cités.
 
 **Écarts du livré** :

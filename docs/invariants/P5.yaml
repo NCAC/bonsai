@@ -20,13 +20,17 @@
   nature: D
   parents: [P5]
   roles: [View, Behavior]
-  enonce: Une View peut déclarer un state local de présentation — typé, réactif, encapsulé, non diffusable, détruit avec elle.
+  enonce: Une View peut déclarer un state local de présentation — typé, réactif, encapsulé, non diffusable, défait avec son unité, détruit avec elle ; celui d'un Behavior en est une partie.
   pourquoi: >
     Sans exception encadrée, tout état purement visuel (menu ouvert, onglet actif) finirait dans une
     Entity par réflexe et polluerait le domain state. Le rendre non diffusable l'empêche de devenir
     un canal de communication ; dès qu'un autre composant en a besoin, il migre vers une Entity (ADR-17).
   mode: type+boot
-  etat: cible
+  # Livré (strate 2a) : TViewContract["local"], context.local / context.updateLocal absents sans local,
+  # journalisé (G7), callbacks N1 et bindings `local` en fin de handler (view-local.*.test.ts,
+  # view-local-state.types.test.ts).
+  # Non livré : partie d'un Behavior (strate 2b) ; aucun contrôle au démarrage des champs ad hoc `this.xxx`.
+  etat: partiel
 
 - id: I57
   nature: D
@@ -34,7 +38,7 @@
   roles: [Application, View]
   enonce: Le namespace `local` est réservé au mécanisme de state local ; aucun Channel, Feature ou Entity ne peut le déclarer.
   pourquoi: >
-    Le framework injecte les données du state local sous la clé `local` : une Feature applicative
-    qui revendiquerait ce namespace entrerait en collision avec elles (ADR-17).
+    `local` désigne le state local de la View dans ses déclarations (contrat, bindings de templates) :
+    une Feature applicative qui revendiquerait ce namespace serait confondue avec lui (ADR-17).
   mode: type+boot
   etat: livre

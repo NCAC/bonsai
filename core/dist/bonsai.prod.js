@@ -16880,25 +16880,50 @@ function parseNamespacedKey(key) {
     return { namespace: key.slice(0, separatorIndex), name: key.slice(separatorIndex + 1) };
 }
 
-/** Context given to the handler of an Event (D18): the cause and Queries, no `trigger`. */
-function eventContextOf(context) {
+/** What every View handler can do: read the cause, ask Queries. */
+function queryContextOf(context) {
     return {
         cause: context.cause,
-        query: ((key, parameters) => {
+        query: (key, parameters) => {
             const { namespace, name } = parseNamespacedKey(key);
             return context.query(namespace, name, parameters);
-        })
+        }
     };
 }
+/** Read access to the local state (ADR-17). */
+function withLocalRead(target, local) {
+    return Object.defineProperty(target, "local", {
+        enumerable: true,
+        get: () => local.value
+    });
+}
+/** Read and write access to the local state, when the View declares one (ADR-17). */
+function withLocalAccess(target, context, local) {
+    if (!local.declared)
+        return target;
+    withLocalRead(target, local);
+    target["updateLocal"] = (recipe) => local.update(context, recipe);
+    return target;
+}
+/** Context given to the handler of an Event (D18): the cause and Queries, no `trigger`. */
+function eventContextOf(context, local) {
+    return withLocalAccess(queryContextOf(context), context, local);
+}
 /** Context given to the handler of a host fact: the Event context, plus `trigger`. */
-function factContextOf(context) {
-    return {
-        ...eventContextOf(context),
-        trigger: ((key, payload) => {
-            const { namespace, name } = parseNamespacedKey(key);
-            context.trigger(namespace, name, payload);
-        })
+function factContextOf(context, local) {
+    const target = withLocalAccess(queryContextOf(context), context, local);
+    target["trigger"] = (key, payload) => {
+        const { namespace, name } = parseNamespacedKey(key);
+        context.trigger(namespace, name, payload);
     };
+    return target;
+}
+/**
+ * Context given to a callback `onLocal{Key}Updated` (ADR-17): reads and Queries
+ * only. Called only on a change, hence for a View that declares a local state.
+ */
+function localContextOf(context, local) {
+    return withLocalRead(queryContextOf(context), local);
 }
 
 /**
@@ -16915,6 +16940,10 @@ function uiHandlerName(uiKey, domEvent) {
 function channelHandlerName(namespace, event) {
     return `on${capitalize(namespace)}${capitalize(event)}Event`;
 }
+/** ADR-17 — N1 callback of a local state key: `onLocal{Key}Updated` (`onLocalStepUpdated`). */
+function localHandlerName(key) {
+    return `onLocal${capitalize(key)}Updated`;
+}
 /**
  * Names of the methods an instance inherits from its subclasses, up to (and
  * excluding) the abstract base: the candidates for I48 handler discovery.
@@ -16928,10 +16957,96 @@ function declaredMethodNames(instance, base) {
     return [...names];
 }
 
+var _LocalStateHolder_component, _LocalStateHolder_value, _LocalStateHolder_declared, _LocalStateHolder_notifying;
+/**
+ * Holder of the local state of a View instance (16.5, ADR-17). Every update
+ * is journaled in the unit that makes it, so a failed unit restores the
+ * previous state (G7); the state ends with the instance (T3).
+ */
+class LocalStateHolder {
+    constructor(component) {
+        _LocalStateHolder_component.set(this, void 0);
+        _LocalStateHolder_value.set(this, null);
+        _LocalStateHolder_declared.set(this, false);
+        /** Set while N1 callbacks run: they may read, never update (no loop). */
+        _LocalStateHolder_notifying.set(this, false);
+        __classPrivateFieldSet(this, _LocalStateHolder_component, component, "f");
+    }
+    /** Whether the View declares a local state: its initial state has at least one key. */
+    get declared() {
+        return __classPrivateFieldGet(this, _LocalStateHolder_declared, "f");
+    }
+    /** Current state, frozen; `null` before the View is initialised. */
+    get value() {
+        return __classPrivateFieldGet(this, _LocalStateHolder_value, "f");
+    }
+    /**
+     * Sets the initial state, in the unit that creates the View (§2.5). A
+     * creation that fails never publishes the View, so nothing needs undoing.
+     */
+    start(initial) {
+        if (typeof initial !== "object" || initial === null || Array.isArray(initial)) {
+            throw new BonsaiError("INVALID_LOCAL_STATE", `${__classPrivateFieldGet(this, _LocalStateHolder_component, "f")}.localState must return an object of top-level keys.`, { component: __classPrivateFieldGet(this, _LocalStateHolder_component, "f") });
+        }
+        __classPrivateFieldSet(this, _LocalStateHolder_value, freeze(initial, true), "f");
+        __classPrivateFieldSet(this, _LocalStateHolder_declared, Object.keys(initial).length > 0, "f");
+    }
+    /** Applies an Immer recipe; a recipe that changes nothing records nothing. */
+    update(context, recipe) {
+        if (__classPrivateFieldGet(this, _LocalStateHolder_notifying, "f")) {
+            throw new BonsaiError("LOCAL_UPDATE_IN_CALLBACK", `updateLocal is refused in a callback onLocal…Updated of ${__classPrivateFieldGet(this, _LocalStateHolder_component, "f")} (ADR-17).`, {
+                component: __classPrivateFieldGet(this, _LocalStateHolder_component, "f"),
+                suggestion: "Change the local state in the handler of the fact or of the Event."
+            });
+        }
+        // `updateLocal` is offered only once the View is created with a declared state.
+        const previous = __classPrivateFieldGet(this, _LocalStateHolder_value, "f");
+        const next = produce(previous, recipe);
+        if (next === previous)
+            return;
+        // Journal first: outside a unit it throws, and the state stays untouched (A5.a).
+        context.journal(() => {
+            __classPrivateFieldSet(this, _LocalStateHolder_value, previous, "f");
+        });
+        __classPrivateFieldSet(this, _LocalStateHolder_value, next, "f");
+    }
+    /**
+     * Top-level keys whose value differs from `before`, in the order of the
+     * current state. Handlers run only after creation: both states exist.
+     */
+    changesSince(before) {
+        const after = __classPrivateFieldGet(this, _LocalStateHolder_value, "f");
+        if (before === after)
+            return [];
+        const previous = before;
+        const changes = [];
+        for (const key of Object.keys(after)) {
+            if (!Object.is(previous[key], after[key])) {
+                changes.push({ key, previous: previous[key], actual: after[key] });
+            }
+        }
+        return changes;
+    }
+    /** Runs N1 callbacks; `update` is refused while they run. */
+    notifying(action) {
+        const previous = __classPrivateFieldGet(this, _LocalStateHolder_notifying, "f");
+        __classPrivateFieldSet(this, _LocalStateHolder_notifying, true, "f");
+        try {
+            action();
+        }
+        finally {
+            __classPrivateFieldSet(this, _LocalStateHolder_notifying, previous, "f");
+        }
+    }
+}
+_LocalStateHolder_component = new WeakMap(), _LocalStateHolder_value = new WeakMap(), _LocalStateHolder_declared = new WeakMap(), _LocalStateHolder_notifying = new WeakMap();
+
 /**
  * Checks the declared `templates` against the contract (O2, ADR-26): keys are
  * UI keys or a lone `root`, every `query` and every Event of `on` is declared,
- * a binding with a Query has a non-empty `on`.
+ * a binding with a Query has a non-empty `on` or `local`, a binding without
+ * Query reads the local state or nothing (ADR-17). The keys of `local` are
+ * checked against the local state when the View is created.
  */
 function checkTemplates(parameters) {
     const { declared, features, selectors, initial, component } = parameters;
@@ -16957,19 +17072,25 @@ function checkTemplates(parameters) {
         if (typeof binding.template?.create !== "function") {
             fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
         }
+        const local = (binding.local ?? []);
+        if (!Array.isArray(local) || local.some((name) => typeof name !== "string")) {
+            fail("INVALID_LOCAL_KEYS", `templates.${key}.local must be a list of local state keys.`);
+        }
+        const select = binding.select ?? null;
         if (binding.query === undefined) {
-            if (binding.on !== undefined || binding.select !== undefined || binding.params !== undefined) {
-                fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query.`, "Add the Query that feeds it, or make it static.");
+            if (binding.on !== undefined || binding.params !== undefined ||
+                (select !== null && local.length === 0)) {
+                fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query nor local keys.`, "Add the Query that feeds it, list in `local` the local state keys it reads, or make it static.");
             }
-            return { key, template: binding.template, query: null, params: null, on: [], select: null };
+            return { key, template: binding.template, query: null, params: null, on: [], local, select };
         }
         const query = parseNamespacedKey(binding.query);
         if (!features[query.namespace]?.queries.includes(query.name)) {
             fail("UNDECLARED_QUERY", `templates.${key} reads "${binding.query}", which is not declared.`, `Add "${query.name}" to features.${query.namespace}.queries.`);
         }
         const on = (binding.on ?? []);
-        if (on.length === 0) {
-            fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event re-runs it.`, "List in `on` the Events that change its result.");
+        if (on.length === 0 && local.length === 0) {
+            fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event nor local key re-runs it.`, "List in `on` the Events that change its result, or in `local` the local state keys it depends on.");
         }
         for (const eventKey of on) {
             const event = parseNamespacedKey(eventKey);
@@ -16983,7 +17104,8 @@ function checkTemplates(parameters) {
             query: { ...query, key: binding.query },
             params: binding.params ?? null,
             on,
-            select: binding.select ?? null
+            local,
+            select
         };
     });
 }
@@ -17041,6 +17163,8 @@ function containerOf(root, key, selectors) {
  * One pass on bindings (ADR-26): Query (once per Query and parameters),
  * `select`, skip when shallow-equal to the last projected output, then a
  * prepared projection (C.3). At creation the content is created instead.
+ * A binding that declares `local` keys reads the local state (ADR-17): as the
+ * second argument of `params` and `select`, or as its data when it has no Query.
  */
 function projectBindings(parameters) {
     const { context, bindings, creation, state } = parameters;
@@ -17048,10 +17172,17 @@ function projectBindings(parameters) {
     const results = new Map();
     for (const binding of bindings) {
         let data = undefined;
-        if (binding.query !== null) {
+        const readsLocal = binding.local.length > 0;
+        const local = readsLocal ? state.local() : undefined;
+        if (binding.query === null) {
+            if (readsLocal)
+                data = binding.select === null ? local : binding.select(local);
+        }
+        else {
             const { namespace, name, key } = binding.query;
+            const viewParameters = context.params() ?? {};
             const queryParameters = typeof binding.params === "function"
-                ? binding.params(context.params() ?? {})
+                ? binding.params(...(readsLocal ? [viewParameters, local] : [viewParameters]))
                 : binding.params;
             const identity = queryIdentity(key, queryParameters);
             let result;
@@ -17063,7 +17194,11 @@ function projectBindings(parameters) {
                 if (identity !== null)
                     results.set(identity, result);
             }
-            data = binding.select === null ? result : binding.select(result);
+            data = binding.select === null
+                ? result
+                : readsLocal
+                    ? binding.select(result, local)
+                    : binding.select(result);
         }
         if (!creation && shallowEqual(state.projected.get(binding.key), data))
             continue;
@@ -17151,11 +17286,11 @@ function admitDomEvents(parameters) {
 /**
  * Builds the description given to the kernel (I48): the DOM admissions, one
  * handler per listened Event, the fact dispatch and the creation of the part.
- * The View keeps its state; what it must do with it comes in as `run` and
- * `projectBindings`.
+ * The View keeps its state; what it must do with it comes in as `run`,
+ * `handle`, `startLocal` and `projectBindings`.
  */
 function describeView(parameters) {
-    const { component, features, uiEvents, selectors, initial, bindings, composers, methods, receiver, run, eventContext, factContext, projectBindings } = parameters;
+    const { component, features, uiEvents, selectors, initial, bindings, composers, methods, receiver, run, handle, startLocal, eventContext, factContext, projectBindings } = parameters;
     // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
     const dom = admitDomEvents({ uiEvents, selectors, methods, component });
     // I48 channel — on{NS}{Event}Event for each listened Event, then one pass
@@ -17175,14 +17310,11 @@ function describeView(parameters) {
             listens.push({
                 namespace,
                 event,
-                handler: (payload, context) => run(context, () => {
+                handler: (payload, context) => handle(context, () => {
                     if (handler !== null) {
                         handler.call(receiver, payload, eventContext(context));
                     }
-                    if (rerun.length > 0) {
-                        projectBindings(context, rerun, false);
-                    }
-                })
+                }, rerun)
             });
         }
     }
@@ -17197,11 +17329,12 @@ function describeView(parameters) {
                 if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type))
                     return;
                 const handlerName = uiHandlerName(fact.ui, fact.type);
-                run(context, () => receiver[handlerName](fact, factContext(context)));
+                handle(context, () => receiver[handlerName](fact, factContext(context)), []);
             }
         },
         init: (context) => {
             run(context, () => {
+                startLocal(context);
                 const part = context.resolve(context.designation());
                 if (initial !== "") {
                     context.project(part, "template", (element) => {
@@ -17225,7 +17358,7 @@ function describeView(parameters) {
     };
 }
 
-var _View_instances, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_checkTemplates, _View_projectBindings, _View_unit, _View_run, _View_eventContext, _View_factContext;
+var _View_instances, _View_current, _View_selectors, _View_templated, _View_projected, _View_nodes, _View_local, _View_bindings, _View_checkTemplates, _View_projectBindings, _View_startLocal, _View_handle, _View_unit, _View_run, _View_eventContext, _View_factContext;
 /**
  * View — presentation layer parameterised by a single generic: `TViewContract`.
  *
@@ -17263,6 +17396,10 @@ class View {
         _View_projected.set(this, new Map());
         /** Nodes located by `setup()`, per container; read and written only at engagement (C.3). */
         _View_nodes.set(this, new WeakMap());
+        /** Local state of the View (16.5, ADR-17): journaled, ended with the instance (T3). */
+        _View_local.set(this, new LocalStateHolder(this.constructor.name));
+        /** Template bindings checked at description, for the passes the local state triggers. */
+        _View_bindings.set(this, []);
     }
     // ─── Optional declarations ──────────────────────────────────────────
     /** Initial content of the part (HTML). Projected when the part exists. */
@@ -17285,6 +17422,15 @@ class View {
      */
     get templates() {
         return null;
+    }
+    /**
+     * Initial local state (ADR-17), typed by `TContract["local"]`. Evaluated
+     * once, when the View is created, in the unit of its creator (§2.5); the
+     * handlers then read it by `context.local` and change it by
+     * `context.updateLocal(recipe)`. Without a `local` in the contract: none.
+     */
+    get localState() {
+        return {};
     }
     // ─── Handler-only API ───────────────────────────────────────────────
     /** Creation parameters given by the Composer, frozen (6.2). Only inside a handler. */
@@ -17337,7 +17483,7 @@ class View {
     }
     // ─── Kernel description (internal) ─────────────────────────────────
     /** @internal Description given to the kernel by the Composer that creates the View. */
-    [(_View_current = new WeakMap(), _View_selectors = new WeakMap(), _View_templated = new WeakMap(), _View_projected = new WeakMap(), _View_nodes = new WeakMap(), _View_instances = new WeakSet(), DESCRIBE)]() {
+    [(_View_current = new WeakMap(), _View_selectors = new WeakMap(), _View_templated = new WeakMap(), _View_projected = new WeakMap(), _View_nodes = new WeakMap(), _View_local = new WeakMap(), _View_bindings = new WeakMap(), _View_instances = new WeakSet(), DESCRIBE)]() {
         const features = this.features;
         const uiEvents = this.uiEvents;
         const selectors = this.uiElements;
@@ -17355,6 +17501,8 @@ class View {
             methods: declaredMethodNames(this, View.prototype),
             receiver: this,
             run: (context, action) => __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, context, action),
+            handle: (context, action, rerun) => __classPrivateFieldGet(this, _View_instances, "m", _View_handle).call(this, context, action, rerun),
+            startLocal: () => __classPrivateFieldGet(this, _View_instances, "m", _View_startLocal).call(this),
             eventContext: (context) => __classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, context),
             factContext: (context) => __classPrivateFieldGet(this, _View_instances, "m", _View_factContext).call(this, context),
             projectBindings: (context, checked, creation, part) => __classPrivateFieldGet(this, _View_instances, "m", _View_projectBindings).call(this, context, checked, creation, part)
@@ -17370,14 +17518,55 @@ _View_checkTemplates = function _View_checkTemplates(features, selectors, initia
         component: this.constructor.name
     });
     __classPrivateFieldSet(this, _View_templated, new Set(checked.map((binding) => binding.key)), "f");
+    __classPrivateFieldSet(this, _View_bindings, checked, "f");
     return checked;
 }, _View_projectBindings = function _View_projectBindings(context, bindings, creation, part) {
     projectBindings({
         context,
         bindings,
         creation,
-        state: { projected: __classPrivateFieldGet(this, _View_projected, "f"), nodes: __classPrivateFieldGet(this, _View_nodes, "f"), selectors: __classPrivateFieldGet(this, _View_selectors, "f") },
+        state: {
+            projected: __classPrivateFieldGet(this, _View_projected, "f"),
+            nodes: __classPrivateFieldGet(this, _View_nodes, "f"),
+            selectors: __classPrivateFieldGet(this, _View_selectors, "f"),
+            local: () => __classPrivateFieldGet(this, _View_local, "f").value
+        },
         ...(part === undefined ? {} : { part })
+    });
+}, _View_startLocal = function _View_startLocal() {
+    __classPrivateFieldGet(this, _View_local, "f").start(this.localState);
+    const keys = Object.keys(__classPrivateFieldGet(this, _View_local, "f").value);
+    for (const binding of __classPrivateFieldGet(this, _View_bindings, "f")) {
+        const unknown = binding.local.filter((key) => !keys.includes(key));
+        if (unknown.length > 0) {
+            throw new BonsaiError("UNDECLARED_LOCAL_KEY", `templates.${binding.key} is re-run by the local keys ${unknown.join(", ")}, ` +
+                `which localState does not declare.`, {
+                component: this.constructor.name,
+                suggestion: "Declare these keys in localState, or remove them from `local`."
+            });
+        }
+    }
+}, _View_handle = function _View_handle(context, action, rerun) {
+    __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, context, () => {
+        const before = __classPrivateFieldGet(this, _View_local, "f").value;
+        action();
+        const changes = __classPrivateFieldGet(this, _View_local, "f").changesSince(before);
+        if (changes.length > 0) {
+            const receiver = this;
+            __classPrivateFieldGet(this, _View_local, "f").notifying(() => {
+                for (const { key, previous, actual } of changes) {
+                    const callback = receiver[localHandlerName(key)];
+                    if (typeof callback === "function") {
+                        callback.call(this, { actual, previous }, localContextOf(context, __classPrivateFieldGet(this, _View_local, "f")));
+                    }
+                }
+            });
+        }
+        const changed = new Set(changes.map((change) => change.key));
+        const bindings = __classPrivateFieldGet(this, _View_bindings, "f").filter((binding) => rerun.includes(binding) || binding.local.some((key) => changed.has(key)));
+        if (bindings.length > 0) {
+            __classPrivateFieldGet(this, _View_instances, "m", _View_projectBindings).call(this, context, bindings, false);
+        }
     });
 }, _View_unit = function _View_unit(operation) {
     if (__classPrivateFieldGet(this, _View_current, "f") === null) {
@@ -17394,9 +17583,9 @@ _View_checkTemplates = function _View_checkTemplates(features, selectors, initia
         __classPrivateFieldSet(this, _View_current, previous, "f");
     }
 }, _View_eventContext = function _View_eventContext(context) {
-    return eventContextOf(context);
+    return eventContextOf(context, __classPrivateFieldGet(this, _View_local, "f"));
 }, _View_factContext = function _View_factContext(context) {
-    return factContextOf(context);
+    return factContextOf(context, __classPrivateFieldGet(this, _View_local, "f"));
 };
 
 /**
@@ -17451,6 +17640,24 @@ function ui() {
  * ```
  */
 function bind() {
+    return (binding) => binding;
+}
+/**
+ * Typed helper of a binding re-run by the local state (ADR-17): `params` and
+ * `select` receive the local state, the template receives the output of
+ * `select`, or the local state itself for a binding without Query.
+ *
+ * ```ts
+ * const page = bindLocal<TCatalogViewContract>()({
+ *   template: PageTemplate,
+ *   query: "catalog:products",
+ *   params: (_viewParams, local) => ({ page: local.page }),
+ *   local: ["page"],
+ *   select: (products, local) => ({ products, page: local.page })
+ * });
+ * ```
+ */
+function bindLocal() {
     return (binding) => binding;
 }
 
@@ -17740,4 +17947,4 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
     }
 };
 
-export { Application, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, immer$1 as Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, index$1 as RXJS, RouteEntity, RouterFeature, index as Valibot, View, assertValidNamespace, bind, bindEntityState, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
+export { Application, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, immer$1 as Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, index$1 as RXJS, RouteEntity, RouterFeature, index as Valibot, View, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };

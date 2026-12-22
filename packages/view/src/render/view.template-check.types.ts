@@ -9,5 +9,8 @@ export type TCheckedBinding = {
     | null;
   readonly params: unknown;
   readonly on: readonly string[];
-  readonly select: ((result: unknown) => unknown) | null;
+  /** Keys of the local state that re-run the binding (ADR-17); empty when it reads none. */
+  readonly local: readonly string[];
+  /** With a Query: `(result, local?)`; without: `(local)`. */
+  readonly select: ((first: unknown, local?: unknown) => unknown) | null;
 };

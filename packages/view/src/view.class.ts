@@ -6,9 +6,11 @@ import {
   type TResourceHandle,
   type TUnitContext
 } from "@bonsai/kernel";
-import { eventContextOf, factContextOf } from "./handlers/view.handler-contexts";
-import { declaredMethodNames } from "./handlers/view.handler-names";
+import { eventContextOf, factContextOf, localContextOf } from "./handlers/view.handler-contexts";
+import { declaredMethodNames, localHandlerName } from "./handlers/view.handler-names";
 import type { TEventContext, TFactContext } from "./handlers/view.handlers.types";
+import { LocalStateHolder } from "./local/view.local-state";
+import type { TLocalState } from "./local/view.local.types";
 import type { TProjectionNode } from "./projection/view.projection.types";
 import type { TViewTemplates } from "./render/view.template-bindings.types";
 import { checkTemplates, type TDeclaredTemplates } from "./render/view.template-check";
@@ -53,6 +55,10 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
   readonly #projected = new Map<string, unknown>();
   /** Nodes located by `setup()`, per container; read and written only at engagement (C.3). */
   readonly #nodes = new WeakMap<Element, unknown>();
+  /** Local state of the View (16.5, ADR-17): journaled, ended with the instance (T3). */
+  readonly #local = new LocalStateHolder(this.constructor.name);
+  /** Template bindings checked at description, for the passes the local state triggers. */
+  #bindings: readonly TCheckedBinding[] = [];
 
   // ─── Abstract: sources of truth (ADR-14 / I81) ──────────────────────
 
@@ -89,6 +95,16 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
    */
   get templates(): TViewTemplates<TContract> {
     return null;
+  }
+
+  /**
+   * Initial local state (ADR-17), typed by `TContract["local"]`. Evaluated
+   * once, when the View is created, in the unit of its creator (§2.5); the
+   * handlers then read it by `context.local` and change it by
+   * `context.updateLocal(recipe)`. Without a `local` in the contract: none.
+   */
+  get localState(): TContract["local"] {
+    return {} as TContract["local"];
   }
 
   // ─── Handler-only API ───────────────────────────────────────────────
@@ -191,6 +207,17 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
       methods: declaredMethodNames(this, View.prototype),
       receiver: this as unknown as Record<string, (...args: unknown[]) => void>,
       run: (context, action) => this.#run(context, action),
+      handle: (
+        context,
+        action,
+        rerun
+      ) =>
+        this.#handle(
+          context,
+          action,
+          rerun
+        ),
+      startLocal: () => this.#startLocal(),
       eventContext: (context) => this.#eventContext(context),
       factContext: (context) => this.#factContext(context),
       projectBindings: (
@@ -224,6 +251,7 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
       component: this.constructor.name
     });
     this.#templated = new Set(checked.map((binding) => binding.key));
+    this.#bindings = checked;
     return checked;
   }
 
@@ -238,8 +266,76 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
       context,
       bindings,
       creation,
-      state: { projected: this.#projected, nodes: this.#nodes, selectors: this.#selectors },
+      state: {
+        projected: this.#projected,
+        nodes: this.#nodes,
+        selectors: this.#selectors,
+        local: () => this.#local.value
+      },
       ...(part === undefined ? {} : { part })
+    });
+  }
+
+  /** Evaluates `localState` and checks the `local` keys of the bindings against it (ADR-17). */
+  #startLocal(): void {
+    this.#local.start(this.localState as TLocalState);
+    const keys = Object.keys(this.#local.value!);
+    for (const binding of this.#bindings) {
+      const unknown = binding.local.filter((key) => !keys.includes(key));
+      if (unknown.length > 0) {
+        throw new BonsaiError(
+          "UNDECLARED_LOCAL_KEY",
+          `templates.${binding.key} is re-run by the local keys ${unknown.join(", ")}, ` +
+            `which localState does not declare.`,
+          {
+            component: this.constructor.name,
+            suggestion: "Declare these keys in localState, or remove them from `local`."
+          }
+        );
+      }
+    }
+  }
+
+  /**
+   * Runs a handler, then the reactions to the local state it changed (ADR-17):
+   * one N1 callback per changed key, then one pass on `rerun` and on every
+   * binding that declares a changed key, in declaration order.
+   */
+  #handle(
+    context: TUnitContext,
+    action: () => void,
+    rerun: readonly TCheckedBinding[]
+  ): void {
+    this.#run(context, () => {
+      const before = this.#local.value;
+      action();
+      const changes = this.#local.changesSince(before);
+      if (changes.length > 0) {
+        const receiver = this as unknown as Record<string, unknown>;
+        this.#local.notifying(() => {
+          for (const { key, previous, actual } of changes) {
+            const callback = receiver[localHandlerName(key)];
+            if (typeof callback === "function") {
+              callback.call(
+                this,
+                { actual, previous },
+                localContextOf<TContract>(context, this.#local)
+              );
+            }
+          }
+        });
+      }
+      const changed = new Set(changes.map((change) => change.key));
+      const bindings = this.#bindings.filter((binding) =>
+        rerun.includes(binding) || binding.local.some((key) => changed.has(key))
+      );
+      if (bindings.length > 0) {
+        this.#projectBindings(
+          context,
+          bindings,
+          false
+        );
+      }
     });
   }
 
@@ -267,10 +363,10 @@ export abstract class View<TContract extends TViewContract = TViewContract> {
   // These two stay on the class although they only delegate: their return types are the
   // places where `TContract` is inferred from a View (`TViewParamsOf`, `View<infer C>`).
   #eventContext(context: TUnitContext): TEventContext<TContract> {
-    return eventContextOf<TContract>(context);
+    return eventContextOf<TContract>(context, this.#local);
   }
 
   #factContext(context: TUnitContext): TFactContext<TContract> {
-    return factContextOf<TContract>(context);
+    return factContextOf<TContract>(context, this.#local);
   }
 }

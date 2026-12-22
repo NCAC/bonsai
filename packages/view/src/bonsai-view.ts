@@ -80,6 +80,8 @@ export type {
   TEventContext,
   TFact,
   TFactContext,
+  TLocalCallbacks,
+  TLocalContext,
   TQueryContext,
   TUICallbacks,
   TUIEntryHandlers
@@ -102,14 +104,30 @@ export type {
   TViewSlotDeclaration
 } from "./view.contract.types";
 
+// ─── Local state (ADR-17) ───────────────────────────────────────────────────
+export type {
+  THasLocal,
+  TLocalAccess,
+  TLocalKey,
+  TLocalKeyHandlerName,
+  TLocalRead,
+  TLocalState,
+  TLocalUpdate,
+  TLocalValue
+} from "./local/view.local.types";
+
 // ─── Projection (ADR-14, C.3) ───────────────────────────────────────────────
 export type { TProjectionNode } from "./projection/view.projection.types";
-export { bind } from "./render/view.template-bind";
+export { bind, bindLocal } from "./render/view.template-bind";
 export type {
   TBind,
   TBindingEvents,
+  TBindingLocalKeys,
+  TBindLocal,
+  TLocalBinding,
   TProjectionTemplate,
   TQueryBinding,
+  TQueryLocalBinding,
   TStaticBinding,
   TTemplateBinding,
   TTemplateEvents,

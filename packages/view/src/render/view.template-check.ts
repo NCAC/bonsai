@@ -7,13 +7,19 @@ import type { TCheckedBinding } from "./view.template-check.types";
 
 /** What `templates` declares, before any check. */
 export type TDeclaredTemplates = Readonly<
-  Record<string, Partial<TQueryBinding<TViewContract, never>> & { template?: TProjectionTemplate }>
+  Record<
+    string,
+    & Partial<Omit<TQueryBinding<TViewContract, never>, "local">>
+    & { template?: TProjectionTemplate; local?: readonly string[] }
+  >
 >;
 
 /**
  * Checks the declared `templates` against the contract (O2, ADR-26): keys are
  * UI keys or a lone `root`, every `query` and every Event of `on` is declared,
- * a binding with a Query has a non-empty `on`.
+ * a binding with a Query has a non-empty `on` or `local`, a binding without
+ * Query reads the local state or nothing (ADR-17). The keys of `local` are
+ * checked against the local state when the View is created.
  */
 export function checkTemplates(parameters: {
   declared: TDeclaredTemplates | null;
@@ -64,17 +70,23 @@ export function checkTemplates(parameters: {
     if (typeof binding.template?.create !== "function") {
       fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
     }
+    const local = (binding.local ?? []) as readonly string[];
+    if (!Array.isArray(local) || local.some((name) => typeof name !== "string")) {
+      fail("INVALID_LOCAL_KEYS", `templates.${key}.local must be a list of local state keys.`);
+    }
+    const select = (binding.select as TCheckedBinding["select"] | undefined) ?? null;
     if (binding.query === undefined) {
       if (
-        binding.on !== undefined || binding.select !== undefined || binding.params !== undefined
+        binding.on !== undefined || binding.params !== undefined ||
+        (select !== null && local.length === 0)
       ) {
         fail(
           "MISSING_QUERY",
-          `templates.${key} declares on, select or params without a query.`,
-          "Add the Query that feeds it, or make it static."
+          `templates.${key} declares on, select or params without a query nor local keys.`,
+          "Add the Query that feeds it, list in `local` the local state keys it reads, or make it static."
         );
       }
-      return { key, template: binding.template!, query: null, params: null, on: [], select: null };
+      return { key, template: binding.template!, query: null, params: null, on: [], local, select };
     }
     const query = parseNamespacedKey(binding.query);
     if (!features[query.namespace]?.queries.includes(query.name)) {
@@ -85,11 +97,11 @@ export function checkTemplates(parameters: {
       );
     }
     const on = (binding.on ?? []) as readonly string[];
-    if (on.length === 0) {
+    if (on.length === 0 && local.length === 0) {
       fail(
         "MISSING_ON",
-        `templates.${key} reads "${binding.query}" but no Event re-runs it.`,
-        "List in `on` the Events that change its result."
+        `templates.${key} reads "${binding.query}" but no Event nor local key re-runs it.`,
+        "List in `on` the Events that change its result, or in `local` the local state keys it depends on."
       );
     }
     for (const eventKey of on) {
@@ -108,7 +120,8 @@ export function checkTemplates(parameters: {
       query: { ...query, key: binding.query },
       params: binding.params ?? null,
       on,
-      select: (binding.select as ((result: unknown) => unknown) | undefined) ?? null
+      local,
+      select
     };
   });
 }

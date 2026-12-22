@@ -73,6 +73,9 @@ Les handlers sont **découverts par leur nom** (I48) et reçoivent un **contexte
 | --- | --- | --- | --- |
 | Fait de l'hôte dans la part | `on{Clé}{Événement}(fact, context)` | `TFactContext<TContract>` | `query`, `trigger` |
 | Event d'une Feature | `on{Ns}{Event}Event(payload, context)` | `TEventContext<TContract>` | `query` |
+| Changement d'une clé de l'état local | `onLocal{Key}Updated(update, context)` | `TLocalContext<TContract>` | `query` |
+
+Si le contrat déclare `local` (annexe B), `TFactContext` et `TEventContext` offrent aussi `local` et `updateLocal`, `TLocalContext` seulement `local` (annexe B).
 
 ```typescript
 // Donnée, jamais l'événement natif ; `data` : attributs capturés à l'admission (ADR-23)
@@ -194,7 +197,7 @@ Une View dont l'élément n'a pas pu être créé (matérialisation de sa part e
 - Une View dont la part n'a pas été matérialisée n'a jamais d'élément : la matérialisation d'une part n'est préparée qu'une fois, à son attribution, et rien ne la reprend si l'élément apparaît plus tard dans le document.
 - **Projections et contenu des slots (I40, I32 partiels)** : `getUI` résout son sélecteur dans toute la part, contenu des slots compris. Une projection peut donc atteindre un élément d'une View enfant, et `text()` sur un ancêtre d'un slot en efface le contenu. Ne déclarer comme clé d'interface aucun élément qui contient un slot.
 - **Valeur d'une saisie** : un fait du DOM ne transporte que `{ type, ui }` ; la valeur d'un champ n'est pas capturée avec lui (théorie C.5, forme non fixée), et la View ne lit pas le DOM (I39). Les formulaires attendent cette capture ([FORMS-GUIDE](../../guides/FORMS-GUIDE.md)).
-- `template` est provisoire en attendant le rendu (annexe A) ; pas de Behaviors (package absent), pas de `localState` (annexe B).
+- `template` est provisoire en attendant le rendu (annexe A) ; pas de Behaviors (package absent).
 
 ---
 
@@ -229,9 +232,10 @@ Trois modes **mutuellement exclusifs** :
 type TViewTemplateBinding<TData = unknown> = {
   template: TProjectionTemplate<any, TData>;
   query?: string;                      // "ns:query", déclarée dans features[ns].queries
-  params?: unknown;                    // valeur, ou fonction des paramètres de création (typés par le contrat)
-  on?: readonly string[];              // "ns:event" ⊂ features[ns].listens ; non vide si `query`
-  select?: (result: unknown) => TData; // dérivation de présentation pure (A4.d)
+  params?: unknown;                    // valeur, ou fonction (paramètres de création, état local si `local`)
+  on?: readonly string[];              // "ns:event" ⊂ features[ns].listens ; avec `query`, `on` ou `local` non vide
+  local?: readonly string[];           // clés de l'état local qui rejouent le binding (annexe B.5)
+  select?: (result: unknown, local?: unknown) => TData; // dérivation de présentation pure (A4.d)
 };
 
 type TViewTemplates<TUI extends TUIContract = TUIContract> =
@@ -434,244 +438,146 @@ class AccountView
 
 ## Annexe B — `localState` (cible)
 
-> ⏳ **Conception cible, non livrée.** Texte d'origine.
+> ✅ **Livré en strate 2a** — décision : [ADR-17](../../adr/ADR-17-local-state.md). La partie d'un Behavior arrive en strate 2b. Les bindings qui lisent l'état local s'écrivent avec `bindLocal<TContract>()`.
 
-### B.0 API localState
+### B.0 Principe
 
-> ⏳ Cible, non livré.
->
-> ⏳ **Strate 2a** — décision : [ADR-17](../../adr/ADR-17-local-state.md).
-> Le localState est une « Entity sans Channel » : Immer produit un état
-> immuable, et deux mécanismes complémentaires assurent la réactivité (N1 et
-> N2/N3). `View<TContract>` garde **un seul générique** : le state local est porté
-> par un troisième champ du contrat, `TContract["local"]`, à côté de `features` et `ui`.
+L'état local est une **ressource interne de la View** (théorie 16.5) : déclaré par
+son contrat, initialisé dans l'unité de son créateur (§2.5), modifié pendant tout
+traitement autorisé, Event compris (18.28), défait avec l'unité (G7), détruit avec
+la View (T3). Il n'est lu ni modifié par aucun autre composant, ne transite par
+aucun Channel et n'ouvre aucun droit de Command. L'état utilisé par un Behavior en
+est une **partie**, sans propriétaire ni cycle de vie distincts (strate 2b, [behavior.md §2.5](behavior.md#25-localstate)).
 
-**Lecture V0.9.4 limitée au cycle de vie et à l'imputation :** cette forme de contrat et les pipelines ci-dessous sont des propositions historiques non livrées, non un arbitrage nouveau de leur typage ou de leur ordonnancement détaillé. L'état local est initialisé dans l'unité autorisée de la View, éventuellement incluse dans celle du créateur, et prend fin avec son existence. L'état utilisé par un Behavior en fait partie, sans propriétaire ni cycle de vie distincts. Il peut changer pendant un traitement autorisé, y compris d'Event, sans créer de permission de Command. Toute projection physique reste post-validation ; callbacks et microtasks ne dispensent ni de ce préalable ni du contrôle d'occurrence (§4.8–§5).
+Il est manipulé **par le contexte** du handler, jamais par un champ de la classe :
+pas de `this.local`, pas de `this.updateLocal`.
 
-### 7.0 Arbre de décision : localState vs domain state
+### B.1 Arbre de décision : localState vs domain state
 
 ```text
-Q1. Ce state pourrait-il interesser un autre composant ?
-    |   (autre View, Feature ; Behavior n'est pas un composant)
-    |
-    +-- OUI --> domain state (Feature + Entity + Channel)
-    |           Justification : la View n'a pas emit() (I1, I4).
-    |           Elle ne peut pas diffuser de changement observable.
-    |           Le localState est encapsule (I42.3) et non-broadcastable (I42.4).
-    |
+Q1. Ce state pourrait-il intéresser un autre composant ?
+    |   (autre View, Feature ; un Behavior n'est pas un composant)
+    +-- OUI --> domain state (Feature + Entity + Channel) : la View ne diffuse rien (I42.4)
     +-- NON --> Q2
 
-Q2. Ce state doit-il survivre a la destruction de la View ?
-    |   (navigation, remplacement par un Composer, re-montage)
-    |
-    +-- OUI --> domain state (Feature + Entity + Channel)
-    |           Justification : le localState est lie a l'instance --
-    |           detruit avec la View (I42.5), pas par hook de cascade.
-    |
-    +-- NON --> localState suffit
-                Utiliser this.updateLocal(recipe) -- ADR-17.
-                Ex : currentStep d'un wizard, isEditing d'un toggle,
-                validationErrors d'un formulaire.
+Q2. Ce state doit-il survivre à la destruction de la View ?
+    +-- OUI --> domain state
+    +-- NON --> localState (ADR-17) : étape d'un wizard, isEditing, erreurs d'un formulaire
 ```
 
-> **Critere de migration** (I42) : si un localState doit être observe par un autre
-> composant, il **DOIT** être migre vers Feature + Entity. Le localState est
-> strictement intra-View, y compris la portion utilisée par son code Behavior (règle d'imputation).
+> **Critère de migration** (I42) : dès qu'un autre composant doit observer la donnée,
+> elle **DOIT** migrer vers Feature + Entity.
 
-### 7.1 Types localState
+### B.2 Contrat et déclaration
 
 ```typescript
-/**
- * Payload passe aux callbacks `onLocal{Key}Updated()` (mecanisme N1).
- */
-type TLocalUpdate<TValue> = {
-  /** Valeur apres mutation */
-  readonly actual: TValue;
-  /** Valeur avant mutation */
-  readonly previous: TValue;
+type TViewContract<TFeatures, TUI, TParams = {}, TLocal extends TLocalState = never> = {
+  readonly features: TFeatures;
+  readonly ui: TUI;
+  readonly params: TParams;
+  readonly local: TLocal;
 };
 
-/**
- * Derive le nom du callback N1 pour une cle donnee du localState.
- * TLocalKeyHandlerName<'isOpen'>      -> 'onLocalIsOpenUpdated'
- * TLocalKeyHandlerName<'currentStep'> -> 'onLocalCurrentStepUpdated'
- */
+/** Objet à clés de premier niveau, valeurs sérialisables (Immer, comme l'Entity). */
+type TLocalState = Record<string, TJsonSerializable>;
+```
+
+- `get localState(): TContract["local"]` renvoie l'état initial. Il est évalué **une fois**, à la création de la View, dans l'unité de son créateur ; aucun callback N1 n'est appelé à l'initialisation.
+- Une View dont le contrat ne déclare pas `local` n'a ni `localState`, ni `context.local`, ni `context.updateLocal` : leur usage est une erreur de compilation.
+
+### B.3 Lecture et écriture
+
+| Contexte | `context.local` | `context.updateLocal(recipe)` |
+| --- | --- | --- |
+| Fait de l'hôte — `TFactContext` | ✅ lecture gelée | ✅ |
+| Event d'une Feature — `TEventContext` | ✅ lecture gelée | ✅ (18.28) |
+| Callback `onLocal{Key}Updated` — `TLocalContext` | ✅ lecture gelée | ❌ absent du type |
+
+- `updateLocal(recipe)` applique une recipe Immer sur un brouillon de l'état ; `context.local` reflète aussitôt le nouvel état.
+- Chaque `updateLocal` est **journalisé dans l'unité** : un échec de l'unité restaure l'état antérieur (G7).
+- Une valeur de `context.local` peut être transmise, figée, dans une Command autorisée (D18).
+
+### B.4 Réactivité N1 : `onLocal{Key}Updated`
+
+```typescript
+type TLocalUpdate<TValue> = { readonly actual: TValue; readonly previous: TValue };
+
+// TLocalKeyHandlerName<"currentStep"> -> "onLocalCurrentStepUpdated"
 type TLocalKeyHandlerName<TKey extends string> = `onLocal${Capitalize<TKey>}Updated`;
-
-/**
- * Mappe chaque cle du localState vers son callback N1 optionnel.
- * Le framework auto-decouvre ces methodes (convention `onXXX`, ADR-09).
- * Optionnels (`?:`) -- pas de garantie compile-time d'implementation,
- * contrairement a `TViewCallbacks` (I88).
- */
-type TLocalKeyHandlers<TLocal extends TJsonSerializable> = {
-  [Key in keyof TLocal & string as TLocalKeyHandlerName<Key>]?: (
-    update: TLocalUpdate<TLocal[Key]>
-  ) => void;
-};
 ```
 
-### 7.2 Classe View — API localState complète
+- Appelé **en fin de handler**, une fois par clé de premier niveau dont la valeur a changé (comparaison par référence entre l'état du début et celui de la fin du handler), avec `{ actual, previous }`.
+- Facultatif : une clé sans callback ne déclenche rien en N1.
+- Son contexte, `TLocalContext`, offre `local` et `query` ; ni `updateLocal` (pas de boucle) ni `trigger`. Ses projections `getUI()` sont des effets préparés, engagés après validation (C.3).
 
-Titre historique conservé ; **aucune API localState complète n'est livrée**. `TViewContract` possède aujourd'hui trois champs, `features`, `ui` et `params`, et `View<TContract>` un seul générique. L'ajout d'un champ `local` au contrat est la proposition historique d'ADR-17 ; son typage final et sa compatibilité ne sont pas validés par ce lot.
+### B.5 Réactivité N2/N3 : bindings qui déclarent `local`
 
-| Nom historique proposé | Portée cible, sans signature garantie |
-| --- | --- |
-| `localState` | Déclaration de l'état initial pendant l'initialisation autorisée, non lors d'une réapparition DOM |
-| `updateLocal()` | Modification pendant le traitement de la View, soumise au rollback de **toute l'unité**, pas seulement à celui d'une recipe Immer |
-| `local` | Lecture interne confinée de la View ; aucun accès d'un autre composant, aucune réponse consultable ni diffusion |
-| `onLocal{Key}Updated()` | Réactions de projection proposées, imputées à la View ; ne sont ni admissions autonomes, ni hooks de cascade, ni autorisations d'écrire physiquement avant validation |
-
-Une annulation de destruction conserve l'état antérieur et la même occurrence : elle ne rappelle pas un initialiseur comme pour une nouvelle View. Après destruction validée, il n'y a pas de `detached → attached` réactivant cette occurrence ; une nouvelle View possède un nouvel état. La fin physique des références intervient après validation, sans hook applicatif pendant la cascade.
-
-### 7.3 Mécanisme dual N1/N2-N3
-
-| Niveau | Mecanisme | Quand utiliser | Declenchement |
-| --- | --- | --- | --- |
-| **N1** | Callbacks `onLocal{Key}Updated(update: TLocalUpdate<TValue>)` proposés | Préparation de mutations de présentation | Ordre synchrone historiquement proposé ; écriture physique seulement post-validation |
-| **N2/N3** | ⏳ À concevoir en strate 2a : l'ADR-26 alimente les templates par Query, le state local n'y entre pas | Préparation de re-projection via pipeline PDR | Ne remplace ni la validation ni le contrôle d'occurrence |
-
-Les deux mecanismes **ne s'excluent pas**. Un même `updateLocal()` peut declencher
-un callback N1 **et** une re-projection N2/N3 si les clés concernent des zones differentes.
-
-> **Namespace `local` reserve** (I57) : aucun Channel ne peut utiliser le namespace `local`.
-> L'ancien `NamespacedData` (state complet par référence) est écarté par l'ADR-26 ; la forme
-> sous laquelle le state local alimente un template relève de la strate 2a.
-
-### 7.4 Pipeline de mutation
-
-Pipeline historique non livré : les flèches de projection ci-dessous désignent la **préparation**, pas l'application physique. Une exception annule l'unité interne complète, dont les éventuelles opérations structurelles ; aucune restauration des effets hôte déjà engagés n'en découle. L'ordonnancement final reste à concevoir sous §2.5 et §2.7.
-
-```text
-updateLocal(recipe)
-  -> Immer produce(oldState, recipe)
-  -> patches vides ?
-    +-- OUI -> no-op (ni callback, ni re-projection)
-    +-- NON -> changedKeys = extraire les cles des patches
-              |
-              +-- N1 path (synchrone) :
-              |   pour chaque cle K dans changedKeys
-              |     si this.onLocal{K}Updated existe
-              |     -> appeler avec { actual: newState[K], previous: oldState[K] }
-              |
-              +-- N2/N3 path (microtask) :
-                  injecter { local: changedPartial } dans le pipeline selector
-                  -> chaque template avec select() filtre via data.local?.xxx
-                  -> si donnees changees (shallow equal) -> template.project()
-```
-
-### 7.5 Cycle de vie du localState
-
-| Phase | Comportement |
-| --- | --- |
-| Initialisation autorisée | État provisoire dans l'unité de la View et de son créateur ; aucune exigence de DOM déjà matérialisé |
-| Publication | État disponible pour les traitements autorisés de cette View, y compris son code Behavior ; aucun propriétaire Behavior distinct |
-| Échec de l'unité | Rollback interne commun ; une création abandonnée ne publie ni état ni désignation |
-| Destruction provisoire annulée | État et occurrence antérieurs conservés, sans réinitialisation |
-| Destruction validée | État prend fin avec la View ; aucun remontage de l'ancienne occurrence |
-| Après validation | Nettoyage physique des références ; GC n'est pas la définition de la fin logique |
-
-### 7.6 Observabilité (DevTools)
-
-Le localState **n'est pas** dans le snapshot des Entities (état de présentation, voir [devtools](../devtools.md)). Ses mutations appartiennent à l'unité de la View : un échec de l'unité les défait (G7).
-
-### 7.7 Exemple complet
+Un binding de template (§4.5) déclare les clés locales dont il dépend, par une liste typée sur `keyof TContract["local"]` :
 
 ```typescript
-type TWizardLocalState = {
-  currentStep: number;
-  validationErrors: string[];
-  isSubmitting: boolean;
-};
-
-// ═══ Pattern modulaire (ADR-14 value-first) ═══
-
-const wizardViewFeatures = {
-  wizard: {
-    feature:  WizardFeature,
-    listens:  []                         as const,
-    triggers: ['submit']                 as const,
-    queries:  []                         as const,
-  },
-} satisfies TFeatureContract;
-
-const wizardViewUiEvents = {
-  stepIndicator: ui<HTMLDivElement>()([]),                    // mutation N1 directe
-  progressBar:   ui<HTMLDivElement>()([]),                    // mutation N1 directe
-  nextButton:    ui<HTMLButtonElement>()(['click']),
-  prevButton:    ui<HTMLButtonElement>()(['click']),
-  submitButton:  ui<HTMLButtonElement>()(['click']),
-  stepContent:   ui<HTMLDivElement>()([]),                    // couvert par template N2
-  errorList:     ui<HTMLUListElement>()([]),                  // couvert par template N2
-} satisfies TUIContract;
-
-const wizardViewUiElements = {
-  stepIndicator: '.WizardView-stepIndicator',
-  progressBar:   '.WizardView-progressBar',
-  nextButton:    '.WizardView-next',
-  prevButton:    '.WizardView-prev',
-  submitButton:  '.WizardView-submit',
-  stepContent:   '.WizardView-stepContent',
-  errorList:     '.WizardView-errorList',
-} satisfies TUIElements<typeof wizardViewUiEvents>;
-
-type TWizardViewContract = TViewContract<
-  typeof wizardViewFeatures,
-  typeof wizardViewUiEvents,
-  TWizardLocalState
->;
-
-// Un seul générique -- local est porté par TWizardViewContract, pas par View<>.
-class WizardView
-  extends View<TWizardViewContract>
-  implements TViewCallbacks<TWizardViewContract>
-{
-  get features()   { return wizardViewFeatures;   }
-  get uiEvents()   { return wizardViewUiEvents;   }
-  get uiElements() { return wizardViewUiElements; }
-
-  protected get localState(): TWizardLocalState {
-    return { currentStep: 0, validationErrors: [], isSubmitting: false };
-  }
-
-  // ── Callbacks N1 (optionnels — auto-découverts par le framework, ADR-09) ──
-
-  onLocalCurrentStepUpdated({ actual, previous: _ }: TLocalUpdate<number>): void {
-    this.getUI('stepIndicator').attr('data-step', String(actual));
-    this.getUI('progressBar').style('width', `${(actual / 3) * 100}%`);
-  }
-
-  // ── Templates avec selectors N2/N3 (Mode C) ──
-
-  get templates() {
-    return {
-      // ⏳ Forme à concevoir en strate 2a (ADR-17) : l'ADR-26 ne couvre pas le state local.
-      stepContent: { template: stepContentTemplate /* alimenté par local.currentStep */ },
-      errorList:   { template: errorListTemplate   /* alimenté par local.validationErrors */ },
-    };
-  }
-
-  // ── DOM handlers (I48 UI — imposés par TViewCallbacks) ──
-
-  onNextButtonClick(_fact: TFact): void {
-    this.updateLocal(draft => {
-      draft.currentStep += 1;
-      draft.validationErrors = [];
-    });
-  }
-
-  onPrevButtonClick(_fact: TFact): void {
-    this.updateLocal(draft => { draft.currentStep -= 1; });
-  }
-
-  onSubmitButtonClick(_fact: TFact, context: TFactContext<TWizardViewContract>): void {
-    this.updateLocal(draft => { draft.isSubmitting = true; });
-    context.trigger('wizard:submit', { step: this.local.currentStep });
-  }
+get templates() {
+  return {
+    page:  bindLocal<TContract>()({
+      template: pageTemplate,
+      query:    "catalog:products",
+      params:   (viewParams, local) => ({ page: local.page }),
+      on:       ["catalog:productsChanged"],
+      local:    ["page"],
+      select:   (products, local) => ({ products, page: local.page }),
+    }),
+    steps: bindLocal<TContract>()({ template: stepsTemplate, local: ["step", "errors"] }), // données = état local
+  };
 }
 ```
 
-> Les mécanismes de cet exemple sont des propositions historiques non livrées ; ce lot n'en audite pas le typage détaillé. L'état utilisé par un Behavior appartient à la View, sans API ou cycle de vie Behavior autonome garanti. Voir [Behavior §2.5](behavior.md#25-localstate) pour l'imputation et le confinement, et §7.2 ci-dessus pour les limites de livraison.
+- En fin de handler, après les callbacks N1, chaque binding dont une clé `local` a changé est **rejoué entièrement** : Query (paramètres recalculés), `select`, comparaison superficielle, projection.
+- Un binding Query qui déclare `local` reçoit l'état local en second argument de `params` et de `select`. Un binding qui ne le déclare pas ne le reçoit pas et n'est jamais rejoué pour un changement local.
+- Un binding Query déclare `on`, `local` ou les deux, l'un au moins non vide.
+- Un binding **sans Query** déclare `local` obligatoirement ; ses données sont l'état local, éventuellement dérivé par `select(local)`.
+- L'ancien `data.local` injecté dans toutes les données (`NamespacedData`) est abandonné (ADR-26) ; `local` reste une clé réservée (I57).
+
+### B.6 Cycle de vie
+
+| Phase | Comportement |
+| --- | --- |
+| Création | `localState` évalué dans l'unité du créateur ; une création abandonnée ne publie aucun état |
+| Traitement | Modifié par `updateLocal` ; N1 puis N2/N3 en fin de handler |
+| Échec de l'unité | Chaque `updateLocal` de l'unité est défait (G7) |
+| Destruction annulée | État et occurrence conservés, sans réinitialisation |
+| Destruction validée | L'état prend fin avec la View — pas au détachement ; une nouvelle View a un nouvel état |
+
+Le localState **n'est pas** dans le snapshot des Entities ([devtools](../devtools.md)).
+
+### B.7 Exemple
+
+```typescript
+type TWizardLocal = { step: number; errors: string[] };
+type TWizardContract = TViewContract<typeof wizardFeatures, typeof wizardUi, {}, TWizardLocal>;
+
+class WizardView extends View<TWizardContract> implements TViewCallbacks<TWizardContract> {
+  get features()   { return wizardFeatures; }
+  get uiEvents()   { return wizardUi; }
+  get uiElements() { return wizardUiElements; }
+  get localState() { return { step: 0, errors: [] }; }
+  get templates()  { return { errorList: { template: errorListTemplate, local: ["errors"] } }; }
+
+  onNextButtonClick(_fact: TFact, context: TFactContext<TWizardContract>): void {
+    context.updateLocal(draft => { draft.step += 1; draft.errors = []; });
+  }
+
+  onSubmitButtonClick(_fact: TFact, context: TFactContext<TWizardContract>): void {
+    context.trigger("wizard:submit", { step: context.local.step });   // valeur figée (D18)
+  }
+
+  onWizardSubmitRejectedEvent({ errors }, context: TEventContext<TWizardContract>): void {
+    context.updateLocal(draft => { draft.errors = errors; });          // permis sur un Event (18.28)
+  }
+
+  onLocalStepUpdated({ actual }: TLocalUpdate<number>, _context: TLocalContext<TWizardContract>): void {
+    this.getUI("stepIndicator").attr("data-step", String(actual));
+  }
+}
+```
 
 ---
 

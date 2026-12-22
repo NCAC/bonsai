@@ -1,5 +1,10 @@
 import type { TFlatListens, TFlatQueries, TQueryParamsFor, TQueryResultFor } from "@bonsai/feature";
-import type { TEventCallbacks, TUICallbacks } from "../handlers/view.handlers.types";
+import type {
+  TEventCallbacks,
+  TLocalCallbacks,
+  TUICallbacks
+} from "../handlers/view.handlers.types";
+import type { TLocalKey, TLocalValue } from "../local/view.local.types";
 import type { TViewContract } from "../view.contract.types";
 
 /**
@@ -18,6 +23,20 @@ export type TProjectionTemplate<TData = unknown, TNodes = unknown> = {
   project(nodes: TNodes, data: TData): void;
 };
 
+/** Non-empty list of the local state keys a binding is re-run by (ADR-17). */
+export type TBindingLocalKeys<TContract extends TViewContract> = readonly [
+  TLocalKey<TContract>,
+  ...TLocalKey<TContract>[]
+];
+
+/** Parameters of a Query binding: a value, or a function of the creation parameters (A3.d). */
+type TQueryParams<TContract extends TViewContract, TKey extends string, TLocalArgument> =
+  | TQueryParamsFor<TContract["features"], TKey>
+  | ((
+    viewParams: Readonly<TContract["params"]>,
+    ...local: [TLocalArgument] extends [never] ? [] : [local: TLocalArgument]
+  ) => TQueryParamsFor<TContract["features"], TKey>);
+
 /**
  * Binding fed by a declared Query and re-run by the Events of `on` (ADR-26).
  * Built with `bind<TContract>()(...)` for `select` and the template to be typed by
@@ -33,13 +52,47 @@ export type TQueryBinding<
   /** `"ns:query"` key of a Query declared in `features[ns].queries`. */
   readonly query: TKey;
   /** Parameters of the Query: a value, or a function of the View's creation parameters (A3.d). */
-  readonly params?:
-    | TQueryParamsFor<TContract["features"], TKey>
-    | ((viewParams: Readonly<TContract["params"]>) => TQueryParamsFor<TContract["features"], TKey>);
+  readonly params?: TQueryParams<TContract, TKey, never>;
   /** Events that re-run the Query: declared in `features[ns].listens`, never empty. */
   readonly on: TOn;
+  readonly local?: undefined;
   /** Pure presentation derivation of the result, without business authority (A4.d). */
   readonly select?: (result: TQueryResultFor<TContract["features"], TKey>) => TData;
+};
+
+/**
+ * Binding fed by a declared Query and re-run by keys of the local state (ADR-17),
+ * and by the Events of `on` if any. `params` and `select` receive the local state.
+ */
+export type TQueryLocalBinding<
+  TContract extends TViewContract,
+  TKey extends TFlatQueries<TContract["features"]> & string,
+  TData = TQueryResultFor<TContract["features"], TKey>,
+  TOn extends TBindingEvents<TContract> | undefined = TBindingEvents<TContract> | undefined
+> = {
+  readonly template: TProjectionTemplate<TData>;
+  readonly query: TKey;
+  readonly params?: TQueryParams<TContract, TKey, TLocalValue<TContract>>;
+  readonly on?: TOn;
+  /** Keys of the local state that re-run the binding at the end of a handler, never empty. */
+  readonly local: TBindingLocalKeys<TContract>;
+  readonly select?: (
+    result: TQueryResultFor<TContract["features"], TKey>,
+    local: TLocalValue<TContract>
+  ) => TData;
+};
+
+/**
+ * Binding fed by the local state alone (ADR-17): no Query; its data is the
+ * local state, or what `select` derives from it.
+ */
+export type TLocalBinding<TContract extends TViewContract, TData = TLocalValue<TContract>> = {
+  readonly template: TProjectionTemplate<TData>;
+  readonly query?: never;
+  readonly on?: never;
+  readonly params?: never;
+  readonly local: TBindingLocalKeys<TContract>;
+  readonly select?: (local: TLocalValue<TContract>) => TData;
 };
 
 /** Non-empty list of `"ns:event"` keys a binding is re-run by. */
@@ -53,13 +106,17 @@ export type TStaticBinding = {
   readonly template: TProjectionTemplate<undefined>;
   readonly query?: never;
   readonly on?: never;
+  readonly local?: never;
 };
 
-/** Any binding of a View: static, or fed by one of its declared Queries. */
+/** Any binding of a View: static, fed by one of its declared Queries, or by its local state. */
 export type TTemplateBinding<TContract extends TViewContract> =
   | TStaticBinding
+  | TLocalBinding<TContract, unknown>
   | {
-    [Key in TFlatQueries<TContract["features"]> & string]: TQueryBinding<TContract, Key, unknown>;
+    [Key in TFlatQueries<TContract["features"]> & string]:
+      | TQueryBinding<TContract, Key, unknown>
+      | TQueryLocalBinding<TContract, Key, unknown>;
   }[TFlatQueries<TContract["features"]> & string];
 
 /**
@@ -76,8 +133,8 @@ export type TViewTemplates<TContract extends TViewContract> =
 /** Union of the `"ns:event"` keys cited in the `on` of some bindings. */
 export type TTemplateEvents<TTemplates> = TTemplates extends null ? never
   : {
-    [Key in keyof TTemplates]: TTemplates[Key] extends { readonly on: readonly (infer EventName)[] }
-      ? EventName & string
+    [Key in keyof TTemplates]: TTemplates[Key] extends { readonly on?: infer On }
+      ? On extends readonly (infer EventName)[] ? EventName & string : never
       : never;
   }[keyof TTemplates];
 
@@ -107,14 +164,52 @@ export type TBind<TContract extends TViewContract> = {
 };
 
 /**
+ * Signatures of the helper returned by `bindLocal<TContract>()` (ADR-17): a
+ * binding re-run by keys of the local state. With a Query, `params` and
+ * `select` receive the local state and `on` may be left out; without, its
+ * data is the local state, or what `select` derives from it.
+ */
+export type TBindLocal<TContract extends TViewContract> = {
+  <
+    TKey extends TFlatQueries<TContract["features"]> & string,
+    TData,
+    const TOn extends TBindingEvents<TContract> | undefined = undefined
+  >(
+    binding: TQueryLocalBinding<TContract, TKey, TData, TOn> & {
+      readonly select: (
+        result: TQueryResultFor<TContract["features"], TKey>,
+        local: TLocalValue<TContract>
+      ) => TData;
+    }
+  ): TQueryLocalBinding<TContract, TKey, TData, TOn>;
+  <
+    TKey extends TFlatQueries<TContract["features"]> & string,
+    const TOn extends TBindingEvents<TContract> | undefined = undefined
+  >(
+    binding:
+      & TQueryLocalBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn>
+      & { readonly select?: undefined }
+  ): TQueryLocalBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn>;
+  <TData>(
+    binding: TLocalBinding<TContract, TData> & {
+      readonly select: (local: TLocalValue<TContract>) => TData;
+    }
+  ): TLocalBinding<TContract, TData>;
+  (
+    binding: TLocalBinding<TContract> & { readonly select?: undefined }
+  ): TLocalBinding<TContract>;
+};
+
+/**
  * Single `implements` clause of a View (ADR-14, I88): the handlers of the
- * Events it listens to and of the host events it declares. With the type of
- * its `templates`, the handler of an Event cited in an `on` becomes optional
- * (I82 amended, ADR-26).
+ * Events it listens to and of the host events it declares, and the optional
+ * N1 callbacks of its local state (ADR-17). With the type of its `templates`,
+ * the handler of an Event cited in an `on` becomes optional (I82 amended, ADR-26).
  */
 export type TViewCallbacks<TContract extends TViewContract, TTemplates = null> =
   & TEventCallbacks<
     TContract,
     TTemplateEvents<TTemplates>
   >
-  & TUICallbacks<TContract["ui"], TContract>;
+  & TUICallbacks<TContract["ui"], TContract>
+  & TLocalCallbacks<TContract>;
