@@ -7,6 +7,9 @@
  * Every handler receives a context as its second argument (D18):
  *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — `context.query` and `context.trigger`
  *   - `on{Namespace}{Event}Event(payload, context: TEventContext)` — `context.query` only
+ *   - `onLocal{Key}Updated(update, context: TLocalContext)` — `context.query` only
+ * With a local state (ADR-17), the first two also offer `local` and `updateLocal`,
+ * the last one `local` only.
  *
  * Invariants:
  *   I48 — Handlers are auto-discovered by naming convention
@@ -26,6 +29,14 @@ import type {
 } from "@bonsai/feature";
 import type { TCausalContext } from "@bonsai/kernel";
 import type { UnionToIntersection } from "@bonsai/types";
+import type {
+  TLocalAccess,
+  TLocalKey,
+  TLocalKeyHandlerName,
+  TLocalRead,
+  TLocalUpdate,
+  TLocalValue
+} from "../local/view.local.types";
 import type { ExtractData, TUIContract, TUIEntry } from "../ui/view.ui-contract.types";
 import type { TViewContract } from "../view.contract.types";
 
@@ -60,6 +71,7 @@ export type TQueryContext<TContract extends TViewContract> = {
  */
 export type TFactContext<TContract extends TViewContract = TViewContract> =
   & TQueryContext<TContract>
+  & TLocalAccess<TContract>
   & {
     /** Addresses a Command of a declared Feature; delivered after the unit validates (G5). */
     trigger<TKey extends TFlatTriggers<TContract["features"]> & string>(
@@ -72,9 +84,28 @@ export type TFactContext<TContract extends TViewContract = TViewContract> =
  * Context of the reaction to an Event. No `trigger`: an Event, its local relay
  * or an effect correlated to it grants no right to command (D18).
  */
-export type TEventContext<TContract extends TViewContract = TViewContract> = TQueryContext<
-  TContract
->;
+export type TEventContext<TContract extends TViewContract = TViewContract> =
+  & TQueryContext<TContract>
+  & TLocalAccess<TContract>;
+
+/**
+ * Context of a callback `onLocal{Key}Updated` (ADR-17): a presentation
+ * reaction. It reads and queries; no `updateLocal` (no loop), no `trigger`.
+ */
+export type TLocalContext<TContract extends TViewContract = TViewContract> =
+  & TQueryContext<TContract>
+  & TLocalRead<TContract>;
+
+/**
+ * N1 callbacks of the local state (ADR-17): optional, one per top-level key,
+ * called at the end of a handler when the value of that key changed.
+ */
+export type TLocalCallbacks<TContract extends TViewContract> = {
+  [Key in TLocalKey<TContract> as TLocalKeyHandlerName<Key>]?: (
+    update: TLocalUpdate<TLocalValue<TContract>[Key]>,
+    context: TLocalContext<TContract>
+  ) => void;
+};
 
 // ─── Handlers required by the contract ─────────────────────────────────────
 

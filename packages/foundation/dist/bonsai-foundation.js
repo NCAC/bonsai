@@ -1,7 +1,7 @@
 /**
  * @bonsai/foundation - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-21T15:47:23.304Z
+ * Date: 2026-12-22T07:38:46.778Z
  */
 /**
  * BonsaiError — root of every error raised by the framework (ADR-05).

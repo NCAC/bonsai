@@ -2,7 +2,7 @@
  * @bonsai/view — View contract types (ADR-14, ADR-18)
  *
  * The contract a View class is written against: Features it uses, UI keys it
- * declares, creation parameters its Composer must give, and the structural
+ * declares, creation parameters its Composer must give, its local state, and the structural
  * type orchestrating components rely on. Types only.
  *
  * Invariants:
@@ -12,6 +12,7 @@
 
 import type { TComposerClass } from "@bonsai/composer";
 import type { TFeatureContract } from "@bonsai/feature";
+import type { TLocalState } from "./local/view.local.types";
 import type { TUIContract } from "./ui/view.ui-contract.types";
 import type { View } from "./view.class";
 
@@ -20,18 +21,23 @@ export type TViewParams = Readonly<Record<string, unknown>>;
 
 /**
  * Composite View contract — `features` (channel) + `ui` (DOM) + creation
- * `params` (ADR-18). A single generic on the class: `View<TViewContract<TFeatures, TUI, TParams>>`.
+ * `params` (ADR-18) + `local` state (ADR-17). A single generic on the class:
+ * `View<TViewContract<TFeatures, TUI, TParams, TLocal>>`.
  * `TParams` defaults to no parameters: the Composer then gives none.
+ * `TLocal` defaults to no local state: the handlers then have no `local`.
  */
 export type TViewContract<
   TFeatures extends TFeatureContract = TFeatureContract,
   TUI extends TUIContract = TUIContract,
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  TParams extends TViewParams = {}
+  TParams extends TViewParams = {},
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  TLocal extends TLocalState = {}
 > = {
   readonly features: TFeatures;
   readonly ui: TUI;
   readonly params: TParams;
+  readonly local: TLocal;
 };
 
 /** Creation parameters declared by the contract of a View class (ADR-18). */

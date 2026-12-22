@@ -16,6 +16,11 @@ export function channelHandlerName(namespace: string, event: string): string {
   return `on${capitalize(namespace)}${capitalize(event)}Event`;
 }
 
+/** ADR-17 — N1 callback of a local state key: `onLocal{Key}Updated` (`onLocalStepUpdated`). */
+export function localHandlerName(key: string): string {
+  return `onLocal${capitalize(key)}Updated`;
+}
+
 /**
  * Names of the methods an instance inherits from its subclasses, up to (and
  * excluding) the abstract base: the candidates for I48 handler discovery.

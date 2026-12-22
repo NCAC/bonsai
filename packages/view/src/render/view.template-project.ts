@@ -10,6 +10,8 @@ export type TProjectionState = {
   readonly nodes: WeakMap<Element, unknown>;
   /** CSS selector of each UI key. */
   readonly selectors: Readonly<Record<string, string>>;
+  /** Current local state of the View, frozen (ADR-17); `null` when it declares none. */
+  readonly local: () => unknown;
 };
 
 /** Shallow equality of two projected outputs (5-rendu §7bis R4). */
@@ -77,6 +79,8 @@ function containerOf(
  * One pass on bindings (ADR-26): Query (once per Query and parameters),
  * `select`, skip when shallow-equal to the last projected output, then a
  * prepared projection (C.3). At creation the content is created instead.
+ * A binding that declares `local` keys reads the local state (ADR-17): as the
+ * second argument of `params` and `select`, or as its data when it has no Query.
  */
 export function projectBindings(parameters: {
   context: TUnitContext;
@@ -90,11 +94,16 @@ export function projectBindings(parameters: {
   const results = new Map<string, unknown>();
   for (const binding of bindings) {
     let data: unknown = undefined;
-    if (binding.query !== null) {
+    const readsLocal = binding.local.length > 0;
+    const local = readsLocal ? state.local() : undefined;
+    if (binding.query === null) {
+      if (readsLocal) data = binding.select === null ? local : binding.select(local);
+    } else {
       const { namespace, name, key } = binding.query;
+      const viewParameters = context.params<Readonly<Record<string, unknown>>>() ?? {};
       const queryParameters = typeof binding.params === "function"
-        ? (binding.params as (viewParameters: Readonly<Record<string, unknown>>) => unknown)(
-          context.params<Readonly<Record<string, unknown>>>() ?? {}
+        ? (binding.params as (...arguments_: unknown[]) => unknown)(
+          ...(readsLocal ? [viewParameters, local] : [viewParameters])
         )
         : binding.params;
       const identity = queryIdentity(key, queryParameters);
@@ -109,7 +118,11 @@ export function projectBindings(parameters: {
         );
         if (identity !== null) results.set(identity, result);
       }
-      data = binding.select === null ? result : binding.select(result);
+      data = binding.select === null
+        ? result
+        : readsLocal
+        ? binding.select(result, local)
+        : binding.select(result);
     }
     if (!creation && shallowEqual(state.projected.get(binding.key), data)) continue;
     remember(

@@ -16,8 +16,8 @@ import { admitDomEvents } from "./view.dom-admission";
 /**
  * Builds the description given to the kernel (I48): the DOM admissions, one
  * handler per listened Event, the fact dispatch and the creation of the part.
- * The View keeps its state; what it must do with it comes in as `run` and
- * `projectBindings`.
+ * The View keeps its state; what it must do with it comes in as `run`,
+ * `handle`, `startLocal` and `projectBindings`.
  */
 export function describeView(parameters: {
   component: string;
@@ -32,6 +32,18 @@ export function describeView(parameters: {
   receiver: Record<string, (...args: unknown[]) => void>;
   /** Makes the unit context available to `getUI` and `params` while the action runs. */
   run: <Result>(context: TUnitContext, action: () => Result) => Result;
+  /**
+   * Runs a handler, then, at its end, the reactions to its changes of the
+   * local state (ADR-17) and one pass on `rerun` and on the bindings those
+   * changes re-run.
+   */
+  handle: (
+    context: TUnitContext,
+    action: () => void,
+    rerun: readonly TCheckedBinding[]
+  ) => void;
+  /** Evaluates the initial local state, in the unit that creates the View (§2.5). */
+  startLocal: (context: TUnitContext) => void;
   /** Contexts given to the handlers, typed by the View's contract. */
   eventContext: (context: TUnitContext) => unknown;
   factContext: (context: TUnitContext) => unknown;
@@ -53,6 +65,8 @@ export function describeView(parameters: {
     methods,
     receiver,
     run,
+    handle,
+    startLocal,
     eventContext,
     factContext,
     projectBindings
@@ -82,22 +96,19 @@ export function describeView(parameters: {
         namespace,
         event,
         handler: (payload, context) =>
-          run(context, () => {
-            if (handler !== null) {
-              handler.call(
-                receiver,
-                payload,
-                eventContext(context)
-              );
-            }
-            if (rerun.length > 0) {
-              projectBindings(
-                context,
-                rerun,
-                false
-              );
-            }
-          })
+          handle(
+            context,
+            () => {
+              if (handler !== null) {
+                handler.call(
+                  receiver,
+                  payload,
+                  eventContext(context)
+                );
+              }
+            },
+            rerun
+          )
       });
     }
   }
@@ -112,11 +123,16 @@ export function describeView(parameters: {
         const fact = payload as TFact;
         if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type as never)) return;
         const handlerName = uiHandlerName(fact.ui, fact.type);
-        run(context, () => receiver[handlerName]!(fact, factContext(context)));
+        handle(
+          context,
+          () => receiver[handlerName]!(fact, factContext(context)),
+          []
+        );
       }
     },
     init: (context) => {
       run(context, () => {
+        startLocal(context);
         const part = context.resolve(context.designation()!);
         if (initial !== "") {
           context.project(
