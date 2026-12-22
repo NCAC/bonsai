@@ -82,6 +82,8 @@
   parents: [P6]
   roles: [View, Behavior]
   enonce: Les noms des clés de la View et de chacun de ses Behaviors sont tous disjoints, y compris entre Behaviors ; des noms distincts peuvent désigner le même élément, sans multiplier l'admission du fait par la View.
+  # Strate 2b (ADR-21) : contrôlé quand la View est décrite (BEHAVIOR_KEY_COLLISION, clés de slots comprises) ;
+  # un fait sur un élément désigné par plusieurs clés est admis une fois, chaque réaction le reçoit avec sa clé.
   mode: boot
   etat: cible
 
@@ -93,7 +95,8 @@
   pourquoi: >
     D13 impose l'aveuglement du code réutilisable ; §16.7 impose l'imputation à la View.
     Des clés distinctes peuvent viser le même élément, sans créer de propriété autonome.
-  # Aucun package Behavior n'existe (strate 2b).
+  # Strate 2b (ADR-21) : `Behavior<TContract>` n'a ni `view`, ni accès aux clés, à l'état ou à `getUI()`
+  # de la View ; `context.local` ne désigne que sa propre partie de l'état local.
   mode: type
   etat: cible
 
@@ -180,6 +183,8 @@
     §16.7 et D13 définissent une partie de code imputée à la View, pas un composant enfant.
     Les niveaux N1/N2 de l'ADR-21 sont un choix d'API subordonné à cette imputation,
     jamais une propriété sur des nœuds ; les réactions au même fait partagent son admission.
-  # Aucun package Behavior n'existe (strate 2b).
+  # Strate 2b (ADR-21) : ni `template`, ni `composers`, ni `behaviors` sur la classe ; réactions dans l'unité
+  # de la View, après elle, dans l'ordre du tuple ; sa partie d'état défaite et détruite avec la View.
+  # L'exclusion du contenu des slots attend I40, comme pour la View.
   mode: run
   etat: cible

@@ -32,10 +32,15 @@ tests : `R` runtime · `T` type · `·` aucun.
   > Livré : élément admis de la Foundation, slots attribués aux Composers, parts des Views (noyau, M3–M6.2).
   > Non livré : exclusion des portions des enfants pour les projections de la View (I40) ; Behavior (strate 2).
 - `C` I43 — Les noms des clés de la View et de chacun de ses Behaviors sont tous disjoints, y compris entre Behaviors ; des noms distincts peuvent désigner le même élément, sans multiplier l'admission du fait par la View. ⟨boot · ⏳ · ·⟩
+  > Strate 2b (ADR-21) : contrôlé quand la View est décrite (BEHAVIOR_KEY_COLLISION, clés de slots comprises) ;
+  > un fait sur un élément désigné par plusieurs clés est admis une fois, chaque réaction le reçoit avec sa clé.
 - `C` I44 — Le code d'un Behavior ne désigne ni la View qui le déclare ni les clés de celle-ci ; ses accès déclarés et ses messages sont imputés à cette View, jamais à un composant autonome. ⟨type · ⏳ · ·⟩
-  > Aucun package Behavior n'existe (strate 2b).
+  > Strate 2b (ADR-21) : `Behavior<TContract>` n'a ni `view`, ni accès aux clés, à l'état ou à `getUI()`
+  > de la View ; `context.local` ne désigne que sa propre partie de l'état local.
 - `C` I45 — Un Behavior n'a ni existence, ni identité, ni part propres ; ses opérations et son état local appartiennent à sa View et restent hors contenu des slots de celle-ci. Il ne dispose ni d'une racine autonome ni d'une capacité de créer des Composers. ⟨run · ⏳ · ·⟩
-  > Aucun package Behavior n'existe (strate 2b).
+  > Strate 2b (ADR-21) : ni `template`, ni `composers`, ni `behaviors` sur la classe ; réactions dans l'unité
+  > de la View, après elle, dans l'ordre du tuple ; sa partie d'état défaite et détruite avec la View.
+  > L'exclusion du contenu des slots attend I40, comme pour la View.
 
 ## Invariants par principe
 

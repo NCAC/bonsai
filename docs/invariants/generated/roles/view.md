@@ -43,6 +43,8 @@ tests : `R` runtime · `T` type · `·` aucun.
   > Livré : élément admis de la Foundation, slots attribués aux Composers, parts des Views (noyau, M3–M6.2).
   > Non livré : exclusion des portions des enfants pour les projections de la View (I40) ; Behavior (strate 2).
 - `C` I43 — Les noms des clés de la View et de chacun de ses Behaviors sont tous disjoints, y compris entre Behaviors ; des noms distincts peuvent désigner le même élément, sans multiplier l'admission du fait par la View. ⟨boot · ⏳ · ·⟩
+  > Strate 2b (ADR-21) : contrôlé quand la View est décrite (BEHAVIOR_KEY_COLLISION, clés de slots comprises) ;
+  > un fait sur un élément désigné par plusieurs clés est admis une fois, chaque réaction le reçoit avec sa clé.
 
 ## Invariants par principe
 

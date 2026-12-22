@@ -292,136 +292,120 @@ class NewsletterView
 
 > **Quand** : le même formulaire (adresse, identité, paiement) apparaît sur plusieurs pages.
 >
-> ⏳ **Strate 2** : `Behavior` n'existe pas encore (cf. [behavior.md](../spec/4-couche-concrete/behavior.md)).
+> ⏳ **Non exécutable** : le Behavior arrive en strate 2b ([behavior.md](../spec/4-couche-concrete/behavior.md), [ADR-21](../adr/ADR-21-behavior-reutilisation.md)), mais la valeur d'une saisie n'est pas encore capturée avec le fait (théorie C.5) et le FormBehavior complet est hors v1 (ADR-31). La forme ci-dessous suit l'API arrêtée.
 > Un Behavior n'est pas un composant : il n'a ni existence, ni Channel, ni part propres,
-> et ses traitements sont inclus dans l'unité de la View qui le porte. La forme
-> ci-dessous suit la cible documentée (identique à View par I83) ; elle sera
-> revalidée à la livraison.
+> et ses traitements sont inclus dans l'unité de la View qui le porte.
 
 ### Étape 1 — Créer le Behavior
 
-Le Behavior encapsule le module `uiEvents` du formulaire, l'état local, la validation et ses projections. Ce guide délègue la soumission à la View hôte par un callback qui reçoit le contexte du fait : la Command part toujours du handler d'un fait (D18).
-
-> 🧭 **Choix de ce guide, non imposé** : I44 interdit au Behavior l'accès à sa View
-> (`this.view`), pas la déclaration d'un `TFeatureContract` propre. Un Behavior
-> qui `trigger()` lui-même reste une alternative à trancher avec ADR-21.
+Le Behavior encapsule les clés du formulaire, sa partie de l'état local, la validation et ses projections. Il déclare ses propres Features et adresse lui-même la Command depuis le fait de soumission (D18) : la View hôte n'a rien à relayer. Il est paramétré par des **valeurs** (`with()`), jamais par des fonctions (A3.d).
 
 ```typescript
-import { Behavior, ui, type TBehaviorContract, type TBehaviorCallbacks } from "@bonsai/behavior"; // ⏳ cible
-import type { TUIContract, TUIElements, TFact, TFactContext, TFeatureContract } from "@bonsai/core";
-import type { TLocalUpdate } from "@bonsai/view"; // ⏳ cible
+import {
+  Behavior, ui,
+  type TBehaviorContract, type TBehaviorCallbacks, type TFact, type TFactContext,
+  type TFeatureContract, type TLocalUpdate, type TUIContract, type TUIElements
+} from "@bonsai/core";
 
 type TContactFields = { name: string; email: string; message: string };
+type TField = keyof TContactFields;
 
-type TFormLocal<TFields extends Record<string, string>> = {
-  values: TFields;
-  touched: Record<keyof TFields, boolean>;
-  errors: Record<keyof TFields, string | null>;
-  isSubmitting: boolean;
+type TContactFormLocal = {
+  values: TContactFields;
+  touched: Record<TField, boolean>;
+  errors: Record<TField, string | null>;
 };
 
-const contactFormBehaviorFeatures = {} satisfies TFeatureContract;
+const contactFormFeatures = {
+  contact: { feature: ContactFeature, listens: [] as const,
+             triggers: ["submitContact"] as const, queries: [] as const }
+} satisfies TFeatureContract;
 
-const contactFormBehaviorUiEvents = {
+const contactFormUi = {
+  contactForm:  ui<HTMLFormElement>()(["submit"], { cancelDefault: ["submit"] }),
   nameField:    ui<HTMLInputElement>()(["input", "blur"]),
   emailField:   ui<HTMLInputElement>()(["input", "blur"]),
   messageField: ui<HTMLTextAreaElement>()(["input", "blur"]),
-  form:         ui<HTMLFormElement>()(["submit"], { cancelDefault: ["submit"] }),
-  nameError:    ui<HTMLSpanElement>()([]),
-  emailError:   ui<HTMLSpanElement>()([]),
-  messageError: ui<HTMLSpanElement>()([])
+  nameError:    ui<HTMLElement>()([]),
+  emailError:   ui<HTMLElement>()([]),
+  messageError: ui<HTMLElement>()([])
 } satisfies TUIContract;
 
-// Les clés doivent être uniques face à celles de la View hôte (I43).
-const contactFormBehaviorUiElements = {
-  nameField:    "[data-ui='contactNameField']",
-  emailField:   "[data-ui='contactEmailField']",
-  messageField: "[data-ui='contactMessageField']",
-  form:         "[data-ui='contactForm']",
+const contactFormElements = {
+  contactForm:  "[data-ui='contactForm']",
+  nameField:    "[data-ui='contactName']",
+  emailField:   "[data-ui='contactEmail']",
+  messageField: "[data-ui='contactMessage']",
   nameError:    "[data-ui='contactNameError']",
   emailError:   "[data-ui='contactEmailError']",
   messageError: "[data-ui='contactMessageError']"
-} satisfies TUIElements<typeof contactFormBehaviorUiEvents>;
+} satisfies TUIElements<typeof contactFormUi>;
 
-type TContactFormBehaviorContract = TBehaviorContract<
-  typeof contactFormBehaviorFeatures,
-  typeof contactFormBehaviorUiEvents
+type TContactFormContract = TBehaviorContract<
+  typeof contactFormFeatures,
+  typeof contactFormUi,
+  { minMessage: number },                 // paramètres : valeurs seulement
+  TContactFormLocal                       // sa partie de l'état local de la View
 >;
 
-type TContactFormConfig = {
-  validators: Record<keyof TContactFields, (v: string) => string | null>;
-  onValidSubmit: (values: TContactFields, context: TFactContext) => void;
-};
-
 class ContactFormBehavior
-  extends Behavior<TContactFormBehaviorContract, TFormLocal<TContactFields>>
-  implements TBehaviorCallbacks<TContactFormBehaviorContract>
+  extends Behavior<TContactFormContract>
+  implements TBehaviorCallbacks<TContactFormContract>
 {
-  readonly #config: TContactFormConfig;
-
-  constructor(config: TContactFormConfig) {
-    super();
-    this.#config = config;
-  }
-
-  get features()   { return contactFormBehaviorFeatures;   }
-  get uiEvents()   { return contactFormBehaviorUiEvents;   }
-  get uiElements() { return contactFormBehaviorUiElements; }
-
-  protected get localState(): TFormLocal<TContactFields> {
+  get features()   { return contactFormFeatures; }
+  get uiEvents()   { return contactFormUi; }
+  get uiElements() { return contactFormElements; }
+  get localState(): TContactFormLocal {
     return {
       values: { name: "", email: "", message: "" },
       touched: { name: false, email: false, message: false },
-      errors: { name: null, email: null, message: null },
-      isSubmitting: false
+      errors: { name: null, email: null, message: null }
     };
   }
 
-  #input(field: keyof TContactFields, fact: TFact): void {
+  #check(field: TField, value: string): string | null {
+    if (field === "name") return value.length < 2 ? "Nom trop court" : null;
+    if (field === "email") return value.includes("@") ? null : "Email invalide";
+    return value.length < this.params.minMessage ? "Message trop court" : null;
+  }
+
+  #input(field: TField, fact: TFact, context: TFactContext<TContactFormContract>): void {
     const value = fact.value; // ⏳ valeur capturée avec le fait (C.5)
-    this.updateLocal((draft) => {
+    context.updateLocal((draft) => {
       draft.values[field] = value;
-      draft.errors[field] = this.#config.validators[field](value);
+      draft.errors[field] = this.#check(field, value);
     });
   }
 
-  #blur(field: keyof TContactFields): void {
-    this.updateLocal((draft) => { draft.touched[field] = true; });
+  onNameFieldInput(fact: TFact, context: TFactContext<TContactFormContract>): void { this.#input("name", fact, context); }
+  onEmailFieldInput(fact: TFact, context: TFactContext<TContactFormContract>): void { this.#input("email", fact, context); }
+  onMessageFieldInput(fact: TFact, context: TFactContext<TContactFormContract>): void { this.#input("message", fact, context); }
+  onNameFieldBlur(_fact: TFact, context: TFactContext<TContactFormContract>): void {
+    context.updateLocal((draft) => { draft.touched.name = true; });
+  }
+  onEmailFieldBlur(_fact: TFact, context: TFactContext<TContactFormContract>): void {
+    context.updateLocal((draft) => { draft.touched.email = true; });
+  }
+  onMessageFieldBlur(_fact: TFact, context: TFactContext<TContactFormContract>): void {
+    context.updateLocal((draft) => { draft.touched.message = true; });
   }
 
-  onNameFieldInput(fact: TFact): void    { this.#input("name", fact); }
-  onNameFieldBlur(): void                { this.#blur("name"); }
-  onEmailFieldInput(fact: TFact): void   { this.#input("email", fact); }
-  onEmailFieldBlur(): void               { this.#blur("email"); }
-  onMessageFieldInput(fact: TFact): void { this.#input("message", fact); }
-  onMessageFieldBlur(): void             { this.#blur("message"); }
-
-  onFormSubmit(_fact: TFact, context: TFactContext): void {
-    const values = this.local.values;
-    const { validators } = this.#config;
-    const errors = {
-      name: validators.name(values.name),
-      email: validators.email(values.email),
-      message: validators.message(values.message)
-    };
-    const hasErrors = Object.values(errors).some((e) => e !== null);
-
-    this.updateLocal((draft) => {
-      draft.errors = errors;
-      draft.touched = { name: true, email: true, message: true };
-      draft.isSubmitting = !hasErrors;
+  onContactFormSubmit(_fact: TFact, context: TFactContext<TContactFormContract>): void {
+    const { values } = context.local;
+    context.updateLocal((draft) => {
+      for (const field of ["name", "email", "message"] as const) {
+        draft.errors[field] = this.#check(field, values[field]);
+        draft.touched[field] = true;
+      }
     });
-
-    if (!hasErrors) this.#config.onValidSubmit({ ...values }, context);
+    const valid = Object.values(context.local.errors).every((error) => error === null);
+    if (valid) context.trigger("contact:submitContact", { ...values }); // depuis le fait (D18)
   }
 
-  onLocalErrorsUpdated(update: TLocalUpdate<Record<keyof TContactFields, string | null>>): void {
-    const errors = update.actual;
-    const touched = this.local.touched;
+  // N1, en fin de traitement : une fois si `errors` a changé
+  onLocalErrorsUpdated(update: TLocalUpdate<Readonly<Record<TField, string | null>>>): void {
     for (const field of ["name", "email", "message"] as const) {
-      const shown = touched[field] && errors[field] !== null;
-      this.getUI(`${field}Error`).text(shown ? errors[field]! : "");
-      this.getUI(`${field}Field`).attr("data-state", shown ? "invalid" : "valid");
+      this.getUI(`${field}Error`).text(update.actual[field] ?? "");
     }
   }
 }
@@ -430,67 +414,28 @@ class ContactFormBehavior
 ### Étape 2 — Brancher dans la View hôte
 
 ```typescript
-import {
-  View, ui,
-  type TViewContract, type TViewCallbacks, type TUIContract, type TUIElements,
-  type TFeatureContract
-} from "@bonsai/core";
-import { ContactFeature } from "./contact.feature";
-import { ContactFormBehavior } from "./contact-form.behavior";
-
-const contactPageViewFeatures = {
-  contact: {
-    feature:  ContactFeature,
-    listens:  []                as const,
-    triggers: ["submitContact"] as const,
-    queries:  []                as const
-  }
-} satisfies TFeatureContract;
-
-const contactPageViewUiEvents = {
-  pageTitle:  ui<HTMLHeadingElement>()([]),
-  successMsg: ui<HTMLDivElement>()([])
-} satisfies TUIContract;
-
-const contactPageViewUiElements = {
-  pageTitle:  "[data-ui='pageTitle']",
-  successMsg: "[data-ui='successMsg']"
-} satisfies TUIElements<typeof contactPageViewUiEvents>;
-
-type TContactPageViewContract = TViewContract<
-  typeof contactPageViewFeatures,
-  typeof contactPageViewUiEvents
->;
-
 class ContactPageView
   extends View<TContactPageViewContract>
   implements TViewCallbacks<TContactPageViewContract>
 {
   get features()   { return contactPageViewFeatures;   }
-  get uiEvents()   { return contactPageViewUiEvents;   }
+  get uiEvents()   { return contactPageViewUiEvents;   } // pageTitle, successMsg
   get uiElements() { return contactPageViewUiElements; }
+  get behaviors()  { return [ContactFormBehavior.with({ minMessage: 10 })] as const; }
 
-  get behaviors() { // ⏳ cible ADR-21
-    return [
-      new ContactFormBehavior({
-        validators: {
-          name: (v) => (v.length < 2 ? "Nom trop court" : null),
-          email: (v) => (!v.includes("@") ? "Email invalide" : null),
-          message: (v) => (v.length < 10 ? "Message trop court" : null)
-        },
-        // Le contexte est celui du fait admis : la Command part de son unité (D18, A5.a)
-        onValidSubmit: (values, context) => context.trigger("contact:submitContact", values)
-      })
-    ];
+  // L'Event de confirmation actualise le rendu, sans nouvelle Command (D18)
+  onContactContactSubmittedEvent(): void {
+    this.getUI("successMsg").visible(true);
   }
 }
 ```
 
 ### Points clés
 
-- La soumission passe par un callback qui reçoit le **contexte du fait** : un contexte n'est utilisable que dans son unité (A5.a, `NO_UNIT` sinon)
-- Les **clés `uiElements` du Behavior** ne doivent pas entrer en collision avec celles de la View hôte (I43)
-- Le même `ContactFormBehavior` se branche sur plusieurs Views avec des validators différents
+- Le Behavior adresse la Command **depuis le fait de soumission** : aucun callback vers la View, aucun contexte transmis hors de son unité (A5.a)
+- La View ne lit pas l'état du formulaire, ni le Behavior celui de la View : chaque partie de l'état local est cloisonnée
+- Les **clés UI du Behavior** ne doivent pas entrer en collision avec celles de la View hôte (I43, `BEHAVIOR_KEY_COLLISION`)
+- Le même `ContactFormBehavior` se branche sur plusieurs Views ; pour deux règles différentes, `with()` change les valeurs, une sous-classe change le code
 
 ---
 
