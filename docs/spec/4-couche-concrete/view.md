@@ -233,7 +233,7 @@ type TViewTemplateBinding<TData = unknown> = {
   template: TProjectionTemplate<any, TData>;
   query?: string;                      // "ns:query", déclarée dans features[ns].queries
   params?: unknown;                    // valeur, ou fonction (paramètres de création, état local si `local`)
-  on?: readonly string[];              // "ns:event" ⊂ features[ns].listens ; non vide si `query`
+  on?: readonly string[];              // "ns:event" ⊂ features[ns].listens ; avec `query`, `on` ou `local` non vide
   local?: readonly string[];           // clés de l'état local qui rejouent le binding (annexe B.5)
   select?: (result: unknown, local?: unknown) => TData; // dérivation de présentation pure (A4.d)
 };
@@ -532,6 +532,7 @@ get templates() {
 
 - En fin de handler, après les callbacks N1, chaque binding dont une clé `local` a changé est **rejoué entièrement** : Query (paramètres recalculés), `select`, comparaison superficielle, projection.
 - Un binding Query qui déclare `local` reçoit l'état local en second argument de `params` et de `select`. Un binding qui ne le déclare pas ne le reçoit pas et n'est jamais rejoué pour un changement local.
+- Un binding Query déclare `on`, `local` ou les deux, l'un au moins non vide.
 - Un binding **sans Query** déclare `local` obligatoirement ; ses données sont l'état local, éventuellement dérivé par `select(local)`.
 - L'ancien `data.local` injecté dans toutes les données (`NamespacedData`) est abandonné (ADR-26) ; `local` reste une clé réservée (I57).
 
