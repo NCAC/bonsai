@@ -24151,14 +24151,17 @@ type TComponentDeclaration = {
  * Admission of a host event type with the UI keys it can be attributed to: the
  * payload is `{ type, ui }` (plus `data`, see below); `ui` is the first key, in declaration order, whose selector matches
  * the target or an ancestor inside the part; without `keys`, it is the target's
- * `data-ui` attribute.
+ * `data-ui` attribute. When several keys designate the target (D13), the
+ * payload also carries `matches`: every such key, in declaration order, with
+ * its own captured `data`; the occurrence is still admitted once.
  */
 type TDomAdmission = {
     readonly local: string;
     readonly keys?: Readonly<Record<string, string>>;
     /**
      * UI keys whose occurrences of this type have the host's default action
-     * cancelled at capture, before any treatment and whatever its outcome (D20).
+     * cancelled at capture, before any treatment and whatever its outcome (D20):
+     * cancelled when one of the keys designating the target is listed.
      */
     readonly cancelDefault?: readonly string[];
     /**
@@ -25238,98 +25241,6 @@ declare function serializeRoute(route: TRoute): string;
 /** Canonical form of a location: parse, then write. Two equal addresses have one form. */
 declare function canonicalLocation(location: string): string;
 
-/** Options of a `ProjectionList` (5-rendu §6.1). */
-type TProjectionListOptions<TItem, TItemNodes> = {
-    /** Attribute carrying the key of each item element, e.g. `"data-item-id"`. */
-    readonly keyAttribute: string;
-    /** Unique key of an item. */
-    readonly key: (item: TItem) => string;
-    /** Creates the element of a new item at `index`; the list sets `keyAttribute` on it. */
-    readonly create: (item: TItem, index: number) => HTMLElement;
-    /** Locates the dynamic nodes of an item element. */
-    readonly setup: (element: HTMLElement) => TItemNodes;
-    /**
-     * Updates the nodes of an item. Called for every item on every
-     * reconciliation, changed or not: it must guard each node
-     * (`if (node.textContent !== value)`) and never create nor remove nodes (R5).
-     */
-    readonly update: (nodes: TItemNodes, item: TItem, index: number) => void;
-};
-
-/**
- * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
- *
- * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
- * `project()`. It therefore runs only when the projection is engaged, after
- * the unit validates (C.3), and adds no listener: the View's part already
- * delegates one listener per declared event type, and the item touched is
- * identified by a value captured with the fact (`data`, C.5).
- *
- * @packageDocumentation
- */
-
-/**
- * Keyed list over the element children of a container. At construction it
- * adopts the children carrying `keyAttribute` — those `create()` of the template
- * just produced, or a server rendering (ADR-24) — without recreating them.
- */
-declare class ProjectionList<TItem, TItemNodes> {
-    #private;
-    constructor(container: HTMLElement, options: TProjectionListOptions<TItem, TItemNodes>);
-    /**
-     * Reconciles the container with `items`, in this order: updates known items,
-     * moves only misplaced ones (`insertBefore`), creates new ones, removes the
-     * elements whose key is gone. O(n) through the map of keys.
-     */
-    reconcile(items: readonly TItem[]): void;
-    /** Nodes of an item by its key. */
-    nodes(key: string): TItemNodes | undefined;
-}
-
-/** Locates the dynamic nodes of a branch, from its first node (`null` if empty). */
-type TSwitchSetup<TNodes> = (branch: number, first: ChildNode | null) => TNodes;
-/** Builds the content of a branch, `null` for branch `-1`. */
-type TSwitchCreate = (branch: number) => Node | null;
-
-/**
- * @bonsai/view — ProjectionSwitch: conditional zone of a template (5-rendu §8.4).
- *
- * The compiled form of a Pug `if` / `else if` / `else` chain. The active
- * branch sits between two comment markers, the start one naming it:
- *
- *   <!--bonsai-if:1--> …nodes of branch 1… <!--/bonsai-if-->
- *
- * Branch `-1` is "no branch" (an `if` without `else` whose tests all fail).
- * Like `ProjectionList`, it runs only when the projection is engaged (C.3):
- * built in `setup()`, switched in `project()`. A branch switch recreates the
- * nodes of the new branch; keeping the same branch only projects it.
- *
- * @packageDocumentation
- */
-
-declare class ProjectionSwitch<TNodes = unknown> {
-    #private;
-    /** Markers and content of a branch, as `create()` of a template inserts them. */
-    static create(branch: number, content: Node | null): DocumentFragment;
-    /**
-     * Adopts the markers starting at `start` and the branch they enclose —
-     * produced by `create()` of the template or by a server rendering (ADR-24).
-     */
-    constructor(start: ChildNode | null, setup: TSwitchSetup<TNodes>);
-    /** Index of the active branch, `-1` for none. */
-    get branch(): number;
-    /** Nodes of the active branch, as its setup located them. */
-    get nodes(): TNodes;
-    /** End marker: the node after it is the next sibling of the zone. */
-    get end(): Comment;
-    /**
-     * Makes `branch` the active one. Same branch: returns its nodes, untouched.
-     * Another branch: removes the current nodes, inserts the created ones,
-     * renames the start marker and locates the new nodes.
-     */
-    project(branch: number, create: TSwitchCreate, setup: TSwitchSetup<TNodes>): TNodes;
-}
-
 /**
  * Projection onto the element of a UI key. Each call *prepares* an effect,
  * engaged after the unit validates (C.3); none reads the document.
@@ -25550,6 +25461,86 @@ type ExtractElement<TEntry extends TUIEntry> = TEntry extends TUIEntry<infer Ele
 type ExtractData<TEntry extends TUIEntry> = TEntry extends {
     readonly data?: ReadonlyArray<infer TData>;
 } ? (string extends TData ? never : TData & string) : never;
+
+/**
+ * @bonsai/view — Behavior contract types (ADR-21, behavior.md §2.0)
+ *
+ * A Behavior is a reusable, blind part of the code of a View: not a
+ * component. Its contract has the same fields as a View's; the View declares
+ * it by its class, or by `Behavior.with(values)`. Types only.
+ *
+ * Invariants:
+ *   I43 — keys of the View and of each of its Behaviors are disjoint
+ *   I44 — the code of a Behavior designates neither its View nor the View's keys
+ *   I45 — no existence, identity nor part of its own
+ */
+
+/**
+ * Contract of a Behavior: `features`, `ui`, `params` (values given by
+ * `with()`), `local` (its part of the View's local state). Same shape as a
+ * View contract: the handler contexts, `bindLocal` and the callbacks are shared.
+ */
+type TBehaviorContract<TFeatures extends TFeatureContract = TFeatureContract, TUI extends TUIContract = TUIContract, TParams extends TViewParams = {}, TLocal extends TLocalState = {}> = TViewContract<TFeatures, TUI, TParams, TLocal>;
+/**
+ * Single `implements` clause of a Behavior (I88): the handlers of its host
+ * events and listened Events (optional for an Event cited in an `on` of its
+ * `templates`), and the optional N1 callbacks of its local state.
+ */
+type TBehaviorCallbacks<TContract extends TBehaviorContract, TTemplates = null> = TViewCallbacks<TContract, TTemplates>;
+/** Structural type of a concrete Behavior class, independent of its contract. */
+type TBehaviorClass = abstract new () => Behavior<any>;
+/** Creation parameters declared by the contract of a Behavior class. */
+type TBehaviorParamsOf<TClass extends TBehaviorClass> = InstanceType<TClass> extends Behavior<infer Contract> ? Contract["params"] : never;
+/** A Behavior declared with its parameters: `Behavior.with(values)`. */
+type TBehaviorWith<TClass extends TBehaviorClass = TBehaviorClass> = {
+    readonly behavior: TClass;
+    readonly params: Readonly<TBehaviorParamsOf<TClass>>;
+};
+/** One entry of `get behaviors()`: a Behavior class, or a class with its parameters. */
+type TBehaviorEntry = TBehaviorClass | TBehaviorWith;
+
+/**
+ * View — presentation layer parameterised by a single generic: `TViewContract`.
+ *
+ * ```ts
+ * class CartView
+ *   extends View<TCartViewContract>
+ *   implements TViewCallbacks<TCartViewContract>
+ * {
+ *   get features()   { return cartViewFeatures; }
+ *   get uiEvents()   { return cartViewUiEvents; }
+ *   get uiElements() { return cartViewUiElements; }
+ *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
+ *
+ *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+ *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
+ *   }
+ *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+ *     this.getUI("itemCount").text(String(context.query("cart:itemCount", null)));
+ *   }
+ * }
+ * ```
+ */
+declare abstract class View<TContract extends TViewContract = TViewContract> extends PresentationPart<TContract> {
+    /** Initial content of the part (HTML). Projected when the part exists. */
+    get template(): string;
+    /**
+     * Slots of the part and their Composers (Composer §1.3). Keys are disjoint
+     * from the UI keys; each slot selector matches exactly one element of the
+     * part, in the content produced by `template`.
+     */
+    get composers(): Readonly<Record<string, TViewSlotDeclaration>>;
+    /**
+     * Behaviors of the View (ADR-21), read once: a Behavior class, or
+     * `Behavior.with(values)` for a parameterised one. They react after the
+     * View, in this order, within the same treatment.
+     */
+    get behaviors(): readonly TBehaviorEntry[];
+    /** @internal Creation parameters given by the Composer, frozen (6.2). */
+    [PART_PARAMS](context: TUnitContext): Readonly<Record<string, unknown>>;
+    /** @internal Description given to the kernel by the Composer that creates the View. */
+    [DESCRIBE$1](): TComponentDeclaration;
+}
 
 /**
  * @bonsai/view — View contract types (ADR-14, ADR-18)
@@ -25878,29 +25869,81 @@ type TBindLocal<TContract extends TViewContract> = {
  */
 type TViewCallbacks<TContract extends TViewContract, TTemplates = null> = TEventCallbacks<TContract, TTemplateEvents<TTemplates>> & TUICallbacks<TContract["ui"], TContract> & TLocalCallbacks<TContract>;
 
+/** A template binding after its checks at description (internal). */
+type TCheckedBinding = {
+    readonly key: string;
+    readonly template: TProjectionTemplate;
+    readonly query: {
+        readonly namespace: string;
+        readonly name: string;
+        readonly key: string;
+    } | null;
+    readonly params: unknown;
+    readonly on: readonly string[];
+    /** Keys of the local state that re-run the binding (ADR-17); empty when it reads none. */
+    readonly local: readonly string[];
+    /** With a Query: `(result, local?)`; without: `(local)`. */
+    readonly select: ((first: unknown, local?: unknown) => unknown) | null;
+};
+
 /**
- * View — presentation layer parameterised by a single generic: `TViewContract`.
+ * What the description of a View needs from one of its parts — the View
+ * itself or one of its Behaviors (ADR-21) — once its declarations are read.
+ * A part keeps its own state; this is how the description drives it.
  *
- * ```ts
- * class CartView
- *   extends View<TCartViewContract>
- *   implements TViewCallbacks<TCartViewContract>
- * {
- *   get features()   { return cartViewFeatures; }
- *   get uiEvents()   { return cartViewUiEvents; }
- *   get uiElements() { return cartViewUiElements; }
- *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
- *
- *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
- *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
- *   }
- *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
- *     this.getUI("itemCount").text(String(context.query("cart:itemCount", null)));
- *   }
- * }
- * ```
+ * @internal
  */
-declare abstract class View<TContract extends TViewContract = TViewContract> {
+type TPartRuntime = {
+    /** Class name, for the messages of errors. */
+    readonly name: string;
+    readonly features: TFeatureContract;
+    readonly uiEvents: TUIContract;
+    readonly selectors: Readonly<Record<string, string>>;
+    readonly bindings: readonly TCheckedBinding[];
+    /** Names of the methods the part declares: candidates for its handlers (I48). */
+    readonly methods: readonly string[];
+    /** The part itself, receiver of its handlers. */
+    readonly receiver: Record<string, (...args: unknown[]) => void>;
+    /** Makes the unit context available to `getUI` and `params` while the action runs. */
+    run<TResult>(context: TUnitContext, action: () => TResult): TResult;
+    /** Evaluates `localState` and checks the `local` keys of the bindings against it (ADR-17). */
+    startLocal(context: TUnitContext): void;
+    /** Current local state of the part, to compare at the end of a treatment. */
+    snapshot(): TLocalState | null;
+    /**
+     * Calls the N1 callbacks of the keys changed since `before` (ADR-17) and
+     * returns those keys.
+     */
+    notify(context: TUnitContext, before: TLocalState | null): ReadonlySet<string>;
+    /** One projection pass on some of its bindings. */
+    project(context: TUnitContext, bindings: readonly TCheckedBinding[], creation: boolean, part?: TResourceHandle): void;
+    /** Contexts given to its handlers, typed by its contract. */
+    eventContext(context: TUnitContext): unknown;
+    factContext(context: TUnitContext): unknown;
+};
+/** Options of a part when the View describes it. @internal */
+type TPartOptions = {
+    /** Initial HTML of the part: `templates.root` excludes it. Empty for a Behavior. */
+    readonly initial: string;
+    /** Whether `templates.root` is allowed: only for the View, which has a part. */
+    readonly allowRoot: boolean;
+    /** Whether the host View covers its whole part with `templates.root`: then the part projects nothing. */
+    readonly hostRoot: boolean;
+};
+
+/** @internal Reads the declarations of a part and gives the description its runtime. */
+declare const DESCRIBE_PART: unique symbol;
+/** @internal Creation parameters of a part: the View's from its Composer, a Behavior's from `with()`. */
+declare const PART_PARAMS: unique symbol;
+/**
+ * What a View and its Behaviors share (ADR-21): declarations of the same form
+ * (`features`, `uiEvents`, `uiElements`, `localState`, `templates`), projection
+ * on their own keys, a confined part of the local state (ADR-17) and the
+ * handler context machinery. Not exported: a part is either a View or a Behavior.
+ *
+ * @internal
+ */
+declare abstract class PresentationPart<TContract extends TViewContract = TViewContract> {
     #private;
     /** Features: Events it listens to, Queries it asks, Commands it addresses. */
     abstract get features(): TContract["features"];
@@ -25908,14 +25951,6 @@ declare abstract class View<TContract extends TViewContract = TViewContract> {
     abstract get uiEvents(): TContract["ui"];
     /** CSS selector of each UI key, resolved inside the View's part. */
     abstract get uiElements(): TUIElements<TContract["ui"]>;
-    /** Initial content of the part (HTML). Projected when the part exists. */
-    get template(): string;
-    /**
-     * Slots of the part and their Composers (Composer §1.3). Keys are disjoint
-     * from the UI keys; each slot selector matches exactly one element of the
-     * part, in the content produced by `template`.
-     */
-    get composers(): Readonly<Record<string, TViewSlotDeclaration>>;
     /**
      * Template bindings (ADR-26): for each zone, the template, the declared
      * Query that feeds it and the Events that re-run it. `null` (default): no
@@ -25930,15 +25965,152 @@ declare abstract class View<TContract extends TViewContract = TViewContract> {
      * `context.updateLocal(recipe)`. Without a `local` in the contract: none.
      */
     get localState(): TContract["local"];
-    /** Creation parameters given by the Composer, frozen (6.2). Only inside a handler. */
+    /** Creation parameters, frozen (6.2, A3.d). Only inside a handler. */
     protected get params(): Readonly<TContract["params"]>;
     /**
      * I39 — typed projection on a UI key. Every operation is *prepared*: it is
      * engaged after the unit validates (C.3). Only inside a handler.
      */
     getUI<TKey extends keyof TContract["ui"] & string>(key: TKey): TProjectionNode<ExtractElement<TContract["ui"][TKey]>>;
-    /** @internal Description given to the kernel by the Composer that creates the View. */
-    [DESCRIBE$1](): TComponentDeclaration;
+    /** @internal Creation parameters of the part, given the unit context. */
+    abstract [PART_PARAMS](context: TUnitContext): Readonly<Record<string, unknown>>;
+    /** @internal Reads the declarations once (I81) and returns what the description drives. */
+    [DESCRIBE_PART](options: TPartOptions, base: object): TPartRuntime;
+}
+
+/** @internal Gives a Behavior instance the parameters its View declared. */
+declare const GIVE_PARAMS: unique symbol;
+/**
+ * Behavior — reusable, blind part of the code of a View (ADR-21, théorie 16.7).
+ * Same declarations as a View (`features`, `uiEvents`, `uiElements`,
+ * `localState`, `templates` on its own keys) and the same handler contexts;
+ * no `template`, no `composers`, no `behaviors`: it has no part.
+ *
+ * ```ts
+ * class TooltipBehavior
+ *   extends Behavior<TTooltipContract>
+ *   implements TBehaviorCallbacks<TTooltipContract>
+ * {
+ *   get features()   { return {}; }
+ *   get uiEvents()   { return tooltipUi; }
+ *   get uiElements() { return { tip: "[data-tip]" }; }
+ *   get localState() { return { shown: 0 }; }
+ *   onTipMouseenter(_fact: TFact, context: TFactContext<TTooltipContract>): void {
+ *     context.updateLocal((draft) => { draft.shown += 1; });
+ *   }
+ * }
+ *
+ * class CartView extends View<TCartContract> {
+ *   get behaviors() { return [TooltipBehavior, TrackingBehavior.with({ category: "cart" })] as const; }
+ * }
+ * ```
+ *
+ * Its code designates neither its View nor the View's keys (I44): `getUI`,
+ * `context.local` and `this.params` are its own.
+ */
+declare abstract class Behavior<TContract extends TBehaviorContract = TBehaviorContract> extends PresentationPart<TContract> {
+    #private;
+    /**
+     * Declares this Behavior with its parameters, for `get behaviors()`:
+     * values only, captured and frozen (A3.d). Read by `this.params`.
+     */
+    static with<TClass extends TBehaviorClass>(this: TClass, params: TBehaviorParamsOf<TClass>): TBehaviorWith<TClass>;
+    /** @internal */
+    [PART_PARAMS](): Readonly<Record<string, unknown>>;
+    /** @internal */
+    [GIVE_PARAMS](params: Readonly<Record<string, unknown>>): void;
+}
+
+/** Options of a `ProjectionList` (5-rendu §6.1). */
+type TProjectionListOptions<TItem, TItemNodes> = {
+    /** Attribute carrying the key of each item element, e.g. `"data-item-id"`. */
+    readonly keyAttribute: string;
+    /** Unique key of an item. */
+    readonly key: (item: TItem) => string;
+    /** Creates the element of a new item at `index`; the list sets `keyAttribute` on it. */
+    readonly create: (item: TItem, index: number) => HTMLElement;
+    /** Locates the dynamic nodes of an item element. */
+    readonly setup: (element: HTMLElement) => TItemNodes;
+    /**
+     * Updates the nodes of an item. Called for every item on every
+     * reconciliation, changed or not: it must guard each node
+     * (`if (node.textContent !== value)`) and never create nor remove nodes (R5).
+     */
+    readonly update: (nodes: TItemNodes, item: TItem, index: number) => void;
+};
+
+/**
+ * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
+ *
+ * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
+ * `project()`. It therefore runs only when the projection is engaged, after
+ * the unit validates (C.3), and adds no listener: the View's part already
+ * delegates one listener per declared event type, and the item touched is
+ * identified by a value captured with the fact (`data`, C.5).
+ *
+ * @packageDocumentation
+ */
+
+/**
+ * Keyed list over the element children of a container. At construction it
+ * adopts the children carrying `keyAttribute` — those `create()` of the template
+ * just produced, or a server rendering (ADR-24) — without recreating them.
+ */
+declare class ProjectionList<TItem, TItemNodes> {
+    #private;
+    constructor(container: HTMLElement, options: TProjectionListOptions<TItem, TItemNodes>);
+    /**
+     * Reconciles the container with `items`, in this order: updates known items,
+     * moves only misplaced ones (`insertBefore`), creates new ones, removes the
+     * elements whose key is gone. O(n) through the map of keys.
+     */
+    reconcile(items: readonly TItem[]): void;
+    /** Nodes of an item by its key. */
+    nodes(key: string): TItemNodes | undefined;
+}
+
+/** Locates the dynamic nodes of a branch, from its first node (`null` if empty). */
+type TSwitchSetup<TNodes> = (branch: number, first: ChildNode | null) => TNodes;
+/** Builds the content of a branch, `null` for branch `-1`. */
+type TSwitchCreate = (branch: number) => Node | null;
+
+/**
+ * @bonsai/view — ProjectionSwitch: conditional zone of a template (5-rendu §8.4).
+ *
+ * The compiled form of a Pug `if` / `else if` / `else` chain. The active
+ * branch sits between two comment markers, the start one naming it:
+ *
+ *   <!--bonsai-if:1--> …nodes of branch 1… <!--/bonsai-if-->
+ *
+ * Branch `-1` is "no branch" (an `if` without `else` whose tests all fail).
+ * Like `ProjectionList`, it runs only when the projection is engaged (C.3):
+ * built in `setup()`, switched in `project()`. A branch switch recreates the
+ * nodes of the new branch; keeping the same branch only projects it.
+ *
+ * @packageDocumentation
+ */
+
+declare class ProjectionSwitch<TNodes = unknown> {
+    #private;
+    /** Markers and content of a branch, as `create()` of a template inserts them. */
+    static create(branch: number, content: Node | null): DocumentFragment;
+    /**
+     * Adopts the markers starting at `start` and the branch they enclose —
+     * produced by `create()` of the template or by a server rendering (ADR-24).
+     */
+    constructor(start: ChildNode | null, setup: TSwitchSetup<TNodes>);
+    /** Index of the active branch, `-1` for none. */
+    get branch(): number;
+    /** Nodes of the active branch, as its setup located them. */
+    get nodes(): TNodes;
+    /** End marker: the node after it is the next sibling of the zone. */
+    get end(): Comment;
+    /**
+     * Makes `branch` the active one. Same branch: returns its nodes, untouched.
+     * Another branch: removes the current nodes, inserts the created ones,
+     * renames the start marker and locates the new nodes.
+     */
+    project(branch: number, create: TSwitchCreate, setup: TSwitchSetup<TNodes>): TNodes;
 }
 
 /**
@@ -26108,5 +26280,5 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
     get started(): boolean;
 }
 
-export { Application, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, Valibot, View, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TAnyEntity, TApplicationOptions, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryAdapterOptions, THistoryObservation, TIntentForm, TInvariantDetails, TJsonSerializable, TListenCallbacks, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };
+export { Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, Valibot, View, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TAnyEntity, TApplicationOptions, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryAdapterOptions, THistoryObservation, TIntentForm, TInvariantDetails, TJsonSerializable, TListenCallbacks, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };

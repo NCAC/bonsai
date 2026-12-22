@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-21T15:46:30.931Z
+ * Date: 2026-12-22T10:06:30.526Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -403,18 +403,20 @@ function registerHostSources(state, { record, element }) {
             if (target === null || target.closest("[data-bonsai-part]") !== element)
                 return; // innermost part only (A5.d)
             let ui = target.getAttribute("data-ui");
+            // Every declared key designating the target, in declaration order: several
+            // names may designate one element (D13); the occurrence is admitted once.
+            const hits = [];
             if (keys !== undefined) {
-                ui = null;
                 for (const [key, selector] of Object.entries(keys)) {
                     const hit = target.closest(selector);
-                    if (hit !== null && element.contains(hit)) {
-                        ui = key;
-                        break;
-                    }
+                    if (hit !== null && element.contains(hit))
+                        hits.push(key);
                 }
+                ui = hits[0] ?? null;
             }
             // D20: cancelled at capture by declaration, never by the treatment, whatever its outcome.
-            if (ui !== null && cancelDefault?.includes(ui) === true)
+            const designating = keys === undefined ? (ui === null ? [] : [ui]) : hits;
+            if (designating.some((key) => cancelDefault?.includes(key) === true))
                 event.preventDefault();
             const pending = state.simulating;
             // Closed world (C.4): an occurrence no instrumented operation could have produced is independent.
@@ -422,17 +424,22 @@ function registerHostSources(state, { record, element }) {
                 ? { kind: "correlated", token: pending.token }
                 : { kind: "independent" };
             // C.5: values are captured in the preamble, detached from the host; never re-read at delivery.
-            let payload = { type, ui };
-            if (captured !== undefined) {
+            const capture = (key) => {
                 const data = {};
-                for (const name of (ui === null ? undefined : captured[ui]) ?? []) {
+                for (const name of (key === null ? undefined : captured?.[key]) ?? []) {
                     const attribute = `data-${name.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)}`;
                     const carrier = target.closest(`[${attribute}]`);
                     data[name] = carrier !== null && element.contains(carrier)
                         ? carrier.getAttribute(attribute)
                         : null;
                 }
-                payload = { type, ui, data };
+                return data;
+            };
+            let payload = captured === undefined
+                ? { type, ui }
+                : { type, ui, data: capture(ui) };
+            if (hits.length > 1) {
+                payload = { ...payload, matches: hits.map((key) => ({ ui: key, data: capture(key) })) };
             }
             admit(state, { target: record.handle, local, payload, admission });
         });

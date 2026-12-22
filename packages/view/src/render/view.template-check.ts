@@ -26,9 +26,11 @@ export function checkTemplates(parameters: {
   features: TFeatureContract;
   selectors: Readonly<Record<string, string>>;
   initial: string;
+  /** Whether `root` is allowed: a Behavior has no part to cover (ADR-21). */
+  allowRoot: boolean;
   component: string;
 }): TCheckedBinding[] {
-  const { declared, features, selectors, initial, component } = parameters;
+  const { declared, features, selectors, initial, allowRoot, component } = parameters;
   if (declared === null) return [];
   const fail = (
     code: string,
@@ -42,6 +44,12 @@ export function checkTemplates(parameters: {
     );
   };
   const keys = Object.keys(declared);
+  if (keys.includes("root") && !allowRoot) {
+    fail(
+      "UNKNOWN_TEMPLATE_KEY",
+      "templates.root is refused: a Behavior has no part, it binds templates on its own UI keys only (ADR-21)."
+    );
+  }
   if (keys.includes("root")) {
     if (keys.length > 1) {
       fail(
