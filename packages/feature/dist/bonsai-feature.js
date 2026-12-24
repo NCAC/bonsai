@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-22T10:06:35.834Z
+ * Date: 2026-12-24T15:15:06.780Z
  */
 import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';
@@ -120,9 +120,14 @@ const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
  *                     request types (ADR-14 — I74, I76). Defaults to
  *                     `TChannelDefinition` (all lanes `Record<string, unknown>`)
  *                     for untyped use.
- *   - `TSelfNamespace`     : the namespace this Feature expects to be registered
+ *   - `TSelfNamespace` : the namespace this Feature expects to be registered
  *                     under in the application manifest (ADR-08 — I72).
  *                     Defaults to `string` for unparameterised subclasses.
+ *   - `TDependencies`  : the Channels it listens to, queries and depends on at
+ *                     startup (P2, D16 — I2, I17, C.1), declared once as a
+ *                     constant and returned by `get dependencies()`. Every
+ *                     handler context is typed by it: `context.query` accepts
+ *                     only the queried tokens. Defaults to no dependency.
  *
  * **The namespace is not declared on the class** (no `static namespace`,
  * ADR-08 — I68). It is:
@@ -136,15 +141,6 @@ const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
  * not declared.
  */
 class Feature {
-    /**
-     * Tokens of the Features this Feature queries **during its own initial
-     * unit** (C.1): the kernel starts the Feature after them, whatever the order
-     * of the Manifest. Optional (none by default). Each must also be declared in
-     * `queries`; a cycle is refused before startup.
-     */
-    get dependsOn() {
-        return [];
-    }
     // ─── Constructor ───────────────────────────────────────────────────────
     /**
      * Creates a Feature bound to the given namespace.
@@ -219,8 +215,9 @@ class Feature {
                 queries[lowerFirst(match[1])] = (params, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](params, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context)));
             }
         }
+        const dependencies = this.dependencies;
         // Subscriptions to the declared external Channels (C3, I2, I48)
-        for (const external of this.listens) {
+        for (const external of dependencies.listens ?? []) {
             const channelPascal = external.namespace[0].toUpperCase() + external.namespace.slice(1);
             const prefix = `on${channelPascal}`;
             for (const method of methods) {
@@ -239,13 +236,14 @@ class Feature {
         return {
             name: namespace,
             channel: { namespace, events, commands, queries },
+            queriedNamespaces: (dependencies.queries ?? []).map((token) => token.namespace),
             listens,
             locals: {
                 [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
             },
             entity: definition,
             init: (context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context))),
-            dependsOn: this.dependsOn.map((token) => token.namespace)
+            dependsOn: (dependencies.dependsOn ?? []).map((token) => token.namespace)
         };
     }
 }
@@ -266,9 +264,11 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
         restore();
     }
 }, _Feature_queryContext = function _Feature_queryContext(context) {
+    // The tokens are restricted by the type (P2, I17); the kernel checks the namespace again.
+    const query = (token, name, params) => context.query(token.namespace, name, params);
     return {
         cause: context.cause,
-        query: (token, name, params) => context.query(token.namespace, name, params)
+        query: query
     };
 }, _Feature_featureContext = function _Feature_featureContext(context) {
     const mutate = (intent, paramsOrRecipe, maybeRecipe) => {

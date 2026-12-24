@@ -15,6 +15,7 @@ import type { TInvariantIssue } from "./types/kernel.component.types";
 export type TTransportErrorCode =
   | "UNKNOWN_TARGET" // no such Channel in this root (G6)
   | "UNDECLARED_MESSAGE" // message absent from the declared contract (D16)
+  | "UNDECLARED_DEPENDENCY" // Query to a Channel the author did not declare (P2, D16, I17)
   | "TARGET_NOT_READY" // Query to a target not ready (C.1)
   | "TARGET_ACTIVE" // Query to a target with an execution in progress (G5)
   | "READ_ONLY" // forbidden operation during a Query (A3.g)

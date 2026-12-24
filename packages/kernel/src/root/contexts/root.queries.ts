@@ -13,17 +13,29 @@ import type { TRootState } from "../root.state";
 import { captureInUnit, failUnit } from "../units/root.unit-failure";
 
 /**
- * Answers a Query within the author's unit, refused towards a target not
- * ready or active; any failure fails the author's unit (G7).
+ * Answers a Query within the author's unit, refused towards a Channel the
+ * author did not declare, or a target not ready or active; any failure fails
+ * the author's unit (G7).
  */
 export function runQuery<TResult>(
   state: TRootState,
-  { namespace, name, params, cause, unit }: TUnitScope & {
+  { author, namespace, name, params, cause, unit }: TUnitScope & {
+    readonly author: TComponentRecord;
     readonly namespace: string;
     readonly name: string;
     readonly params: unknown;
   }
 ): TResult {
+  // P2, D16: a component interacts only with what it declared.
+  if (!(author.declaration.queriedNamespaces ?? []).includes(namespace)) {
+    return failUnit(
+      unit,
+      new TransportError(
+        "UNDECLARED_DEPENDENCY",
+        `${author.handle.name} does not declare the Channel "${namespace}" among the ones it queries`
+      )
+    );
+  }
   const channel = state.registry.get(namespace);
   if (channel === undefined || !channel.alive) {
     return failUnit(
@@ -95,7 +107,7 @@ function createReadContext(
       namespace: string,
       name: string,
       params?: unknown
-    ): TResult => runQuery<TResult>(state, { namespace, name, params, cause, unit }),
+    ): TResult => runQuery<TResult>(state, { author: self, namespace, name, params, cause, unit }),
     state: <TState>(): TState => {
       if (self.entity === null) return forbidden("state without Entity")();
       return self.entity.state as TState;

@@ -12,7 +12,7 @@ export const DESCRIBE = Symbol("bonsai.feature.describe");
  * Query dependencies (D16, C.1). Creates the Entity (I22).
  */
 export function describeFeature(
-  feature: Feature<any, any, any>
+  feature: Feature<any, any, any, any>
 ): TManifestEntry {
   return (
     feature as unknown as { [DESCRIBE](): TManifestEntry }

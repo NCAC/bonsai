@@ -24123,6 +24123,12 @@ type TComponentDeclaration = {
         /** Events this component may emit on its own Channel (A3.e). */
         readonly events?: readonly string[];
     };
+    /**
+     * Namespaces of the Channels this component may query (P2, D16, I17): a
+     * Query towards any other Channel fails the author's unit
+     * (`UNDECLARED_DEPENDENCY`). Absent: the component queries nothing.
+     */
+    readonly queriedNamespaces?: readonly string[];
     /** Subscriptions, in declaration order (D8). */
     readonly listens?: ReadonlyArray<{
         readonly namespace: string;
@@ -24658,6 +24664,63 @@ type TEntityRecipe<TStructure extends TJsonSerializable> = (draft: Draft<TStruct
  */
 declare function bindEntityState(entity: TAnyEntity, source: () => unknown): () => void;
 
+/** Token of any Channel, whatever its contract and namespace. */
+type TAnyChannelToken = TChannelToken<TChannelDefinition, string>;
+/**
+ * Dependencies declared by a Feature (P2, D16): the only Channels it may
+ * interact with besides its own.
+ *
+ *   - `listens`   : Channels whose Events it listens to (C3 — I2)
+ *   - `queries`   : Channels it may query (C5 — I17)
+ *   - `dependsOn` : Channels it queries **during its own initial unit** (C.1);
+ *                   the kernel starts it after them. Each MUST also be in
+ *                   `queries` (checked by `Feature`, see `TValidFeatureDependencies`).
+ *
+ * Declared once, as a constant co-located with the Feature, then given as the
+ * fourth type parameter of `Feature` and returned by `get dependencies()`:
+ *
+ * ```ts
+ * const cartFeatureDependencies = {
+ *   listens: [UserFeature.channel],
+ *   queries: [CatalogFeature.channel],
+ *   dependsOn: [CatalogFeature.channel]
+ * } as const satisfies TFeatureDependencies;
+ *
+ * type TCartFeatureDependencies = typeof cartFeatureDependencies;
+ * ```
+ *
+ * A missing key declares nothing: a Feature without dependencies returns
+ * `{}`.
+ */
+type TFeatureDependencies = {
+    readonly listens?: readonly TAnyChannelToken[];
+    readonly queries?: readonly TAnyChannelToken[];
+    readonly dependsOn?: readonly TAnyChannelToken[];
+};
+/** Dependencies of a Feature that declares none (default of `Feature`). */
+type TNoFeatureDependencies = Readonly<Record<never, never>>;
+/** Tokens of the Channels listened to, as a tuple (`readonly []` when none). */
+type TListenedTokens<TDependencies> = TDependencies extends {
+    readonly listens: infer Listens extends readonly TAnyChannelToken[];
+} ? Listens : readonly [];
+/** Tokens of the queried Channels, as a tuple (`readonly []` when none). */
+type TQueriedTokens<TDependencies> = TDependencies extends {
+    readonly queries: infer Queries extends readonly TAnyChannelToken[];
+} ? Queries : readonly [];
+/** Union of the tokens of the queried Channels (`never` when none). */
+type TQueriedToken<TDependencies> = TDependencies extends {
+    readonly queries: infer Queries extends readonly TAnyChannelToken[];
+} ? Queries[number] : never;
+/**
+ * Constraint of the fourth type parameter of `Feature`: well-formed
+ * dependencies whose `dependsOn` only names queried Channels (C.1). A startup
+ * dependency missing from `queries` fails to compile where the Feature is
+ * declared.
+ */
+type TValidFeatureDependencies<TDependencies> = TFeatureDependencies & {
+    readonly dependsOn?: readonly TQueriedToken<TDependencies>[];
+};
+
 /** Key of the method through which a Feature describes itself to the kernel. */
 declare const DESCRIBE: unique symbol;
 /**
@@ -24667,17 +24730,37 @@ declare const DESCRIBE: unique symbol;
  * the root: its Channel, subscriptions, local message, Entity and initial
  * Query dependencies (D16, C.1). Creates the Entity (I22).
  */
-declare function describeFeature(feature: Feature<any, any, any>): TManifestEntry;
+declare function describeFeature(feature: Feature<any, any, any, any>): TManifestEntry;
 
 /**
- * Read context: what a Query handler receives (A3.g). Read-only and transitive:
- * it can only query. Any other operation is refused by the kernel.
+ * Key of the type-only marker of the queried Channels. Never present at
+ * runtime: nothing is emitted for it.
  */
-type TFeatureQueryContext = {
+declare const QUERIED_CHANNELS: unique symbol;
+/**
+ * Read context: what a Query handler receives (A3.g). Read-only and transitive:
+ * it can only query, and only the Channels declared in the `queries` of the
+ * Feature's dependencies (P2, I17). Any other operation is refused by the kernel.
+ */
+type TFeatureQueryContext<TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = {
     /** Causal context of the message being handled, established by the kernel (G8, ADR-04). Read-only. */
     readonly cause: TCausalContext;
-    /** Queries a declared Channel; returns the typed result (G5: synchronous, read-only). */
-    query<TChannel extends TChannelDefinition, TNamespace extends string, TQueryName extends keyof TChannel["queries"] & string>(token: TChannelToken<TChannel, TNamespace>, name: TQueryName, params: TChannel["queries"][TQueryName]["params"]): TChannel["queries"][TQueryName]["result"];
+    /**
+     * Type-only marker, never present at runtime. Method parameters are
+     * bivariant in TypeScript: without it, a handler annotated with a context
+     * wider than the declared dependencies would still satisfy
+     * `implements TFeatureCallbacks`. A function type in both positions makes two
+     * contexts with different queried Channels mutually unassignable. It carries
+     * the tuple, not the union: a union empty of tokens is `never`, and a
+     * function of `never` would let a context without dependencies pass for any
+     * other.
+     */
+    readonly [QUERIED_CHANNELS]?: (tokens: TQueriedTokens<TDependencies>) => TQueriedTokens<TDependencies>;
+    /**
+     * Queries a Channel declared in `queries`; returns the typed result (G5:
+     * synchronous, read-only). Any other token fails to compile.
+     */
+    query<TToken extends TQueriedToken<TDependencies>, TQueryName extends keyof TTokenChannel<TToken>["queries"] & string>(token: TToken, name: TQueryName, params: TTokenChannel<TToken>["queries"][TQueryName]["params"]): TTokenChannel<TToken>["queries"][TQueryName]["result"];
 };
 /**
  * Context of a handler that processes a deferred message (Command, Event,
@@ -24685,7 +24768,7 @@ type TFeatureQueryContext = {
  * Channel and mutate its own Entity. There is no `trigger`: a Feature never
  * addresses a Command (D17).
  */
-type TFeatureContext<TChannel extends TChannelDefinition = TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity> = TFeatureQueryContext & {
+type TFeatureContext<TChannel extends TChannelDefinition = TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity, TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = TFeatureQueryContext<TDependencies> & {
     /** Emits an Event on the Feature's own Channel (A3.e); delivered after the unit validates (G5). */
     emit<TEventName extends keyof TChannel["events"] & string>(event: TEventName, payload: TChannel["events"][TEventName]): void;
     /**
@@ -24707,9 +24790,14 @@ type TFeatureContext<TChannel extends TChannelDefinition = TChannelDefinition, T
  *                     request types (ADR-14 — I74, I76). Defaults to
  *                     `TChannelDefinition` (all lanes `Record<string, unknown>`)
  *                     for untyped use.
- *   - `TSelfNamespace`     : the namespace this Feature expects to be registered
+ *   - `TSelfNamespace` : the namespace this Feature expects to be registered
  *                     under in the application manifest (ADR-08 — I72).
  *                     Defaults to `string` for unparameterised subclasses.
+ *   - `TDependencies`  : the Channels it listens to, queries and depends on at
+ *                     startup (P2, D16 — I2, I17, C.1), declared once as a
+ *                     constant and returned by `get dependencies()`. Every
+ *                     handler context is typed by it: `context.query` accepts
+ *                     only the queried tokens. Defaults to no dependency.
  *
  * **The namespace is not declared on the class** (no `static namespace`,
  * ADR-08 — I68). It is:
@@ -24722,32 +24810,19 @@ type TFeatureContext<TChannel extends TChannelDefinition = TChannelDefinition, T
  * channel` token** (`events`, D16): the kernel refuses an emission that was
  * not declared.
  */
-declare abstract class Feature<TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity, TChannel extends TChannelDefinition = TChannelDefinition, TSelfNamespace extends string = string> {
+declare abstract class Feature<TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity, TChannel extends TChannelDefinition = TChannelDefinition, TSelfNamespace extends string = string, TDependencies extends TValidFeatureDependencies<TDependencies> = TNoFeatureDependencies> {
     #private;
     /**
-     * Tokens of the external Channels this Feature listens to (C3 — I2, ADR-14,
-     * ADR-09 — I93).
+     * Dependencies of this Feature (P2, D16): the Channels it listens to
+     * (`listens` — C3, I2), queries (`queries` — C5, I17) and queries during its
+     * own initial unit (`dependsOn` — C.1). Nothing else is reachable: the
+     * kernel refuses a Query towards an undeclared Channel
+     * (`UNDECLARED_DEPENDENCY`).
      *
-     * **Instance** declaration (`abstract get`, ADR-09). Every concrete Feature
-     * MUST implement this getter (TS2515 otherwise).
+     * **Instance** declaration (`abstract get`, ADR-09): every concrete Feature
+     * MUST implement it (TS2515 otherwise), returning exactly `TDependencies`.
      */
-    abstract get listens(): readonly TChannelToken<TChannelDefinition, string>[];
-    /**
-     * Tokens of the external Channels this Feature queries (C5 — I17,
-     * ADR-14, ADR-09 — I93).
-     *
-     * This is a permission to query, not an order of startup: two Features may
-     * query each other during their life. The order of startup comes from
-     * `dependsOn`.
-     */
-    abstract get queries(): readonly TChannelToken<TChannelDefinition, string>[];
-    /**
-     * Tokens of the Features this Feature queries **during its own initial
-     * unit** (C.1): the kernel starts the Feature after them, whatever the order
-     * of the Manifest. Optional (none by default). Each must also be declared in
-     * `queries`; a cycle is refused before startup.
-     */
-    get dependsOn(): readonly TChannelToken<TChannelDefinition, string>[];
+    abstract get dependencies(): TDependencies;
     /**
      * Creates a Feature bound to the given namespace.
      *
@@ -24778,7 +24853,7 @@ declare abstract class Feature<TEntity extends Entity<TJsonSerializable, `${TSel
      * Hook called inside the startup unit, after the Entity exists (I56).
      * Override it in subclasses. It receives the same context as a handler.
      */
-    onInit(_context: TFeatureContext<TChannel, TEntity>): void;
+    onInit(_context: TFeatureContext<TChannel, TEntity, TDependencies>): void;
     [DESCRIBE](): TManifestEntry;
 }
 
@@ -24917,8 +24992,8 @@ declare class BonsaiNamespaceError extends BonsaiError {
  *   TCommandCallbacks<{ commands: { addItem: { productId: string } }; ... }>
  *   → { onAddItemCommand(payload: { productId: string }): void }
  */
-type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity> = {
-    [CommandName in keyof TChannel["commands"] & string as `on${Capitalize<CommandName>}Command`]: (payload: TChannel["commands"][CommandName], context: TFeatureContext<TChannel, TEntity>) => void;
+type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity, TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = {
+    [CommandName in keyof TChannel["commands"] & string as `on${Capitalize<CommandName>}Command`]: (payload: TChannel["commands"][CommandName], context: TFeatureContext<TChannel, TEntity, TDependencies>) => void;
 };
 /**
  * Query handlers REQUIRED by a concrete Feature.
@@ -24927,11 +25002,11 @@ type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends TAny
  * For each request `QueryName ∈ keyof TChannel["queries"]`, requires the method
  * `on{QueryName}Query(params: TChannel["queries"][QueryName]["params"]): TChannel["queries"][QueryName]["result"]`.
  */
-type TQueryCallbacks<TChannel extends TChannelDefinition> = {
-    [QueryName in keyof TChannel["queries"] & string as `on${Capitalize<QueryName>}Query`]: (params: TChannel["queries"][QueryName]["params"], context: TFeatureQueryContext) => TChannel["queries"][QueryName]["result"];
+type TQueryCallbacks<TChannel extends TChannelDefinition, TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = {
+    [QueryName in keyof TChannel["queries"] & string as `on${Capitalize<QueryName>}Query`]: (params: TChannel["queries"][QueryName]["params"], context: TFeatureQueryContext<TDependencies>) => TChannel["queries"][QueryName]["result"];
 };
 /**
- * Listen handlers REQUIRED for each token of `TListens[number]`.
+ * Listen handlers REQUIRED for each token of the `listens` of the dependencies.
  *
  * I48 channel convention: `on{Namespace}{EventName}Event` — the namespace prefix
  * tells events of distinct Channels apart (no collision).
@@ -24942,30 +25017,34 @@ type TQueryCallbacks<TChannel extends TChannelDefinition> = {
  * (TS2422). `UnionToIntersection` merges them into an intersection usable
  * as an `implements` target.
  */
-type TListenCallbacks<TListens extends readonly TChannelToken<TChannelDefinition, string>[], TChannel extends TChannelDefinition = TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity> = UnionToIntersection<TListens[number] extends infer Token ? Token extends TChannelToken<infer Definition, infer Namespace> ? {
-    [EventName in keyof Definition["events"] & string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`]: (payload: Definition["events"][EventName], context: TFeatureContext<TChannel, TEntity>) => void;
+type TListenCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity, TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = UnionToIntersection<TListenedTokens<TDependencies>[number] extends infer Token ? Token extends TChannelToken<infer Definition, infer Namespace> ? {
+    [EventName in keyof Definition["events"] & string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`]: (payload: Definition["events"][EventName], context: TFeatureContext<TChannel, TEntity, TDependencies>) => void;
 } : never : never>;
 /**
  * Compile-time enforcement type for the handlers of a concrete Feature.
  *
  * Contract/Callbacks symmetry (ADR-09, I88, I92):
- * `implements TFeatureCallbacks<TChannel, TListens>` makes the compiler require
- * the presence and exact signature of ALL derived handlers:
- *   - `onXxxCommand`        for each `CommandName ∈ keyof TChannel["commands"]`
- *   - `onXxxQuery`        for each `QueryName ∈ keyof TChannel["queries"]`
- *   - `on{Namespace}{EventName}Event`    for each `(token, event) ∈ TListens`
+ * `implements TFeatureCallbacks<TChannel, TEntity, TDependencies>` makes the
+ * compiler require the presence and exact signature of ALL derived handlers:
+ *   - `onXxxCommand`                  for each `CommandName ∈ keyof TChannel["commands"]`
+ *   - `onXxxQuery`                    for each `QueryName ∈ keyof TChannel["queries"]`
+ *   - `on{Namespace}{EventName}Event` for each `(token, event)` of `TDependencies["listens"]`
  *
- * Missing handler → TS2515; wrong signature → TS2416.
+ * Every handler receives a context typed by the same dependencies: its
+ * `query` accepts only the tokens of `TDependencies["queries"]`, and a handler
+ * annotated with other dependencies is refused (P2, I17).
+ *
+ * Missing handler → TS2515; wrong signature or context → TS2416.
  *
  * @example
  * ```ts
  * class CartFeature
- *   extends Feature<CartEntity, TCartChannel, "cart">
- *   implements TFeatureCallbacks<TCartChannel, typeof cartListens>
+ *   extends Feature<CartEntity, TCartChannel, "cart", TCartFeatureDependencies>
+ *   implements TFeatureCallbacks<TCartChannel, CartEntity, TCartFeatureDependencies>
  * { … }
  * ```
  */
-type TFeatureCallbacks<TChannel extends TChannelDefinition, TListens extends readonly TChannelToken<TChannelDefinition, string>[] = readonly [], TEntity extends TAnyEntity = TAnyEntity> = TCommandCallbacks<TChannel, TEntity> & TQueryCallbacks<TChannel> & TListenCallbacks<TListens, TChannel, TEntity>;
+type TFeatureCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity, TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = TCommandCallbacks<TChannel, TEntity, TDependencies> & TQueryCallbacks<TChannel, TDependencies> & TListenCallbacks<TChannel, TEntity, TDependencies>;
 
 /**
  * Minimal structural constraint on any Feature a consumer component
@@ -25210,13 +25289,13 @@ declare class RouteEntity extends Entity<TRoute, "router:setRoute"> {
  * traversal here as `navigate` with the mode `"pop"`, when it is established
  * independent (C.4).
  */
-declare const routerListens: readonly [];
-declare class RouterFeature extends Feature<RouteEntity, TRouterChannel, "router"> implements TFeatureCallbacks<TRouterChannel, typeof routerListens, RouteEntity> {
+declare const routerFeatureDependencies: {};
+type TRouterFeatureDependencies = typeof routerFeatureDependencies;
+declare class RouterFeature extends Feature<RouteEntity, TRouterChannel, "router", TRouterFeatureDependencies> implements TFeatureCallbacks<TRouterChannel, RouteEntity, TRouterFeatureDependencies> {
     /** Framework class: may take the reserved namespace `router` (I71). */
     static readonly framework = true;
     static readonly channel: TChannelToken<TRouterChannel, "router">;
-    get listens(): readonly [];
-    get queries(): readonly [];
+    get dependencies(): {};
     protected get Entity(): typeof RouteEntity;
     /**
      * Updates the navigation state, then announces it with the mode of the
@@ -25226,8 +25305,8 @@ declare class RouterFeature extends Feature<RouteEntity, TRouterChannel, "router
     onNavigateCommand(payload: {
         location: string;
         mode: TNavigationMode;
-    }, context: TFeatureContext<TRouterChannel, RouteEntity>): void;
-    onCurrentRouteQuery(_params: null, _context: TFeatureQueryContext): TRoute;
+    }, context: TFeatureContext<TRouterChannel, RouteEntity, TRouterFeatureDependencies>): void;
+    onCurrentRouteQuery(_params: null, _context: TFeatureQueryContext<TRouterFeatureDependencies>): TRoute;
 }
 
 /**
@@ -26207,7 +26286,7 @@ declare abstract class Foundation {
  * `TSelfNamespace ↔ key` agreement) is enforced on the caller side by
  * `StrictManifest<TManifest>` through `satisfies` (see ADR-08 and `namespace/feature.manifest.types.ts` in `@bonsai/feature`).
  */
-type TFeaturesManifest = Readonly<Record<string, new (namespace: string) => Feature<any, any, any>>>;
+type TFeaturesManifest = Readonly<Record<string, new (namespace: string) => Feature<any, any, any, any>>>;
 /**
  * Application constructor options.
  *
@@ -26281,4 +26360,4 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
 }
 
 export { Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, Valibot, View, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TAnyEntity, TApplicationOptions, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryAdapterOptions, THistoryObservation, TIntentForm, TInvariantDetails, TJsonSerializable, TListenCallbacks, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TAnyEntity, TApplicationOptions, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryAdapterOptions, THistoryObservation, TIntentForm, TInvariantDetails, TJsonSerializable, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoFeatureDependencies, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };

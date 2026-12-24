@@ -60,6 +60,12 @@ export function drive(
   const probeDeclaration: TManifestEntry = {
     name: "probe",
     ui: true,
+    // The probe stands for any user interface: it may query every Channel of the root (P2).
+    queriedNamespaces: [
+      ...Object.keys(features),
+      ...(options.router === true ? ["router"] : []),
+      ...(options.adapters ?? []).map((adapter) => adapter.category)
+    ],
     init: (probeContext) => {
       probe = probeContext.self;
     },

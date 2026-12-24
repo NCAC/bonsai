@@ -9,9 +9,9 @@
   roles: ["*"]
   enonce: Tout composant déclare statiquement les Channels avec lesquels il interagit.
   mode: type+boot
-  # Livré : `listens`/`queries` de Feature, `features` de View, refus UNKNOWN_TARGET et UNDECLARED_MESSAGE du noyau.
-  # Non livré : contrôle de `context.query` d'une Feature contre `queries` (I17).
-  etat: partiel
+  # Livré : dépendances de Feature (`get dependencies()`, quatrième paramètre de type), `features` de View et de Composer ;
+  # le noyau refuse une Query vers un Channel absent de `queriedNamespaces` (UNDECLARED_DEPENDENCY), ainsi que UNKNOWN_TARGET et UNDECLARED_MESSAGE.
+  etat: livre
 
 - id: I16
   nature: V
@@ -19,8 +19,9 @@
   roles: ["*"]
   enonce: Un accès à un Channel non déclaré est une erreur (compilation ou bootstrap).
   mode: type+boot
-  # Même écart qu'I14 : une Query d'une Feature vers un Channel non déclaré en `queries` n'est refusée ni au typage ni au démarrage.
-  etat: partiel
+  # Une Query vers un Channel non déclaré est refusée au typage (Feature : jetons de `queries` ; View, Composer : clés du contrat)
+  # et à l'exécution par le noyau (UNDECLARED_DEPENDENCY) ; une référence inconnue est refusée au démarrage (I70).
+  etat: livre
 
 - id: I2
   nature: C

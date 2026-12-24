@@ -167,6 +167,10 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
 
     return {
       name: this.constructor.name,
+      // P2, D16: only the Channels whose `queries` is not empty may be queried.
+      queriedNamespaces: Object.entries(features)
+        .filter(([, entry]) => entry.queries.length > 0)
+        .map(([namespace]) => namespace),
       listens,
       locals: { $effects: engaged },
       init: (context) => reconcile(context)

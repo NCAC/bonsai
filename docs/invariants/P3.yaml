@@ -88,10 +88,11 @@
   nature: C
   parents: [P3, P2]
   roles: [Feature]
-  enonce: Une Feature n'interroge (`context.query`) que les Channels déclarés en `queries`, en lecture seule — sans mutation ni side-effect.
+  enonce: Une Feature n'interroge (`context.query`) que les Channels déclarés dans les `queries` de ses dépendances, en lecture seule — sans mutation ni side-effect.
   mode: type
-  # Lecture seule livrée (READ_ONLY, A3.g) ; `context.query` accepte tout jeton typé, sans contrôle contre `queries` (même écart que I14).
-  etat: partiel
+  # Typage : `context.query` n'accepte que les jetons de `queries` ; un contexte annoté avec d'autres dépendances est refusé par `implements TFeatureCallbacks`.
+  # Exécution : UNDECLARED_DEPENDENCY (filet pour le code non typé) ; lecture seule par READ_ONLY (A3.g).
+  etat: livre
 
 - id: I29
   nature: C

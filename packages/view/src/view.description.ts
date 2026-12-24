@@ -51,6 +51,7 @@ export function describeView(parameters: {
     name: component,
     ui: true,
     dom,
+    queriedNamespaces: describeQueriedNamespaces(parts),
     listens: describeListens(parts),
     locals: {
       fact: (payload, context) => {
@@ -172,6 +173,20 @@ function mergeAdmissions(
     }
   }
   return merged;
+}
+
+/**
+ * P2, D16 — the Channels the View and its Behaviors may query: those whose
+ * `features[namespace].queries` is not empty. The kernel refuses any other.
+ */
+function describeQueriedNamespaces(parts: readonly TPartRuntime[]): string[] {
+  const namespaces = new Set<string>();
+  for (const part of parts) {
+    for (const [namespace, entry] of Object.entries(part.features)) {
+      if (entry.queries.length > 0) namespaces.add(namespace);
+    }
+  }
+  return [...namespaces];
 }
 
 /**

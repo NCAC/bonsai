@@ -37,11 +37,8 @@ class CounterFeature extends Feature<
   static readonly channel: TChannelToken<TChannelDefinition, "counter"> = {
     namespace: "counter"
   };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return {} as const;
   }
   protected get Entity() {
     return CounterEntity;

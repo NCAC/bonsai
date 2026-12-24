@@ -1,6 +1,11 @@
 import type { TAnyEntity } from "@bonsai/entity";
 import type { TChannelDefinition, TChannelToken } from "@bonsai/kernel";
 import type { UnionToIntersection } from "@bonsai/types";
+import type {
+  TFeatureDependencies,
+  TListenedTokens,
+  TNoFeatureDependencies
+} from "../feature.dependencies.types";
 import type { TFeatureContext, TFeatureQueryContext } from "./feature.handler-contexts.types";
 
 /**
@@ -16,11 +21,12 @@ import type { TFeatureContext, TFeatureQueryContext } from "./feature.handler-co
  */
 export type TCommandCallbacks<
   TChannel extends TChannelDefinition,
-  TEntity extends TAnyEntity = TAnyEntity
+  TEntity extends TAnyEntity = TAnyEntity,
+  TDependencies extends TFeatureDependencies = TNoFeatureDependencies
 > = {
   [CommandName in keyof TChannel["commands"] & string as `on${Capitalize<CommandName>}Command`]: (
     payload: TChannel["commands"][CommandName],
-    context: TFeatureContext<TChannel, TEntity>
+    context: TFeatureContext<TChannel, TEntity, TDependencies>
   ) => void;
 };
 
@@ -31,15 +37,18 @@ export type TCommandCallbacks<
  * For each request `QueryName ∈ keyof TChannel["queries"]`, requires the method
  * `on{QueryName}Query(params: TChannel["queries"][QueryName]["params"]): TChannel["queries"][QueryName]["result"]`.
  */
-export type TQueryCallbacks<TChannel extends TChannelDefinition> = {
+export type TQueryCallbacks<
+  TChannel extends TChannelDefinition,
+  TDependencies extends TFeatureDependencies = TNoFeatureDependencies
+> = {
   [QueryName in keyof TChannel["queries"] & string as `on${Capitalize<QueryName>}Query`]: (
     params: TChannel["queries"][QueryName]["params"],
-    context: TFeatureQueryContext
+    context: TFeatureQueryContext<TDependencies>
   ) => TChannel["queries"][QueryName]["result"];
 };
 
 /**
- * Listen handlers REQUIRED for each token of `TListens[number]`.
+ * Listen handlers REQUIRED for each token of the `listens` of the dependencies.
  *
  * I48 channel convention: `on{Namespace}{EventName}Event` — the namespace prefix
  * tells events of distinct Channels apart (no collision).
@@ -51,11 +60,11 @@ export type TQueryCallbacks<TChannel extends TChannelDefinition> = {
  * as an `implements` target.
  */
 export type TListenCallbacks<
-  TListens extends readonly TChannelToken<TChannelDefinition, string>[],
-  TChannel extends TChannelDefinition = TChannelDefinition,
-  TEntity extends TAnyEntity = TAnyEntity
+  TChannel extends TChannelDefinition,
+  TEntity extends TAnyEntity = TAnyEntity,
+  TDependencies extends TFeatureDependencies = TNoFeatureDependencies
 > = UnionToIntersection<
-  TListens[number] extends infer Token
+  TListenedTokens<TDependencies>[number] extends infer Token
     ? Token extends TChannelToken<infer Definition, infer Namespace> ? {
         [
           EventName in
@@ -63,7 +72,7 @@ export type TListenCallbacks<
             & string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`
         ]: (
           payload: Definition["events"][EventName],
-          context: TFeatureContext<TChannel, TEntity>
+          context: TFeatureContext<TChannel, TEntity, TDependencies>
         ) => void;
       }
     : never
@@ -74,27 +83,31 @@ export type TListenCallbacks<
  * Compile-time enforcement type for the handlers of a concrete Feature.
  *
  * Contract/Callbacks symmetry (ADR-09, I88, I92):
- * `implements TFeatureCallbacks<TChannel, TListens>` makes the compiler require
- * the presence and exact signature of ALL derived handlers:
- *   - `onXxxCommand`        for each `CommandName ∈ keyof TChannel["commands"]`
- *   - `onXxxQuery`        for each `QueryName ∈ keyof TChannel["queries"]`
- *   - `on{Namespace}{EventName}Event`    for each `(token, event) ∈ TListens`
+ * `implements TFeatureCallbacks<TChannel, TEntity, TDependencies>` makes the
+ * compiler require the presence and exact signature of ALL derived handlers:
+ *   - `onXxxCommand`                  for each `CommandName ∈ keyof TChannel["commands"]`
+ *   - `onXxxQuery`                    for each `QueryName ∈ keyof TChannel["queries"]`
+ *   - `on{Namespace}{EventName}Event` for each `(token, event)` of `TDependencies["listens"]`
  *
- * Missing handler → TS2515; wrong signature → TS2416.
+ * Every handler receives a context typed by the same dependencies: its
+ * `query` accepts only the tokens of `TDependencies["queries"]`, and a handler
+ * annotated with other dependencies is refused (P2, I17).
+ *
+ * Missing handler → TS2515; wrong signature or context → TS2416.
  *
  * @example
  * ```ts
  * class CartFeature
- *   extends Feature<CartEntity, TCartChannel, "cart">
- *   implements TFeatureCallbacks<TCartChannel, typeof cartListens>
+ *   extends Feature<CartEntity, TCartChannel, "cart", TCartFeatureDependencies>
+ *   implements TFeatureCallbacks<TCartChannel, CartEntity, TCartFeatureDependencies>
  * { … }
  * ```
  */
 export type TFeatureCallbacks<
   TChannel extends TChannelDefinition,
-  TListens extends readonly TChannelToken<TChannelDefinition, string>[] = readonly [],
-  TEntity extends TAnyEntity = TAnyEntity
+  TEntity extends TAnyEntity = TAnyEntity,
+  TDependencies extends TFeatureDependencies = TNoFeatureDependencies
 > =
-  & TCommandCallbacks<TChannel, TEntity>
-  & TQueryCallbacks<TChannel>
-  & TListenCallbacks<TListens, TChannel, TEntity>;
+  & TCommandCallbacks<TChannel, TEntity, TDependencies>
+  & TQueryCallbacks<TChannel, TDependencies>
+  & TListenCallbacks<TChannel, TEntity, TDependencies>;

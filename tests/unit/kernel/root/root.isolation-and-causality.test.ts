@@ -141,6 +141,7 @@ describe("G8, I7, I8 — causal contexts created by the kernel", () => {
       });
       const view = context.create({
         name: "view",
+        queriedNamespaces: ["cart"],
         listens: [{
           namespace: "cart",
           event: "added",

@@ -95,6 +95,7 @@ describe("G5 and D8 — deferred delivery in production order", () => {
       });
       return context.create({
         name: "view",
+        queriedNamespaces: ["cart"],
         locals: {
           click: (_payload, context) => {
             context.trigger("cart", "add");
@@ -148,6 +149,7 @@ describe("G5, I29 — synchronous Queries towards a ready, inactive target", () 
     const { root, handles } = boot((context) => {
       context.create({
         name: "b",
+        queriedNamespaces: ["a"],
         channel: {
           namespace: "b",
           queries: { relayedValue: (_payload, context) => context.query("a", "value") }
@@ -155,6 +157,7 @@ describe("G5, I29 — synchronous Queries towards a ready, inactive target", () 
       });
       return context.create({
         name: "a",
+        queriedNamespaces: ["a", "b"],
         channel: { namespace: "a", queries: { value: () => 1 } },
         locals: {
           self: (_payload, context) => {
@@ -207,6 +210,7 @@ describe("G5, I29 — synchronous Queries towards a ready, inactive target", () 
       });
       return context.create({
         name: "view",
+        queriedNamespaces: ["sneaky"],
         locals: { go: (_payload, context) => context.query("sneaky", "read") }
       });
     });

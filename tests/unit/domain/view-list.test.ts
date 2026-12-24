@@ -21,7 +21,8 @@ import {
   Feature,
   type TFeatureCallbacks,
   type TFeatureContext,
-  type TFeatureContract
+  type TFeatureContract,
+  type TFeatureDependencies
 } from "@bonsai/feature";
 import { Foundation } from "@bonsai/foundation";
 import type { TChannelToken } from "@bonsai/kernel";
@@ -57,19 +58,19 @@ type TTodoChannel = {
   events: { itemsChanged: null };
   queries: { todos: { params: null; result: readonly TTodo[] } };
 };
-const todoListens = [] as const;
-class TodoFeature extends Feature<TodoEntity, TTodoChannel, "todo">
-  implements TFeatureCallbacks<TTodoChannel, typeof todoListens, TodoEntity>
+const todoFeatureDependencies = {} as const satisfies TFeatureDependencies;
+
+type TTodoFeatureDependencies = typeof todoFeatureDependencies;
+
+class TodoFeature extends Feature<TodoEntity, TTodoChannel, "todo", TTodoFeatureDependencies>
+  implements TFeatureCallbacks<TTodoChannel, TodoEntity, TTodoFeatureDependencies>
 {
   static readonly channel: TChannelToken<TTodoChannel, "todo"> = {
     namespace: "todo",
     events: ["itemsChanged"]
   };
-  get listens() {
-    return todoListens;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return todoFeatureDependencies;
   }
   protected get Entity() {
     return TodoEntity;

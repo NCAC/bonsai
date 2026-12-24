@@ -20,14 +20,15 @@ import type { TCausalContext, TChannelToken } from "@bonsai/kernel";
 import { describe, expect, it } from "@jest/globals";
 import { drive } from "../../../helpers/drive";
 import {
-  CartEntity,
   CartFeature,
   features,
   item,
   ListenerEntity,
   ListenerFeature,
+  PRICING,
   PricingFeature,
-  TCartChannel,
+  type TCartFeatureContext,
+  type TCartFeatureDependencies,
   TItem,
   TListenerChannel,
   TPricingChannel
@@ -72,6 +73,28 @@ describe("Feature on the kernel — lot M6.1", () => {
       expect(driver.received.map((message) => message.payload)).toEqual([{ price: 19.99 }]);
     });
 
+    it("a Query to a Channel absent from queries fails the unit, whatever the types say (P2, I17)", () => {
+      // Simulates code the types do not reach (JavaScript): pricing is queried but not declared.
+      class CartWithoutQueries extends CartFeature {
+        override get dependencies() {
+          return {} as unknown as TCartFeatureDependencies;
+        }
+        override onInit(): void {}
+      }
+      const driver = drive({ pricing: PricingFeature, cart: CartWithoutQueries }, {
+        listen: [{ namespace: "cart", event: "priced" }]
+      });
+      driver.send(
+        "cart",
+        "askPricingOnCommand",
+        { productId: "prod-2" }
+      );
+      expect(driver.received).toEqual([]);
+      expect(driver.failures().map((failure) => String(failure.error))).toEqual([
+        expect.stringMatching(/UNDECLARED_DEPENDENCY.*cart does not declare the Channel "pricing"/)
+      ]);
+    });
+
     it("a Query to an unknown product answers null (the domain's answer)", () => {
       const driver = drive(features, { listen: [{ namespace: "cart", event: "priced" }] });
       driver.send(
@@ -89,7 +112,7 @@ describe("Feature on the kernel — lot M6.1", () => {
       class CartSpy extends CartFeature {
         override onAskPricingOnCommandCommand(
           payload: { productId: string },
-          context: TFeatureContext<TCartChannel, CartEntity>
+          context: TCartFeatureContext
         ): void {
           seen.command = context.cause;
           super.onAskPricingOnCommandCommand(payload, context);
@@ -126,7 +149,7 @@ describe("Feature on the kernel — lot M6.1", () => {
       class CartSpy extends CartFeature {
         override onAddItemCommand(
           payload: TItem,
-          context: TFeatureContext<TCartChannel, CartEntity>
+          context: TCartFeatureContext
         ): void {
           command = context.cause;
           super.onAddItemCommand(payload, context);
@@ -158,7 +181,7 @@ describe("Feature on the kernel — lot M6.1", () => {
       class Spy extends CartFeature {
         override onAddItemCommand(
           _params: TItem,
-          context: TFeatureContext<TCartChannel, CartEntity>
+          context: TCartFeatureContext
         ): void {
           seen = context as unknown as Record<string, unknown>;
         }
@@ -178,8 +201,9 @@ describe("Feature on the kernel — lot M6.1", () => {
   describe("onInit() and C.1 — start order by initial dependencies (`dependsOn`)", () => {
     it("a Feature that queries during onInit without declaring the dependency fails at startup", () => {
       class CartWithoutDependency extends CartFeature {
-        get dependsOn(): readonly TChannelToken<TPricingChannel, "pricing">[] {
-          return [];
+        // Simulates code the types do not reach (JavaScript): dependsOn emptied at runtime.
+        override get dependencies() {
+          return { queries: [PRICING] } as unknown as TCartFeatureDependencies;
         }
       }
       PricingFeature.started = [];

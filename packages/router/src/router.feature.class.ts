@@ -2,6 +2,7 @@ import {
   Feature,
   type TFeatureCallbacks,
   type TFeatureContext,
+  type TFeatureDependencies,
   type TFeatureQueryContext
 } from "@bonsai/feature";
 import type { TChannelToken } from "@bonsai/kernel";
@@ -28,10 +29,13 @@ import { RouteEntity } from "./router.route-entity.class";
  * traversal here as `navigate` with the mode `"pop"`, when it is established
  * independent (C.4).
  */
-const routerListens = [] as const;
+const routerFeatureDependencies = {} as const satisfies TFeatureDependencies;
 
-export class RouterFeature extends Feature<RouteEntity, TRouterChannel, "router">
-  implements TFeatureCallbacks<TRouterChannel, typeof routerListens, RouteEntity>
+type TRouterFeatureDependencies = typeof routerFeatureDependencies;
+
+export class RouterFeature
+  extends Feature<RouteEntity, TRouterChannel, "router", TRouterFeatureDependencies>
+  implements TFeatureCallbacks<TRouterChannel, RouteEntity, TRouterFeatureDependencies>
 {
   /** Framework class: may take the reserved namespace `router` (I71). */
   static readonly framework = true;
@@ -41,11 +45,8 @@ export class RouterFeature extends Feature<RouteEntity, TRouterChannel, "router"
     events: ["routeChanged"]
   };
 
-  get listens() {
-    return routerListens;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return routerFeatureDependencies;
   }
   protected get Entity() {
     return RouteEntity;
@@ -58,7 +59,7 @@ export class RouterFeature extends Feature<RouteEntity, TRouterChannel, "router"
    */
   onNavigateCommand(
     payload: { location: string; mode: TNavigationMode },
-    context: TFeatureContext<TRouterChannel, RouteEntity>
+    context: TFeatureContext<TRouterChannel, RouteEntity, TRouterFeatureDependencies>
   ): void {
     const route = parseLocation(payload.location);
     context.mutate("router:setRoute", (draft) => {
@@ -69,7 +70,10 @@ export class RouterFeature extends Feature<RouteEntity, TRouterChannel, "router"
     context.emit("routeChanged", { route, mode: payload.mode });
   }
 
-  onCurrentRouteQuery(_params: null, _context: TFeatureQueryContext): TRoute {
+  onCurrentRouteQuery(
+    _params: null,
+    _context: TFeatureQueryContext<TRouterFeatureDependencies>
+  ): TRoute {
     return this.entity.state;
   }
 }

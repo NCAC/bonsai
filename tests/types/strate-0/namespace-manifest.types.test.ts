@@ -48,11 +48,8 @@ class CartFeature extends Feature<NoopEntity, TChannelDefinition, "cart"> {
   static readonly channel: TChannelToken<TChannelDefinition, "cart"> = {
     namespace: "cart"
   };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return {} as const;
   }
   protected get Entity() {
     return NoopEntity;
@@ -63,11 +60,8 @@ class UserFeature extends Feature<NoopEntity, TChannelDefinition, "user"> {
   static readonly channel: TChannelToken<TChannelDefinition, "user"> = {
     namespace: "user"
   };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return {} as const;
   }
   protected get Entity() {
     return NoopEntity;
@@ -162,11 +156,8 @@ describe("ADR-08 — Compile-time type enforcement", () => {
       TChannelDefinition,
       "cart"
     > {
-      get listens() {
-        return [] as const;
-      }
-      get queries() {
-        return [] as const;
+      get dependencies() {
+        return {} as const;
       }
       protected get Entity() {
         return NoopEntity;

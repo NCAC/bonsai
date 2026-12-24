@@ -1,7 +1,7 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-22T10:06:49.613Z
+ * Date: 2026-12-24T15:15:16.097Z
  */
 import { BonsaiError } from '@bonsai/error';
 
@@ -1333,6 +1333,10 @@ class Composer {
         };
         return {
             name: this.constructor.name,
+            // P2, D16: only the Channels whose `queries` is not empty may be queried.
+            queriedNamespaces: Object.entries(features)
+                .filter(([, entry]) => entry.queries.length > 0)
+                .map(([namespace]) => namespace),
             listens,
             locals: { $effects: engaged },
             init: (context) => reconcile(context)

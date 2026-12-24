@@ -14,7 +14,8 @@
  *   I25 — only Views (and Behaviors, ⏳) have `trigger()`: not Feature
  *         (nor its handler context, D17), Composer nor Foundation.
  *   I46 — an Entity state must be `TJsonSerializable`.
- *   I79 — `context.query()` takes a typed `TChannelToken`, never a string.
+ *   I79 — `context.query()` takes a typed `TChannelToken`, never a string
+ *         (restriction to the declared tokens: feature-dependencies.types.test.ts).
  *
  * @jest-environment node
  */
@@ -22,7 +23,7 @@
 import type { Application } from "@bonsai/application";
 import type { Composer, TComposerContract, TComposition } from "@bonsai/composer";
 import { Entity } from "@bonsai/entity";
-import { Feature, type TFeatureContext } from "@bonsai/feature";
+import { Feature, type TFeatureContext, type TFeatureDependencies } from "@bonsai/feature";
 import type { Foundation } from "@bonsai/foundation";
 import { type TChannelToken } from "@bonsai/kernel";
 import type { View } from "@bonsai/view";
@@ -54,41 +55,47 @@ class PricingFeature extends Feature<CounterEntity, TPricingChannel, "pricing"> 
   static readonly channel: TChannelToken<TPricingChannel, "pricing"> = {
     namespace: "pricing"
   };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return {} as const;
   }
   protected get Entity() {
     return CounterEntity;
   }
 }
 
-class CartFeature extends Feature<CounterEntity, TCartChannel, "cart"> {
+const cartFeatureDependencies = {
+  queries: [PricingFeature.channel]
+} as const satisfies TFeatureDependencies;
+
+type TCartFeatureContext = TFeatureContext<
+  TCartChannel,
+  CounterEntity,
+  typeof cartFeatureDependencies
+>;
+
+class CartFeature
+  extends Feature<CounterEntity, TCartChannel, "cart", typeof cartFeatureDependencies>
+{
   static readonly channel: TChannelToken<TCartChannel, "cart"> = {
     namespace: "cart"
   };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [PricingFeature.channel] as const;
+  get dependencies() {
+    return cartFeatureDependencies;
   }
   protected get Entity() {
     return CounterEntity;
   }
 
-  handle(context: TFeatureContext<TCartChannel, CounterEntity>): void {
+  handle(context: TCartFeatureContext): void {
     context.emit("itemAdded", { id: "a" });
   }
 
-  emitForeignEvent(context: TFeatureContext<TCartChannel, CounterEntity>): void {
+  emitForeignEvent(context: TCartFeatureContext): void {
     // @ts-expect-error — `priceChanged` belongs to another Channel (I1)
     context.emit("priceChanged", { id: "a" });
   }
 
-  queryWithToken(context: TFeatureContext<TCartChannel, CounterEntity>): void {
+  queryWithToken(context: TCartFeatureContext): void {
     context.query(
       PricingFeature.channel,
       "price",
@@ -96,7 +103,7 @@ class CartFeature extends Feature<CounterEntity, TCartChannel, "cart"> {
     );
   }
 
-  queryWithString(context: TFeatureContext<TCartChannel, CounterEntity>): void {
+  queryWithString(context: TCartFeatureContext): void {
     context.query(
       // @ts-expect-error — a namespace string is not a TChannelToken (I79)
       "pricing",
@@ -105,7 +112,7 @@ class CartFeature extends Feature<CounterEntity, TCartChannel, "cart"> {
     );
   }
 
-  sendCommand(context: TFeatureContext<TCartChannel, CounterEntity>): void {
+  sendCommand(context: TCartFeatureContext): void {
     // @ts-expect-error — a Feature's context has no `trigger()` (I25, D17)
     context.trigger("pricing:refresh", {});
   }

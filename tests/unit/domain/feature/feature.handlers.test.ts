@@ -142,11 +142,8 @@ describe("Feature on the kernel — lot M6.1", () => {
         static readonly channel: TChannelToken<TChannelDefinition, "observer"> = {
           namespace: "observer"
         };
-        get listens() {
-          return [CartFeature.channel] as const;
-        }
-        get queries() {
-          return [] as const;
+        get dependencies() {
+          return { listens: [CartFeature.channel] } as const;
         }
         protected get Entity() {
           return PricingEntity;

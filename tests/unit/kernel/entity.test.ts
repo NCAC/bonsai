@@ -39,6 +39,7 @@ function failures(root: Root): unknown[] {
 function cartDeclaration(log: string[] = []): TManifestEntry {
   return {
     name: "cart",
+    queriedNamespaces: ["tax"],
     entity: cartEntity,
     channel: {
       namespace: "cart",
@@ -99,6 +100,7 @@ function start(log: string[] = []) {
     context.create(cartDeclaration(log));
     view = context.create({
       name: "cartView",
+      queriedNamespaces: ["cart"],
       listens: [{
         namespace: "cart",
         event: "linesChanged",
@@ -167,6 +169,7 @@ describe("M2 — Entity journaled in the validation unit (G7)", () => {
       });
       view = context.create({
         name: "view",
+        queriedNamespaces: ["counter"],
         locals: { go: (_payload, context) => context.query("counter", "peek") }
       });
     });
@@ -320,6 +323,7 @@ describe("M2 — startup and publication (§2.5, C.1)", () => {
     root.startFromManifest([
       {
         name: "cart",
+        queriedNamespaces: ["catalog"],
         dependsOn: ["catalog"],
         channel: { namespace: "cart" },
         init: (cartContext) => {

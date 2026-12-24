@@ -6,7 +6,7 @@
  *   - start() — phased bootstrap on the communication kernel (migration lot M6.1):
  *       Phase 0a: namespace format validation (assertValidNamespace)
  *       Phase 0b: pure instantiation of the Features (inert ctor — I94)
- *       Phase 0c: read instance.listens/queries/dependsOn — cross-reference validation (I70)
+ *       Phase 0c: read instance.dependencies (listens, queries, dependsOn) — cross-reference validation (I70)
  *       Phase 1: kernel startup — one `Root` per Application (G6); the Features
  *                become its children in an order that respects their initial
  *                initial dependencies (`dependsOn`, C.1); each creates its Entity,
@@ -26,7 +26,7 @@
  *   I68  — The namespace is carried by the manifest, not by a static (ADR-08)
  *   I69  — The manifest is the single source of truth for identity (ADR-08)
  *   I70  — Every reference to an external namespace MUST be validated against
- *          the manifest — read from instance.listens/queries (ADR-09)
+ *          the manifest — read from instance.dependencies (ADR-09)
  *   I71  — `RESERVED_NAMESPACES` is a framework constant (ADR-08)
  *   I94  — The Feature constructor is inert: it creates no Entity and
  *          touches no kernel; everything happens at startup (ADR-09)

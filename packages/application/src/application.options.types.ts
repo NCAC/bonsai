@@ -9,7 +9,7 @@ import type { TManifestEntry, TTraceEntry } from "@bonsai/kernel";
  * `StrictManifest<TManifest>` through `satisfies` (see ADR-08 and `namespace/feature.manifest.types.ts` in `@bonsai/feature`).
  */
 export type TFeaturesManifest = Readonly<
-  Record<string, new (namespace: string) => Feature<any, any, any>>
+  Record<string, new (namespace: string) => Feature<any, any, any, any>>
 >;
 
 /**

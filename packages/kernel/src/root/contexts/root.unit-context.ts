@@ -75,7 +75,7 @@ export function createUnitContext(
       params?: unknown
     ): TResult => {
       guard();
-      return runQuery<TResult>(state, { namespace, name, params, cause, unit });
+      return runQuery<TResult>(state, { author: self, namespace, name, params, cause, unit });
     },
     trigger: (
       namespace,
