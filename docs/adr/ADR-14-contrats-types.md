@@ -31,7 +31,7 @@ class CartFeature extends Feature<CartEntity, TCartDef, "cart"> {
 
 `TChannelToken` porte le namespace et les Events émis au runtime, et `TChannel` en
 champ fantôme. Les contextes de handler n'acceptent que `keyof TChannel[voie]` (I76) ;
-le `context.query` d'une Feature prend un jeton typé, jamais une string (I79).
+le `context.query` d'une Feature prend un jeton typé déclaré dans ses `queries`, jamais une string (I79, ADR-09).
 
 **2. La Feature est l'unité publique** (I80) : un consommateur référence
 `typeof CartFeature`, jamais un jeton ni la racine du noyau (`@bonsai/core` n'exporte pas `Root`).
@@ -64,7 +64,7 @@ contraints par ce contrat (I77, I78).
 **4. Symétrie Contract/Callbacks** (I82, I88) : tout `T{X}Contract` a son
 `T{X}Callbacks` qui dérive les handlers `on*` requis ; un composant concret écrit
 toujours la paire `extends X<…>` + `implements T{X}Callbacks<…>`. Côté Feature :
-`TFeatureCallbacks<TChannel, TListens, TEntity>` (ADR-09). La View double le contrôle
+`TFeatureCallbacks<TChannel, TEntity, TDependencies>` (ADR-09). La View double le contrôle
 d'un filet runtime à sa description (handler absent → erreur).
 
 ## Alternatives rejetées
