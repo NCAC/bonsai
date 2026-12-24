@@ -1,14 +1,14 @@
 [![🇫🇷 Documentation en français](https://img.shields.io/badge/docs-français-blue)](./README.md)
 [![Version](https://img.shields.io/badge/version-0.2.0-informational)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-435%20passed-brightgreen)]()
-[![Coverage](https://img.shields.io/badge/coverage-100%25%20lines%20%C2%B7%2097%25%20branches-brightgreen)]()
+[![Tests](https://img.shields.io/badge/tests-696%20passed-brightgreen)]()
+[![Coverage](https://img.shields.io/badge/coverage-100%25%20lines%20%C2%B7%2098%25%20branches-brightgreen)]()
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue)]()
 
 # Bonsai Framework
 
 > 🇫🇷→🇬🇧 **Secondary language while the project is unreleased** — [README.md](README.md) (French) is the actively maintained source; this file may lag behind. Full English documentation is planned once the project is mature enough for public exposure (ADR-34).
 >
-> ⚠️ **Work in Progress** — version `0.2.0` (November 2026): strate 0 delivered, execution kernel and navigation delivered, strate 1 in progress. The API is `0.x` and may still change before `1.0` (ADR-33).
+> ⚠️ **Work in Progress** — version `0.2.0` released (November 2026); on `develop`: strates 0, 1, 2a and 2b delivered, strate 2c in progress. The API is `0.x` and may still change before `1.0` (ADR-33).
 
 TypeScript framework for opinionated frontend applications — event-driven architecture, strict unidirectional data flow, compile-time safety, and a "type-as-contract" philosophy.
 
@@ -22,7 +22,8 @@ Most frontend frameworks _let_ you structure an app. Bonsai **forces** you to st
 - **State is encapsulated**: each Feature owns exactly one Entity. Mutation goes through a single `mutate(intent, recipe)` method (Immer under the hood). No setters, no reactive proxies leaking out.
 - **Transactional treatments**: every treatment runs in a validation unit. A failure undoes it entirely — state and messages — and none of its DOM effects is engaged: effects are engaged only after validation.
 - **DX-first TypeScript**: handlers are auto-discovered by name (`onAddItemCommand`, `onCartItemAddedEvent`). No registration boilerplate, no decorators, full IntelliSense.
-- **Surgical DOM**: views are updated through N1 projections (`getUI("total").text("9.99")`) — no virtual DOM, no diffing. Pug templates (N2/N3) are ⏳ strate 1c.
+- **Declared dependencies**: a Feature declares at once the Channels it listens to and queries (`get dependencies()`); a Query towards an undeclared Channel does not compile, and the kernel refuses it as a safety net.
+- **Surgical DOM**: views are updated through N1 projections (`getUI("total").text("9.99")`) and compiled Pug templates (N2/N3) fed by Queries — no virtual DOM, no diffing.
 
 ## Status
 
@@ -31,16 +32,17 @@ Most frontend frameworks _let_ you structure an app. Bonsai **forces** you to st
 | `@bonsai/kernel` | Execution kernel: `Root`, validation units, deferred queue, Queries, parts, effects | 🟢 Delivered |
 | `@bonsai/application` | Bootstrap from the application manifest, one root per Application | 🟢 Delivered |
 | `@bonsai/feature` · `@bonsai/entity` | Business logic and state (strate 1a: patches, per-key handlers) | 🟢 Delivered |
-| `@bonsai/foundation` · `@bonsai/composer` · `@bonsai/view` | Layout, composition of Views, N1 DOM projections | 🟢 Delivered |
+| `@bonsai/foundation` · `@bonsai/composer` · `@bonsai/view` | Layout, composition of Views, N1 DOM projections, Pug templates, local state, Behaviors | 🟢 Delivered |
 | `@bonsai/router` | `router` Feature and history adapter | 🟢 Delivered |
-| `@bonsai/behavior` | Reusable DOM behaviours | ⏳ Strate 2 |
 
-Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a ✅ · 1b, 1c, 1d ⏳ · strate 2 ⏳.
+Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a to 1d ✅ · 2a (local state) ✅ · 2b (Behavior) ✅ · 2c (SSR hydration, DevTools) ⏳.
 
 **E2E gates** are green, without a single mock, in a real DOM (jsdom):
 
 - [`strate-0.cart-round-trip.test.ts`](tests/e2e/strate-0.cart-round-trip.test.ts) — click → Command → mutation → Event → projection;
-- [`navigation-round-trip.test.ts`](tests/e2e/navigation-round-trip.test.ts) — click on a link → route → address → the user goes back.
+- [`navigation-round-trip.test.ts`](tests/e2e/navigation-round-trip.test.ts) — click on a link → route → address → the user goes back;
+- [`strate-1.catalog-cart-stock.test.ts`](tests/e2e/strate-1.catalog-cart-stock.test.ts) — three choreographed Features, Queries and templates;
+- [`strate-2.local-state-behavior.test.ts`](tests/e2e/strate-2.local-state-behavior.test.ts) — View local state and Behavior.
 
 ## Quick look
 

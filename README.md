@@ -1,12 +1,12 @@
 [![🇬🇧 English documentation](https://img.shields.io/badge/docs-english-blue)](./README-EN.md)
 [![Version](https://img.shields.io/badge/version-0.2.0-informational)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-435%20passed-brightgreen)]()
-[![Coverage](https://img.shields.io/badge/coverage-100%25%20lignes%20%C2%B7%2097%25%20branches-brightgreen)]()
+[![Tests](https://img.shields.io/badge/tests-696%20passed-brightgreen)]()
+[![Coverage](https://img.shields.io/badge/coverage-100%25%20lignes%20%C2%B7%2098%25%20branches-brightgreen)]()
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue)]()
 
 # Framework Bonsai
 
-> ⚠️ **Work in Progress** — version `0.2.0` (novembre 2026) : strate 0 livrée, noyau d'exécution et navigation livrés, strate 1 en cours. L'API est en `0.x` et peut encore changer avant la `1.0` (ADR-33).
+> ⚠️ **Work in Progress** — version `0.2.0` publiée (novembre 2026) ; sur `develop` : strates 0, 1, 2a et 2b livrées, strate 2c en cours. L'API est en `0.x` et peut encore changer avant la `1.0` (ADR-33).
 
 Framework TypeScript pour applications frontend opinionées — architecture événementielle, flux de données strictement unidirectionnel, sécurité au compile-time, et une philosophie « le type EST le contrat ».
 
@@ -20,7 +20,8 @@ La plupart des frameworks frontend te _laissent_ structurer une app. Bonsai te *
 - **State encapsulé** : chaque Feature possède exactement une Entity. La mutation passe par une unique méthode `mutate(intent, recipe)` (Immer en interne), dont l'intent appartient à la liste fermée que déclare l'Entity. Pas de setters, pas de proxies réactifs qui fuient.
 - **Traitements transactionnels** : chaque traitement s'exécute dans une unité de validation. Un échec la défait entièrement — état et messages — et aucun de ses effets sur le DOM n'est engagé : ils ne le sont qu'après validation.
 - **TypeScript DX-first** : les handlers sont auto-découverts par leur nom (`onAddItemCommand`, `onCartItemAddedEvent`). Pas de boilerplate d'enregistrement, pas de décorateurs, IntelliSense complète.
-- **DOM chirurgical** : les vues se mettent à jour par projections N1 (`getUI("total").text("9.99")`) — pas de virtual DOM, pas de diffing. Les templates Pug (N2/N3) sont ⏳ strate 1c.
+- **Dépendances déclarées** : une Feature déclare d'un bloc les Channels qu'elle écoute et interroge (`get dependencies()`) ; une Query vers un Channel non déclaré ne compile pas, et le noyau la refuse en filet.
+- **DOM chirurgical** : les vues se mettent à jour par projections N1 (`getUI("total").text("9.99")`) et par templates Pug compilés (N2/N3) alimentés par Query — pas de virtual DOM, pas de diffing.
 
 ## Statut
 
@@ -29,16 +30,17 @@ La plupart des frameworks frontend te _laissent_ structurer une app. Bonsai te *
 | `@bonsai/kernel` | Noyau d'exécution : `Root`, unités de validation, file différée, Queries, parts, effets | 🟢 Livré |
 | `@bonsai/application` | Bootstrap depuis le manifest applicatif, une racine par Application | 🟢 Livré |
 | `@bonsai/feature` · `@bonsai/entity` | Logique métier et état (strate 1a : patches, handlers par clé) | 🟢 Livré |
-| `@bonsai/foundation` · `@bonsai/composer` · `@bonsai/view` | Layout, composition des Views, projections DOM N1 | 🟢 Livré |
+| `@bonsai/foundation` · `@bonsai/composer` · `@bonsai/view` | Layout, composition des Views, projections DOM N1, templates Pug, état local, Behaviors | 🟢 Livré |
 | `@bonsai/router` | Feature `router` et adaptateur d'historique | 🟢 Livré |
-| `@bonsai/behavior` | Comportements DOM réutilisables | ⏳ Strate 2 |
 
-Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)) : strate 0 ✅ · 1a ✅ · 1b, 1c, 1d ⏳ · strate 2 ⏳.
+Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)) : strate 0 ✅ · 1a à 1d ✅ · 2a (état local) ✅ · 2b (Behavior) ✅ · 2c (hydratation SSR, DevTools) ⏳.
 
 **Gates E2E** verts, sans aucun mock, dans un vrai DOM (jsdom) :
 
 - [`strate-0.cart-round-trip.test.ts`](tests/e2e/strate-0.cart-round-trip.test.ts) — clic → Command → mutation → Event → projection ;
-- [`navigation-round-trip.test.ts`](tests/e2e/navigation-round-trip.test.ts) — clic sur un lien → route → adresse → retour arrière de l'utilisateur.
+- [`navigation-round-trip.test.ts`](tests/e2e/navigation-round-trip.test.ts) — clic sur un lien → route → adresse → retour arrière de l'utilisateur ;
+- [`strate-1.catalog-cart-stock.test.ts`](tests/e2e/strate-1.catalog-cart-stock.test.ts) — trois Features chorégraphiées, Queries et templates ;
+- [`strate-2.local-state-behavior.test.ts`](tests/e2e/strate-2.local-state-behavior.test.ts) — état local de la View et Behavior.
 
 ## Aperçu rapide
 

@@ -426,6 +426,8 @@ Un composant du domaine. Elle est propriétaire d'un nom attribué par l'Applica
 
 *Choix de Bonsai :* elle déclare à l'avance ce qu'elle écoute et interroge, et ses traitements en sont dérivés (D16) ; elle ne donne jamais d'ordre à une autre Feature, mais peut en donner aux adaptateurs du domaine (D17).
 
+Concrètement, ces déclarations forment un seul objet, ses **dépendances** : les Channels qu'elle écoute (`listens`), ceux qu'elle interroge (`queries`) et ceux qu'elle doit consulter dès son démarrage (`dependsOn`). Tu l'écris une fois, à côté de la classe, et tu le rends par `get dependencies()`. Tout le reste en découle : TypeScript exige un traitement par Event écouté, et `context.query` n'accepte que les Channels de `queries`. Interroger un Channel non déclaré, c'est créer une dépendance cachée, exactement ce que la médiation (A3) interdit : le code ne compile pas, et s'il échappe aux types, l'infrastructure de communication refuse la Query et fait échouer le traitement.
+
 ### Entity
 
 L'état métier d'une Feature, avec les opérations qui le modifient. **Une Entity n'est pas un composant** : elle n'a ni nom, ni Channel, ni existence propre. C'est une ressource de sa Feature. Quand l'Entity exécute `mutate()`, c'est en réalité la Feature qui agit. Ses invariants métier sont écrits par toi et vérifiés à la fin du démarrage et à la fin des unités de validation (A4, §2.5), pas à chaque Query imbriquée de sa Feature.
@@ -440,14 +442,15 @@ Cette restriction des sources générales n'interdit pas les **résultats instru
 
 Un composant de l'interface qui **décide quelle View afficher** dans une zone de la page. Il est propriétaire d'une part de la page, son *slot*, attribuée par son parent (la Foundation, ou une View qui déclare un emplacement). Il est le parent des Views qu'il affiche, et lui seul l'est : une View ne crée jamais une autre View (D11). Comme la View, il n'a ni nom ni Channel : on ne lui adresse rien, il reçoit des Events et peut poser des Queries (D6).
 
-Son travail tient en une fonction : `resolve`. Bonsai l'appelle à sa création, puis chaque fois qu'il reçoit un des Events qu'il a déclarés. Elle répond à une seule question : « quelle(s) View(s) doivent occuper mon slot maintenant ? », avec une View, plusieurs, ou aucune. Elle ne reçoit pas l'Event qui l'a déclenchée : elle consulte le domaine, si bien qu'un même état donne toujours le même écran (API cible, pas encore livrée) :
+Son travail tient en une fonction : `resolve`. Bonsai l'appelle à sa création, puis chaque fois qu'il reçoit un des Events qu'il a déclarés. Elle répond à une seule question : « quelle(s) View(s) doivent occuper mon slot maintenant ? », avec une View, plusieurs, ou aucune. Elle ne reçoit pas l'Event qui l'a déclenchée : elle consulte le domaine, si bien qu'un même état donne toujours le même écran. La route livrée n'a pas encore de motifs nommés (`/product/:id`, ADR-13) : on lit son chemin.
 
 ```typescript
 resolve(context) {
-  if (!context.query("auth:session", {}).loggedIn) return [{ view: "login", key: "login" }];
-  const route = context.query("router:currentRoute", {});
-  if (route.name === "product") return [{ view: "product", key: `product:${route.params.id}`, params: { productId: route.params.id } }];
-  return route.name === "cart" ? [{ view: "cart", key: "cart" }] : [];
+  if (!context.query("auth:session", null).loggedIn) return [{ view: "login", key: "login" }];
+  const route = context.query("router:currentRoute", null);
+  const product = /^\/product\/([\w-]+)$/.exec(route.path);
+  if (product) return [{ view: "product", key: `product:${product[1]}`, params: { productId: product[1] } }];
+  return route.path === "/cart" ? [{ view: "cart", key: "cart" }] : [];
 }
 ```
 
@@ -489,16 +492,16 @@ Un morceau de code de View **réutilisable**, que tu greffes sur des Views sans 
 
 C'est ce qui rend le tracking juste. Pour un clic utilisateur sur « Ajouter au panier » (`data-track`), la View et son `TrackingBehavior` réagissent au même fait admis **une seule fois** par la View. Dans cette réaction autorisée, les deux Commands (`cart:addItem` et `analytics:trackInteraction`) partagent la même origine : le tracking peut apparaître dans la chaîne de l'ajout au panier. Le Behavior ne crée aucune permission supplémentaire de commander.
 
-Voici à quoi il ressemblera (API cible, pas encore livrée) :
+Voici à quoi il ressemble (livré en strate 2b) :
 
 ```typescript
 class TrackingBehavior extends Behavior<TTrackingContract> implements TBehaviorCallbacks<TTrackingContract> {
-  get features()   { return { analytics: { feature: AnalyticsFeature, listens: [], triggers: ["trackInteraction"], queries: [] } }; }
+  get features()   { return { analytics: { feature: AnalyticsFeature, listens: [], triggers: ["trackInteraction"], queries: [] } } satisfies TFeatureContract; }
   get uiEvents()   { return { tracked: ui<HTMLElement>()(["click"]) }; }
   get uiElements() { return { tracked: "[data-track]" }; }
 
   // un clic est un fait de l'hôte : le contexte permet d'adresser une Command
-  onTrackedClick(event: MouseEvent, context: TFactContext<TTrackingContract>): void {
+  onTrackedClick(fact: TFact, context: TFactContext<TTrackingContract>): void {
     context.trigger("analytics:trackInteraction", { category: this.params.category });
   }
 }
@@ -574,6 +577,7 @@ Les **gardes** sont les mécanismes qui détectent ou empêchent une violation d
 | Racine du noyau non exportée, pas de constructeur de Channel | construction | A3.b, A3.e : seul le propriétaire d'un Channel le désigne, y traite et y émet |
 | `emit` absent du type de la View | compilation | D6 et A3.e : sans Channel, une View n'a rien sur quoi émettre |
 | Handlers manquants détectés par `implements` | compilation | D16 : un traitement par message ou fait déclaré, et aucun autre |
+| Query vers un Channel non déclaré refusée | compilation, puis exécution en filet | D16 et A3 : un composant n'interagit qu'avec ce qu'il a déclaré, aucune dépendance cachée |
 | Namespaces vérifiés au bootstrap | démarrage | A2.a, A2.d et D1 : les identités sont attribuées à partir du manifest |
 | Éléments des Foundations distincts et non emboîtés ; désignation d'une View bornée à sa part vivante | démarrage, puis exécution pour les attributions futures | D3, A2.d et A3.c : pas d'accès à une part étrangère ni de réutilisation d'une attribution périmée |
 | Query vers une cible en cours de traitement refusée | exécution | G5 : pas de consultation réentrante, aucune lecture d'un état intermédiaire |
