@@ -65,7 +65,7 @@ directement ; une application passe par `@bonsai/core`) :
 ```ts
 import {
   Entity, Feature,
-  type TChannelToken, type TFeatureCallbacks, type TFeatureContext, type TFeatureQueryContext
+  type TChannelToken, type TFeatureCallbacks, type TFeatureContext, type TFeatureDependencies, type TFeatureQueryContext
 } from "@bonsai/core";
 
 type TCartState = { items: TCartItem[]; total: number };
@@ -82,15 +82,14 @@ type TCartChannel = {
   queries: { itemCount: { params: null; result: number } };
 };
 
-const cartListens = [] as const;
+const cartFeatureDependencies = {} as const satisfies TFeatureDependencies; // listens, queries, dependsOn
 
 class CartFeature
-  extends Feature<CartEntity, TCartChannel, "cart">
-  implements TFeatureCallbacks<TCartChannel, typeof cartListens, CartEntity>
+  extends Feature<CartEntity, TCartChannel, "cart", typeof cartFeatureDependencies>
+  implements TFeatureCallbacks<TCartChannel, CartEntity, typeof cartFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCartChannel, "cart"> = { namespace: "cart", events: ["itemAdded"] };
-  get listens() { return cartListens; }
-  get queries() { return [] as const; }
+  get dependencies() { return cartFeatureDependencies; }
   protected get Entity() { return CartEntity; }
 
   // I48 : handler découvert par son nom → Command "addItem"

@@ -145,10 +145,10 @@ le compilateur vérifie les invariants à la compilation.
 ### 3.9 Dépendances déclaratives et statiques
 
 Tout composant (Feature, View, Composer) **DOIT** déclarer dans sa définition
-les Channels avec lesquels il interagit (ADR-01) : `get listens()` et `get queries()`
-pour une Feature, `get features()` pour une View ou un Composer. Le noyau refuse un
-message absent du contrat de sa cible (D16). ⚠️ Une Query de Feature vers un Channel
-absent de ses `queries` n'est pas encore refusée au runtime (I17, partiel). Les dépendances de communication sont visibles
+les Channels avec lesquels il interagit (ADR-01) : `get dependencies()` (`listens`,
+`queries`, `dependsOn`) pour une Feature, `get features()` pour une View ou un Composer.
+Le noyau refuse un message absent du contrat de sa cible (D16), et une Query vers un
+Channel que l'auteur n'a pas déclaré (`UNDECLARED_DEPENDENCY`, I17). Les dépendances de communication sont visibles
 dans la signature du composant, pas cachées dans son implémentation.
 
 **Conséquences** :

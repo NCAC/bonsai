@@ -43,9 +43,19 @@ Chaque handler s'exécute dans une **unité de validation** (G7) : mutations et 
 ## 2. Déclarer une Feature
 
 ```typescript
+// Dépendances déclarées (P2, D16) : les seuls Channels que la Feature touche, hors le sien.
+const cartFeatureDependencies = {
+  listens: [UserFeature.channel],      // Channels dont elle reçoit les Events
+  queries: [PricingFeature.channel],   // Channels qu'elle peut interroger
+  dependsOn: [PricingFeature.channel]  // facultatif : interrogés pendant onInit (C.1), inclus dans queries
+} as const satisfies TFeatureDependencies;
+
+type TCartFeatureDependencies = typeof cartFeatureDependencies;
+type TCartFeatureContext = TFeatureContext<TCartChannel, CartEntity, TCartFeatureDependencies>;
+
 class CartFeature
-  extends Feature<CartEntity, TCartChannel, "cart">
-  implements TFeatureCallbacks<TCartChannel, typeof cartListens, CartEntity>
+  extends Feature<CartEntity, TCartChannel, "cart", TCartFeatureDependencies>
+  implements TFeatureCallbacks<TCartChannel, CartEntity, TCartFeatureDependencies>
 {
   // Channel propre : namespace et Events que la Feature PEUT émettre (A3.e, D16).
   static readonly channel: TChannelToken<TCartChannel, "cart"> = {
@@ -53,25 +63,27 @@ class CartFeature
     events: ["itemAdded"]
   };
 
-  // Channels externes dont elle reçoit les Events, et dont elle lit les Queries.
-  get listens() { return cartListens; }
-  get queries() { return [PricingFeature.channel] as const; }     // permission d'interroger
-  get dependsOn() { return [PricingFeature.channel] as const; }   // facultatif : interrogée pendant onInit (C.1)
+  get dependencies() { return cartFeatureDependencies; }      // exactement TCartFeatureDependencies
 
   protected get Entity() { return CartEntity; }                 // liaison Feature → Entity (ADR-09)
 
-  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
-    context.mutate("cart:addItem", (draft) => { draft.items.push(payload); });
+  onAddItemCommand(payload: TCartItem, context: TCartFeatureContext): void {
+    const price = context.query(PricingFeature.channel, "price", { id: payload.productId });
+    context.mutate("cart:addItem", (draft) => { draft.items.push({ ...payload, price }); });
     context.emit("itemAdded", { item: payload });
   }
 
-  onItemCountQuery(_params: null, context: TFeatureQueryContext): number {
+  onUserLoggedOutEvent(_payload: null, context: TCartFeatureContext): void { /* … */ }
+
+  onItemCountQuery(_params: null, context: TFeatureQueryContext<TCartFeatureDependencies>): number {
     return this.entity.query.itemCount();
   }
 }
 ```
 
-- `static readonly channel` identifie la **classe** (une View ou une autre Feature la nomme sans instance, I73) ; `listens` et `queries` sont des `abstract get` d'**instance** (I93) : omettre l'un est une erreur de compilation (TS2515).
+- `static readonly channel` identifie la **classe** (une View ou une autre Feature la nomme sans instance, I73) ; `dependencies` est un `abstract get` d'**instance** (I93) : l'omettre est une erreur de compilation (TS2515), et il doit renvoyer exactement le quatrième paramètre de type.
+- **Les dépendances sont déclarées une fois**, dans une constante co-localisée (`<nom>FeatureDependencies`), contrôlée par `satisfies TFeatureDependencies` (une clé inconnue est refusée). Une Feature sans dépendance renvoie `{}`, qui est aussi le défaut du paramètre de type.
+- **`context.query` n'accepte que les jetons de `queries`** (P2, I17, I79). Le contexte de chaque handler est typé par les mêmes dépendances : un handler annoté avec d'autres dépendances, plus larges ou absentes, est refusé par `implements TFeatureCallbacks` (TS2416), et de même pour une surcharge dans une sous-classe. Un marqueur de type, sans existence à l'exécution, rend ces contextes incompatibles malgré la bivariance des paramètres de méthode.
 - **Tout ce qu'une Feature peut émettre est déclaré** à sa création (D16) : `events` du jeton. Une émission non déclarée échoue (`UNDECLARED_MESSAGE`).
 - Le constructeur est **inerte** (I94) : il valide et retient le namespace, rien d'autre. L'Entity est créée au démarrage.
 - Pas de `static namespace` : l'identité est la clé du Manifest (I68, I69).
@@ -88,16 +100,16 @@ Les handlers sont **découverts par leur nom** (I48), y compris ceux hérités d
 | Changement de l'Entity | `on{Clé}EntityUpdated`, `onAnyEntityUpdated` (§4) | `TFeatureContext` |
 
 ```typescript
-type TFeatureQueryContext = {
+type TFeatureQueryContext<TDependencies> = {
   readonly cause: TCausalContext;            // contexte causal de la délivrance, gelé (ADR-04)
-  // lecture seule, synchrone (A3.g)
-  query<TResult>(
+  // lecture seule, synchrone (A3.g) ; token ∈ TDependencies["queries"]
+  query(
     token,
     name,
     params
   ): TResult;
 };
-type TFeatureContext<TChannel, TEntity> = TFeatureQueryContext & {
+type TFeatureContext<TChannel, TEntity, TDependencies> = TFeatureQueryContext<TDependencies> & {
   emit(event, payload): void;                // sur son propre Channel, délivré après validation (G5)
   mutate(intent, recipe): TEntityEvent | null;          // intent : TEntityIntent<TEntity> (ADR-12) ; null si rien ne change
   // TEntityEvent.context = context.cause
@@ -109,11 +121,11 @@ type TFeatureContext<TChannel, TEntity> = TFeatureQueryContext & {
 };
 ```
 
-- **`context.query`** : synchrone. Une cible absente, non prête ou occupée est une erreur de transport qui **fait échouer l'unité** (G7), même si l'auteur l'intercepte. Elle ne rend jamais `null` pour « inconnu ».
+- **`context.query`** : synchrone. Un Channel non déclaré dans `queries` (`UNDECLARED_DEPENDENCY`, filet du noyau pour le code que les types n'atteignent pas), une cible absente, non prête ou occupée est une erreur de transport qui **fait échouer l'unité** (G7), même si l'auteur l'intercepte. Elle ne rend jamais `null` pour « inconnu ».
 - **`context.mutate`** : applique une recette Immer sur l'état que le noyau possède ; l'effet est journalisé et annulé si l'unité échoue. Les invariants de l'Entity sont vérifiés à la fin de l'unité (A4.a).
 - **`context.emit`** : l'Event est capturé par valeur et délivré aux abonnés présents à l'émission (D8).
 - Pas de `trigger` (D17). Une Query reçue ne peut ni émettre ni muter (A3.g).
-- La conformité des handlers aux contrats est vérifiée à la compilation par `implements TFeatureCallbacks<…>` (I92, I88). Il n'y a pas de filet à l'exécution : `listens` ne porte que des jetons de Channel, non les noms d'Events attendus.
+- La conformité des handlers aux contrats est vérifiée à la compilation par `implements TFeatureCallbacks<…>` (I92, I88). Il n'y a pas de filet à l'exécution pour les handlers d'Events : `listens` ne porte que des jetons de Channel, non les noms d'Events attendus.
 
 ## 4. L'Entity et ses notifications
 
@@ -130,9 +142,9 @@ Chacun s'exécute dans sa **propre unité**, après celle qui a muté. Un handle
 
 `Application.start()` décrit chaque Feature au noyau (`describeFeature`) et crée la racine. La Feature est créée dans l'**unité de démarrage** (§2.5) : l'Entity existe, les handlers sont enregistrés, puis `onInit(context)` s'exécute avec le même contexte qu'un handler (I56). Si le démarrage échoue, le modèle en construction est abandonné (`StartupError`).
 
-`queries` est une **permission** d'interroger ; elle ne fixe aucun ordre. Deux Features peuvent se déclarer mutuellement en `queries` sans cycle.
+`queries` (dans `dependencies`) est une **permission** d'interroger ; elle ne fixe aucun ordre. Deux Features peuvent se déclarer mutuellement en `queries` sans cycle.
 
-`dependsOn` déclare les **dépendances initiales** (C.1) : les Features que celle-ci interroge **pendant son unité de démarrage**. Une Feature démarre après celles dont elle dépend, quel que soit l'ordre du Manifest ; à défaut, l'ordre du Manifest décide. Chaque entrée de `dependsOn` doit figurer aussi dans `queries` (`FEATURE_DEPENDENCY_NOT_QUERIED` sinon). Un cycle de `dependsOn`, ou une cible inconnue, est refusé avant tout démarrage (`ManifestError`, `NAMESPACE_UNKNOWN_REFERENCE`). `listens` ne crée aucune dépendance.
+`dependsOn` déclare les **dépendances initiales** (C.1) : les Features que celle-ci interroge **pendant son unité de démarrage**. Une Feature démarre après celles dont elle dépend, quel que soit l'ordre du Manifest ; à défaut, l'ordre du Manifest décide. Chaque entrée de `dependsOn` doit figurer aussi dans `queries` : le paramètre de type de `Feature` le vérifie à la compilation (TS2344), `Application` en filet à l'exécution (`FEATURE_DEPENDENCY_NOT_QUERIED`). Un cycle de `dependsOn`, ou une cible inconnue, est refusé avant tout démarrage (`ManifestError`, `NAMESPACE_UNKNOWN_REFERENCE`). `listens` ne crée aucune dépendance.
 
 Une Query adressée pendant l'initialisation à une Feature qui n'est pas prête, faute de `dependsOn`, est refusée (`TARGET_NOT_READY`) et fait échouer le démarrage.
 
@@ -173,7 +185,7 @@ type TCartChannel = {
 | Un handler lève | L'unité échoue : mutations, émissions et Commands préparées sont annulées (G7) ; l'échec figure dans la trace du noyau |
 | Un handler intercepte l'échec d'une `context.query` | L'unité échoue quand même (`UNRECOVERABLE`) |
 | Invariant de l'Entity violé | L'unité échoue (`InvariantError`) |
-| Emission non déclarée, Query depuis une Query, hors unité | Erreur de transport (`TransportError`, une `BonsaiError` ; codes dans [erreurs.md](../2-architecture/erreurs.md)) |
+| Emission non déclarée, Query vers un Channel non déclaré ou depuis une Query, hors unité | Erreur de transport (`TransportError`, une `BonsaiError` ; codes dans [erreurs.md](../2-architecture/erreurs.md)) |
 | Handler de notification d'Entity qui lève | Échoue seul ; la mutation reste |
 | Échec au démarrage | La racine est abandonnée (`StartupError`) |
 | Profondeur causale au-delà de la borne | Le message n'est pas délivré (D9) |

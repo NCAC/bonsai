@@ -52,13 +52,14 @@ class CartEntity extends Entity<TCartState, "cart:addItem"> {
 
 // Feature — possède l'Entity, traite les Commands, émet les Events, répond aux Queries.
 // Le namespace vient de la clé du manifest applicatif (ADR-08) — pas de `static namespace`.
+const cartFeatureDependencies = {} as const satisfies TFeatureDependencies; // listens, queries, dependsOn
+
 class CartFeature
-  extends Feature<CartEntity, TCartDef, "cart">
-  implements TFeatureCallbacks<TCartDef, typeof cartListens, CartEntity>
+  extends Feature<CartEntity, TCartDef, "cart", typeof cartFeatureDependencies>
+  implements TFeatureCallbacks<TCartDef, CartEntity, typeof cartFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCartDef, "cart"> = { namespace: "cart", events: ["itemAdded"] };
-  get listens() { return cartListens; }   // const cartListens = [] as const
-  get queries() { return [] as const; }
+  get dependencies() { return cartFeatureDependencies; }
   protected get Entity() { return CartEntity; }
 
   onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartDef, CartEntity>): void {

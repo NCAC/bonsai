@@ -171,13 +171,13 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 **Détection** : `[Compile]` — `Root` n'est pas exporté par `@bonsai/core`, seule surface applicative : `import { Root } from "@bonsai/core"` produit `TS2305` (« Module '"@bonsai/core"' has no exported member 'Root' »). `Root` est exporté par `@bonsai/kernel` pour l'usage inter-packages du framework, et l'importer depuis du code applicatif viole la convention d'import (cf. [distribution.md §4](../2-architecture/distribution.md#4-topologie-des-packages-adr-28)) — `[Code review]`. Preuve : `tests/types/strate-0/encapsulation.types.test.ts`.
 
-**Alternative** : Déclarer les Channels externes dans `get listens()`/`get queries()` (Feature, ADR-09) ou dans `get features()` (View, Composer, ADR-14), et passer par le contexte du handler.
+**Alternative** : Déclarer les Channels externes dans `get dependencies()` (Feature, ADR-09) ou dans `get features()` (View, Composer, ADR-14), et passer par le contexte du handler.
 
 ---
 
 ### ❌ Undeclared Channel Usage
 
-**Description** : Utiliser un Channel dans le corps d'un composant sans l'avoir déclaré dans sa définition (`get listens()`/`get queries()` pour une Feature, `get features()` pour une View ou un Composer).
+**Description** : Utiliser un Channel dans le corps d'un composant sans l'avoir déclaré dans sa définition (`get dependencies()` pour une Feature, `get features()` pour une View ou un Composer).
 
 **Pourquoi c'est dangereux** :
 
@@ -187,9 +187,9 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 **Viole** : I14, I16, I70
 
-**Détection** : `[Compile + Bootstrap]` partielle — compile : `context.trigger()`/`context.query()` d'une View ou d'un Composer n'acceptent qu'une clé référencée par `get features()` (I77) ; ⚠️ `context.query()` d'une Feature accepte **n'importe quel** `TChannelToken` (I79) et le noyau ne compare pas encore l'appel à `get queries()` : un Channel non déclaré y passe (I17, partiel). Bootstrap (Phase 0c) : si `listens`/`queries` référence un namespace absent du manifest, `Application.start()` lève une `BonsaiNamespaceError` — message réel (`packages/application/src/application.class.ts`) : `Feature "{ownNs}" declares unknown channel "{ref}". Known namespaces: {...}` — pas le message générique montré dans les versions antérieures de cette entrée.
+**Détection** : `[Compile + Bootstrap + Runtime]` — compile : `context.trigger()`/`context.query()` d'une View ou d'un Composer n'acceptent qu'une clé référencée par `get features()` (I77) ; `context.query()` d'une Feature n'accepte que les jetons des `queries` de ses dépendances (I17, I79), et un handler annoté avec d'autres dépendances est refusé (TS2416). Runtime : le noyau refuse une Query vers un Channel que l'auteur n'a pas déclaré (`UNDECLARED_DEPENDENCY`), y compris depuis du JavaScript non typé. Bootstrap (Phase 0c) : si `listens`/`queries`/`dependsOn` référence un namespace absent du manifest, `Application.start()` lève une `BonsaiNamespaceError` — message réel (`packages/application/src/application.class.ts`) : `Feature "{ownNs}" declares unknown channel "{ref}". Known namespaces: {...}` — pas le message générique montré dans les versions antérieures de cette entrée.
 
-**Alternative** : Toujours déclarer le Channel dans `get listens()`/`get queries()`/`get features()`.
+**Alternative** : Toujours déclarer le Channel dans `get dependencies()` ou `get features()`.
 
 ---
 

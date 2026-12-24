@@ -92,15 +92,20 @@ autres Features (`context.query(OtherFeature.channel, …)`) et par les Views (`
 
 ```typescript
 // app/cart/cart.feature.ts (suite)
-export class CartFeature extends Feature<CartEntity, TCartDef, "cart"> {
+// Channels externes ÉCOUTÉS et INTERROGÉS — un seul objet de dépendances (ADR-09, I93),
+// PAS un `static readonly channels: ExternalOf<…>[]` (pattern supersédé).
+const cartFeatureDependencies = {
+  listens: [UserFeature.channel]
+} as const satisfies TFeatureDependencies;
+
+export class CartFeature
+  extends Feature<CartEntity, TCartDef, "cart", typeof cartFeatureDependencies>
+{
   static readonly channel: TChannelToken<TCartDef, "cart"> = {
     namespace: "cart"
   };
 
-  // Channels externes ÉCOUTÉS — abstract get d'INSTANCE depuis ADR-09 (I93),
-  // PAS un `static readonly channels: ExternalOf<…>[]` (pattern supersédé).
-  get listens() { return [UserFeature.channel] as const; }
-  get queries() { return [] as const; }
+  get dependencies() { return cartFeatureDependencies; }
 }
 ```
 
@@ -115,10 +120,10 @@ contrairement à la carte de visite (§2, un type effacé à la compilation), le
 badge existe au runtime et n'importe qui peut le lire.
 
 > ⚠️ **Pas de `ExternalOf<TSelfNamespace>` compile-time** : `listens`/`queries`
-> retournent `readonly TChannelToken<TChannelDefinition, string>[]` — un type
+> portent des `TChannelToken<TChannelDefinition, string>` — un type
 > générique, pas contraint aux namespaces externes du manifest. Rien
-> n'empêche _au compile-time_ qu'une Feature déclare `get listens() { return
-> [CartFeature.channel] }` dans `CartFeature` elle-même (auto-écoute), ni
+> n'empêche _au compile-time_ qu'une Feature déclare `listens:
+> [CartFeature.channel]` dans `CartFeature` elle-même (auto-écoute), ni
 > qu'elle référence un token dont le namespace n'existe dans aucun manifest.
 > Les deux cas sont détectés **au runtime**, en Phase 0c du bootstrap
 > (`Application.start()`, I70) — voir la table des garanties ci-dessous.
@@ -180,7 +185,7 @@ signale **immédiatement** (`TStrictFeatureClass<TNamespace>`, I95).
 
 1. J'ouvre **l'annuaire** (`app/manifest.ts`) et j'ajoute `myFeature: unknown`.
 2. Je crée la classe : `class MyFeature extends Feature<MyEntity, TMyChannel, "myFeature">` avec `static readonly channel: TChannelToken<TMyChannel, "myFeature"> = { namespace: "myFeature" }`.
-3. J'implémente `implements TFeatureCallbacks<TMyChannel, typeof myListens, MyEntity>` — le compilateur exige tous les handlers `onXxxCommand`/`onXxxQuery`/`on{NS}{Event}Event`.
+3. Je déclare ses dépendances (`const myFeatureDependencies = { listens, queries } as const satisfies TFeatureDependencies`), je les passe en quatrième paramètre de `Feature` et les renvoie par `get dependencies()`, puis j'implémente `implements TFeatureCallbacks<TMyChannel, MyEntity, typeof myFeatureDependencies>` — le compilateur exige tous les handlers `onXxxCommand`/`onXxxQuery`/`on{NS}{Event}Event`, et `context.query` n'accepte que les Channels déclarés.
 4. J'ouvre **le bureau d'accueil** (`app/main.ts`) et j'ajoute `myFeature: MyFeature` dans l'objet `features`.
 
 Si j'oublie une étape, **TS refuse de compiler** et m'indique laquelle.
@@ -202,7 +207,7 @@ quatrième (auto-écoute) reste un piège potentiel — voir la table ci-dessus.
 
 ### Écouter une Feature externe
 
-1. Dans `get listens()`, je retourne `[OtherFeature.channel]` — l'IDE
+1. Dans les `listens` de mes dépendances, je mets `[OtherFeature.channel]` — l'IDE
    autocomplète le token exposé par `OtherFeature`.
 2. Je référence mon propre `channel` par erreur ? **TS ne le détecte pas** —
    l'erreur remonte seulement si le message écouté n'existe pas dans mon
@@ -275,7 +280,7 @@ deux doivent rester synchronisés — c'est exactement ce que vérifie
 │       static readonly channel: TChannelToken<TCartDef,      │
 │         "cart"> = { namespace: "cart" };    ↑                │
 │                                              │                │
-│       get listens() { return [...]; }       │                │
+│       get dependencies() { return …; }      │                │
 │     }                                       │                │
 │                                              ↑                │
 │               ADR-08 I72, ADR-09 I95 : "cart" ici DOIT   │

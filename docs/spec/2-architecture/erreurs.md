@@ -86,7 +86,7 @@ Toute erreur levée par Bonsai dérive de `BonsaiError` (`@bonsai/error`) ; une 
 
 | Classe | Codes |
 | --- | --- |
-| `TransportError` (`@bonsai/kernel`) | `TTransportErrorCode` : `UNKNOWN_TARGET`, `UNDECLARED_MESSAGE`, `TARGET_NOT_READY`, `TARGET_ACTIVE`, `READ_ONLY`, `NOT_OWNER`, `CAUSAL_BOUND`, `NOT_CAPTURABLE`, `DUPLICATE_NAMESPACE`, `NO_UNIT`, `UNRECOVERABLE`, `PORTION_TAKEN`, `INVALID_DESIGNATION`, `HOST_NOT_FOUND`, `NOT_AUTHORIZED`, `ROOT_ABANDONED` |
+| `TransportError` (`@bonsai/kernel`) | `TTransportErrorCode` : `UNKNOWN_TARGET`, `UNDECLARED_MESSAGE`, `UNDECLARED_DEPENDENCY`, `TARGET_NOT_READY`, `TARGET_ACTIVE`, `READ_ONLY`, `NOT_OWNER`, `CAUSAL_BOUND`, `NOT_CAPTURABLE`, `DUPLICATE_NAMESPACE`, `NO_UNIT`, `UNRECOVERABLE`, `PORTION_TAKEN`, `INVALID_DESIGNATION`, `HOST_NOT_FOUND`, `NOT_AUTHORIZED`, `ROOT_ABANDONED` |
 | `InvariantError` (`@bonsai/kernel`) | `INVARIANT_VIOLATED` (champs `entity`, `invariant`) |
 | `StartupError` (`@bonsai/kernel`) | `STARTUP_FAILED` (`cause` : l'erreur de l'unité de démarrage) |
 | `ManifestError` (`@bonsai/kernel`) | `UNKNOWN_DEPENDENCY`, `CYCLIC_DEPENDENCIES` |
