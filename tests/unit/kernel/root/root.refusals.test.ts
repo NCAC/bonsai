@@ -84,6 +84,58 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
     expect(codes(root)).toEqual(["NOT_OWNER", "NOT_OWNER", "NOT_OWNER"]);
   });
 
+  it("a Query towards a Channel the author did not declare (P2, D16, I14, I16, I17)", () => {
+    let answered = 0;
+    const { root, handles } = boot((context) => ({
+      answer: context.create({
+        name: "answer",
+        channel: {
+          namespace: "answer",
+          queries: {
+            value: () => ++answered,
+            // A Query handler is bound by its own declaration too (nested Query).
+            relayed: (_payload, context) => context.query("other", "value")
+          }
+        }
+      }),
+      other: context.create({
+        name: "other",
+        channel: { namespace: "other", queries: { value: () => 2 } }
+      }),
+      silent: context.create({
+        name: "silent",
+        locals: {
+          ask: (_payload, context) => {
+            context.query("answer", "value");
+          }
+        }
+      }),
+      asker: context.create({
+        name: "asker",
+        queriedNamespaces: ["answer"],
+        locals: {
+          wrong: (_payload, context) => {
+            context.query("other", "value");
+          },
+          relay: (_payload, context) => {
+            context.query("answer", "relayed");
+          }
+        }
+      })
+    }));
+    root.admit(handles.silent, { local: "ask", payload: {}, admission: click });
+    root.admit(handles.asker, { local: "wrong", payload: {}, admission: click });
+    root.admit(handles.asker, { local: "relay", payload: {}, admission: click });
+    expect(codes(root)).toEqual([
+      "UNDECLARED_DEPENDENCY",
+      "UNDECLARED_DEPENDENCY",
+      "UNDECLARED_DEPENDENCY"
+    ]);
+    expect(String(failures(root)[0])).toMatch(/silent does not declare the Channel "answer"/);
+    expect(String(failures(root)[2])).toMatch(/answer does not declare the Channel "other"/);
+    expect(answered).toBe(0); // refused before the target is reached
+  });
+
   it("reading or mutating a state without an Entity; in a Query handler too (16.2)", () => {
     const { root, handles } = boot((context) => ({
       bare: context.create({
@@ -100,6 +152,7 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
       }),
       asker: context.create({
         name: "asker",
+        queriedNamespaces: ["bare"],
         locals: {
           ask: (_payload, context) => {
             context.query("bare", "value");
@@ -118,6 +171,7 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
     const { root, handles } = boot((context) => ({
       asker: context.create({
         name: "asker",
+        queriedNamespaces: ["answer"],
         locals: {
           ask: (_payload, context) => {
             context.query("answer", "value");
@@ -163,6 +217,7 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
       }),
       asker: context.create({
         name: "asker",
+        queriedNamespaces: ["bare"],
         locals: {
           ask: (_payload, context) => {
             author = context.cause;
@@ -186,6 +241,7 @@ describe("ADR-04, I54 — kernel errors carry the context where they were born",
       }),
       asker: context.create({
         name: "asker",
+        queriedNamespaces: ["answer"],
         locals: {
           ask: (_payload, context) => {
             author = context.cause;

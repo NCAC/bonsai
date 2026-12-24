@@ -49,8 +49,9 @@
 | --- | --- | --- | --- |
 | `TChannelToken<TChannel, TNamespace>` | Token `{ namespace: TNamespace; events?: string[] }` typé par `TChannel`, porté par `static readonly channel` (ADR-14). `events` déclare au noyau les Events que la Feature peut émettre (D16) | ✅ | [feature.md](../3-couche-abstraite/feature.md), [communication.md](../2-architecture/communication.md) |
 | `TTokenChannel<TToken>` | Extraction du `TChannelDefinition` d'un token (`packages/kernel/src/types/kernel.channel-contract.types.ts`) | ✅ | [communication.md](../2-architecture/communication.md) |
-| `TCommandCallbacks<TChannel>` / `TQueryCallbacks<TChannel>` / `TListenCallbacks<TListens>` | Composants de `TFeatureCallbacks` (ADR-09) : handlers `on{Cmd}Command`, `on{Name}Query`, `on{Ns}{Event}Event` | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
-| `TFeatureCallbacks<TChannel, TListens, TEntity>` | Clause `implements` d'une Feature (ADR-09, I92). Handler manquant → `TS2420` ; signature fautive → `TS2416` | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
+| `TCommandCallbacks<TChannel, TEntity, TDependencies>` / `TQueryCallbacks<TChannel, TDependencies>` / `TListenCallbacks<TChannel, TEntity, TDependencies>` | Composants de `TFeatureCallbacks` (ADR-09) : handlers `on{Cmd}Command`, `on{Name}Query`, `on{Ns}{Event}Event` | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
+| `TFeatureDependencies` | Dépendances d'une Feature : `listens`, `queries`, `dependsOn` (P2, C.1). Constante `as const satisfies TFeatureDependencies`, quatrième paramètre de `Feature`, valeur de `get dependencies()` (ADR-09, I93) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
+| `TFeatureCallbacks<TChannel, TEntity, TDependencies>` | Clause `implements` d'une Feature (ADR-09, I92). Handler manquant → `TS2420` ; signature ou contexte fautif → `TS2416` | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TStrictFeatureClass<TNamespace, TChannel>` | Contrainte de `StrictManifest<TManifest>` sur chaque entrée du manifest (ADR-09, I95) : constructeur `(namespace: TNamespace) => Feature<…, TChannel, TNamespace>` + `static channel` aligné | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TChannelHandlerName<TNamespace, TEventName>` | Nom de handler `on{Ns}{Event}Event` dérivé d'un namespace et d'un Event | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 
@@ -58,8 +59,8 @@
 
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
-| `TFeatureContext<TChannel, TEntity>` | Contexte d'un handler de Command, d'Event, de notification et d'`onInit` : `mutate`, `emit`, `query`. Pas de `trigger` (D17) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
-| `TFeatureQueryContext` | Contexte d'un handler de Query, en lecture seule : `query` (A3.g) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
+| `TFeatureContext<TChannel, TEntity, TDependencies>` | Contexte d'un handler de Command, d'Event, de notification et d'`onInit` : `mutate`, `emit`, `query` (jetons de `queries` seulement, I17). Pas de `trigger` (D17) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
+| `TFeatureQueryContext<TDependencies>` | Contexte d'un handler de Query, en lecture seule : `query` (A3.g, jetons de `queries` seulement) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TFact<TData>` | Fait du DOM admis dans la part d'une View : `{ type, ui, data }`, `data` = attributs déclarés capturés à l'admission (ADR-23) | ✅ | [view.md](../4-couche-concrete/view.md) |
 | `TFactContext<TContract>` | Contexte du handler d'un fait : `trigger`, `query` (D18) | ✅ | [view.md](../4-couche-concrete/view.md) |
 | `TEventContext<TContract>` / `TQueryContext<TContract>` | Contexte du handler d'un Event de View : `query` seulement | ✅ | [view.md](../4-couche-concrete/view.md) |

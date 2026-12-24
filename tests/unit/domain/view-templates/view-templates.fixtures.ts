@@ -11,7 +11,8 @@ import {
   Feature,
   type TFeatureCallbacks,
   type TFeatureContext,
-  type TFeatureContract
+  type TFeatureContract,
+  type TFeatureDependencies
 } from "@bonsai/feature";
 import { Foundation } from "@bonsai/foundation";
 import type { TChannelToken } from "@bonsai/kernel";
@@ -49,19 +50,19 @@ export type TListChannel = {
     label: { params: { upper: boolean }; result: string };
   };
 };
-export const listListens = [] as const;
-export class ListFeature extends Feature<ListEntity, TListChannel, "list">
-  implements TFeatureCallbacks<TListChannel, typeof listListens, ListEntity>
+export const listFeatureDependencies = {} as const satisfies TFeatureDependencies;
+
+export type TListFeatureDependencies = typeof listFeatureDependencies;
+
+export class ListFeature extends Feature<ListEntity, TListChannel, "list", TListFeatureDependencies>
+  implements TFeatureCallbacks<TListChannel, ListEntity, TListFeatureDependencies>
 {
   static readonly channel: TChannelToken<TListChannel, "list"> = {
     namespace: "list",
     events: ["added", "renamed", "touched"]
   };
-  get listens() {
-    return listListens;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return listFeatureDependencies;
   }
   protected get Entity() {
     return ListEntity;

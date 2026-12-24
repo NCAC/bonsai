@@ -196,47 +196,47 @@ les signatures de handlers attendues, que `implements` impose. Types **exportés
 et testés** (`packages/feature/src/handlers/feature.callbacks.types.ts`) :
 
 ```typescript
-// Handlers Command REQUIS — un par clé de TChannel["commands"] ; reçoivent le contexte de l'unité
-type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity> = {
+// Handlers Command REQUIS — un par clé de TChannel["commands"] ; reçoivent le contexte de l'unité,
+// typé par les dépendances déclarées (P2, I17)
+type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity, TDependencies> = {
   [CommandName in keyof TChannel["commands"] & string as `on${Capitalize<CommandName>}Command`]: (
     payload: TChannel["commands"][CommandName],
-    context: TFeatureContext<TChannel, TEntity>
+    context: TFeatureContext<TChannel, TEntity, TDependencies>
   ) => void;
 };
 
 // Handlers Query REQUIS — un par clé de TChannel["queries"] ; contexte en lecture seule (A3.g)
-type TQueryCallbacks<TChannel extends TChannelDefinition> = {
+type TQueryCallbacks<TChannel extends TChannelDefinition, TDependencies> = {
   [QueryName in keyof TChannel["queries"] & string as `on${Capitalize<QueryName>}Query`]: (
     params: TChannel["queries"][QueryName]["params"],
-    context: TFeatureQueryContext
+    context: TFeatureQueryContext<TDependencies>
   ) => TChannel["queries"][QueryName]["result"];
 };
 
-// Handlers Event cross-Channel REQUIS — un par (token, event) de `listens`.
+// Handlers Event cross-Channel REQUIS — un par (token, event) des `listens` des dépendances.
 // UnionToIntersection est OBLIGATOIRE (sans lui, TS produit une union que
 // `implements` refuse — TS2422). Tous ces handlers sont requis (pas de
 // Partial<>) : `listens` ne déclare que les Channels réellement écoutés.
-type TListenCallbacks<
-  TListens extends readonly TChannelToken<TChannelDefinition, string>[],
-  TChannel extends TChannelDefinition,
-  TEntity extends TAnyEntity
-> = UnionToIntersection<
-  TListens[number] extends infer Token
-    ? Token extends TChannelToken<infer Definition, infer Namespace>
-      ? {
-          [EventName in keyof Definition["events"] &
-            string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`]: (
-            payload: Definition["events"][EventName],
-            context: TFeatureContext<TChannel, TEntity>
-          ) => void;
-        }
+type TListenCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity, TDependencies> =
+  UnionToIntersection<
+    TListenedTokens<TDependencies>[number] extends infer Token
+      ? Token extends TChannelToken<infer Definition, infer Namespace>
+        ? {
+            [EventName in keyof Definition["events"] &
+              string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`]: (
+              payload: Definition["events"][EventName],
+              context: TFeatureContext<TChannel, TEntity, TDependencies>
+            ) => void;
+          }
+        : never
       : never
-    : never
->;
+  >;
 
 // Le contrat complet d'une Feature concrète (ADR-09, I92) :
-type TFeatureCallbacks<TChannel, TListens = readonly [], TEntity = Entity<TJsonSerializable>> =
-  TCommandCallbacks<TChannel, TEntity> & TQueryCallbacks<TChannel> & TListenCallbacks<TListens, TChannel, TEntity>;
+type TFeatureCallbacks<TChannel, TEntity = TAnyEntity, TDependencies = TNoFeatureDependencies> =
+  & TCommandCallbacks<TChannel, TEntity, TDependencies>
+  & TQueryCallbacks<TChannel, TDependencies>
+  & TListenCallbacks<TChannel, TEntity, TDependencies>;
 ```
 
 ```typescript
@@ -246,7 +246,11 @@ type UnionToIntersection<TUnion> =
 ```
 
 > Le second paramètre est le contexte de l'unité ; il expose le contexte causal en lecture seule, `context.cause` (ADR-04). `TListenCallbacks`
-> dérive du tuple renvoyé par `get listens()` (I93). Les handlers de notification
+> dérive des `listens` des dépendances renvoyées par `get dependencies()` (I93).
+> Les contextes portent un marqueur de type des `queries` déclarées, sans existence à
+> l'exécution : les paramètres de méthode étant bivariants, il rend incompatibles deux
+> contextes aux `queries` différentes, si bien qu'un handler annoté avec d'autres
+> dépendances est refusé par `implements` (TS2416). Les handlers de notification
 > Entity `on{Key}EntityUpdated` n'ont pas de type d'imposition : une clé inconnue
 > est détectée au bootstrap seulement (I53, I96). Voir
 > [feature.md §7](../3-couche-abstraite/feature.md#7-contrats-typés)

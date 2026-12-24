@@ -3,7 +3,8 @@ import {
   assertValidNamespace,
   BonsaiNamespaceError,
   describeFeature,
-  Feature
+  Feature,
+  type TFeatureDependencies
 } from "@bonsai/feature";
 import type { Foundation } from "@bonsai/foundation";
 import {
@@ -36,7 +37,7 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
   readonly #stop = new AbortController();
   #started = false;
   #root: Root | null = null;
-  #featureInstances: Feature<any, any, any>[] = [];
+  #featureInstances: Feature<any, any, any, any>[] = [];
 
   constructor(options?: TApplicationOptions<TManifest>) {
     this.#manifest = options?.features ?? ({} as TManifest);
@@ -104,7 +105,7 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
     this.#started = true;
 
     const entries = Object.entries(this.#manifest) as Array<
-      [string, new (namespace: string) => Feature<any, any>]
+      [string, new (namespace: string) => Feature<any, any, any, any>]
     >;
 
     // ── Phase 0b — pure instantiation ───────────────────────────────────
@@ -117,9 +118,10 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
     const known = new Set(entries.map(([namespace]) => namespace));
     if (this.#router) known.add("router");
     for (const [index, [ownNamespace]] of entries.entries()) {
-      const instance = this.#featureInstances[index]!;
-      const queried = new Set(instance.queries.map((token) => token.namespace));
-      for (const dependency of instance.dependsOn) {
+      const { listens = [], queries = [], dependsOn = [] }: TFeatureDependencies =
+        this.#featureInstances[index]!.dependencies;
+      const queried = new Set(queries.map((token) => token.namespace));
+      for (const dependency of dependsOn) {
         // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
         if (!queried.has(dependency.namespace)) {
           throw new BonsaiNamespaceError(
@@ -128,7 +130,7 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
           );
         }
       }
-      const references = [...instance.listens, ...instance.queries, ...instance.dependsOn].map(
+      const references = [...listens, ...queries, ...dependsOn].map(
         (token) => token.namespace
       );
       for (const reference of references) {
@@ -203,7 +205,7 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
    *   - each Feature class exposes a `static readonly channel` (I73, ADR-14)
    *   - `channel.namespace` matches the manifest key (I22, I73)
    *
-   * Note: `listens`/`queries` cross-references are validated in Phase 0c
+   * Note: the cross-references of the Features' dependencies are validated in Phase 0c
    * (read from the instances — ADR-09 — I70/I93).
    */
   #validateManifest(): void {

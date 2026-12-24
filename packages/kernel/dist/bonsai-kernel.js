@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-22T10:06:30.526Z
+ * Date: 2026-12-24T15:15:02.142Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -756,10 +756,15 @@ function destroyComponent(state, { record, cause, unit }) {
  * @internal
  */
 /**
- * Answers a Query within the author's unit, refused towards a target not
- * ready or active; any failure fails the author's unit (G7).
+ * Answers a Query within the author's unit, refused towards a Channel the
+ * author did not declare, or a target not ready or active; any failure fails
+ * the author's unit (G7).
  */
-function runQuery(state, { namespace, name, params, cause, unit }) {
+function runQuery(state, { author, namespace, name, params, cause, unit }) {
+    // P2, D16: a component interacts only with what it declared.
+    if (!(author.declaration.queriedNamespaces ?? []).includes(namespace)) {
+        return failUnit(unit, new TransportError("UNDECLARED_DEPENDENCY", `${author.handle.name} does not declare the Channel "${namespace}" among the ones it queries`));
+    }
     const channel = state.registry.get(namespace);
     if (channel === undefined || !channel.alive) {
         return failUnit(unit, new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
@@ -800,7 +805,7 @@ function createReadContext(state, { self, cause, unit }) {
     return {
         self: self.handle,
         cause,
-        query: (namespace, name, params) => runQuery(state, { namespace, name, params, cause, unit }),
+        query: (namespace, name, params) => runQuery(state, { author: self, namespace, name, params, cause, unit }),
         state: () => {
             if (self.entity === null)
                 return forbidden("state without Entity")();
@@ -860,7 +865,7 @@ function createUnitContext(state, { self, cause, unit }) {
         cause,
         query: (namespace, name, params) => {
             guard();
-            return runQuery(state, { namespace, name, params, cause, unit });
+            return runQuery(state, { author: self, namespace, name, params, cause, unit });
         },
         trigger: (namespace, command, payload) => {
             guard();

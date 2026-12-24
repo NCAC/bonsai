@@ -14699,9 +14699,14 @@ const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
  *                     request types (ADR-14 — I74, I76). Defaults to
  *                     `TChannelDefinition` (all lanes `Record<string, unknown>`)
  *                     for untyped use.
- *   - `TSelfNamespace`     : the namespace this Feature expects to be registered
+ *   - `TSelfNamespace` : the namespace this Feature expects to be registered
  *                     under in the application manifest (ADR-08 — I72).
  *                     Defaults to `string` for unparameterised subclasses.
+ *   - `TDependencies`  : the Channels it listens to, queries and depends on at
+ *                     startup (P2, D16 — I2, I17, C.1), declared once as a
+ *                     constant and returned by `get dependencies()`. Every
+ *                     handler context is typed by it: `context.query` accepts
+ *                     only the queried tokens. Defaults to no dependency.
  *
  * **The namespace is not declared on the class** (no `static namespace`,
  * ADR-08 — I68). It is:
@@ -14715,15 +14720,6 @@ const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
  * not declared.
  */
 class Feature {
-    /**
-     * Tokens of the Features this Feature queries **during its own initial
-     * unit** (C.1): the kernel starts the Feature after them, whatever the order
-     * of the Manifest. Optional (none by default). Each must also be declared in
-     * `queries`; a cycle is refused before startup.
-     */
-    get dependsOn() {
-        return [];
-    }
     // ─── Constructor ───────────────────────────────────────────────────────
     /**
      * Creates a Feature bound to the given namespace.
@@ -14798,8 +14794,9 @@ class Feature {
                 queries[lowerFirst(match[1])] = (params, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](params, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context)));
             }
         }
+        const dependencies = this.dependencies;
         // Subscriptions to the declared external Channels (C3, I2, I48)
-        for (const external of this.listens) {
+        for (const external of dependencies.listens ?? []) {
             const channelPascal = external.namespace[0].toUpperCase() + external.namespace.slice(1);
             const prefix = `on${channelPascal}`;
             for (const method of methods) {
@@ -14818,13 +14815,14 @@ class Feature {
         return {
             name: namespace,
             channel: { namespace, events, commands, queries },
+            queriedNamespaces: (dependencies.queries ?? []).map((token) => token.namespace),
             listens,
             locals: {
                 [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
             },
             entity: definition,
             init: (context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context))),
-            dependsOn: this.dependsOn.map((token) => token.namespace)
+            dependsOn: (dependencies.dependsOn ?? []).map((token) => token.namespace)
         };
     }
 }
@@ -14845,9 +14843,11 @@ _a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
         restore();
     }
 }, _Feature_queryContext = function _Feature_queryContext(context) {
+    // The tokens are restricted by the type (P2, I17); the kernel checks the namespace again.
+    const query = (token, name, params) => context.query(token.namespace, name, params);
     return {
         cause: context.cause,
-        query: (token, name, params) => context.query(token.namespace, name, params)
+        query: query
     };
 }, _Feature_featureContext = function _Feature_featureContext(context) {
     const mutate = (intent, paramsOrRecipe, maybeRecipe) => {
@@ -15621,10 +15621,15 @@ function destroyComponent(state, { record, cause, unit }) {
  * @internal
  */
 /**
- * Answers a Query within the author's unit, refused towards a target not
- * ready or active; any failure fails the author's unit (G7).
+ * Answers a Query within the author's unit, refused towards a Channel the
+ * author did not declare, or a target not ready or active; any failure fails
+ * the author's unit (G7).
  */
-function runQuery(state, { namespace, name, params, cause, unit }) {
+function runQuery(state, { author, namespace, name, params, cause, unit }) {
+    // P2, D16: a component interacts only with what it declared.
+    if (!(author.declaration.queriedNamespaces ?? []).includes(namespace)) {
+        return failUnit(unit, new TransportError("UNDECLARED_DEPENDENCY", `${author.handle.name} does not declare the Channel "${namespace}" among the ones it queries`));
+    }
     const channel = state.registry.get(namespace);
     if (channel === undefined || !channel.alive) {
         return failUnit(unit, new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
@@ -15665,7 +15670,7 @@ function createReadContext(state, { self, cause, unit }) {
     return {
         self: self.handle,
         cause,
-        query: (namespace, name, params) => runQuery(state, { namespace, name, params, cause, unit }),
+        query: (namespace, name, params) => runQuery(state, { author: self, namespace, name, params, cause, unit }),
         state: () => {
             if (self.entity === null)
                 return forbidden("state without Entity")();
@@ -15725,7 +15730,7 @@ function createUnitContext(state, { self, cause, unit }) {
         cause,
         query: (namespace, name, params) => {
             guard();
-            return runQuery(state, { namespace, name, params, cause, unit });
+            return runQuery(state, { author: self, namespace, name, params, cause, unit });
         },
         trigger: (namespace, command, payload) => {
             guard();
@@ -16707,13 +16712,10 @@ class RouteEntity extends Entity {
  * traversal here as `navigate` with the mode `"pop"`, when it is established
  * independent (C.4).
  */
-const routerListens = [];
+const routerFeatureDependencies = {};
 class RouterFeature extends Feature {
-    get listens() {
-        return routerListens;
-    }
-    get queries() {
-        return [];
+    get dependencies() {
+        return routerFeatureDependencies;
     }
     get Entity() {
         return RouteEntity;
@@ -17650,6 +17652,7 @@ function describeView(parameters) {
         name: component,
         ui: true,
         dom,
+        queriedNamespaces: describeQueriedNamespaces(parts),
         listens: describeListens(parts),
         locals: {
             fact: (payload, context) => {
@@ -17739,6 +17742,20 @@ function mergeAdmissions(admissions) {
         }
     }
     return merged;
+}
+/**
+ * P2, D16 — the Channels the View and its Behaviors may query: those whose
+ * `features[namespace].queries` is not empty. The kernel refuses any other.
+ */
+function describeQueriedNamespaces(parts) {
+    const namespaces = new Set();
+    for (const part of parts) {
+        for (const [namespace, entry] of Object.entries(part.features)) {
+            if (entry.queries.length > 0)
+                namespaces.add(namespace);
+        }
+    }
+    return [...namespaces];
 }
 /**
  * I48 channel — one subscription per listened Event, whatever the number of
@@ -18050,6 +18067,10 @@ class Composer {
         };
         return {
             name: this.constructor.name,
+            // P2, D16: only the Channels whose `queries` is not empty may be queried.
+            queriedNamespaces: Object.entries(features)
+                .filter(([, entry]) => entry.queries.length > 0)
+                .map(([namespace]) => namespace),
             listens,
             locals: { $effects: engaged },
             init: (context) => reconcile(context)
@@ -18154,15 +18175,15 @@ class Application {
         if (__classPrivateFieldGet(this, _Application_router, "f"))
             known.add("router");
         for (const [index, [ownNamespace]] of entries.entries()) {
-            const instance = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index];
-            const queried = new Set(instance.queries.map((token) => token.namespace));
-            for (const dependency of instance.dependsOn) {
+            const { listens = [], queries = [], dependsOn = [] } = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index].dependencies;
+            const queried = new Set(queries.map((token) => token.namespace));
+            for (const dependency of dependsOn) {
                 // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
                 if (!queried.has(dependency.namespace)) {
                     throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
                 }
             }
-            const references = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((token) => token.namespace);
+            const references = [...listens, ...queries, ...dependsOn].map((token) => token.namespace);
             for (const reference of references) {
                 if (!known.has(reference)) {
                     throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +

@@ -91,6 +91,7 @@ describe("Startup — deferred messages wait for its success", () => {
       root.start((context) => {
         context.create({
           name: "a",
+          queriedNamespaces: ["a"],
           channel: { namespace: "a", queries: { value: () => 1 } },
           init: (context) => {
             context.query("a", "value");

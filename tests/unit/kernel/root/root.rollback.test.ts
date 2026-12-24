@@ -66,6 +66,7 @@ describe("G7, I55 — a failing unit is rolled back", () => {
       });
       return context.create({
         name: "author",
+        queriedNamespaces: ["broken"],
         locals: {
           go: (_payload, context) => {
             state = 1;
@@ -115,6 +116,7 @@ describe("G7, I55 — a failing unit is rolled back", () => {
       });
       return context.create({
         name: "author",
+        queriedNamespaces: ["broken"],
         channel: { namespace: "author", events: ["done"] },
         locals: {
           go: (_payload, context) => {
@@ -200,6 +202,7 @@ describe("G7, I55 — a failing unit is rolled back", () => {
     const { root, handles } = boot((context) =>
       context.create({
         name: "parent",
+        queriedNamespaces: ["child"],
         locals: {
           spawn: (_payload, context) => {
             context.create({

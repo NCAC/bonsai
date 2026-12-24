@@ -50,14 +50,12 @@ function feature(
   const token = (target: string): TChannelToken<TChannel, string> => ({ namespace: target });
   class RecordingFeature extends Feature<EmptyEntity, TChannel, string> {
     static readonly channel: TChannelToken<TChannel, string> = { namespace };
-    get listens() {
-      return (dependencies.listens ?? []).map(token);
-    }
-    get queries() {
-      return (dependencies.queries ?? []).map(token);
-    }
-    get dependsOn() {
-      return (dependencies.dependsOn ?? []).map(token);
+    get dependencies() {
+      return {
+        listens: (dependencies.listens ?? []).map(token),
+        queries: (dependencies.queries ?? []).map(token),
+        dependsOn: (dependencies.dependsOn ?? []).map(token)
+      } as const;
     }
     protected get Entity() {
       return EmptyEntity;
@@ -134,11 +132,8 @@ describe("Application on the kernel — lot M6.1", () => {
 
     it("a Feature without static channel → FEATURE_MISSING_CHANNEL (I73)", () => {
       class NoChannel extends Feature<EmptyEntity, TChannel, string> {
-        get listens() {
-          return [] as const;
-        }
-        get queries() {
-          return [] as const;
+        get dependencies() {
+          return {} as const;
         }
         protected get Entity() {
           return EmptyEntity;

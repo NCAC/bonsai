@@ -32,6 +32,7 @@ export function setup() {
     extra: Partial<TComponentDeclaration> = {}
   ): TComponentDeclaration => ({
     name,
+    queriedNamespaces: ["cart"],
     ui: true,
     dom: { click: "click" },
     listens: [{

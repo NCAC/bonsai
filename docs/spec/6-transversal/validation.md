@@ -99,6 +99,7 @@ unité, qui est entièrement défaite (G7).
 | --- | --- | --- |
 | `UNKNOWN_TARGET` | Command vers un namespace sans Channel dans cette racine | G6 |
 | `UNDECLARED_MESSAGE` | Command, Query ou Event absent du contrat de la cible (handler non découvert compris), message local non déclaré | D16 |
+| `UNDECLARED_DEPENDENCY` | Query vers un Channel absent des Channels que l'auteur déclare interroger (`queriedNamespaces`) | P2, D16, I17 |
 | `NOT_AUTHORIZED` | Command adressée sans droit de commander : handler d'Event, composant hors interface | D18, I13 |
 | `NOT_OWNER` | `emit` sans Channel propre, projection ou destruction sur une ressource d'autrui | A3.e, A1.b |
 | `READ_ONLY` | Mutation, émission ou Command pendant une Query | A3.g |
@@ -142,7 +143,7 @@ contexte causal de l'unité (G8), et signalé sur la console en développement
 
 | Catégorie | Quand | Exemples | Action en cas de violation |
 | --- | --- | --- | --- |
-| **Compile-time** | `tsc` | Contrats de Channel, `get features()`/`get listens()`, payloads, handlers requis (I92), droit de commander (D18) | Erreur de compilation |
+| **Compile-time** | `tsc` | Contrats de Channel, `get features()`/`get dependencies()` (Queries limitées aux jetons déclarés, I17), payloads, handlers requis (I92), droit de commander (D18) | Erreur de compilation |
 | **Démarrage** | `app.start()`, une fois | Format et unicité du namespace, `static channel` (phase 0a), références inconnues (I70, phase 0c), cycle de dépendances (C.1), handlers déclarés d'une View (I82, I84) | `BonsaiNamespaceError`, `ManifestError`, `StartupError` : rien n'est publié |
 | **Unité** | Chaque traitement | Refus du noyau (§2.1), invariant d'Entity en fin d'unité (`InvariantError`) | L'unité échoue et est défaite, en développement comme en production |
 | **⏳ Non livré** | — | Schéma d'Entity (ADR-11), `warning()` sur handlers orphelins | — |

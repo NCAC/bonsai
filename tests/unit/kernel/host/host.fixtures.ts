@@ -110,6 +110,7 @@ export function setup() {
     });
     reader = context.create({
       name: "reader",
+      queriedNamespaces: ["viewA"],
       locals: {
         read: (payload, context) => {
           (reports.read ??= []).push(context.query(payload as string, "label"));

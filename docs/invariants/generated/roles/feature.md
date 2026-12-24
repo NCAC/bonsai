@@ -9,12 +9,10 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 | Invariants | ✅ livré | ⚠️ partiel | ⏳ cible | 📐 convention |
 | --- | --- | --- | --- | --- |
-| 26 | 22 | 2 | 0 | 2 |
+| 26 | 23 | 1 | 0 | 2 |
 
 ## Écarts
 
-- `C` I17 — Une Feature n'interroge (`context.query`) que les Channels déclarés en `queries`, en lecture seule — sans mutation ni side-effect. ⟨type · ⚠️ · R⟩
-  > Lecture seule livrée (READ_ONLY, A3.g) ; `context.query` accepte tout jeton typé, sans contrôle contre `queries` (même écart que I14).
 - `C` I75 — Aucun `any` ni `unknown` dans les signatures publiques de `Channel`, `Feature` ou `View`. ⟨revue · ⚠️ · T⟩
   > Tests de type seulement ; aucune configuration ESLint dans le dépôt.
 
@@ -38,7 +36,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 - `E` I27 — Un Command peut être refusé par la Feature qui le traite ; un Event est un fait accompli qui ne peut être refusé. ⟨run · ✅ · R⟩
 - `C` I1 — Une Feature n'émet (`emit`) que sur son propre Channel — aucune émission cross-domain, et seule la Feature propriétaire utilise `emit()`. ⟨type · ✅ · R T⟩
 - `C` I3 — Une Feature ne répond à une Query que sur son propre Channel. ⟨boot · ✅ · R⟩
-- `C` I17 — Une Feature n'interroge (`context.query`) que les Channels déclarés en `queries`, en lecture seule — sans mutation ni side-effect. ⟨type · ⚠️ · R⟩
+- `C` I17 — Une Feature n'interroge (`context.query`) que les Channels déclarés dans les `queries` de ses dépendances, en lecture seule — sans mutation ni side-effect. ⟨type · ✅ · R T⟩
 - `C` I64 — Aucun I/O (`fetch`, `Promise`, `setTimeout`, `async/await`) dans un handler de Query. ⟨revue · 📐 · ·⟩
 
 ### P7 — Cycle de vie hétéronome
@@ -56,18 +54,18 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 - `C` I75 — Aucun `any` ni `unknown` dans les signatures publiques de `Channel`, `Feature` ou `View`. ⟨revue · ⚠️ · T⟩
 - `D` I104 — L'intent de `context.mutate()` appartient à la liste fermée que déclare l'Entity (`Entity<TStructure, TIntent>`), de forme `ns:verbe`, et son préfixe est le namespace de la Feature propriétaire. ⟨type · ✅ · T⟩
-- `C` I79 — Le `context.query` d'une Feature n'accepte qu'un `TChannelToken` typé, jamais un namespace `string` libre. ⟨type · ✅ · T⟩
+- `C` I79 — Le `context.query` d'une Feature n'accepte qu'un `TChannelToken` typé déclaré dans les `queries` de ses dépendances, jamais un namespace `string` libre. ⟨type · ✅ · T⟩
 - `D` I48 — Les handlers sont des méthodes nommées par convention (`on<Name>Command`, `on<Name>Query`, `on<Channel><Event>Event`, handlers DOM), découvertes et câblées par le framework. ⟨boot · ✅ · R⟩
 - `D` I88 — Tout package qui expose un `T{Component}Contract` expose aussi le `T{Component}Callbacks` qui en dérive les handlers requis. ⟨type · ✅ · T⟩
-- `D` I92 — Toute Feature concrète `implements TFeatureCallbacks<TChannel, TListens>` ; un handler absent ou mal signé est une erreur de compilation. ⟨type · ✅ · T⟩
+- `D` I92 — Toute Feature concrète `implements TFeatureCallbacks<TChannel, TEntity, TDependencies>` ; un handler absent ou mal signé est une erreur de compilation. ⟨type · ✅ · T⟩
 - `D` I73 — Chaque Feature déclare `static readonly channel` — son contrat de communication typé, unique pont entre la classe et son Channel. ⟨type · ✅ · R T⟩
 - `D` I74 — La définition du Channel, le type d'état et la classe Feature sont co-localisés dans le fichier `*.feature.ts` du domaine. ⟨revue · 📐 · R⟩
-- `D` I93 — `listens` et `queries` sont des `abstract get` d'instance que toute Feature concrète implémente. ⟨type · ✅ · T⟩
+- `D` I93 — Les dépendances d'une Feature (`listens`, `queries`, `dependsOn`) sont un `abstract get dependencies()` d'instance, typé par son quatrième paramètre de type, que toute Feature concrète implémente. ⟨type · ✅ · T⟩
 
 ## Règles transversales
 
-- `E` I14 — Tout composant déclare statiquement les Channels avec lesquels il interagit. ⟨type+boot · ⚠️ · ·⟩
-- `V` I16 — Un accès à un Channel non déclaré est une erreur (compilation ou bootstrap). ⟨type+boot · ⚠️ · ·⟩
+- `E` I14 — Tout composant déclare statiquement les Channels avec lesquels il interagit. ⟨type+boot · ✅ · R T⟩
+- `V` I16 — Un accès à un Channel non déclaré est une erreur (compilation ou bootstrap). ⟨type+boot · ✅ · R T⟩
 - `C` I25 — Une Command vise un Channel déclaré dans les limites des parties ; une Feature n'en adresse pas à une autre Feature, mais peut en adresser à un adaptateur du domaine. Le domaine n'adresse rien à un adaptateur de l'interface et n'en reçoit rien. Les Commands de l'interface restent soumises à I13 ; le Behavior agit au nom de sa View, et le Composer n'adresse aucune Command. ⟨run · ⚠️ · R T⟩
 - `C` I13 — Un composant de l'interface n'adresse une Command que pendant une réaction à un fait admis d'indépendance établie ou une continuation corrélée déjà autorisée à commander, sous réserve des interdictions de son rôle. Event, relais local d'Event, résultat d'effet corrélé à un Event et observation d'antécédent inconnu n'accordent aucune permission. Une Query préalable conserve la permission de son auteur sans l'accorder au traitement consulté, toujours en lecture seule ; sa réponse n'est pas un déclencheur autonome. ⟨run · ✅ · R⟩
 - `E` I7 — Tout message, Command, Query, Event ou local, porte le contexte de son déclenchement observable ; chaque message hors origine a exactement un parent établi, et chaque origine conserve sa qualification démarrage, spontanée ou observation d'antécédent inconnu. Une réponse de Query n'est pas un message et ne crée aucun contexte propre. ⟨run · ✅ · R⟩

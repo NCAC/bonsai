@@ -1,7 +1,7 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-22T10:06:58.798Z
+ * Date: 2026-12-24T15:15:23.165Z
  */
 import { isDev, BonsaiError } from '@bonsai/error';
 import { BonsaiNamespaceError, describeFeature, assertValidNamespace } from '@bonsai/feature';
@@ -122,15 +122,15 @@ class Application {
         if (__classPrivateFieldGet(this, _Application_router, "f"))
             known.add("router");
         for (const [index, [ownNamespace]] of entries.entries()) {
-            const instance = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index];
-            const queried = new Set(instance.queries.map((token) => token.namespace));
-            for (const dependency of instance.dependsOn) {
+            const { listens = [], queries = [], dependsOn = [] } = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index].dependencies;
+            const queried = new Set(queries.map((token) => token.namespace));
+            for (const dependency of dependsOn) {
                 // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
                 if (!queried.has(dependency.namespace)) {
                     throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
                 }
             }
-            const references = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((token) => token.namespace);
+            const references = [...listens, ...queries, ...dependsOn].map((token) => token.namespace);
             for (const reference of references) {
                 if (!known.has(reference)) {
                     throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +

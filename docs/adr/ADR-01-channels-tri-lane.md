@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🟢 Accepted |
 | **Invariants impactés** | I1, I2, I3, I4, I10, I11, I13, I14, I15, I16, I17, I25, I27 |
-| **Livré** | ⚠️ partiel — le `context.query` d'une Feature n'est pas contrôlé contre ses `queries` : elle peut interroger un jeton qu'elle n'a pas déclaré (I14, I17) |
+| **Livré** | ✅ — `context.query` d'une Feature restreint aux jetons de ses `queries` à la compilation (ADR-09), Query vers un Channel non déclaré refusée par le noyau (`UNDECLARED_DEPENDENCY`, I14, I16, I17) |
 | **Spec** | [communication.md](../spec/2-architecture/communication.md) |
 
 ## Contexte
@@ -27,7 +27,7 @@ de sémantique distincte :
 **Les capacités d'une Feature**, et seulement elles : émettre sur son propre
 Channel (I1), traiter ses Commands, écouter les Events des Channels **déclarés**
 en `listens` (I2), répondre à ses Queries (I3), interroger les Channels déclarés
-en `queries`, en lecture seule (I17). Elle n'adresse **aucune** Command (D17).
+dans les `queries` de ses dépendances, en lecture seule (I17). Elle n'adresse **aucune** Command (D17).
 
 Les Views et Behaviors commandent, écoutent et interrogent leurs Features
 déclarées, **jamais `emit`** (I4). La View est un point d'entrée et de
@@ -40,7 +40,8 @@ manière autonome aux Events des autres.
 une par Application) transporte les messages ; aucun code applicatif n'y accède
 (`@bonsai/core` ne l'exporte pas, I15). Toute interaction passe par une
 déclaration (I14) ; un message hors contrat fait échouer l'unité (I16,
-`UNDECLARED_MESSAGE`).
+`UNDECLARED_MESSAGE`), comme une Query vers un Channel que l'auteur n'a pas
+déclaré (`UNDECLARED_DEPENDENCY`).
 
 ```ts
 onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartDef, CartEntity>): void {

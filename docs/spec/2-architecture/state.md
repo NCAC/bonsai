@@ -72,7 +72,7 @@ Deux Applications ont deux racines : leurs états ne se voient pas (G6).
 
 > **Pas d'état partagé** : si deux Features ont besoin de la même donnée,
 > l'une **possède** la donnée (source de vérité) et l'autre l'interroge par
-> une Query déclarée dans `get queries()` (lecture cross-domain, ADR-01).
+> une Query vers un Channel déclaré dans les `queries` de ses dépendances (lecture cross-domain, ADR-01).
 
 ### Avantages du store distribué
 

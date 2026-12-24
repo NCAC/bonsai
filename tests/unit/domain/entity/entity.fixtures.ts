@@ -68,11 +68,8 @@ export class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> 
     namespace: "counter",
     events: ["countChanged"]
   };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return {} as const;
   }
   protected get Entity() {
     return CounterEntity;

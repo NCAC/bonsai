@@ -69,6 +69,12 @@ export type TComponentDeclaration = {
     /** Events this component may emit on its own Channel (A3.e). */
     readonly events?: readonly string[];
   };
+  /**
+   * Namespaces of the Channels this component may query (P2, D16, I17): a
+   * Query towards any other Channel fails the author's unit
+   * (`UNDECLARED_DEPENDENCY`). Absent: the component queries nothing.
+   */
+  readonly queriedNamespaces?: readonly string[];
   /** Subscriptions, in declaration order (D8). */
   readonly listens?: ReadonlyArray<{
     readonly namespace: string;

@@ -6,7 +6,12 @@ import {
   type TComposition
 } from "@bonsai/composer";
 import { Entity } from "@bonsai/entity";
-import { Feature, type TFeatureCallbacks, type TFeatureContext } from "@bonsai/feature";
+import {
+  Feature,
+  type TFeatureCallbacks,
+  type TFeatureContext,
+  type TFeatureDependencies
+} from "@bonsai/feature";
 import { Foundation } from "@bonsai/foundation";
 import { type TCausalContext, type TChannelToken } from "@bonsai/kernel";
 import { type TViewContract, View } from "@bonsai/view";
@@ -26,19 +31,19 @@ export type TListChannel = {
   events: { rowsChanged: null };
   queries: { rows: { params: null; result: TRow[] } };
 };
-export const listListens = [] as const;
-export class ListFeature extends Feature<ListEntity, TListChannel, "list">
-  implements TFeatureCallbacks<TListChannel, typeof listListens, ListEntity>
+export const listFeatureDependencies = {} as const satisfies TFeatureDependencies;
+
+export type TListFeatureDependencies = typeof listFeatureDependencies;
+
+export class ListFeature extends Feature<ListEntity, TListChannel, "list", TListFeatureDependencies>
+  implements TFeatureCallbacks<TListChannel, ListEntity, TListFeatureDependencies>
 {
   static readonly channel: TChannelToken<TListChannel, "list"> = {
     namespace: "list",
     events: ["rowsChanged"]
   };
-  get listens() {
-    return listListens;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return listFeatureDependencies;
   }
   protected get Entity() {
     return ListEntity;

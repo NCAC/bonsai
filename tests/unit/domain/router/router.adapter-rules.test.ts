@@ -183,7 +183,7 @@ describe("Navigation on the kernel", () => {
 
   it("the router Feature consults no other Feature and starts at the root location (D15)", () => {
     const router = new RouterFeature("router");
-    expect([router.listens, router.queries]).toEqual([[], []]);
+    expect(router.dependencies).toEqual({});
     expect(new RouteEntity().initialState).toEqual({ path: "/", query: {}, hash: "" });
   });
 

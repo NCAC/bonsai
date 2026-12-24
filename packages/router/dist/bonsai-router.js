@@ -1,7 +1,7 @@
 /**
  * @bonsai/router - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-22T10:06:38.600Z
+ * Date: 2026-12-24T15:15:09.537Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { DESCRIBE } from '@bonsai/kernel';
@@ -312,13 +312,10 @@ class RouteEntity extends Entity {
  * traversal here as `navigate` with the mode `"pop"`, when it is established
  * independent (C.4).
  */
-const routerListens = [];
+const routerFeatureDependencies = {};
 class RouterFeature extends Feature {
-    get listens() {
-        return routerListens;
-    }
-    get queries() {
-        return [];
+    get dependencies() {
+        return routerFeatureDependencies;
     }
     get Entity() {
         return RouteEntity;

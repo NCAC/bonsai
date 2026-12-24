@@ -17,11 +17,11 @@
 
 > **Patterns courants, en un coup d'œil :**
 >
-> - **Feature** : `class extends Feature<TEntity, TChannel, "ns">` avec `static readonly channel: TChannelToken<TChannel, "ns">` et `get listens()` / `get queries()` d'instance (ADR-09, I93). Pas de `static namespace` (I68).
+> - **Feature** : `class extends Feature<TEntity, TChannel, "ns", TDependencies>` avec `static readonly channel: TChannelToken<TChannel, "ns">` et `get dependencies()` d'instance, qui renvoie la constante de ses dépendances (`listens`, `queries`, `dependsOn` — ADR-09, I93). Pas de `static namespace` (I68).
 > - **Manifest applicatif** : `new Application({ foundation, features, document }).start()` où `features satisfies StrictManifest<AppManifest>` (ADR-08).
 > - **View** : `extends View<TViewContract<TFeatures, TUI>>` + `implements TViewCallbacks<TContract>` (I88). Trois getters : `features` / `uiEvents` / `uiElements` ; optionnels : `template`, `composers`.
 > - **Helper UI** : `ui<TElement>()(events, options?)` curryfié (I85).
-> - **Query côté Feature** : `context.query(OtherFeature.channel, "name", params)` — token typé explicite (ADR-14).
+> - **Query côté Feature** : `context.query(OtherFeature.channel, "name", params)` — token typé explicite, déclaré dans ses `queries` (ADR-14, I17).
 > - **Query côté View et Composer** : `context.query("ns:name", params)` — clé plate namespacée (I80).
 > - **Une Query est synchrone** et rend une valeur, jamais une `Promise` ni un `null` de substitution ; son échec fait échouer l'unité de l'auteur (G5, G7).
 > - **Command** : seul le handler d'un fait du DOM commande (`context.trigger("ns:cmd", payload)`, D18) ; une Feature ne commande jamais (D17).
@@ -105,7 +105,7 @@ Bonsai repose sur un pattern universel, applicable à **chaque composant** du fr
 
 | Composant | Contract | Callbacks | État |
 | --- | --- | --- | --- |
-| **Feature** | `TChannelDefinition` + `listens`/`queries` | `TFeatureCallbacks<TChannel, TListens, TEntity>` | ✅ |
+| **Feature** | `TChannelDefinition` + `TFeatureDependencies` | `TFeatureCallbacks<TChannel, TEntity, TDependencies>` | ✅ |
 | **View** | `TViewContract<TFeatures, TUI, TParams?>` (`TParams` : paramètres de création, ADR-18) | `TViewCallbacks<TContract>` | ✅ |
 | **Composer** | `TComposerContract<TFeatures, TViews>` | — (un seul point de décision : `resolve(context)`, imposé par la classe abstraite) | ✅ |
 | **Foundation** | — (`get composers()` seulement) | — | ✅ |
@@ -226,7 +226,7 @@ context.mutate("cart:clear", (draft) => {
 // contexte causal est rattaché par le noyau, jamais passé en argument (ADR-04).
 context.emit("itemAdded", { productId: payload.productId, quantity: payload.quantity });
 
-// query() — interroge un Channel déclaré dans `get queries()` (ADR-09, I93)
+// query() — interroge un Channel déclaré dans les `queries` des dépendances (ADR-09, I17)
 // Synchrone (G5) : query(token, name, params) → la valeur typée, jamais null de substitution.
 const total = context.query(
   PricingFeature.channel,
@@ -252,7 +252,7 @@ onAddItemCommand(payload: TAddItemPayload, context: TFeatureContext<TCartDef, Ca
 }
 
 // Listener cross-Channel : on{NS}{Event}Event — le préfixe de namespace désigne la
-// Feature source. Une Feature ne s'écoute jamais elle-même (get listens()).
+// Feature source. Une Feature ne s'écoute jamais elle-même (listens de ses dépendances).
 onCartItemAddedEvent(payload: TItemAddedPayload, context: TFeatureContext<TPromoDef, PromoEntity>): void {
   // Feature (listens) ou View (features[ns].listens, contexte sans trigger)
 }

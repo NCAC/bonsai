@@ -6,25 +6,55 @@ import type {
   TEntityState,
   TMutationParams
 } from "@bonsai/entity";
-import type { TCausalContext, TChannelDefinition, TChannelToken } from "@bonsai/kernel";
+import type { TCausalContext, TChannelDefinition, TTokenChannel } from "@bonsai/kernel";
+import type {
+  TFeatureDependencies,
+  TNoFeatureDependencies,
+  TQueriedToken,
+  TQueriedTokens
+} from "../feature.dependencies.types";
+
+/**
+ * Key of the type-only marker of the queried Channels. Never present at
+ * runtime: nothing is emitted for it.
+ */
+declare const QUERIED_CHANNELS: unique symbol;
 
 /**
  * Read context: what a Query handler receives (A3.g). Read-only and transitive:
- * it can only query. Any other operation is refused by the kernel.
+ * it can only query, and only the Channels declared in the `queries` of the
+ * Feature's dependencies (P2, I17). Any other operation is refused by the kernel.
  */
-export type TFeatureQueryContext = {
+export type TFeatureQueryContext<
+  TDependencies extends TFeatureDependencies = TNoFeatureDependencies
+> = {
   /** Causal context of the message being handled, established by the kernel (G8, ADR-04). Read-only. */
   readonly cause: TCausalContext;
-  /** Queries a declared Channel; returns the typed result (G5: synchronous, read-only). */
+  /**
+   * Type-only marker, never present at runtime. Method parameters are
+   * bivariant in TypeScript: without it, a handler annotated with a context
+   * wider than the declared dependencies would still satisfy
+   * `implements TFeatureCallbacks`. A function type in both positions makes two
+   * contexts with different queried Channels mutually unassignable. It carries
+   * the tuple, not the union: a union empty of tokens is `never`, and a
+   * function of `never` would let a context without dependencies pass for any
+   * other.
+   */
+  readonly [QUERIED_CHANNELS]?: (
+    tokens: TQueriedTokens<TDependencies>
+  ) => TQueriedTokens<TDependencies>;
+  /**
+   * Queries a Channel declared in `queries`; returns the typed result (G5:
+   * synchronous, read-only). Any other token fails to compile.
+   */
   query<
-    TChannel extends TChannelDefinition,
-    TNamespace extends string,
-    TQueryName extends keyof TChannel["queries"] & string
+    TToken extends TQueriedToken<TDependencies>,
+    TQueryName extends keyof TTokenChannel<TToken>["queries"] & string
   >(
-    token: TChannelToken<TChannel, TNamespace>,
+    token: TToken,
     name: TQueryName,
-    params: TChannel["queries"][TQueryName]["params"]
-  ): TChannel["queries"][TQueryName]["result"];
+    params: TTokenChannel<TToken>["queries"][TQueryName]["params"]
+  ): TTokenChannel<TToken>["queries"][TQueryName]["result"];
 };
 
 /**
@@ -35,8 +65,9 @@ export type TFeatureQueryContext = {
  */
 export type TFeatureContext<
   TChannel extends TChannelDefinition = TChannelDefinition,
-  TEntity extends TAnyEntity = TAnyEntity
-> = TFeatureQueryContext & {
+  TEntity extends TAnyEntity = TAnyEntity,
+  TDependencies extends TFeatureDependencies = TNoFeatureDependencies
+> = TFeatureQueryContext<TDependencies> & {
   /** Emits an Event on the Feature's own Channel (A3.e); delivered after the unit validates (G5). */
   emit<TEventName extends keyof TChannel["events"] & string>(
     event: TEventName,

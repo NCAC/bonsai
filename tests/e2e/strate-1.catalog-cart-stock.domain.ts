@@ -4,6 +4,7 @@ import {
   Feature,
   type TFeatureCallbacks,
   type TFeatureContext,
+  type TFeatureDependencies,
   type TFeatureQueryContext
 } from "@bonsai/feature";
 import type { TCausalContext, TChannelToken } from "@bonsai/kernel";
@@ -35,18 +36,20 @@ export type TCatalogChannel = {
     price: { params: { id: string }; result: number };
   };
 };
-export class CatalogFeature extends Feature<CatalogEntity, TCatalogChannel, "catalog">
-  implements TFeatureCallbacks<TCatalogChannel, readonly [], CatalogEntity>
+export const catalogFeatureDependencies = {} as const satisfies TFeatureDependencies;
+
+export type TCatalogFeatureDependencies = typeof catalogFeatureDependencies;
+
+export class CatalogFeature
+  extends Feature<CatalogEntity, TCatalogChannel, "catalog", TCatalogFeatureDependencies>
+  implements TFeatureCallbacks<TCatalogChannel, CatalogEntity, TCatalogFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCatalogChannel, "catalog"> = {
     namespace: "catalog",
     events: ["productsChanged"]
   };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return catalogFeatureDependencies;
   }
   protected get Entity() {
     return CatalogEntity;
@@ -85,25 +88,28 @@ export type TCartChannel = {
   events: { productAdded: { productId: string } };
   queries: { count: { params: null; result: number }; total: { params: null; result: number } };
 };
-export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
-  implements TFeatureCallbacks<TCartChannel, readonly [], CartEntity>
+export const cartFeatureDependencies = {
+  queries: [CatalogFeature.channel]
+} as const satisfies TFeatureDependencies;
+
+export type TCartFeatureDependencies = typeof cartFeatureDependencies;
+
+export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", TCartFeatureDependencies>
+  implements TFeatureCallbacks<TCartChannel, CartEntity, TCartFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCartChannel, "cart"> = {
     namespace: "cart",
     events: ["productAdded"]
   };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [CatalogFeature.channel] as const;
+  get dependencies() {
+    return cartFeatureDependencies;
   }
   protected get Entity() {
     return CartEntity;
   }
   onAddProductCommand(
     payload: { productId: string },
-    context: TFeatureContext<TCartChannel, CartEntity>
+    context: TFeatureContext<TCartChannel, CartEntity, TCartFeatureDependencies>
   ): void {
     seen.push({ step: "cart.addProduct", cause: context.cause });
     const price = context.query(
@@ -119,10 +125,10 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
     });
     context.emit("productAdded", { productId: payload.productId });
   }
-  onCountQuery(_params: null, _context: TFeatureQueryContext): number {
+  onCountQuery(_params: null, _context: TFeatureQueryContext<TCartFeatureDependencies>): number {
     return this.entity.state.lines.reduce((total, line) => total + line.quantity, 0);
   }
-  onTotalQuery(_params: null, _context: TFeatureQueryContext): number {
+  onTotalQuery(_params: null, _context: TFeatureQueryContext<TCartFeatureDependencies>): number {
     return this.entity.state.lines.reduce((total, line) => total + line.quantity * line.price, 0);
   }
 }
@@ -141,19 +147,22 @@ export type TStockChannel = {
   events: { levelChanged: { productId: string; level: number } };
   queries: { total: { params: null; result: number } };
 };
-export const stockListens = [CartFeature.channel] as const;
-export class StockFeature extends Feature<StockEntity, TStockChannel, "stock">
-  implements TFeatureCallbacks<TStockChannel, typeof stockListens, StockEntity>
+export const stockFeatureDependencies = {
+  listens: [CartFeature.channel]
+} as const satisfies TFeatureDependencies;
+
+export type TStockFeatureDependencies = typeof stockFeatureDependencies;
+
+export class StockFeature
+  extends Feature<StockEntity, TStockChannel, "stock", TStockFeatureDependencies>
+  implements TFeatureCallbacks<TStockChannel, StockEntity, TStockFeatureDependencies>
 {
   static readonly channel: TChannelToken<TStockChannel, "stock"> = {
     namespace: "stock",
     events: ["levelChanged"]
   };
-  get listens() {
-    return stockListens;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return stockFeatureDependencies;
   }
   protected get Entity() {
     return StockEntity;

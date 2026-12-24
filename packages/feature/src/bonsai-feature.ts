@@ -6,7 +6,7 @@
  *   C2 — handle(command) through auto-discovered on{Name}Command(payload, context) methods
  *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, context)
  *   C4 — reply(query) through auto-discovered on{Name}Query(params, context) methods
- *   C5 — context.query(token, name, params) to declared Channels (typed by the token, ADR-14)
+ *   C5 — context.query(token, name, params) to the Channels declared in `queries` (P2, ADR-14)
  *
  * Every handler receives a context as second argument: there is no `this.emit`,
  * `this.request` or `this.entity.mutate` any more. A handler runs inside a
@@ -36,11 +36,12 @@
  *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
  *         typed by `TChannel` — key = `keyof TChannel[lane]`, never a free `string`
  *         (ADR-14)
- *   I79 — The Feature's `context.query` only accepts a typed `TChannelToken`;
- *         `abstract get listens()`/`abstract get queries()` carry these tokens
- *         as instance declarations (ADR-14, ADR-09 — I93)
- *   I93 — `listens` and `queries` are instance `abstract get` on Feature
- *         (ADR-09 — TS2515 when missing on a concrete class)
+ *   I79 — The Feature's `context.query` only accepts the typed tokens declared
+ *         in the `queries` of its dependencies (`TFeatureDependencies`); the
+ *         kernel refuses any other Channel (`UNDECLARED_DEPENDENCY`) (ADR-14)
+ *   I93 — The dependencies (`listens`, `queries`, `dependsOn`) are an instance
+ *         `abstract get dependencies()` on Feature, typed by its fourth type
+ *         parameter (ADR-09 — TS2515 when missing on a concrete class)
  *   I94 — The Feature constructor is inert: assertValidNamespace + #namespace
  *         only. No kernel/Entity side effect.
  *   I96 — Entity handlers `on<Key>EntityUpdated`/`onAnyEntityUpdated` are
@@ -54,6 +55,14 @@
  */
 
 export { Feature } from "./feature.class";
+export type {
+  TFeatureDependencies,
+  TListenedTokens,
+  TNoFeatureDependencies,
+  TQueriedToken,
+  TQueriedTokens,
+  TValidFeatureDependencies
+} from "./feature.dependencies.types";
 export { describeFeature } from "./feature.description";
 
 // ── Namespaces (ADR-08) ─────────────────────────────────────────────────────

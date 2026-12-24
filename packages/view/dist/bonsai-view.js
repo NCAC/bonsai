@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-22T10:06:42.821Z
+ * Date: 2026-12-24T15:15:11.909Z
  */
 import { capture, describeComponent, DESCRIBE } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';
@@ -1806,6 +1806,7 @@ function describeView(parameters) {
         name: component,
         ui: true,
         dom,
+        queriedNamespaces: describeQueriedNamespaces(parts),
         listens: describeListens(parts),
         locals: {
             fact: (payload, context) => {
@@ -1895,6 +1896,20 @@ function mergeAdmissions(admissions) {
         }
     }
     return merged;
+}
+/**
+ * P2, D16 — the Channels the View and its Behaviors may query: those whose
+ * `features[namespace].queries` is not empty. The kernel refuses any other.
+ */
+function describeQueriedNamespaces(parts) {
+    const namespaces = new Set();
+    for (const part of parts) {
+        for (const [namespace, entry] of Object.entries(part.features)) {
+            if (entry.queries.length > 0)
+                namespaces.add(namespace);
+        }
+    }
+    return [...namespaces];
 }
 /**
  * I48 channel — one subscription per listened Event, whatever the number of

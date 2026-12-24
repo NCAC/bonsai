@@ -8,7 +8,7 @@ Vues générées depuis le registre (`docs/invariants/P*.yaml`, champ `roles`) �
 | Rôle | Invariants | ✅ livré | ⚠️ partiel | ⏳ cible | 📐 convention |
 | --- | --- | --- | --- | --- | --- |
 | [Application](application.md) | 11 | 11 | 0 | 0 | 0 |
-| [Feature](feature.md) | 26 | 22 | 2 | 0 | 2 |
+| [Feature](feature.md) | 26 | 23 | 1 | 0 | 2 |
 | [Entity](entity.md) | 12 | 10 | 0 | 0 | 2 |
 | [Channel](channel.md) | 10 | 8 | 1 | 1 | 0 |
 | [View](view.md) | 32 | 18 | 12 | 0 | 2 |

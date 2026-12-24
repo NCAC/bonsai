@@ -60,11 +60,8 @@ type TCartChannel = {
 
 class CartFeature extends Feature<CartEntity, TCartChannel, "cart"> {
   static readonly channel: TChannelToken<TCartChannel, "cart"> = { namespace: "cart" };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return {} as const;
   }
   protected get Entity() {
     return CartEntity;

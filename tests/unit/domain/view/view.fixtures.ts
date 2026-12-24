@@ -10,7 +10,8 @@ import {
   Feature,
   type TFeatureCallbacks,
   type TFeatureContext,
-  type TFeatureContract
+  type TFeatureContract,
+  type TFeatureDependencies
 } from "@bonsai/feature";
 import { Foundation } from "@bonsai/foundation";
 import type { TCausalContext, TChannelToken } from "@bonsai/kernel";
@@ -39,19 +40,20 @@ export type TCounterChannel = {
   events: { countChanged: { count: number } };
   queries: { count: { params: null; result: number } };
 };
-export const counterListens = [] as const;
-export class CounterFeature extends Feature<CounterEntity, TCounterChannel, "counter">
-  implements TFeatureCallbacks<TCounterChannel, typeof counterListens, CounterEntity>
+export const counterFeatureDependencies = {} as const satisfies TFeatureDependencies;
+
+export type TCounterFeatureDependencies = typeof counterFeatureDependencies;
+
+export class CounterFeature
+  extends Feature<CounterEntity, TCounterChannel, "counter", TCounterFeatureDependencies>
+  implements TFeatureCallbacks<TCounterChannel, CounterEntity, TCounterFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCounterChannel, "counter"> = {
     namespace: "counter",
     events: ["countChanged"]
   };
-  get listens() {
-    return counterListens;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return counterFeatureDependencies;
   }
   protected get Entity() {
     return CounterEntity;

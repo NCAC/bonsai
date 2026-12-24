@@ -29,11 +29,8 @@ class CartEntity extends Entity<TCartState, TCartIntent> {
 
 class CartFeature extends Feature<CartEntity, TChannelDefinition, "cart"> {
   static readonly channel: TChannelToken<TChannelDefinition, "cart"> = { namespace: "cart" };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return {} as const;
   }
   protected get Entity() {
     return CartEntity;

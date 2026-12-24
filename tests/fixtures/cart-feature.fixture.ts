@@ -25,6 +25,7 @@ import {
   type TFeatureCallbacks,
   type TFeatureContext,
   type TFeatureContract,
+  type TFeatureDependencies,
   type TFeatureQueryContext
 } from "@bonsai/feature";
 import { Foundation } from "@bonsai/foundation";
@@ -84,7 +85,9 @@ export type TCartChannel = {
   };
 };
 
-const cartListens = [] as const;
+const cartFeatureDependencies = {} as const satisfies TFeatureDependencies;
+
+type TCartFeatureDependencies = typeof cartFeatureDependencies;
 
 // ─── Feature ────────────────────────────────────────────────────────────────
 
@@ -92,18 +95,15 @@ const cartListens = [] as const;
  * CartFeature — `TSelfNamespace = "cart"` ancre la classe à la clé du manifest
  * applicatif (ADR-08 — I72). Plus de `static namespace`.
  */
-export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
-  implements TFeatureCallbacks<TCartChannel, typeof cartListens, CartEntity>
+export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", TCartFeatureDependencies>
+  implements TFeatureCallbacks<TCartChannel, CartEntity, TCartFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCartChannel, "cart"> = {
     namespace: "cart",
     events: ["itemAdded"]
   };
-  get listens() {
-    return cartListens;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return cartFeatureDependencies;
   }
 
   protected get Entity() {

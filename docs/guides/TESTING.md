@@ -178,11 +178,8 @@ const log: string[] = []; // observations made outside the Feature
 
 class CounterFeature extends Feature<CounterEntity, TChannel, "counter"> {
   static readonly channel: TChannelToken<TChannel, "counter"> = { namespace: "counter" };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return {} as const; // no dependency: the default of the fourth type parameter
   }
   protected get Entity() {
     return CounterEntity;
@@ -287,20 +284,20 @@ type TCartDef = {
   queries: { total: { params: null; result: number } };
 };
 
-const cartListens = [] as const;
+const cartFeatureDependencies = {} as const satisfies TFeatureDependencies;
 
-class CartFeature extends Feature<CartEntity, TCartDef, "cart">
-  implements TFeatureCallbacks<TCartDef, typeof cartListens, CartEntity>
+type TCartFeatureDependencies = typeof cartFeatureDependencies;
+
+class CartFeature
+  extends Feature<CartEntity, TCartDef, "cart", TCartFeatureDependencies>
+  implements TFeatureCallbacks<TCartDef, CartEntity, TCartFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCartDef, "cart"> = {
     namespace: "cart",
     events: ["itemAdded"]
   };
-  get listens() {
-    return cartListens;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return cartFeatureDependencies;
   }
   protected get Entity() {
     return CartEntity;

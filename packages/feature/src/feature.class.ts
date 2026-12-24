@@ -16,6 +16,11 @@ import type {
   TReadContext,
   TUnitContext
 } from "@bonsai/kernel";
+import type {
+  TFeatureDependencies,
+  TNoFeatureDependencies,
+  TValidFeatureDependencies
+} from "./feature.dependencies.types";
 import { DESCRIBE } from "./feature.description";
 import type {
   TFeatureContext,
@@ -40,9 +45,14 @@ const lowerFirst = (text: string): string => text[0]!.toLowerCase() + text.slice
  *                     request types (ADR-14 — I74, I76). Defaults to
  *                     `TChannelDefinition` (all lanes `Record<string, unknown>`)
  *                     for untyped use.
- *   - `TSelfNamespace`     : the namespace this Feature expects to be registered
+ *   - `TSelfNamespace` : the namespace this Feature expects to be registered
  *                     under in the application manifest (ADR-08 — I72).
  *                     Defaults to `string` for unparameterised subclasses.
+ *   - `TDependencies`  : the Channels it listens to, queries and depends on at
+ *                     startup (P2, D16 — I2, I17, C.1), declared once as a
+ *                     constant and returned by `get dependencies()`. Every
+ *                     handler context is typed by it: `context.query` accepts
+ *                     only the queried tokens. Defaults to no dependency.
  *
  * **The namespace is not declared on the class** (no `static namespace`,
  * ADR-08 — I68). It is:
@@ -59,36 +69,20 @@ export abstract class Feature<
   // ADR-12, I104: every intent of the Entity starts with the Feature's namespace.
   TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity,
   TChannel extends TChannelDefinition = TChannelDefinition,
-  TSelfNamespace extends string = string
+  TSelfNamespace extends string = string,
+  TDependencies extends TValidFeatureDependencies<TDependencies> = TNoFeatureDependencies
 > {
   /**
-   * Tokens of the external Channels this Feature listens to (C3 — I2, ADR-14,
-   * ADR-09 — I93).
+   * Dependencies of this Feature (P2, D16): the Channels it listens to
+   * (`listens` — C3, I2), queries (`queries` — C5, I17) and queries during its
+   * own initial unit (`dependsOn` — C.1). Nothing else is reachable: the
+   * kernel refuses a Query towards an undeclared Channel
+   * (`UNDECLARED_DEPENDENCY`).
    *
-   * **Instance** declaration (`abstract get`, ADR-09). Every concrete Feature
-   * MUST implement this getter (TS2515 otherwise).
+   * **Instance** declaration (`abstract get`, ADR-09): every concrete Feature
+   * MUST implement it (TS2515 otherwise), returning exactly `TDependencies`.
    */
-  abstract get listens(): readonly TChannelToken<TChannelDefinition, string>[];
-
-  /**
-   * Tokens of the external Channels this Feature queries (C5 — I17,
-   * ADR-14, ADR-09 — I93).
-   *
-   * This is a permission to query, not an order of startup: two Features may
-   * query each other during their life. The order of startup comes from
-   * `dependsOn`.
-   */
-  abstract get queries(): readonly TChannelToken<TChannelDefinition, string>[];
-
-  /**
-   * Tokens of the Features this Feature queries **during its own initial
-   * unit** (C.1): the kernel starts the Feature after them, whatever the order
-   * of the Manifest. Optional (none by default). Each must also be declared in
-   * `queries`; a cycle is refused before startup.
-   */
-  get dependsOn(): readonly TChannelToken<TChannelDefinition, string>[] {
-    return [];
-  }
+  abstract get dependencies(): TDependencies;
 
   readonly #namespace: TSelfNamespace;
   #entity: TEntity | null = null;
@@ -153,7 +147,7 @@ export abstract class Feature<
    * Override it in subclasses. It receives the same context as a handler.
    */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  onInit(_context: TFeatureContext<TChannel, TEntity>): void {
+  onInit(_context: TFeatureContext<TChannel, TEntity, TDependencies>): void {
     // Default no-op — subclasses override
   }
 
@@ -200,8 +194,10 @@ export abstract class Feature<
       }
     }
 
+    const dependencies: TFeatureDependencies = this.dependencies;
+
     // Subscriptions to the declared external Channels (C3, I2, I48)
-    for (const external of this.listens) {
+    for (const external of dependencies.listens ?? []) {
       const channelPascal = external.namespace[0]!.toUpperCase() + external.namespace.slice(1);
       const prefix = `on${channelPascal}`;
       for (const method of methods) {
@@ -220,6 +216,7 @@ export abstract class Feature<
     return {
       name: namespace,
       channel: { namespace, events, commands, queries },
+      queriedNamespaces: (dependencies.queries ?? []).map((token) => token.namespace),
       listens,
       locals: {
         [ENTITY_UPDATED]: (event, context) =>
@@ -230,7 +227,7 @@ export abstract class Feature<
       },
       entity: definition,
       init: (context) => this.#run(context, () => this.onInit(this.#featureContext(context))),
-      dependsOn: this.dependsOn.map((token) => token.namespace)
+      dependsOn: (dependencies.dependsOn ?? []).map((token) => token.namespace)
     };
   }
 
@@ -267,23 +264,25 @@ export abstract class Feature<
     }
   }
 
-  #queryContext(context: TReadContext): TFeatureQueryContext {
-    return {
-      cause: context.cause,
-      query: (
-        token,
+  #queryContext(context: TReadContext): TFeatureQueryContext<TDependencies> {
+    // The tokens are restricted by the type (P2, I17); the kernel checks the namespace again.
+    const query = (
+      token: { readonly namespace: string },
+      name: string,
+      params: unknown
+    ): unknown =>
+      context.query(
+        token.namespace,
         name,
         params
-      ) =>
-        context.query(
-          token.namespace,
-          name,
-          params
-        )
+      );
+    return {
+      cause: context.cause,
+      query: query as TFeatureQueryContext<TDependencies>["query"]
     };
   }
 
-  #featureContext(context: TUnitContext): TFeatureContext<TChannel, TEntity> {
+  #featureContext(context: TUnitContext): TFeatureContext<TChannel, TEntity, TDependencies> {
     const mutate = (
       intent: string,
       paramsOrRecipe: TMutationParams | TEntityRecipe<any>,
@@ -312,7 +311,7 @@ export abstract class Feature<
     return {
       ...this.#queryContext(context),
       emit: (event, payload) => context.emit(event, payload),
-      mutate: mutate as TFeatureContext<TChannel, TEntity>["mutate"]
+      mutate: mutate as TFeatureContext<TChannel, TEntity, TDependencies>["mutate"]
     };
   }
 
@@ -341,7 +340,7 @@ export abstract class Feature<
    */
   #dispatchEntityEvent(
     event: TEntityEvent,
-    context: TFeatureContext<TChannel, TEntity>
+    context: TFeatureContext<TChannel, TEntity, TDependencies>
   ): void {
     const self = this as unknown as Record<string, (...args: unknown[]) => void>;
 

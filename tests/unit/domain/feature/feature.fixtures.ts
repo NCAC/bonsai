@@ -4,6 +4,7 @@ import {
   Feature,
   type TFeatureCallbacks,
   type TFeatureContext,
+  type TFeatureDependencies,
   type TFeatureQueryContext
 } from "@bonsai/feature";
 import type { TChannelToken } from "@bonsai/kernel";
@@ -56,17 +57,18 @@ export type TPricingChannel = {
 };
 
 export const PRICING: TChannelToken<TPricingChannel, "pricing"> = { namespace: "pricing" };
-export const noListens = [] as const;
 
-export class PricingFeature extends Feature<PricingEntity, TPricingChannel, "pricing">
-  implements TFeatureCallbacks<TPricingChannel, typeof noListens, PricingEntity>
+export const pricingFeatureDependencies = {} as const satisfies TFeatureDependencies;
+
+export type TPricingFeatureDependencies = typeof pricingFeatureDependencies;
+
+export class PricingFeature
+  extends Feature<PricingEntity, TPricingChannel, "pricing", TPricingFeatureDependencies>
+  implements TFeatureCallbacks<TPricingChannel, PricingEntity, TPricingFeatureDependencies>
 {
   static readonly channel: TChannelToken<TPricingChannel, "pricing"> = { namespace: "pricing" };
-  get listens() {
-    return noListens;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return pricingFeatureDependencies;
   }
   protected get Entity() {
     return PricingEntity;
@@ -78,33 +80,39 @@ export class PricingFeature extends Feature<PricingEntity, TPricingChannel, "pri
 
   onGetItemPriceQuery(
     params: { productId: string },
-    _context: TFeatureQueryContext
+    _context: TFeatureQueryContext<TPricingFeatureDependencies>
   ): number | null {
     return this.entity.query.getItemPrice(params.productId);
   }
 }
 
-export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
-  implements TFeatureCallbacks<TCartChannel, typeof noListens, CartEntity>
+export const cartFeatureDependencies = {
+  queries: [PRICING],
+  dependsOn: [PRICING]
+} as const satisfies TFeatureDependencies;
+
+export type TCartFeatureDependencies = typeof cartFeatureDependencies;
+export type TCartFeatureContext = TFeatureContext<
+  TCartChannel,
+  CartEntity,
+  TCartFeatureDependencies
+>;
+
+export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", TCartFeatureDependencies>
+  implements TFeatureCallbacks<TCartChannel, CartEntity, TCartFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCartChannel, "cart"> = {
     namespace: "cart",
     events: ["itemAdded", "priced"]
   };
-  get listens() {
-    return noListens;
-  }
-  get queries() {
-    return [PRICING] as const;
-  }
-  get dependsOn(): readonly TChannelToken<TPricingChannel, "pricing">[] {
-    return [PRICING];
+  get dependencies() {
+    return cartFeatureDependencies;
   }
   protected get Entity() {
     return CartEntity;
   }
 
-  onInit(context: TFeatureContext<TCartChannel, CartEntity>): void {
+  onInit(context: TCartFeatureContext): void {
     // C.1 — the Feature queried at initialisation is already ready.
     PricingFeature.started.push(`cart saw ${
       String(context.query(
@@ -115,7 +123,7 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
     }`);
   }
 
-  onAddItemCommand(payload: TItem, context: TFeatureContext<TCartChannel, CartEntity>): void {
+  onAddItemCommand(payload: TItem, context: TCartFeatureContext): void {
     context.mutate("cart:addItem", (draft) => {
       draft.items.push(payload);
       draft.total += payload.price * payload.quantity;
@@ -125,7 +133,7 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
 
   onEmitUndeclaredCommand(
     _payload: null,
-    context: TFeatureContext<TCartChannel, CartEntity>
+    context: TCartFeatureContext
   ): void {
     // "priced" is declared by the token; this one is not.
     (context as unknown as { emit(event: string, payload: unknown): void }).emit("secret", {});
@@ -133,7 +141,7 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
 
   onAskPricingOnCommandCommand(
     payload: { productId: string },
-    context: TFeatureContext<TCartChannel, CartEntity>
+    context: TCartFeatureContext
   ): void {
     context.emit("priced", {
       price: context.query(
@@ -144,10 +152,13 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
     });
   }
 
-  onTotalQuery(_params: null, _context: TFeatureQueryContext): number {
+  onTotalQuery(_params: null, _context: TFeatureQueryContext<TCartFeatureDependencies>): number {
     return this.entity.query.total();
   }
-  onGetItemsQuery(_params: null, _context: TFeatureQueryContext): TItem[] {
+  onGetItemsQuery(
+    _params: null,
+    _context: TFeatureQueryContext<TCartFeatureDependencies>
+  ): TItem[] {
     return this.entity.query.getItems();
   }
 }
@@ -165,15 +176,19 @@ export class ListenerEntity extends Entity<TListenerState, "listener:recordEvent
   }
 }
 
-export const listenerListens = [CartFeature.channel] as const;
+export const listenerFeatureDependencies = {
+  listens: [CartFeature.channel]
+} as const satisfies TFeatureDependencies;
 
-export class ListenerFeature extends Feature<ListenerEntity, TListenerChannel, "listener"> {
+export class ListenerFeature extends Feature<
+  ListenerEntity,
+  TListenerChannel,
+  "listener",
+  typeof listenerFeatureDependencies
+> {
   static readonly channel: TChannelToken<TListenerChannel, "listener"> = { namespace: "listener" };
-  get listens() {
-    return listenerListens;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return listenerFeatureDependencies;
   }
   protected get Entity() {
     return ListenerEntity;

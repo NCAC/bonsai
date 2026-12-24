@@ -127,21 +127,21 @@ class NewsletterEntity extends Entity<TNewsletterState, "newsletter:subscribe"> 
 // ─── Feature ──────────────────────────────────────────────────────────────
 // La Feature ne voit que la soumission. Pas de `updateField`, pas de `touchField`.
 
-const newsletterListens = [] as const;
+const newsletterFeatureDependencies = {} as const satisfies TFeatureDependencies;
 
-class NewsletterFeature extends Feature<NewsletterEntity, TNewsletterDef, "newsletter">
-  implements TFeatureCallbacks<TNewsletterDef, typeof newsletterListens, NewsletterEntity>
+type TNewsletterFeatureDependencies = typeof newsletterFeatureDependencies;
+
+class NewsletterFeature
+  extends Feature<NewsletterEntity, TNewsletterDef, "newsletter", TNewsletterFeatureDependencies>
+  implements TFeatureCallbacks<TNewsletterDef, NewsletterEntity, TNewsletterFeatureDependencies>
 {
   static readonly channel: TChannelToken<TNewsletterDef, "newsletter"> = {
     namespace: "newsletter",
     events: ["subscribed"]
   };
 
-  get listens() {
-    return newsletterListens;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return newsletterFeatureDependencies;
   }
 
   protected get Entity() {
@@ -487,18 +487,20 @@ type TCheckoutDef = {
   readonly queries: { currentStep: { params: null; result: number } };
 };
 
-class CheckoutFeature extends Feature<CheckoutEntity, TCheckoutDef, "checkout">
-  implements TFeatureCallbacks<TCheckoutDef, readonly [], CheckoutEntity>
+const checkoutFeatureDependencies = {} as const satisfies TFeatureDependencies;
+
+type TCheckoutFeatureDependencies = typeof checkoutFeatureDependencies;
+
+class CheckoutFeature
+  extends Feature<CheckoutEntity, TCheckoutDef, "checkout", TCheckoutFeatureDependencies>
+  implements TFeatureCallbacks<TCheckoutDef, CheckoutEntity, TCheckoutFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCheckoutDef, "checkout"> = {
     namespace: "checkout",
     events: ["stepCompleted"]
   };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return checkoutFeatureDependencies;
   }
   protected get Entity() {
     return CheckoutEntity;

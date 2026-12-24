@@ -15,7 +15,8 @@
  * @jest-environment node
  */
 
-import type { TFeatureCallbacks, TFeatureContract } from "@bonsai/feature";
+import type { TAnyEntity } from "@bonsai/entity";
+import type { TFeatureCallbacks, TFeatureContract, TFeatureDependencies } from "@bonsai/feature";
 import type { TChannelToken } from "@bonsai/kernel";
 import {
   type TFact,
@@ -35,9 +36,9 @@ type TCartChannel = {
   queries: Record<never, never>;
 };
 
-const cartListens = [
-  null as unknown as TChannelToken<TCartChannel, "cart">
-] as const;
+const cartFeatureDependencies = {
+  listens: [null as unknown as TChannelToken<TCartChannel, "cart">]
+} as const satisfies TFeatureDependencies;
 
 const saveUi = {
   saveButton: ui<HTMLButtonElement>()(["click"])
@@ -50,7 +51,7 @@ type TSaveViewContract = TViewContract<Record<never, never>, typeof saveUi>;
 describe("Contract/Callbacks symmetry — I88", () => {
   it("Feature: both halves of the pair are exposed by @bonsai/feature", () => {
     type TContract = TFeatureContract;
-    type TCallbacks = TFeatureCallbacks<TCartChannel, typeof cartListens>;
+    type TCallbacks = TFeatureCallbacks<TCartChannel, TAnyEntity, typeof cartFeatureDependencies>;
     const _contract: TContract | null = null;
     const _callbacks: TCallbacks | null = null;
     void _contract;
@@ -59,7 +60,7 @@ describe("Contract/Callbacks symmetry — I88", () => {
 
   it("Feature: callbacks require the handlers derived from the definition", () => {
     // @ts-expect-error — onAddItemCommand (derived from `commands.addItem`) is missing
-    class _MissingHandlers implements TFeatureCallbacks<TCartChannel, readonly []> {}
+    class _MissingHandlers implements TFeatureCallbacks<TCartChannel> {}
     void _MissingHandlers;
   });
 

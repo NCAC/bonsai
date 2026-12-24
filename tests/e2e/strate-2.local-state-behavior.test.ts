@@ -35,7 +35,8 @@ import {
   Feature,
   type TFeatureCallbacks,
   type TFeatureContext,
-  type TFeatureContract
+  type TFeatureContract,
+  type TFeatureDependencies
 } from "@bonsai/feature";
 import { Foundation } from "@bonsai/foundation";
 import type { TChannelToken } from "@bonsai/kernel";
@@ -74,18 +75,19 @@ type TDraftChannel = {
     generation: { params: null; result: number };
   };
 };
-class DraftFeature extends Feature<DraftEntity, TDraftChannel, "draft">
-  implements TFeatureCallbacks<TDraftChannel, readonly [], DraftEntity>
+const draftFeatureDependencies = {} as const satisfies TFeatureDependencies;
+
+type TDraftFeatureDependencies = typeof draftFeatureDependencies;
+
+class DraftFeature extends Feature<DraftEntity, TDraftChannel, "draft", TDraftFeatureDependencies>
+  implements TFeatureCallbacks<TDraftChannel, DraftEntity, TDraftFeatureDependencies>
 {
   static readonly channel: TChannelToken<TDraftChannel, "draft"> = {
     namespace: "draft",
     events: ["saved", "resetDone"]
   };
-  get listens() {
-    return [] as const;
-  }
-  get queries() {
-    return [] as const;
+  get dependencies() {
+    return draftFeatureDependencies;
   }
   protected get Entity() {
     return DraftEntity;
