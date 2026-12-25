@@ -128,6 +128,70 @@ describe("The base of the adapters (ADR-36)", () => {
     });
   });
 
+  describe("coordination between the roots of one host (B.2, B.3, ADR-37)", () => {
+    it("a category of one instance per host is refused to a second root, until the first stops", () => {
+      const first = new Application({
+        document,
+        router: true,
+        adapters: [HistoryAdapter],
+        onTrace: null
+      });
+      first.start();
+      const second = new Application({
+        document,
+        router: true,
+        adapters: [HistoryAdapter],
+        onTrace: null
+      });
+      expect(() => second.start()).toThrow(
+        /the adapter of the category "history" is already active in another root of this host/
+      );
+      first.stop();
+      const third = new Application({
+        document,
+        router: true,
+        adapters: [HistoryAdapter],
+        onTrace: null
+      });
+      expect(() => third.start()).not.toThrow();
+      third.stop();
+    });
+
+    it("a perimeter that extends one of another root is refused; a disjoint one is accepted", () => {
+      const first = new Application({ document, adapters: [cartStore], onTrace: null });
+      first.start();
+      const nested = new Application({
+        document,
+        adapters: [PrefixStoreAdapter.scope("cartItems", { prefix: "cart:items:" })],
+        onTrace: null
+      });
+      expect(() => nested.start()).toThrow(
+        /the perimeter "cart:items:" \(cartItems\) overlaps "cart:" \(cartStore\), declared by another root/
+      );
+      const disjoint = new Application({ document, adapters: [prefsStore], onTrace: null });
+      expect(() => disjoint.start()).not.toThrow();
+      disjoint.stop();
+      first.stop();
+    });
+
+    it("a root abandoned at startup reserves nothing", () => {
+      class Broken extends PrefixStoreAdapter {
+        protected override describe(): never {
+          throw new Error("broken");
+        }
+      }
+      const failed = new Application({
+        document,
+        adapters: [Broken.scope("cartStore", { prefix: "cart:" })],
+        onTrace: null
+      });
+      expect(() => failed.start()).toThrow();
+      const next = new Application({ document, adapters: [cartStore], onTrace: null });
+      expect(() => next.start()).not.toThrow();
+      next.stop();
+    });
+  });
+
   describe("observation and common trunk", () => {
     it("a Query answers the integrated observation, never a fresh reading of the host (C.5)", () => {
       const driver = start();

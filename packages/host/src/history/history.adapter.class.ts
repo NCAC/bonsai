@@ -74,6 +74,7 @@ export class HistoryAdapter extends Adapter<
 > {
   static override readonly category = "history";
   static override readonly part = "interface";
+  static override readonly perHost = true;
   static override readonly channel: TAdapterToken<THistoryChannel, "history", "interface"> = Object
     .freeze({
       namespace: "history",

@@ -6,7 +6,8 @@ import {
   type TAdapterClass,
   type TAdapterDependencies,
   type TAdapterInstance,
-  type TAdapterParams
+  type TAdapterParams,
+  type THostClaim
 } from "@bonsai/host";
 
 /**
@@ -107,6 +108,24 @@ export function resolveAdapters(adapters: readonly TApplicationAdapter[]): TReso
     namespace,
     params
   }));
+}
+
+/**
+ * B.2, B.3, ADR-37 — what a root reserves on its host for its adapters: the
+ * categories of one instance per host, and the perimeters of its instances.
+ */
+export function hostClaims(adapters: readonly TResolvedAdapter[]): THostClaim[] {
+  return adapters.map(({ instance, category, namespace, params }) => {
+    const adapter = instance.constructor as TAdapterClass;
+    return {
+      category,
+      namespace,
+      perHost: adapter.perHost,
+      perimeter: isScoped(adapter)
+        ? (adapter as unknown as typeof ScopedAdapter).perimeter(params)
+        : null
+    };
+  });
 }
 
 /**

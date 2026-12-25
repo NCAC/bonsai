@@ -62,6 +62,7 @@ export class DocumentAdapter extends Adapter<
 > {
   static override readonly category = "document";
   static override readonly part = "interface";
+  static override readonly perHost = true;
   static override readonly channel: TAdapterToken<TDocumentChannel, "document", "interface"> =
     Object
       .freeze({

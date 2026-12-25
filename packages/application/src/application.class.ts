@@ -7,6 +7,7 @@ import {
   type TFeatureDependencies
 } from "@bonsai/feature";
 import type { Foundation } from "@bonsai/foundation";
+import { claimHost } from "@bonsai/host";
 import {
   describeComponent,
   reportToConsole,
@@ -20,6 +21,7 @@ import { RouterFeature } from "@bonsai/router";
 import {
   checkAdapterDependencies,
   checkFeatureAdapterReferences,
+  hostClaims,
   resolveAdapters,
   type TResolvedAdapter
 } from "./application.adapters";
@@ -36,6 +38,8 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
   readonly #router: boolean;
   readonly #adapters: readonly TResolvedAdapter[];
   readonly #stop = new AbortController();
+  /** Releases what this root reserved on its host (B.2, B.3); nothing before start(). */
+  #release: () => void = () => undefined;
   #started = false;
   #root: Root | null = null;
   #featureInstances: Feature<any, any, any, any>[] = [];
@@ -146,7 +150,26 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
     // The Feature of navigation is provided by the framework, outside the manifest (D15, I71).
     const framework = this.#router ? [new RouterFeature("router")] : [];
 
-    // ── Phase 1 — kernel startup (§2.5, C.1) ─────────────────────────────
+    // B.2, B.3, ADR-37: the categories of one instance per host and the perimeters
+    // are reserved against the other roots of the host, before any effect.
+    if (this.#document !== undefined && this.#adapters.length > 0) {
+      this.#release = claimHost(
+        this.#document,
+        this,
+        hostClaims(this.#adapters)
+      );
+    }
+
+    try {
+      this.#startRoot(framework);
+    } catch (error) {
+      this.#release(); // a root abandoned at startup reserves nothing (§2.5)
+      throw error;
+    }
+  }
+
+  // ── Phase 1 — kernel startup (§2.5, C.1) ─────────────────────────────
+  #startRoot(framework: readonly Feature<any, any, any, any>[]): void {
     this.#root = new Root({
       causalBound: this.#causalBound,
       ...(this.#onTrace === null ? {} : { onTrace: this.#onTrace }),
@@ -184,6 +207,7 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
    */
   stop(): void {
     this.#stop.abort();
+    this.#release();
   }
 
   /** Whether the application has started. */

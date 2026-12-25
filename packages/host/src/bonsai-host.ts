@@ -42,6 +42,7 @@ export type {
   TNotificationDescription,
   TOperationDescription
 } from "./adapter/adapter.description.types";
+export { claimHost, type THostClaim } from "./adapter/adapter.host-claims";
 
 // ── Catalogue V1 (annex B.3) ─────────────────────────────────────────────────
 export { DocumentAdapter, documentProjections } from "./document/document.adapter.class";

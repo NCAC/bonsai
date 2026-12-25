@@ -91,7 +91,6 @@ describe("Navigation on the kernel", () => {
   });
 
   it("only a component of the user interface may address the adapter (A4.b)", () => {
-    const driver = start({ router: true });
     let domain!: TComponentHandle;
     const app = new Application({
       document,
@@ -121,7 +120,6 @@ describe("Navigation on the kernel", () => {
     expect(String((failed[0] as { error: Error }).error.message)).toMatch(/A4\.b/);
     expect(here()).not.toBe("/forbidden");
     app.stop();
-    driver.application.stop();
   });
 
   it("a subclass may normalize detached locations, nothing else (B.4)", () => {
