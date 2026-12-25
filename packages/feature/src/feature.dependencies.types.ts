@@ -37,8 +37,8 @@ export type TFeatureAdapterDependencies = {
  *                   the kernel starts it after them. Each MUST also be in
  *                   `queries` (checked by `Feature`, see `TValidFeatureDependencies`).
  *   - `adapters`  : adapters of the domain it listens to, queries and commands
- *                   (ADR-36). Created after the Features, they are never in
- *                   `dependsOn`.
+ *                   (ADR-36). One under `adapters.queries` may be in `dependsOn`:
+ *                   it is then created before the Feature (ADR-37).
  *
  * Declared once, as a constant co-located with the Feature, then given as the
  * fourth type parameter of `Feature` and returned by `get dependencies()`:
@@ -60,7 +60,7 @@ export type TFeatureAdapterDependencies = {
 export type TFeatureDependencies = {
   readonly listens?: readonly TFeatureToken[];
   readonly queries?: readonly TFeatureToken[];
-  readonly dependsOn?: readonly TFeatureToken[];
+  readonly dependsOn?: readonly (TFeatureToken | TDomainAdapterToken)[];
   readonly adapters?: TFeatureAdapterDependencies;
 };
 
@@ -102,10 +102,11 @@ export type TTriggeredToken<TDependencies> = TTriggeredTokens<TDependencies>[num
 
 /**
  * Constraint of the fourth type parameter of `Feature`: well-formed
- * dependencies whose `dependsOn` only names queried Features (C.1). A startup
+ * dependencies whose `dependsOn` only names queried Channels, Features or
+ * adapters of the domain (C.1, ADR-37). A startup
  * dependency missing from `queries` fails to compile where the Feature is
  * declared.
  */
 export type TValidFeatureDependencies<TDependencies> = TFeatureDependencies & {
-  readonly dependsOn?: readonly TTokensAt<TDependencies, "queries">[number][];
+  readonly dependsOn?: readonly TQueriedToken<TDependencies>[];
 };

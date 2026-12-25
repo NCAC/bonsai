@@ -138,6 +138,53 @@ describe("A Feature and the adapters of the domain (ADR-36)", () => {
     )).toBe("socks");
   });
 
+  it("restores its state at startup from an adapter it depends on (ADR-37, C.1)", () => {
+    window.localStorage.setItem("cart:last", "boots");
+    const restoringDependencies = {
+      adapters: {
+        listens: [cartStore.channel],
+        queries: [cartStore.channel],
+        triggers: [cartStore.channel]
+      },
+      dependsOn: [cartStore.channel]
+    } as const satisfies TFeatureDependencies;
+    class Restoring extends CartFeature {
+      override get dependencies() {
+        return restoringDependencies as never;
+      }
+      override onInit(context: TContext): void {
+        const saved = context.query(
+          cartStore.channel,
+          "get",
+          { key: "last" }
+        );
+        context.mutate("cart:saved", (draft) => {
+          draft.saved = saved;
+        });
+      }
+    }
+    expect(
+      start({ cart: Restoring }).ask(
+        "cart",
+        "saved",
+        null
+      )
+    ).toBe("boots");
+  });
+
+  it("without the startup dependency, the adapter is not ready when the Feature starts", () => {
+    class Hasty extends CartFeature {
+      override onInit(context: TContext): void {
+        context.query(
+          cartStore.channel,
+          "get",
+          { key: "last" }
+        );
+      }
+    }
+    expect(refusal(() => start({ cart: Hasty }))).toMatch(/no Channel "cartStore" in this root/);
+  });
+
   it("commanding an adapter it does not declare fails its unit", () => {
     const driver = start();
     driver.send(

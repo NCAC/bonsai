@@ -6,14 +6,18 @@
  *
  * Covers:
  *   - only adapters of the domain go under `adapters` (A4.b): neither the history adapter nor a Feature;
- *   - an adapter does not go under `listens`, `queries` or `dependsOn`;
+ *   - an adapter does not go under `listens` or `queries`; in `dependsOn`, only if queried and of the domain (ADR-37);
  *   - `context.trigger` reaches only the adapters under `adapters.triggers`, with their Commands and payloads (D17);
  *   - `context.query` reaches the adapters under `adapters.queries`.
  *
  * @jest-environment node
  */
 
-import type { TFeatureContext, TFeatureDependencies } from "@bonsai/feature";
+import type {
+  TFeatureContext,
+  TFeatureDependencies,
+  TValidFeatureDependencies
+} from "@bonsai/feature";
 import { HistoryAdapter } from "@bonsai/host";
 import { RouterFeature } from "@bonsai/router";
 import { describe, expect, it } from "@jest/globals";
@@ -46,10 +50,25 @@ const adapterUnderListens = {
   listens: [cartStore.channel]
 } as const satisfies TFeatureDependencies;
 
+// ADR-37: a queried adapter of the domain may be a startup dependency, created before the Feature.
 const adapterInDependsOn = {
   adapters: { queries: [cartStore.channel] },
-  // @ts-expect-error — the adapters are created after the Features: never a startup dependency
   dependsOn: [cartStore.channel]
+} as const satisfies TFeatureDependencies;
+const startsAfterCartStore: TValidFeatureDependencies<typeof adapterInDependsOn> =
+  adapterInDependsOn;
+
+const unqueriedAdapterInDependsOn = {
+  adapters: { listens: [cartStore.channel] },
+  dependsOn: [cartStore.channel]
+} as const satisfies TFeatureDependencies;
+// @ts-expect-error — a startup dependency is a Query made at startup: cartStore is only listened to
+const waitsWithoutQuerying: TValidFeatureDependencies<typeof unqueriedAdapterInDependsOn> =
+  unqueriedAdapterInDependsOn;
+
+const interfaceAdapterInDependsOn = {
+  // @ts-expect-error — the history adapter belongs to the user interface (A4.b)
+  dependsOn: [HistoryAdapter.channel]
 } as const satisfies TFeatureDependencies;
 
 type TContext = TFeatureContext<{ commands: {}; events: {}; queries: {} }, never, typeof valid>;
@@ -105,7 +124,15 @@ const calls = (context: TContext): void => {
 describe("The adapters of a Feature (ADR-36)", () => {
   it("the declarations and calls above hold at the type level", () => {
     expect(typeof calls).toBe("function");
-    expect([valid, interfaceAdapter, featureUnderAdapters, adapterUnderListens, adapterInDependsOn])
-      .toHaveLength(5);
+    expect([
+      valid,
+      interfaceAdapter,
+      featureUnderAdapters,
+      adapterUnderListens,
+      startsAfterCartStore,
+      waitsWithoutQuerying,
+      interfaceAdapterInDependsOn
+    ])
+      .toHaveLength(7);
   });
 });

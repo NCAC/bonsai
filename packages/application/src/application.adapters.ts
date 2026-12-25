@@ -150,8 +150,8 @@ export function checkFeatureAdapterReferences(
       { instance, namespace }
     ) => [namespace, (instance.constructor as TAdapterClass).part])
   );
-  const { listens = [], queries = [], dependsOn = [], adapters: declared = {} } = dependencies;
-  for (const token of [...listens, ...queries, ...dependsOn]) {
+  const { listens = [], queries = [], adapters: declared = {} } = dependencies;
+  for (const token of [...listens, ...queries]) {
     if (parts.has(token.namespace)) {
       throw new BonsaiError(
         "ADAPTER_OUTSIDE_ADAPTERS",

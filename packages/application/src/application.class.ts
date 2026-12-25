@@ -109,13 +109,16 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
         dependencies,
         this.#adapters
       );
-      const queried = new Set(queries.map((token) => token.namespace));
+      // C.1, ADR-37: a Feature may wait for a queried Feature or a queried adapter of the domain.
+      const queried = new Set(
+        [...queries, ...(adapters.queries ?? [])].map((token) => token.namespace)
+      );
       for (const dependency of dependsOn) {
         // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
         if (!queried.has(dependency.namespace)) {
           throw new BonsaiNamespaceError(
             "FEATURE_DEPENDENCY_NOT_QUERIED",
-            `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`
+            `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\` or \`adapters.queries\`.`
           );
         }
       }
