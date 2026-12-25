@@ -48,7 +48,7 @@ export type TAdapterRuntime = {
   readonly window: Window;
   readonly document: Document;
   /** Removes the observers of the host and releases the held resources when aborted (B.2). */
-  readonly signal?: AbortSignal;
+  readonly signal: AbortSignal;
 };
 
 /** The result of an operation, captured at engagement and admitted as a correlated fact. */
@@ -344,7 +344,7 @@ export function declareAdapter(runtime: TAdapterRuntime): TComponentDeclaration 
         observation = undefined;
       });
       context.prepareEffect(`${namespace}.observe`, () => {
-        const options = signal === undefined ? undefined : { signal };
+        const options = { signal };
         for (const [name, notification] of Object.entries(notifications)) {
           const target: EventTarget = notification.target === "window" ? host : runtime.document;
           target.addEventListener(
@@ -353,7 +353,7 @@ export function declareAdapter(runtime: TAdapterRuntime): TComponentDeclaration 
             options
           );
         }
-        signal?.addEventListener("abort", () => {
+        signal.addEventListener("abort", () => {
           closedWorld.close();
           for (const key of [...holds.keys()]) heldResources.release(key);
         });

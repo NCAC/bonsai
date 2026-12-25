@@ -102,8 +102,10 @@ const config: Config = {
     // root.ts: 98.78 / 96.77 / 98.43 / 100 on 2026-11-03, checked on each file
     // of packages/kernel/src since Root was split into modules (2026-12-15).
     "packages/kernel/src/**/*.ts": { statements: 98, branches: 96, functions: 98, lines: 100 },
-    // history-adapter.ts: 99.12 / 87.09 / 100 / 100 on 2026-11-03.
-    "packages/router/src/**/*.ts": { statements: 99, branches: 87, functions: 100, lines: 100 },
+    // Measured per file on 2026-12-25 (strate 3a): adapter.declaration.ts 97.61 / 78.26 / 94.11 / 98.31
+    // (no adapter queries another Channel before 3b), bonsai-host.ts functions 83.33 (re-export getter).
+    "packages/host/src/**/*.ts": { statements: 97, branches: 78, functions: 83, lines: 98 },
+    "packages/router/src/**/*.ts": { statements: 100, branches: 100, functions: 100, lines: 100 },
     // bonsai-view.ts: 100 / 97.05 / 100 / 100 on 2026-11-04.
     "packages/view/src/**/*.ts": { statements: 100, branches: 97, functions: 100, lines: 100 }
   },

@@ -10,7 +10,7 @@
  */
 
 import { Application } from "@bonsai/application";
-import { HistoryAdapter } from "@bonsai/host";
+import { HistoryAdapter, ScopedAdapter } from "@bonsai/host";
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import { drive, type TDrive } from "../../../helpers/drive";
 import { guards, PrefixStoreAdapter } from "./host.fixtures";
@@ -115,6 +115,16 @@ describe("The base of the adapters (ADR-36)", () => {
       expect(() => new Application({ document, adapters: [class Plain {} as never] })).toThrow(
         /Plain is not an adapter of the host/
       );
+      expect(() => new Application({ document, adapters: [{} as never] })).toThrow(
+        /this class is not an adapter of the host/
+      );
+    });
+
+    it("a category of several instances must declare the perimeter of its instances", () => {
+      abstract class Unbounded extends ScopedAdapter<"domain", never, never, never, never, never> {}
+      expect(() => Unbounded.perimeter({})).toThrow(
+        /Unbounded does not declare the perimeter of its instances/
+      );
     });
   });
 
@@ -181,6 +191,34 @@ describe("The base of the adapters (ADR-36)", () => {
         "failed"
       )).toEqual([{ operation: "set", reason: "quota exceeded" }]);
       expect(driver.failures()).toEqual([]);
+    });
+
+    it("a refresh whose reading throws is announced by failed, the observation kept", () => {
+      const driver = start();
+      const key = Storage.prototype.key;
+      Storage.prototype.key = () => {
+        throw new Error("storage unavailable");
+      };
+      window.localStorage.setItem("cart:item", "pear");
+      try {
+        driver.send(
+          "cartStore",
+          "refresh",
+          null
+        );
+      } finally {
+        Storage.prototype.key = key;
+      }
+      expect(events(
+        driver,
+        "cartStore",
+        "failed"
+      )).toEqual([{ operation: "refresh", reason: "storage unavailable" }]);
+      expect(driver.ask(
+        "cartStore",
+        "get",
+        { key: "item" }
+      )).toBeNull();
     });
   });
 

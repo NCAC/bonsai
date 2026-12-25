@@ -22,10 +22,9 @@ export type TConsumedChannels = Readonly<Record<string, TConsumedChannel>>;
  */
 export function mergeConsumedChannels(
   features: TConsumedChannels,
-  adapters: TConsumedChannels | undefined,
+  adapters: TConsumedChannels,
   component: string
 ): TConsumedChannels {
-  if (adapters === undefined) return features;
   const merged: Record<string, TConsumedChannel> = { ...features };
   for (const [namespace, entry] of Object.entries(adapters)) {
     if (Object.prototype.hasOwnProperty.call(features, namespace)) {

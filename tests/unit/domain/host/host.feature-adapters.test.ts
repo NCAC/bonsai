@@ -138,6 +138,17 @@ describe("A Feature and the adapters of the domain (ADR-36)", () => {
     );
   });
 
+  it("a Channel that is not an adapter is refused under `adapters`", () => {
+    class Confused extends CartFeature {
+      override get dependencies() {
+        return { adapters: { queries: [{ namespace: "router" }] } } as never;
+      }
+    }
+    expect(refusal(() => start({ cart: Confused }))).toMatch(
+      /Feature "cart" declares "router" under `adapters`, which is not an adapter of this application/
+    );
+  });
+
   it("an adapter of the user interface is refused under `adapters` (A4.b)", () => {
     class Reaching extends CartFeature {
       override get dependencies() {

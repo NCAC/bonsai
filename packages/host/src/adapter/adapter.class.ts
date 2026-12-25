@@ -28,7 +28,8 @@ export type TAdapterDescribeOptions = {
   readonly params: TAdapterParams;
   readonly root: Root;
   readonly document: Document;
-  readonly signal?: AbortSignal;
+  /** Aborted when the Application stops (B.2). */
+  readonly signal: AbortSignal;
 };
 
 /**
@@ -95,7 +96,7 @@ export abstract class AdapterBase<
       root: options.root,
       window,
       document: options.document,
-      ...(options.signal === undefined ? {} : { signal: options.signal })
+      signal: options.signal
     });
   }
 }
