@@ -44,6 +44,20 @@ export type {
 } from "./adapter/adapter.description.types";
 
 // ── Catalogue V1 (annex B.3) ─────────────────────────────────────────────────
+export { DocumentAdapter, documentProjections } from "./document/document.adapter.class";
+export type {
+  TDocumentChannel,
+  TDocumentObservation,
+  TDocumentOperation,
+  TDocumentParams,
+  TDocumentReading,
+  TShortcutDeclaration
+} from "./document/document.channel.types";
+export type {
+  TDocumentProjectionDependencies,
+  TDocumentProjections,
+  TDocumentProjector
+} from "./document/document.projections.types";
 export { HistoryAdapter } from "./history/history.adapter.class";
 export type {
   THistoryChannel,
