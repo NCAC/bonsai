@@ -14,6 +14,7 @@
   "src": "./src/bonsai-composer.ts",
   "dependencies": {
     "@bonsai/error": "workspace:^",
+    "@bonsai/feature": "workspace:^",
     "@bonsai/view": "workspace:^"
   }
 }

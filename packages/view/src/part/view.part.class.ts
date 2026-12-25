@@ -1,5 +1,9 @@
 import { BonsaiError } from "@bonsai/error";
-import type { TFeatureContract } from "@bonsai/feature";
+import {
+  mergeConsumedChannels,
+  type TConsumedChannels,
+  type TFeatureContract
+} from "@bonsai/feature";
 import type { TResourceHandle, TUnitContext } from "@bonsai/kernel";
 import { eventContextOf, factContextOf, localContextOf } from "../handlers/view.handler-contexts";
 import { declaredMethodNames, localHandlerName } from "../handlers/view.handler-names";
@@ -51,6 +55,14 @@ export abstract class PresentationPart<TContract extends TViewContract = TViewCo
 
   /** Features: Events it listens to, Queries it asks, Commands it addresses. */
   abstract get features(): TContract["features"];
+
+  /**
+   * Adapters of the host (ADR-36): same shape as `features`, kept apart so
+   * that the code says which Channels belong to the host. None by default.
+   */
+  get adapters(): TContract["adapters"] {
+    return {} as TContract["adapters"];
+  }
 
   /** UI keys with their element subtype and the host events they declare. */
   abstract get uiEvents(): TContract["ui"];
@@ -160,7 +172,11 @@ export abstract class PresentationPart<TContract extends TViewContract = TViewCo
 
   /** @internal Reads the declarations once (I81) and returns what the description drives. */
   [DESCRIBE_PART](options: TPartOptions, base: object): TPartRuntime {
-    const features = this.features as TFeatureContract;
+    const features = mergeConsumedChannels(
+      this.features as TConsumedChannels,
+      this.adapters as TConsumedChannels,
+      this.constructor.name
+    ) as TFeatureContract;
     const uiEvents = this.uiEvents as TUIContract;
     const selectors = this.uiElements as Readonly<Record<string, string>>;
     this.#selectors = selectors;

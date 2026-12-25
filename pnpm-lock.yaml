@@ -216,6 +216,9 @@ importers:
       '@bonsai/foundation':
         specifier: workspace:^
         version: link:../foundation
+      '@bonsai/host':
+        specifier: workspace:^
+        version: link:../host
       '@bonsai/kernel':
         specifier: workspace:^
         version: link:../kernel
@@ -228,6 +231,9 @@ importers:
       '@bonsai/error':
         specifier: workspace:^
         version: link:../error
+      '@bonsai/feature':
+        specifier: workspace:^
+        version: link:../feature
       '@bonsai/view':
         specifier: workspace:^
         version: link:../view

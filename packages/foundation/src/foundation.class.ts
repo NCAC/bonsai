@@ -16,6 +16,8 @@ export abstract class Foundation {
   [DESCRIBE](options?: TFoundationOptions): TComponentDeclaration {
     return {
       name: this.constructor.name,
+      // 11.1, D3: the Foundation belongs to the user interface.
+      ui: true,
       init: (context) => {
         const anchor = context.admitDistributable(options?.anchor ?? "body");
         for (const [key, { slot, composer }] of Object.entries(this.composers)) {
