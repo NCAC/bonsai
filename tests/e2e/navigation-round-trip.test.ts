@@ -20,7 +20,8 @@ import {
 } from "@bonsai/composer";
 import type { TFeatureContract } from "@bonsai/feature";
 import { Foundation } from "@bonsai/foundation";
-import { HistoryAdapter, RouterFeature } from "@bonsai/router";
+import { HistoryAdapter } from "@bonsai/host";
+import { RouterFeature } from "@bonsai/router";
 import {
   type TEventContext,
   type TFact,

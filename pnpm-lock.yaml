@@ -29,6 +29,9 @@ importers:
       '@bonsai/foundation':
         specifier: workspace:^
         version: link:packages/foundation
+      '@bonsai/host':
+        specifier: workspace:^
+        version: link:packages/host
       '@bonsai/immer':
         specifier: workspace:^
         version: link:packages/immer
@@ -267,6 +270,18 @@ importers:
       '@bonsai/composer':
         specifier: workspace:^
         version: link:../composer
+
+  packages/host:
+    dependencies:
+      '@bonsai/error':
+        specifier: workspace:^
+        version: link:../error
+      '@bonsai/kernel':
+        specifier: workspace:^
+        version: link:../kernel
+      '@bonsai/router':
+        specifier: workspace:^
+        version: link:../router
 
   packages/immer:
     dependencies:
@@ -531,11 +546,6 @@ packages:
   '@dprint/darwin-arm64@0.67.1':
     resolution: {integrity: sha512-DAYcmqf10q6xjdJst9g0uO+hYTDQ9Q1GREg5kr+/CrXBd6Ur3A7oxt+1iqxttGNKPlntRPQow3V1vPLKeF4Phg==}
     cpu: [arm64]
-    os: [darwin]
-
-  '@dprint/darwin-x64@0.67.1':
-    resolution: {integrity: sha512-KmHWj5iRtn/N6BPPGysF8KhcVam2L/e4HhXnE2bhhmDZqD4hSLVUy5vBMprKOzdRCagHv3k0uoqRNTNQczH86Q==}
-    cpu: [x64]
     os: [darwin]
 
   '@dprint/freebsd-arm64@0.67.1':
@@ -2900,9 +2910,6 @@ snapshots:
   '@dprint/darwin-arm64@0.67.1':
     optional: true
 
-  '@dprint/darwin-x64@0.67.1':
-    optional: true
-
   '@dprint/freebsd-arm64@0.67.1':
     optional: true
 
@@ -3773,7 +3780,6 @@ snapshots:
       '@dprint/android-arm64': 0.67.1
       '@dprint/android-x64': 0.67.1
       '@dprint/darwin-arm64': 0.67.1
-      '@dprint/darwin-x64': 0.67.1
       '@dprint/freebsd-arm64': 0.67.1
       '@dprint/freebsd-x64': 0.67.1
       '@dprint/linux-arm64-glibc': 0.67.1

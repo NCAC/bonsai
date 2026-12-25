@@ -1,6 +1,7 @@
 import type { Feature } from "@bonsai/feature";
 import type { Foundation } from "@bonsai/foundation";
 import type { TManifestEntry, TTraceEntry } from "@bonsai/kernel";
+import type { TApplicationAdapter } from "./application.adapters";
 
 /**
  * Application Features manifest — loose structural type accepted at runtime
@@ -29,9 +30,12 @@ export type TFeaturesManifest = Readonly<
  *   Default `"body"`.
  * - `router`: activates the Feature of navigation (D15), namespace `router`
  *   (reserved: it is not declared among `features`).
- * - `adapters`: built-in adapters of the host (D7, annex B), one per category
- *   (B.2). They are created after the Features and before the Foundation, and
- *   need `document`. A class lists the namespaces it requires (`requires`).
+ * - `adapters`: adapters of the host (D7, annex B, ADR-36): a class of single
+ *   instance (`HistoryAdapter`), the same with creation parameters
+ *   (`HistoryAdapter.with({ … })`), or an instance of a category of several
+ *   (`LocalStorageAdapter.scope("cartStorage", { prefix: "cart:" })`). They are
+ *   created after the Features and before the Foundation, and need `document`.
+ *   Their dependencies must name Channels of the root (I70).
  * - `causalBound`: the bound on causal chains fixed by the Manifest (D9).
  *   Default 50.
  * - `onTrace`: technical sink of the kernel trace (O2), outside the
@@ -48,15 +52,7 @@ export type TApplicationOptions<
   readonly document?: Document;
   readonly anchor?: string;
   readonly router?: boolean;
-  readonly adapters?: readonly TAdapterClass[];
-  /** Serializable creation parameters of the adapters, by category (Manifest, 16.9). */
-  readonly adapterOptions?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly adapters?: readonly TApplicationAdapter[];
   readonly causalBound?: number;
   readonly onTrace?: ((entry: TTraceEntry) => void) | null;
-};
-
-/** A built-in adapter class: a category, the namespaces it needs, and its description for the kernel. */
-export type TAdapterClass = (new () => object) & {
-  readonly category: string;
-  readonly requires?: readonly string[];
 };

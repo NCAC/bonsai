@@ -54,6 +54,7 @@
     "@bonsai/foundation": "workspace:^",
     "@bonsai/immer": "workspace:^",
     "@bonsai/kernel": "workspace:^",
+    "@bonsai/host": "workspace:^",
     "@bonsai/router": "workspace:^",
     "@bonsai/rxjs": "workspace:^",
     "@bonsai/types": "workspace:^",

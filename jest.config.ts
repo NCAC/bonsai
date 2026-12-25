@@ -48,6 +48,7 @@ const config: Config = {
     "^@bonsai/foundation$":
       "<rootDir>/packages/foundation/src/bonsai-foundation.ts",
     "^@bonsai/router$": "<rootDir>/packages/router/src/bonsai-router.ts",
+    "^@bonsai/host$": "<rootDir>/packages/host/src/bonsai-host.ts",
     "^@bonsai/behavior$": "<rootDir>/packages/behavior/src/bonsai-behavior.ts",
     "^@bonsai/application$":
       "<rootDir>/packages/application/src/bonsai-application.ts",

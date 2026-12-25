@@ -8,8 +8,9 @@
  */
 
 import { Application } from "@bonsai/application";
+import { HistoryAdapter } from "@bonsai/host";
 import type { TComponentHandle } from "@bonsai/kernel";
-import { HistoryAdapter, RouteEntity, RouterFeature } from "@bonsai/router";
+import { RouteEntity, RouterFeature } from "@bonsai/router";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { until } from "../../../helpers/dom-setup";
 import { drive } from "../../../helpers/drive";
@@ -129,7 +130,7 @@ describe("Navigation on the kernel", () => {
         return location.length > 1 ? location.replace(/\/+$/, "") : location;
       }
     }
-    const driver = start({ adapters: [Slashless as typeof HistoryAdapter] });
+    const driver = start({ adapters: [Slashless] });
     driver.send(
       "router",
       "navigate",
@@ -158,9 +159,10 @@ describe("Navigation on the kernel", () => {
     expect(events(driver, "navigated").filter((event) => event.mode === "pop")).toEqual([]);
   });
 
-  it("the Manifest refuses an adapter without the Feature it needs, and two adapters of one category", () => {
-    expect(() => new Application({ document, adapters: [HistoryAdapter] })).toThrow(
-      /needs the Feature "router"/
+  it("the Manifest refuses an adapter without the Feature it depends on, and two adapters of one category", () => {
+    // I70: the dependency of the adapter on `router` names an absent Channel.
+    expect(() => new Application({ document, adapters: [HistoryAdapter] }).start()).toThrow(
+      /Adapter "history" declares unknown channel "router"/
     );
     expect(() =>
       new Application({ document, router: true, adapters: [HistoryAdapter, HistoryAdapter] })
@@ -178,7 +180,9 @@ describe("Navigation on the kernel", () => {
       adapters: [HistoryAdapter],
       onTrace: null
     });
-    expect(() => app.start()).toThrow(/the document has no window: the history is not reachable/);
+    expect(() => app.start()).toThrow(
+      /the document has no window: the adapter "history" cannot reach its source/
+    );
   });
 
   it("the router Feature consults no other Feature and starts at the root location (D15)", () => {
