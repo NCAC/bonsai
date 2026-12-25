@@ -17,12 +17,10 @@ import { Application } from "@bonsai/application";
 import { Entity } from "@bonsai/entity";
 import { BonsaiNamespaceError, Feature, type TFeatureContext } from "@bonsai/feature";
 import {
-  DESCRIBE,
   ManifestError,
   StartupError,
   type TChannelDefinition,
   type TChannelToken,
-  type TComponentDeclaration,
   type TComponentHandle
 } from "@bonsai/kernel";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
@@ -311,26 +309,5 @@ describe("Application — technical sink and adapters of the host", () => {
     } finally {
       error.mockRestore();
     }
-  });
-
-  it("an adapter that requires no Feature starts without the router and receives its options", () => {
-    const received: Record<string, unknown>[] = [];
-    class Clock {
-      static readonly category = "clock";
-      [DESCRIBE](options: Record<string, unknown>): TComponentDeclaration {
-        received.push(options);
-        return { name: "Clock" };
-      }
-    }
-    const host = {} as Document; // this file runs without a DOM: the Clock never reads its host
-    const app = new Application({
-      document: host,
-      adapters: [Clock],
-      adapterOptions: { clock: { tick: 5 } }
-    });
-    app.start();
-    expect(received).toHaveLength(1);
-    expect(received[0]).toMatchObject({ tick: 5, document: host, root: app.root });
-    app.stop();
   });
 });

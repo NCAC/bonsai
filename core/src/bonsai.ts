@@ -29,8 +29,11 @@ export * from "@bonsai/entity";
 // @bonsai/feature — Feature base class, BonsaiNamespaceError, TFeatureContract, etc.
 export * from "@bonsai/feature";
 
-// @bonsai/router — navigation Feature (D15) and history adapter (D7)
+// @bonsai/router — navigation Feature (D15)
 export * from "@bonsai/router";
+
+// @bonsai/host — adapters of the host (D7, ADR-36), including the history adapter
+export * from "@bonsai/host";
 
 // @bonsai/view — View base class
 export * from "@bonsai/view";

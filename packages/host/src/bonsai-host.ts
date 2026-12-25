@@ -1,0 +1,53 @@
+/**
+ * @bonsai/host — the adapters of the host (theory annex B, ADR-36).
+ *
+ * Each source of the host outside the body of the document is admitted by one
+ * adapter (D7). An adapter describes; the base executes what annex B.4
+ * reserves to Bonsai.
+ *
+ * @packageDocumentation
+ */
+
+export type {
+  TAdapterChannel,
+  TAdapterChannelDefinition,
+  TAdapterFailure,
+  TOperationName,
+  TOwnEventName
+} from "./adapter/adapter.channel.types";
+export { Adapter, AdapterBase, ScopedAdapter } from "./adapter/adapter.class";
+export type {
+  TAdapterChannelOf,
+  TAdapterClass,
+  TAdapterDescribeOptions,
+  TAdapterHost,
+  TAdapterInstance,
+  TAdapterParams,
+  TAdapterParamsOf,
+  TAdapterPartOf,
+  TAdapterReference
+} from "./adapter/adapter.class";
+export type {
+  TAdapterDependencies,
+  TDependencyToken,
+  TNoAdapterDependencies,
+  TValidAdapterDependencies
+} from "./adapter/adapter.dependencies.types";
+export { notification, operation } from "./adapter/adapter.description";
+export type {
+  TAdapterDescription,
+  TAdapterHolds,
+  TAdapterReaction,
+  TNotificationClassification,
+  TNotificationDescription,
+  TOperationDescription
+} from "./adapter/adapter.description.types";
+
+// ── Catalogue V1 (annex B.3) ─────────────────────────────────────────────────
+export { HistoryAdapter } from "./history/history.adapter.class";
+export type {
+  THistoryChannel,
+  THistoryObservation,
+  THistoryOperation,
+  THistoryParams
+} from "./history/history.channel.types";

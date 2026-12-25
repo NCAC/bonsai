@@ -1,9 +1,10 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-24T15:15:16.097Z
+ * Date: 2026-12-25T19:21:51.850Z
  */
 import { BonsaiError } from '@bonsai/error';
+import { mergeConsumedChannels } from '@bonsai/feature';
 
 /**
  * Describing a component to the kernel (migration lot M6.2).
@@ -1239,9 +1240,16 @@ const stable = (value) => JSON.stringify(value ?? null, (_key, nested) => nested
     ? Object.fromEntries(Object.entries(nested).sort(([left], [right]) => (left < right ? -1 : 1)))
     : nested);
 class Composer {
+    /**
+     * Adapters of the host it listens to and queries (ADR-36), same shape as
+     * `features`, no `triggers` (D12). None by default.
+     */
+    get adapters() {
+        return {};
+    }
     /** @internal Description given to the kernel by the creator (Foundation or View). */
     [DESCRIBE]() {
-        const features = this.features;
+        const features = mergeConsumedChannels(this.features, this.adapters, this.constructor.name);
         const views = this.views;
         // Views present in the slot, by key — structural bookkeeping, rolled back with the unit (G7).
         const present = new Map();
@@ -1333,6 +1341,9 @@ class Composer {
         };
         return {
             name: this.constructor.name,
+            // 11.1: a Composer belongs to the user interface, so it may listen to and
+            // query the adapters of the interface (A4.b). It addresses no Command (D12).
+            ui: true,
             // P2, D16: only the Channels whose `queries` is not empty may be queried.
             queriedNamespaces: Object.entries(features)
                 .filter(([, entry]) => entry.queries.length > 0)

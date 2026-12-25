@@ -11,7 +11,9 @@ import type {
   TFeatureDependencies,
   TNoFeatureDependencies,
   TQueriedToken,
-  TQueriedTokens
+  TQueriedTokens,
+  TTriggeredToken,
+  TTriggeredTokens
 } from "../feature.dependencies.types";
 
 /**
@@ -19,6 +21,8 @@ import type {
  * runtime: nothing is emitted for it.
  */
 declare const QUERIED_CHANNELS: unique symbol;
+/** Type-only key of the marker of the commanded adapters. */
+declare const TRIGGERED_CHANNELS: unique symbol;
 
 /**
  * Read context: what a Query handler receives (A3.g). Read-only and transitive:
@@ -68,6 +72,26 @@ export type TFeatureContext<
   TEntity extends TAnyEntity = TAnyEntity,
   TDependencies extends TFeatureDependencies = TNoFeatureDependencies
 > = TFeatureQueryContext<TDependencies> & {
+  /**
+   * Type-only marker, as for the queried Channels: two contexts that command
+   * different adapters are mutually unassignable.
+   */
+  readonly [TRIGGERED_CHANNELS]?: (
+    tokens: TTriggeredTokens<TDependencies>
+  ) => TTriggeredTokens<TDependencies>;
+  /**
+   * Addresses a Command to an adapter of the domain declared in
+   * `adapters.triggers` (ADR-36, D17); delivered after the unit validates
+   * (G5). A Feature commands no other Feature: any other token fails to compile.
+   */
+  trigger<
+    TToken extends TTriggeredToken<TDependencies>,
+    TCommandName extends keyof TTokenChannel<TToken>["commands"] & string
+  >(
+    token: TToken,
+    command: TCommandName,
+    payload: TTokenChannel<TToken>["commands"][TCommandName]
+  ): void;
   /** Emits an Event on the Feature's own Channel (A3.e); delivered after the unit validates (G5). */
   emit<TEventName extends keyof TChannel["events"] & string>(
     event: TEventName,

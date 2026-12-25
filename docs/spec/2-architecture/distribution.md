@@ -96,19 +96,20 @@ dans les `package.json` :
 @bonsai/entity     → error, immer
 @bonsai/feature    → entity, error, kernel, types
 @bonsai/view       → kernel
-@bonsai/composer   → view
+@bonsai/composer   → error, feature, view
 @bonsai/foundation → composer
 @bonsai/router     → entity, kernel, feature
-@bonsai/application→ error, kernel, feature, foundation, router
+@bonsai/host       → error, kernel, router   (adaptateurs de l'hôte, ADR-36)
+@bonsai/application→ error, kernel, feature, foundation, router, host
 @bonsai/core       → barrel : ré-exporte les packages de composant
 ```
 
-Le graphe est un DAG. `@bonsai/behavior` n'existe pas encore (strate 2).
+Le graphe est un DAG. Le Behavior vit dans `@bonsai/view` (ADR-21). `@bonsai/host` dépend de `@bonsai/router` : l'adaptateur historique écoute et commande la Feature de navigation.
 
 > ⚠️ **Frontières non imposées** : TypeScript et Jest résolvent `@bonsai/*` par
 > alias de chemins, sans consulter les `dependencies`. `view` importe
 > `@bonsai/feature`, `@bonsai/composer` et `@bonsai/types` sans les déclarer ;
-> `composer` importe `@bonsai/feature` et `@bonsai/kernel`, `foundation`
+> `composer` importe `@bonsai/kernel`, `foundation`
 > importe `@bonsai/kernel`, sans les déclarer non plus (des imports de types
 > pour la plupart), et cela compile. Voir
 > ADR-28 (références de projet ou règle de lint à mettre en place).

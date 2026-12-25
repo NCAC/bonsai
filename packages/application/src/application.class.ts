@@ -17,11 +17,13 @@ import {
   type TTraceEntry
 } from "@bonsai/kernel";
 import { RouterFeature } from "@bonsai/router";
-import type {
-  TAdapterClass,
-  TApplicationOptions,
-  TFeaturesManifest
-} from "./application.options.types";
+import {
+  checkAdapterDependencies,
+  checkFeatureAdapterReferences,
+  resolveAdapters,
+  type TResolvedAdapter
+} from "./application.adapters";
+import type { TApplicationOptions, TFeaturesManifest } from "./application.options.types";
 
 export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest> {
   readonly #manifest: TManifest;
@@ -32,8 +34,7 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
   readonly #document: Document | undefined;
   readonly #anchor: string | undefined;
   readonly #router: boolean;
-  readonly #adapters: readonly TAdapterClass[];
-  readonly #adapterOptions: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly #adapters: readonly TResolvedAdapter[];
   readonly #stop = new AbortController();
   #started = false;
   #root: Root | null = null;
@@ -50,8 +51,7 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
     this.#document = options?.document;
     this.#anchor = options?.anchor;
     this.#router = options?.router ?? false;
-    this.#adapters = options?.adapters ?? [];
-    this.#adapterOptions = options?.adapterOptions ?? {};
+    this.#adapters = resolveAdapters(options?.adapters ?? []);
     if (this.#foundation !== null && this.#document === undefined) {
       throw new BonsaiError(
         "MISSING_DOCUMENT",
@@ -60,24 +60,6 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
     }
     if (this.#adapters.length > 0 && this.#document === undefined) {
       throw new BonsaiError("MISSING_DOCUMENT", "`adapters` need the host `document` they observe");
-    }
-    const categories = new Set<string>();
-    for (const adapter of this.#adapters) {
-      if (categories.has(adapter.category)) {
-        throw new BonsaiError(
-          "DUPLICATE_ADAPTER",
-          `two adapters of the category "${adapter.category}": a source of the host is admitted by one instance only (A5.d, D7)`
-        );
-      }
-      categories.add(adapter.category);
-      for (const needed of adapter.requires ?? []) {
-        if (needed === "router" && !this.#router) {
-          throw new BonsaiError(
-            "MISSING_FEATURE",
-            `the adapter "${adapter.category}" needs the Feature "${needed}": activate it with \`router: true\``
-          );
-        }
-      }
     }
   }
 
@@ -117,9 +99,16 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
     // ── Phase 0c — cross-reference validation from the instances (I70) ───
     const known = new Set(entries.map(([namespace]) => namespace));
     if (this.#router) known.add("router");
+    for (const { namespace } of this.#adapters) known.add(namespace);
+    checkAdapterDependencies(this.#adapters, known);
     for (const [index, [ownNamespace]] of entries.entries()) {
-      const { listens = [], queries = [], dependsOn = [] }: TFeatureDependencies =
-        this.#featureInstances[index]!.dependencies;
+      const dependencies: TFeatureDependencies = this.#featureInstances[index]!.dependencies;
+      const { listens = [], queries = [], dependsOn = [], adapters = {} } = dependencies;
+      checkFeatureAdapterReferences(
+        ownNamespace,
+        dependencies,
+        this.#adapters
+      );
       const queried = new Set(queries.map((token) => token.namespace));
       for (const dependency of dependsOn) {
         // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
@@ -130,7 +119,14 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
           );
         }
       }
-      const references = [...listens, ...queries, ...dependsOn].map(
+      const references = [
+        ...listens,
+        ...queries,
+        ...dependsOn,
+        ...(adapters.listens ?? []),
+        ...(adapters.queries ?? []),
+        ...(adapters.triggers ?? [])
+      ].map(
         (token) => token.namespace
       );
       for (const reference of references) {
@@ -154,9 +150,10 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
       ...(this.#document === undefined ? {} : { document: this.#document })
     });
     // Features first (I56), then the adapters of the host, then the Foundation, then the other components.
-    const adapters = this.#adapters.map((Adapter) =>
-      describeComponent(new Adapter(), {
-        ...this.#adapterOptions[Adapter.category],
+    const adapters = this.#adapters.map(({ instance, namespace, params }) =>
+      describeComponent(instance, {
+        namespace,
+        params,
         root: this.#root,
         document: this.#document,
         signal: this.#stop.signal

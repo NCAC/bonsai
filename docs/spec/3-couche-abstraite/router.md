@@ -8,7 +8,7 @@
 
 ---
 
-> Décision : [ADR-13](../../adr/ADR-13-router.md), précisée par D15. Namespace `router` réservé (I28, I71). Paquet `@bonsai/router`.
+> Décision : [ADR-13](../../adr/ADR-13-router.md), précisée par D15 ; adaptateur historique réécrit sur le socle de l'[ADR-36](../../adr/ADR-36-socle-adaptateurs-hote.md). Namespace `router` réservé (I28, I71). Paquets `@bonsai/router` (Feature) et `@bonsai/host` (`HistoryAdapter`).
 
 ## 1. Rôle et partage des responsabilités
 
@@ -23,13 +23,13 @@ Les deux sont activés par le Manifest de l'`Application`, hors des `features` a
 new Application({
   document,
   router: true,                 // Feature de navigation (D15)
-  adapters: [HistoryAdapter],   // adaptateur historique (D7) ; exige `router`
+  adapters: [HistoryAdapter],   // adaptateur historique (D7), importé de @bonsai/host ; écoute `router`
   features: { /* … */ },
   foundation: AppFoundation
 });
 ```
 
-`RouterFeature` porte `static readonly framework = true`, seule voie pour prendre un namespace réservé ; l'`Application` est la seule à l'instancier. L'adaptateur historique est une catégorie (B.3) : deux adaptateurs de la même catégorie sont refusés. `adapterOptions: { history: { traversalTimeoutMs } }` fixe ses paramètres de création (sérialisables).
+`RouterFeature` porte `static readonly framework = true`, seule voie pour prendre un namespace réservé ; l'`Application` est la seule à l'instancier. L'adaptateur historique est une catégorie à instance unique (B.3) : deux adaptateurs de la même catégorie sont refusés. `HistoryAdapter.with({ traversalTimeoutMs })` fixe ses paramètres de création (sérialisables). Ses dépendances sont déclarées (`listens` et `triggers` sur `router`) : sans la Feature de navigation, `start()` le refuse (I70).
 
 ## 2. Contrat (D15)
 
@@ -44,7 +44,18 @@ new Application({
 - `mode` : `"push"` (ajouter une entrée), `"replace"` (remplacer l'entrée courante), `"pop"` (suivre un retour ou une avance).
 - L'Event part même si la route est inchangée : un `push` vers l'adresse courante demande une nouvelle entrée (B.5).
 
-Un retour ou une avance se **demande à l'adaptateur** (`history:back`, `history:forward`), par une View (A4.b, garde du noyau : un composant du domaine qui adresse une Command à l'adaptateur échoue). Le routeur ne les connaît pas.
+Un retour ou une avance se **demande à l'adaptateur** (`history:back`, `history:forward`), par une View qui le déclare dans `get adapters()` (A4.b, garde du noyau : un composant du domaine qui adresse une Command à l'adaptateur échoue). Le routeur ne les connaît pas.
+
+```typescript
+get adapters() {
+  return {
+    history: { adapter: HistoryAdapter, listens: [], triggers: ["back"] as const, queries: [] }
+  } satisfies TAdapterContract;
+}
+onBackClick(_fact, context) {
+  context.trigger("history:back", null);   // typé : clé et charge vérifiées à la compilation
+}
+```
 
 ## 3. Adaptateur historique
 

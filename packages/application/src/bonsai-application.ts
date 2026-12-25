@@ -40,9 +40,6 @@
  * @packageDocumentation
  */
 
+export type { TApplicationAdapter } from "./application.adapters";
 export { Application } from "./application.class";
-export type {
-  TAdapterClass,
-  TApplicationOptions,
-  TFeaturesManifest
-} from "./application.options.types";
+export type { TApplicationOptions, TFeaturesManifest } from "./application.options.types";

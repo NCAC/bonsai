@@ -52,3 +52,23 @@ export type TChannelToken<
 /** Extracts the channel definition carried by a `TChannelToken`. */
 export type TTokenChannel<TToken> = TToken extends TChannelToken<infer Channel, any> ? Channel
   : never;
+
+// ── Adapters of the host (ADR-36) ───────────────────────────────────────────
+
+/** Part of the model an adapter of the host belongs to (11.1, annex B.3). */
+export type TAdapterPart = "interface" | "domain";
+
+/**
+ * Token of the Channel of an adapter of the host (ADR-36): a `TChannelToken`
+ * that also carries the adapter's part, so that the types can check A4.b — a
+ * Feature only depends on adapters of the domain. Declared here, not in
+ * `@bonsai/host`, so that `@bonsai/feature` can name it without depending on
+ * the adapters.
+ */
+export type TAdapterToken<
+  TChannel extends TChannelDefinition,
+  TNamespace extends string = string,
+  TPart extends TAdapterPart = TAdapterPart
+> = TChannelToken<TChannel, TNamespace> & {
+  readonly part: TPart;
+};

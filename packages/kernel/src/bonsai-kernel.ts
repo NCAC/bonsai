@@ -9,6 +9,8 @@
  */
 
 export type {
+  TAdapterPart,
+  TAdapterToken,
   TChannelDefinition,
   TChannelToken,
   TTokenChannel

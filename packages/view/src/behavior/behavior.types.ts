@@ -11,7 +11,7 @@
  *   I45 — no existence, identity nor part of its own
  */
 
-import type { TFeatureContract } from "@bonsai/feature";
+import type { TAdapterContract, TFeatureContract } from "@bonsai/feature";
 import type { TLocalState } from "../local/view.local.types";
 import type { TViewCallbacks } from "../render/view.template-bindings.types";
 import type { TUIContract } from "../ui/view.ui-contract.types";
@@ -29,8 +29,10 @@ export type TBehaviorContract<
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   TParams extends TViewParams = {},
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  TLocal extends TLocalState = {}
-> = TViewContract<TFeatures, TUI, TParams, TLocal>;
+  TLocal extends TLocalState = {},
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  TAdapters extends TAdapterContract = {}
+> = TViewContract<TFeatures, TUI, TParams, TLocal, TAdapters>;
 
 /**
  * Single `implements` clause of a Behavior (I88): the handlers of its host

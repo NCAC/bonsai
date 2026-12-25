@@ -11,7 +11,7 @@
  */
 
 import type { TComposerClass } from "@bonsai/composer";
-import type { TFeatureContract } from "@bonsai/feature";
+import type { TAdapterContract, TFeatureContract } from "@bonsai/feature";
 import type { TLocalState } from "./local/view.local.types";
 import type { TUIContract } from "./ui/view.ui-contract.types";
 import type { View } from "./view.class";
@@ -21,10 +21,12 @@ export type TViewParams = Readonly<Record<string, unknown>>;
 
 /**
  * Composite View contract — `features` (channel) + `ui` (DOM) + creation
- * `params` (ADR-18) + `local` state (ADR-17). A single generic on the class:
- * `View<TViewContract<TFeatures, TUI, TParams, TLocal>>`.
+ * `params` (ADR-18) + `local` state (ADR-17) + `adapters` of the host
+ * (ADR-36). A single generic on the class:
+ * `View<TViewContract<TFeatures, TUI, TParams, TLocal, TAdapters>>`.
  * `TParams` defaults to no parameters: the Composer then gives none.
  * `TLocal` defaults to no local state: the handlers then have no `local`.
+ * `TAdapters` defaults to no adapter: `get adapters()` may then be omitted.
  */
 export type TViewContract<
   TFeatures extends TFeatureContract = TFeatureContract,
@@ -32,12 +34,15 @@ export type TViewContract<
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   TParams extends TViewParams = {},
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  TLocal extends TLocalState = {}
+  TLocal extends TLocalState = {},
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  TAdapters extends TAdapterContract = {}
 > = {
   readonly features: TFeatures;
   readonly ui: TUI;
   readonly params: TParams;
   readonly local: TLocal;
+  readonly adapters: TAdapters;
 };
 
 /** Creation parameters declared by the contract of a View class (ADR-18). */

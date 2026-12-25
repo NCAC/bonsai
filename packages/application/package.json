@@ -17,6 +17,7 @@
     "@bonsai/kernel": "workspace:^",
     "@bonsai/feature": "workspace:^",
     "@bonsai/foundation": "workspace:^",
+    "@bonsai/host": "workspace:^",
     "@bonsai/router": "workspace:^"
   }
 }

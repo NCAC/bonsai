@@ -110,7 +110,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 
 | Règle | Ce que l'API garantit |
 | --- | --- |
-| Forme | `TBehaviorContract<TFeatures, TUI, TParams, TLocal>`, mêmes champs que `TViewContract` ; `Behavior<TContract>` déclare `features`, `uiEvents`, `uiElements`, `localState`, `templates` (îlots sur ses clés). Il n'a ni `template`, ni `composers`, ni `behaviors` : ces getters n'existent pas sur la classe. |
+| Forme | `TBehaviorContract<TFeatures, TUI, TParams, TLocal, TAdapters>`, mêmes champs que `TViewContract` ; `Behavior<TContract>` déclare `features`, `adapters` (facultatif, ADR-36), `uiEvents`, `uiElements`, `localState`, `templates` (îlots sur ses clés). Il n'a ni `template`, ni `composers`, ni `behaviors` : ces getters n'existent pas sur la classe. |
 | D13, aveugle | `Behavior<TContract>` n'a ni propriété `view` ni accès aux clés, à l'état ou à `getUI()` de la View ; son générique ne connaît pas la View. Son `getUI` ne porte que sur ses clés. |
 | D13, clés disjointes | Les clés UI de la View, de ses slots et de chaque Behavior sont disjointes : contrôlé quand la View est décrite (`BEHAVIOR_KEY_COLLISION`) ; à la compilation seulement si le contrôle reste lisible. Des clés de noms différents peuvent viser le même élément. |
 | Une occurrence | Deux occurrences du même Behavior dans une View sont refusées (`DUPLICATE_BEHAVIOR`) : deux configurations s'écrivent par deux sous-classes. |

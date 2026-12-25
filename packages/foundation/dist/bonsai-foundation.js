@@ -1,7 +1,7 @@
 /**
  * @bonsai/foundation - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-22T10:06:54.907Z
+ * Date: 2026-12-25T19:21:56.211Z
  */
 /**
  * BonsaiError — root of every error raised by the framework (ADR-05).
@@ -1266,6 +1266,8 @@ class Foundation {
     [DESCRIBE](options) {
         return {
             name: this.constructor.name,
+            // 11.1, D3: the Foundation belongs to the user interface.
+            ui: true,
             init: (context) => {
                 const anchor = context.admitDistributable(options?.anchor ?? "body");
                 for (const [key, { slot, composer }] of Object.entries(this.composers)) {

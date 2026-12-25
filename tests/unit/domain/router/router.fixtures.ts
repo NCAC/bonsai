@@ -1,5 +1,7 @@
 /** Fixtures shared by the tests of tests/unit/domain/router/. */
-import { HistoryAdapter, type TRoute } from "@bonsai/router";
+import type { TApplicationAdapter } from "@bonsai/application";
+import { HistoryAdapter } from "@bonsai/host";
+import type { TRoute } from "@bonsai/router";
 import { drive, type TDrive } from "../../../helpers/drive";
 
 export const tick = (milliseconds = 0): Promise<void> =>
@@ -9,17 +11,19 @@ export const here = (): string =>
 
 export let current: TDrive | null = null;
 export const start = (
-  options: { adapters?: (typeof HistoryAdapter)[]; timeout?: number; router?: boolean } = {}
+  options: { adapters?: TApplicationAdapter[]; timeout?: number; router?: boolean } = {}
 ): TDrive => {
   current = drive(
     {},
     {
       document,
       router: options.router ?? true,
-      adapters: options.adapters ?? [HistoryAdapter],
-      ...(options.timeout === undefined
-        ? {}
-        : { adapterOptions: { history: { traversalTimeoutMs: options.timeout } } }),
+      adapters: options.adapters ??
+        [
+          options.timeout === undefined
+            ? HistoryAdapter
+            : HistoryAdapter.with({ traversalTimeoutMs: options.timeout })
+        ],
       listen: [
         { namespace: "router", event: "routeChanged" },
         { namespace: "history", event: "navigated" },

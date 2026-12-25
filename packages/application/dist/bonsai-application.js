@@ -1,12 +1,13 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-24T15:15:23.165Z
+ * Date: 2026-12-25T19:22:00.790Z
  */
-import { isDev, BonsaiError } from '@bonsai/error';
+import { BonsaiError, isDev } from '@bonsai/error';
 import { BonsaiNamespaceError, describeFeature, assertValidNamespace } from '@bonsai/feature';
 import { reportToConsole, Root, describeComponent } from '@bonsai/kernel';
 import { RouterFeature } from '@bonsai/router';
+import { AdapterBase, ScopedAdapter } from '@bonsai/host';
 
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
@@ -43,7 +44,114 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
     return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
 };
 
-var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_adapterOptions, _Application_stop, _Application_started, _Application_root, _Application_featureInstances, _Application_validateManifest;
+const isInstance = (adapter) => "adapter" in adapter;
+const isScoped = (adapter) => adapter.prototype instanceof ScopedAdapter;
+/**
+ * Resolves the declared adapters and checks the host as a whole.
+ *
+ * @throws BonsaiError `NOT_AN_ADAPTER` — a class that does not extend the base of `@bonsai/host`
+ * @throws BonsaiError `SCOPE_REQUIRED` — a category of several instances listed without `scope`
+ * @throws BonsaiError `DUPLICATE_ADAPTER` — two instances of a category of single instance (A5.d, D7)
+ * @throws BonsaiError `DUPLICATE_NAMESPACE` — two adapters with the same namespace
+ * @throws BonsaiError `OVERLAPPING_PERIMETERS` — a perimeter extends another of its category (A1)
+ */
+function resolveAdapters(adapters) {
+    const resolved = adapters.map((declared) => {
+        const adapter = isInstance(declared) ? declared.adapter : declared;
+        if (!(adapter.prototype instanceof AdapterBase)) {
+            throw new BonsaiError("NOT_AN_ADAPTER", `${adapter.name ?? "this class"} is not an adapter of the host: extend a class of @bonsai/host (ADR-36)`);
+        }
+        const scoped = isScoped(adapter);
+        if (scoped && !isInstance(declared)) {
+            throw new BonsaiError("SCOPE_REQUIRED", `the adapters of the category "${adapter.category}" have several instances: declare each with \`${adapter.name}.scope(namespace, params)\``);
+        }
+        return {
+            instance: new adapter(),
+            category: adapter.category,
+            namespace: isInstance(declared)
+                ? declared.namespace
+                : adapter.channel.namespace,
+            params: isInstance(declared) ? declared.params : {},
+            scoped
+        };
+    });
+    const categories = new Set();
+    const namespaces = new Set();
+    const perimeters = new Map();
+    for (const { instance, category, namespace, params, scoped } of resolved) {
+        if (!scoped && categories.has(category)) {
+            throw new BonsaiError("DUPLICATE_ADAPTER", `two adapters of the category "${category}": a source of the host is admitted by one instance only (A5.d, D7)`);
+        }
+        categories.add(category);
+        if (namespaces.has(namespace)) {
+            throw new BonsaiError("DUPLICATE_NAMESPACE", `two adapters are declared under the namespace "${namespace}"`);
+        }
+        namespaces.add(namespace);
+        if (!scoped)
+            continue;
+        const perimeter = instance.constructor.perimeter(params);
+        const known = perimeters.get(category) ?? [];
+        const overlapping = known.find((other) => other.perimeter.startsWith(perimeter) || perimeter.startsWith(other.perimeter));
+        if (overlapping !== undefined) {
+            throw new BonsaiError("OVERLAPPING_PERIMETERS", `the perimeters "${overlapping.perimeter}" (${overlapping.namespace}) and "${perimeter}" (${namespace}) ` +
+                `of the category "${category}" overlap: no prefix may extend another (A1)`);
+        }
+        perimeters.set(category, [...known, { namespace, perimeter }]);
+    }
+    return resolved.map(({ instance, category, namespace, params }) => ({
+        instance,
+        category,
+        namespace,
+        params
+    }));
+}
+/**
+ * I70 — every dependency of an adapter names a Channel of the root.
+ *
+ * @throws BonsaiNamespaceError `NAMESPACE_UNKNOWN_REFERENCE`
+ */
+function checkAdapterDependencies(adapters, known) {
+    for (const { instance, namespace } of adapters) {
+        const { listens = [], queries = [], triggers = [] } = instance
+            .dependencies;
+        for (const token of [...listens, ...queries, ...triggers]) {
+            if (!known.has(token.namespace)) {
+                throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Adapter "${namespace}" declares unknown channel "${token.namespace}". ` +
+                    `Known namespaces: ${[...known].join(", ")}`);
+            }
+        }
+    }
+}
+/**
+ * ADR-36, A4.b — a Feature reaches adapters only under `adapters`, and only
+ * adapters of the domain; a Feature's Channel is never under `adapters`.
+ * Rechecked here: a cast could defeat the types (I66).
+ *
+ * @throws BonsaiError `ADAPTER_OUTSIDE_ADAPTERS`, `NOT_A_DOMAIN_ADAPTER`
+ */
+function checkFeatureAdapterReferences(feature, dependencies, adapters) {
+    const parts = new Map(adapters.map(({ instance, namespace }) => [namespace, instance.constructor.part]));
+    const { listens = [], queries = [], dependsOn = [], adapters: declared = {} } = dependencies;
+    for (const token of [...listens, ...queries, ...dependsOn]) {
+        if (parts.has(token.namespace)) {
+            throw new BonsaiError("ADAPTER_OUTSIDE_ADAPTERS", `Feature "${feature}" declares the adapter "${token.namespace}" outside \`adapters\`. ` +
+                `Declare it under \`adapters.listens\`, \`adapters.queries\` or \`adapters.triggers\`.`);
+        }
+    }
+    const { listens: heard = [], queries: asked = [], triggers = [] } = declared;
+    for (const token of [...heard, ...asked, ...triggers]) {
+        const part = parts.get(token.namespace);
+        if (part !== undefined && part !== "domain") {
+            throw new BonsaiError("NOT_A_DOMAIN_ADAPTER", `Feature "${feature}" declares "${token.namespace}", an adapter of the user interface. ` +
+                `A Feature reaches only the adapters of the domain (A4.b).`);
+        }
+        if (part === undefined) {
+            throw new BonsaiError("NOT_A_DOMAIN_ADAPTER", `Feature "${feature}" declares "${token.namespace}" under \`adapters\`, which is not an adapter of this application.`);
+        }
+    }
+}
+
+var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_started, _Application_root, _Application_featureInstances, _Application_validateManifest;
 class Application {
     constructor(options) {
         _Application_instances.add(this);
@@ -56,7 +164,6 @@ class Application {
         _Application_anchor.set(this, void 0);
         _Application_router.set(this, void 0);
         _Application_adapters.set(this, void 0);
-        _Application_adapterOptions.set(this, void 0);
         _Application_stop.set(this, new AbortController());
         _Application_started.set(this, false);
         _Application_root.set(this, null);
@@ -71,25 +178,12 @@ class Application {
         __classPrivateFieldSet(this, _Application_document, options?.document, "f");
         __classPrivateFieldSet(this, _Application_anchor, options?.anchor, "f");
         __classPrivateFieldSet(this, _Application_router, options?.router ?? false, "f");
-        __classPrivateFieldSet(this, _Application_adapters, options?.adapters ?? [], "f");
-        __classPrivateFieldSet(this, _Application_adapterOptions, options?.adapterOptions ?? {}, "f");
+        __classPrivateFieldSet(this, _Application_adapters, resolveAdapters(options?.adapters ?? []), "f");
         if (__classPrivateFieldGet(this, _Application_foundation, "f") !== null && __classPrivateFieldGet(this, _Application_document, "f") === undefined) {
             throw new BonsaiError("MISSING_DOCUMENT", "a `foundation` needs the host `document` it renders in");
         }
         if (__classPrivateFieldGet(this, _Application_adapters, "f").length > 0 && __classPrivateFieldGet(this, _Application_document, "f") === undefined) {
             throw new BonsaiError("MISSING_DOCUMENT", "`adapters` need the host `document` they observe");
-        }
-        const categories = new Set();
-        for (const adapter of __classPrivateFieldGet(this, _Application_adapters, "f")) {
-            if (categories.has(adapter.category)) {
-                throw new BonsaiError("DUPLICATE_ADAPTER", `two adapters of the category "${adapter.category}": a source of the host is admitted by one instance only (A5.d, D7)`);
-            }
-            categories.add(adapter.category);
-            for (const needed of adapter.requires ?? []) {
-                if (needed === "router" && !__classPrivateFieldGet(this, _Application_router, "f")) {
-                    throw new BonsaiError("MISSING_FEATURE", `the adapter "${adapter.category}" needs the Feature "${needed}": activate it with \`router: true\``);
-                }
-            }
         }
     }
     // ─── Public API ────────────────────────────────────────────────────────
@@ -121,8 +215,13 @@ class Application {
         const known = new Set(entries.map(([namespace]) => namespace));
         if (__classPrivateFieldGet(this, _Application_router, "f"))
             known.add("router");
+        for (const { namespace } of __classPrivateFieldGet(this, _Application_adapters, "f"))
+            known.add(namespace);
+        checkAdapterDependencies(__classPrivateFieldGet(this, _Application_adapters, "f"), known);
         for (const [index, [ownNamespace]] of entries.entries()) {
-            const { listens = [], queries = [], dependsOn = [] } = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index].dependencies;
+            const dependencies = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index].dependencies;
+            const { listens = [], queries = [], dependsOn = [], adapters = {} } = dependencies;
+            checkFeatureAdapterReferences(ownNamespace, dependencies, __classPrivateFieldGet(this, _Application_adapters, "f"));
             const queried = new Set(queries.map((token) => token.namespace));
             for (const dependency of dependsOn) {
                 // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
@@ -130,7 +229,14 @@ class Application {
                     throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
                 }
             }
-            const references = [...listens, ...queries, ...dependsOn].map((token) => token.namespace);
+            const references = [
+                ...listens,
+                ...queries,
+                ...dependsOn,
+                ...(adapters.listens ?? []),
+                ...(adapters.queries ?? []),
+                ...(adapters.triggers ?? [])
+            ].map((token) => token.namespace);
             for (const reference of references) {
                 if (!known.has(reference)) {
                     throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +
@@ -147,8 +253,9 @@ class Application {
             ...(__classPrivateFieldGet(this, _Application_document, "f") === undefined ? {} : { document: __classPrivateFieldGet(this, _Application_document, "f") })
         }), "f");
         // Features first (I56), then the adapters of the host, then the Foundation, then the other components.
-        const adapters = __classPrivateFieldGet(this, _Application_adapters, "f").map((Adapter) => describeComponent(new Adapter(), {
-            ...__classPrivateFieldGet(this, _Application_adapterOptions, "f")[Adapter.category],
+        const adapters = __classPrivateFieldGet(this, _Application_adapters, "f").map(({ instance, namespace, params }) => describeComponent(instance, {
+            namespace,
+            params,
             root: __classPrivateFieldGet(this, _Application_root, "f"),
             document: __classPrivateFieldGet(this, _Application_document, "f"),
             signal: __classPrivateFieldGet(this, _Application_stop, "f").signal
@@ -179,7 +286,7 @@ class Application {
         return __classPrivateFieldGet(this, _Application_started, "f");
     }
 }
-_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_adapterOptions = new WeakMap(), _Application_stop = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_instances = new WeakSet(), _Application_validateManifest = function _Application_validateManifest() {
+_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_stop = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_instances = new WeakSet(), _Application_validateManifest = function _Application_validateManifest() {
     const namespaces = Object.keys(__classPrivateFieldGet(this, _Application_manifest, "f"));
     // I21/I57/I71 — delegates to assertValidNamespace
     for (const namespace of namespaces) {

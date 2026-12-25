@@ -54,13 +54,19 @@
  * @packageDocumentation
  */
 
+export { mergeConsumedChannels } from "./contract/feature.consumed-channels";
+export type { TConsumedChannel, TConsumedChannels } from "./contract/feature.consumed-channels";
 export { Feature } from "./feature.class";
 export type {
+  TDomainAdapterToken,
+  TFeatureAdapterDependencies,
   TFeatureDependencies,
   TListenedTokens,
   TNoFeatureDependencies,
   TQueriedToken,
   TQueriedTokens,
+  TTriggeredToken,
+  TTriggeredTokens,
   TValidFeatureDependencies
 } from "./feature.dependencies.types";
 export { describeFeature } from "./feature.description";
@@ -96,6 +102,12 @@ export type {
 } from "./handlers/feature.handler-contexts.types";
 
 // ── Consumer contract modules (ADR-14) ──────────────────────────────────────
+export type {
+  TAdapterContract,
+  TAdapterEntries,
+  TContractChannels,
+  TQueryableAdapterContract
+} from "./contract/feature.adapter-contract.types";
 export type {
   TChannelCallbacks,
   TChannelHandlerName

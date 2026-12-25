@@ -14610,6 +14610,28 @@ function describeEntity(entity) {
     };
 }
 
+/**
+ * Joins the `features` and the `adapters` a View, a Behavior or a Composer
+ * declares (ADR-36): both reach a Channel the same way (A3), so the rest of
+ * the description reads them as one table.
+ *
+ * Refuses a namespace declared in both: the flat keys (`"history:back"`)
+ * would no longer say which Channel they name.
+ *
+ * @internal
+ */
+function mergeConsumedChannels(features, adapters, component) {
+    const merged = { ...features };
+    for (const [namespace, entry] of Object.entries(adapters)) {
+        if (Object.prototype.hasOwnProperty.call(features, namespace)) {
+            throw new BonsaiError("DUPLICATE_CHANNEL", `${component} declares "${namespace}" both in \`features\` and in \`adapters\`. ` +
+                `A namespace names one Channel: keep a single declaration.`);
+        }
+        merged[namespace] = entry;
+    }
+    return merged;
+}
+
 /** Key of the method through which a Feature describes itself to the kernel. */
 const DESCRIBE$1 = Symbol("bonsai.feature.describe");
 /**
@@ -14785,8 +14807,8 @@ class Feature {
             }
         }
         const dependencies = this.dependencies;
-        // Subscriptions to the declared external Channels (C3, I2, I48)
-        for (const external of dependencies.listens ?? []) {
+        // Subscriptions to the declared external Channels, Features and adapters (C3, I2, I48)
+        for (const external of [...(dependencies.listens ?? []), ...(dependencies.adapters?.listens ?? [])]) {
             const channelPascal = external.namespace[0].toUpperCase() + external.namespace.slice(1);
             const prefix = `on${channelPascal}`;
             for (const method of methods) {
@@ -14805,7 +14827,11 @@ class Feature {
         return {
             name: namespace,
             channel: { namespace, events, commands, queries },
-            queriedNamespaces: (dependencies.queries ?? []).map((token) => token.namespace),
+            queriedNamespaces: [
+                ...(dependencies.queries ?? []),
+                ...(dependencies.adapters?.queries ?? [])
+            ]
+                .map((token) => token.namespace),
             listens,
             locals: {
                 [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
@@ -14862,11 +14888,25 @@ _a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
         context.local(ENTITY_UPDATED, event);
         return event;
     };
-    return {
+    // The tokens are restricted by the type (ADR-36, D17); checked again here, a
+    // Feature addressing a Command elsewhere than to a declared adapter of the domain.
+    const triggered = new Set((this.dependencies.adapters?.triggers ?? []).map((token) => token.namespace));
+    const trigger = (token, command, payload) => {
+        if (!triggered.has(token.namespace)) {
+            throw new BonsaiError("UNDECLARED_DEPENDENCY", `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" addresses "${token.namespace}:${command}" without declaring it ` +
+                `in \`adapters.triggers\`. A Feature commands only the adapters of the domain it declares (D17).`);
+        }
+        context.trigger(token.namespace, command, payload);
+    };
+    const featureContext = {
         ...__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context),
         emit: (event, payload) => context.emit(event, payload),
         mutate: mutate
     };
+    // Present only when the Feature commands an adapter of the domain: otherwise it commands nothing (D17).
+    return triggered.size > 0
+        ? { ...featureContext, trigger: trigger }
+        : featureContext;
 }, _Feature_checkEntityHandlers = function _Feature_checkEntityHandlers(methods, initial) {
     const stateKeys = new Set(Object.keys(initial));
     for (const method of methods) {
@@ -14894,6 +14934,98 @@ _a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
     if (typeof self["onAnyEntityUpdated"] === "function") {
         self["onAnyEntityUpdated"](event, context);
     }
+};
+
+/**
+ * Locations and routes of the navigation (D15).
+ *
+ * A location is the address inside the application, written as the host
+ * writes it: path, query and fragment (`/products/42?tab=2#top`). A route is
+ * its parsed form, kept by the Feature of navigation.
+ */
+const BASE = "http://bonsai.invalid";
+/**
+ * Parses a location of the application.
+ *
+ * @throws when it is not a path of the application (`/…`, not `//host`).
+ */
+function parseLocation(location) {
+    if (typeof location !== "string" || !location.startsWith("/") || location.startsWith("//")) {
+        throw new BonsaiError("INVALID_LOCATION", `"${String(location)}" is not a location of the application (expected "/path?query#hash")`);
+    }
+    const url = new URL(location, BASE);
+    const query = {};
+    url.searchParams.forEach((value, key) => {
+        query[key] = value;
+    });
+    return { path: url.pathname, query, hash: url.hash };
+}
+/** Writes a route as a location, in the one canonical form. */
+function serializeRoute(route) {
+    const search = new URLSearchParams(route.query).toString();
+    return `${route.path}${search === "" ? "" : `?${search}`}${route.hash === "" || route.hash === "#" ? "" : route.hash}`;
+}
+/** Canonical form of a location: parse, then write. Two equal addresses have one form. */
+function canonicalLocation(location) {
+    return serializeRoute(parseLocation(location));
+}
+
+/** The navigation state: the parsed address (D15). */
+class RouteEntity extends Entity {
+    defineInitialState() {
+        return { path: "/", query: {}, hash: "" };
+    }
+}
+
+/**
+ * RouterFeature — the Feature of navigation provided by the framework (D15).
+ *
+ * Namespace `router`, reserved (I71): the Application instantiates it when
+ * its Manifest activates navigation; it is not declared among the application
+ * Features. It owns the navigation state only. The address belongs to the
+ * history adapter (D7): this Feature never touches the host.
+ *
+ * Contract (the one the history adapter projects, B.5):
+ *   - Command `router:navigate { location, mode }`
+ *   - Event   `router:routeChanged { route, mode }`
+ *   - Query   `router:currentRoute`
+ *
+ * A return or an advance is requested from the history adapter by a View
+ * (`history:back`, `history:forward`, A4.b); the adapter then relays the
+ * traversal here as `navigate` with the mode `"pop"`, when it is established
+ * independent (C.4).
+ */
+const routerFeatureDependencies = {};
+class RouterFeature extends Feature {
+    get dependencies() {
+        return routerFeatureDependencies;
+    }
+    get Entity() {
+        return RouteEntity;
+    }
+    /**
+     * Updates the navigation state, then announces it with the mode of the
+     * navigation. The Event goes out even when the route is unchanged: a push
+     * to the current address is a request for a new entry (B.5).
+     */
+    onNavigateCommand(payload, context) {
+        const route = parseLocation(payload.location);
+        context.mutate("router:setRoute", (draft) => {
+            draft.path = route.path;
+            draft.query = route.query;
+            draft.hash = route.hash;
+        });
+        context.emit("routeChanged", { route, mode: payload.mode });
+    }
+    onCurrentRouteQuery(_params, _context) {
+        return this.entity.state;
+    }
+}
+/** Framework class: may take the reserved namespace `router` (I71). */
+RouterFeature.framework = true;
+RouterFeature.channel = {
+    namespace: "router",
+    events: ["routeChanged"]
 };
 
 /**
@@ -16355,341 +16487,540 @@ class Root {
 _Root_state = new WeakMap();
 
 /**
- * Locations and routes of the navigation (D15).
+ * The adapters of the catalogue are written by Bonsai (B.1); an application
+ * may only specialize them through their extension points (B.4). TypeScript
+ * has no `final`: this registry lets the base refuse, at startup, a subclass
+ * that redefines a reserved member (ADR-36).
  *
- * A location is the address inside the application, written as the host
- * writes it: path, query and fragment (`/products/42?tab=2#top`). A route is
- * its parsed form, kept by the Feature of navigation.
+ * @internal Not exported by `@bonsai/host`: only the modules of the catalogue
+ * (and the tests of the base) register a class.
  */
-const BASE = "http://bonsai.invalid";
+const builtins = new WeakSet();
+/** Members that only a class of the catalogue may define. */
+const RESERVED = ["describe", "dependencies"];
+/** @internal Registers a class of the catalogue. */
+function builtin(adapter) {
+    builtins.add(adapter);
+    return adapter;
+}
 /**
- * Parses a location of the application.
+ * @internal Refuses an instance whose class, below the last class of the
+ * catalogue, redefines a reserved member.
  *
- * @throws when it is not a path of the application (`/…`, not `//host`).
+ * @throws BonsaiError `RESERVED_OPERATION`
  */
-function parseLocation(location) {
-    if (typeof location !== "string" || !location.startsWith("/") || location.startsWith("//")) {
-        throw new BonsaiError("INVALID_LOCATION", `"${String(location)}" is not a location of the application (expected "/path?query#hash")`);
+function assertReservedMembers(instance, base) {
+    for (let prototype = Object.getPrototypeOf(instance); prototype !== null && prototype !== base; prototype = Object.getPrototypeOf(prototype)) {
+        const owner = prototype.constructor;
+        if (builtins.has(owner))
+            return;
+        for (const member of RESERVED) {
+            if (Object.prototype.hasOwnProperty.call(prototype, member)) {
+                throw new BonsaiError("RESERVED_OPERATION", `${owner.name} redefines "${member}", reserved to the adapters of the catalogue (B.4): ` +
+                    "a specialization only overrides its extension points");
+            }
+        }
     }
-    const url = new URL(location, BASE);
-    const query = {};
-    url.searchParams.forEach((value, key) => {
-        query[key] = value;
-    });
-    return { path: url.pathname, query, hash: url.hash };
-}
-/** Writes a route as a location, in the one canonical form. */
-function serializeRoute(route) {
-    const search = new URLSearchParams(route.query).toString();
-    return `${route.path}${search === "" ? "" : `?${search}`}${route.hash === "" || route.hash === "#" ? "" : route.hash}`;
-}
-/** Canonical form of a location: parse, then write. Two equal addresses have one form. */
-function canonicalLocation(location) {
-    return serializeRoute(parseLocation(location));
 }
 
-class HistoryAdapter {
+var _ClosedWorld_engaged, _ClosedWorld_host;
+/**
+ * The closed world of one adapter (C.4, B.7): the operations engaged that may
+ * produce a notification of the host, by notification. An occurrence that no
+ * engaged operation could have produced is independent; with exactly one
+ * engaged, it is its result; with several, nothing tells them apart and its
+ * antecedent is unknown. No equality of value and no temporal proximity
+ * proves a parent.
+ */
+class ClosedWorld {
+    constructor(host) {
+        _ClosedWorld_engaged.set(this, new Map());
+        _ClosedWorld_host.set(this, void 0);
+        __classPrivateFieldSet(this, _ClosedWorld_host, host, "f");
+    }
+    /**
+     * Records an operation engaged that may produce `notification`. After
+     * `within` milliseconds without it, the operation is given up and `onTimeout` runs.
+     * Returns how to withdraw it when its effect fails synchronously.
+     */
+    engage(notification, token, within, onTimeout) {
+        const waiting = __classPrivateFieldGet(this, _ClosedWorld_engaged, "f").get(notification) ?? [];
+        __classPrivateFieldGet(this, _ClosedWorld_engaged, "f").set(notification, waiting);
+        const entry = { token, tainted: false, timer: null };
+        waiting.forEach((other) => {
+            other.tainted = true; // several engaged at once: nothing tells them apart
+            entry.tainted = true;
+        });
+        waiting.push(entry);
+        const withdraw = () => {
+            const index = waiting.indexOf(entry);
+            if (index < 0)
+                return false;
+            waiting.splice(index, 1);
+            if (entry.timer !== null)
+                __classPrivateFieldGet(this, _ClosedWorld_host, "f").clearTimeout(entry.timer);
+            return true;
+        };
+        entry.timer = __classPrivateFieldGet(this, _ClosedWorld_host, "f").setTimeout(() => {
+            entry.timer = null;
+            if (withdraw())
+                onTimeout();
+        }, within);
+        return () => void withdraw();
+    }
+    /** Qualifies an occurrence of `notification`, closing the operation it is the result of. */
+    qualify(notification) {
+        const entry = __classPrivateFieldGet(this, _ClosedWorld_engaged, "f").get(notification)?.shift();
+        if (entry === undefined) {
+            return { classification: "independent", admission: { kind: "independent" } };
+        }
+        if (entry.timer !== null)
+            __classPrivateFieldGet(this, _ClosedWorld_host, "f").clearTimeout(entry.timer);
+        if (entry.tainted)
+            return { classification: "unknown", admission: { kind: "unknown" } };
+        return { classification: "correlated", admission: { kind: "correlated", token: entry.token } };
+    }
+    /** Gives up every engaged operation, without result: the root ends (B.2). */
+    close() {
+        for (const waiting of __classPrivateFieldGet(this, _ClosedWorld_engaged, "f").values()) {
+            waiting.splice(0).forEach((entry) => entry.timer !== null && __classPrivateFieldGet(this, _ClosedWorld_host, "f").clearTimeout(entry.timer));
+        }
+    }
+}
+_ClosedWorld_engaged = new WeakMap(), _ClosedWorld_host = new WeakMap();
+
+const TRUNK_EVENTS = ["refreshed", "failed"];
+const reasonOf = (error) => error instanceof Error ? error.message : String(error);
+function declareAdapter(runtime) {
+    const { description, dependencies, namespace, part, root, signal } = runtime;
+    const host = runtime.window;
+    const operations = description.operations;
+    const notifications = (description.notifications ?? {});
+    let handle = null;
+    let observation = undefined;
+    const closedWorld = new ClosedWorld(host);
+    const holds = new Map();
+    const admit = (local, payload, admission) => {
+        if (handle !== null)
+            root.admit(handle, { local, payload, admission });
+    };
+    const fail = (operation, reason, token) => admit("result", { operation, ok: false, reason }, { kind: "correlated", token });
+    const heldResources = {
+        hold: (key, dispose) => {
+            holds.get(key)?.();
+            holds.set(key, dispose);
+        },
+        release: (key) => {
+            const dispose = holds.get(key);
+            holds.delete(key);
+            dispose?.();
+        }
+    };
+    // ── What a treatment of the adapter may do (B.4: nothing reserved) ──
+    const reactionOf = (context) => {
+        const reaction = {
+            get observation() {
+                return observation;
+            },
+            cause: context.cause,
+            observe: (next) => {
+                const previous = observation;
+                observation = next;
+                context.journal(() => {
+                    observation = previous;
+                });
+            },
+            emit: (event, payload) => context.emit(event, payload),
+            perform: (operation, payload) => perform(context, operation, payload),
+            query: (token, name, params) => context.query(token.namespace, name, params),
+            mayCommand: () => context.mayCommand()
+        };
+        // D17 extended: an adapter of the domain never commands.
+        if (part === "interface") {
+            reaction["trigger"] = (token, command, payload) => context.trigger(token.namespace, command, payload);
+        }
+        return reaction;
+    };
+    // ── An operation: an effect engaged after validation, its result a continuation (C.3, G8) ──
+    const perform = (context, name, requested) => {
+        const operation = operations[name];
+        // Inside the unit: an invalid request fails it before anything is engaged (G7).
+        const payload = operation.prepare === undefined ? requested : operation.prepare(requested);
+        const token = context.correlate();
+        context.prepareEffect(`${namespace}.${name}`, () => {
+            const produces = operation.produces;
+            if (produces === undefined) {
+                let value;
+                try {
+                    value = operation.effect(payload, heldResources);
+                }
+                catch (error) {
+                    fail(name, reasonOf(error), token);
+                    return;
+                }
+                admit("result", { operation: name, ok: true, value }, { kind: "correlated", token });
+                return;
+            }
+            // Closed world (C.4): engaged until the host notifies it or the window closes.
+            const withdraw = closedWorld.engage(produces.notification, token, produces.within, () => fail(name, produces.unnotified, token));
+            try {
+                operation.effect(payload, heldResources);
+            }
+            catch (error) {
+                withdraw();
+                fail(name, reasonOf(error), token);
+            }
+        });
+    };
+    // ── A notification of the host: captured, then qualified (C.4) ──
+    const listenerOf = (name, notification) => (event) => {
+        const captured = notification.capture(event);
+        const local = `notification.${name}`;
+        const admitAs = (classification, admission) => admit(local, { captured, classification }, admission);
+        if (notification.origin === "unknown") {
+            admitAs("unknown", { kind: "unknown" });
+            return;
+        }
+        const { classification, admission } = closedWorld.qualify(name);
+        admitAs(classification, admission);
+    };
+    const locals = {
+        result: (payload, context) => {
+            const result = payload;
+            if (result.ok === false) {
+                context.emit("failed", { operation: result.operation, reason: result.reason });
+                return;
+            }
+            if (result.operation === "refresh") {
+                description.refresh.react(result.value, reactionOf(context));
+                context.emit("refreshed", description.refresh.refreshed(result.value, observation));
+                return;
+            }
+            operations[result.operation].react?.(result.value, reactionOf(context));
+        }
+    };
+    for (const [name, notification] of Object.entries(notifications)) {
+        locals[`notification.${name}`] = (payload, context) => {
+            const { captured, classification } = payload;
+            notification.react(captured, reactionOf(context), classification);
+        };
+    }
+    if (description.started !== undefined) {
+        const started = description.started;
+        locals["started"] = (_payload, context) => started(reactionOf(context));
+    }
+    const commands = {
+        // Common trunk: the host is read after validation, the reading integrated by the result.
+        refresh: (_payload, context) => {
+            const token = context.correlate();
+            context.prepareEffect(`${namespace}.refresh`, () => {
+                let value;
+                try {
+                    value = description.read();
+                }
+                catch (error) {
+                    fail("refresh", reasonOf(error), token);
+                    return;
+                }
+                admit("result", { operation: "refresh", ok: true, value }, {
+                    kind: "correlated",
+                    token
+                });
+            });
+        }
+    };
+    for (const name of Object.keys(operations)) {
+        commands[name] = (payload, context) => perform(context, name, payload);
+    }
+    const queries = {};
+    for (const [name, answer] of Object.entries(description.queries)) {
+        queries[name] = (params) => answer(observation, params);
+    }
+    const listens = [];
+    for (const [listened, handlers] of Object.entries(description.listen ?? {})) {
+        for (const [event, handler] of Object.entries((handlers ?? {}))) {
+            if (handler === undefined)
+                continue;
+            listens.push({
+                namespace: listened,
+                event,
+                handler: (payload, context) => handler(payload, reactionOf(context))
+            });
+        }
+    }
+    return {
+        name: runtime.name,
+        ui: part === "interface",
+        channel: {
+            namespace,
+            events: [...Object.keys(description.events), ...TRUNK_EVENTS],
+            commands,
+            queries
+        },
+        queriedNamespaces: (dependencies.queries ?? []).map((token) => token.namespace),
+        listens,
+        locals,
+        init: (context) => {
+            handle = context.self;
+            // The host is read at creation (9.10); the observation is published only if startup validates.
+            observation = description.initial(description.read());
+            context.journal(() => {
+                observation = undefined;
+            });
+            context.prepareEffect(`${namespace}.observe`, () => {
+                const options = { signal };
+                for (const [name, notification] of Object.entries(notifications)) {
+                    const target = notification.target === "window" ? host : runtime.document;
+                    target.addEventListener(notification.type, listenerOf(name, notification), options);
+                }
+                signal.addEventListener("abort", () => {
+                    closedWorld.close();
+                    for (const key of [...holds.keys()])
+                        heldResources.release(key);
+                });
+                if (description.started !== undefined) {
+                    admit("started", null, { kind: "independent" });
+                }
+            });
+        }
+    };
+}
+
+/**
+ * AdapterBase — what every adapter of the host shares (ADR-36, annex B).
+ *
+ * An adapter describes; the base executes. The subclass written by Bonsai
+ * gives `describe` (what it reads, observes, does on the host and answers) and
+ * `dependencies`; the engine (`declareAdapter`) realises everything that B.4
+ * reserves. A specialization written by an application only overrides the
+ * extension points its class exposes (pure functions on detached values,
+ * declared projections): redefining a reserved member is refused at startup.
+ *
+ * Type parameters:
+ *   - `TPart`         : `"interface"` or `"domain"` (11.1, B.3);
+ *   - `TChannel`      : the Channel, with the common trunk (`TAdapterChannel`);
+ *   - `TObservation`  : what the adapter has integrated about its source (C.5);
+ *   - `TReading`      : what one reading of the host captures;
+ *   - `TDependencies` : the Channels it listens to, queries or commands (P2);
+ *   - `TParams`       : its creation parameters.
+ */
+class AdapterBase {
+    /** @internal Description given to the kernel by the Application. */
+    [DESCRIBE](options) {
+        assertReservedMembers(this, AdapterBase.prototype);
+        const constructor = this.constructor;
+        const window = options.document.defaultView;
+        if (window === null) {
+            throw new BonsaiError("HOST_UNAVAILABLE", `the document has no window: the adapter "${constructor.category}" cannot reach its source`);
+        }
+        const description = this.describe({
+            window,
+            document: options.document,
+            params: options.params
+        });
+        return declareAdapter({
+            name: constructor.name,
+            part: constructor.part,
+            namespace: options.namespace,
+            description: description,
+            dependencies: this.dependencies,
+            root: options.root,
+            window,
+            document: options.document,
+            signal: options.signal
+        });
+    }
+}
+/**
+ * Adapter — a category of single instance per root (the history, the
+ * document, the viewport…). Its namespace is its category; its token is its
+ * `static readonly channel`. `with(params)` gives it creation parameters.
+ */
+class Adapter extends AdapterBase {
+    /** The instance of this category, with creation parameters. */
+    static with(params) {
+        return Object.freeze({
+            adapter: this,
+            namespace: this.channel.namespace,
+            params,
+            channel: this.channel
+        });
+    }
+}
+/**
+ * ScopedAdapter — a category of several instances per root, with disjoint
+ * perimeters (local and session storage…). Each instance is declared once by
+ * the application with `scope(namespace, params)`; no prefix of one perimeter
+ * may extend another (checked at startup).
+ */
+class ScopedAdapter extends AdapterBase {
+    /** The perimeter of an instance, from its parameters (a key prefix for a storage). */
+    static perimeter(_params) {
+        throw new BonsaiError("MISSING_PERIMETER", `${this.name} does not declare the perimeter of its instances`);
+    }
+    /** Declares one instance: its namespace, its parameters, hence its perimeter. */
+    static scope(namespace, params) {
+        return Object.freeze({
+            adapter: this,
+            namespace,
+            params,
+            channel: Object.freeze({ namespace, part: this.part })
+        });
+    }
+}
+
+/**
+ * Types a notification so that its capture and its treatment agree, inside a
+ * description (the record of notifications cannot infer each one alone).
+ */
+function notification(description) {
+    return description;
+}
+/** Same as `notification`, for an operation and its result. */
+function operation(description) {
+    return description;
+}
+
+/**
+ * HistoryAdapter — the adapter of the address and of the session history
+ * (theory annex A.4, B.3; sheet `docs/adaptateurs/historique.md`; ADR-36).
+ *
+ * A built-in component of the user interface, child of the root, namespace
+ * `history`. It is the only component that reads or writes the address. The
+ * application reaches it in three ways:
+ *
+ *   - Commands `history:push|replace|back|forward|refresh`, addressed by
+ *     components of the user interface only (A4.b, enforced by the kernel);
+ *   - Query `history:location`: the observation integrated at initialisation
+ *     or by an admission, never a fresh read of the host (C.5);
+ *   - Events `history:navigated|requestResult|refreshed|failed`.
+ *
+ * It also projects the domain: on `router:routeChanged` it writes the entry
+ * the mode asks for, unless the projection is already satisfied (B.5).
+ *
+ * Closed world (C.4): `back` and `forward` declare that they produce
+ * `popstate`, so the base qualifies each `popstate` — independent when no
+ * traversal is engaged (it grants the right to command, D18, and is relayed to
+ * the router as `router:navigate { mode: "pop" }`), the result of the single
+ * engaged traversal (a continuation, which keeps the right of the reaction
+ * that requested it), or of unknown antecedent when several are engaged (no
+ * right, no relay).
+ *
+ * The only extension point (B.4): `normalize`, a pure function on a location
+ * already detached from the host.
+ *
+ * Known limits: `popstate` is the only notification listened to (`hashchange`
+ * follows it for a change of fragment); a traversal is closed by the host
+ * notification or after `traversalTimeoutMs` (open point of the sheet, rubric 30).
+ */
+const historyDependencies = {
+    listens: [RouterFeature.channel],
+    triggers: [RouterFeature.channel]
+};
+/** The next observation: a new location reached by `mode`. */
+const advance = (previous, location, mode) => Object.freeze({ location, mode, sequence: previous.sequence + 1 });
+class HistoryAdapter extends Adapter {
+    get dependencies() {
+        return historyDependencies;
+    }
     /**
      * The only extension point: puts a location, already detached from the
      * host, in the form the application wants (B.4). Applied to every location
-     * that is observed or written; it must be a pure function of its argument.
+     * observed or written; it must be a pure function of its argument.
      */
     normalize(location) {
         return location;
     }
-    /** @internal Description given to the kernel by the Application. */
-    [DESCRIBE](options) {
-        const { root, document: hostDocument, signal } = options;
-        const timeout = options.traversalTimeoutMs ?? 2000;
-        const view = hostDocument.defaultView;
-        if (view === null) {
-            throw new BonsaiError("HOST_UNAVAILABLE", "the document has no window: the history is not reachable");
-        }
-        const host = view;
+    describe(host) {
+        const { window } = host;
+        const within = host.params.traversalTimeoutMs ?? 2000;
         const canonical = (location) => this.normalize(canonicalLocation(location));
-        const readHost = () => canonical(host.location.pathname + host.location.search + host.location.hash);
-        let handle = null;
-        let observation = Object.freeze({
-            location: "/",
-            mode: "initial",
-            sequence: 0
+        const readHost = () => canonical(window.location.pathname + window.location.search + window.location.hash);
+        const write = (method) => operation({
+            prepare: ({ location }) => ({ location: canonical(location) }),
+            effect: ({ location }) => {
+                window.history[method](null, "", location);
+                return readHost();
+            },
+            react: (location, reaction) => {
+                const mode = method === "pushState" ? "push" : "replace";
+                reaction.observe(advance(reaction.observation, location, mode));
+                reaction.emit("requestResult", { operation: mode, location });
+            }
         });
-        const traversals = [];
-        const admit = (admitted) => {
-            if (handle !== null) {
-                root.admit(handle, admitted);
+        const traverse = (direction) => operation({
+            effect: () => window.history[direction](),
+            produces: {
+                notification: "popstate",
+                within,
+                unnotified: "no traversal was notified by the host"
             }
-        };
-        const observe = (context, location, mode) => {
-            const previous = observation;
-            observation = Object.freeze({ location, mode, sequence: previous.sequence + 1 });
-            context.journal(() => {
-                observation = previous;
-            });
-        };
-        // ── Writing an entry: an effect engaged after validation (C.3), its result a continuation (G8) ──
-        const write = (context, operation, location) => {
-            const target = canonical(location);
-            const token = context.correlate();
-            context.prepareEffect(`history.${operation}`, () => {
-                try {
-                    if (operation === "push") {
-                        host.history.pushState(null, "", target);
-                    }
-                    else {
-                        host.history.replaceState(null, "", target);
-                    }
-                }
-                catch (error) {
-                    admit({
-                        local: "result",
-                        payload: { operation, ok: false, reason: String(error.message) },
-                        admission: { kind: "correlated", token }
-                    });
-                    return;
-                }
-                admit({
-                    local: "result",
-                    payload: { operation, ok: true, location: readHost() },
-                    admission: { kind: "correlated", token }
-                });
-            });
-        };
-        // ── A traversal is engaged until the host notifies it or the window closes ──
-        const traverse = (context, operation) => {
-            const token = context.correlate();
-            context.prepareEffect(`history.${operation}`, () => {
-                const entry = { token, operation, tainted: false, timer: null };
-                traversals.forEach((other) => {
-                    other.tainted = true; // several engaged at once: nothing tells them apart (C.4)
-                    entry.tainted = true;
-                });
-                traversals.push(entry);
-                entry.timer = host.setTimeout(() => {
-                    const index = traversals.indexOf(entry);
-                    if (index < 0)
-                        return;
-                    traversals.splice(index, 1);
-                    admit({
-                        local: "result",
-                        payload: { operation, ok: false, reason: "no traversal was notified by the host" },
-                        admission: { kind: "correlated", token }
-                    });
-                }, timeout);
-                try {
-                    if (operation === "back")
-                        host.history.back();
-                    else
-                        host.history.forward();
-                }
-                catch (error) {
-                    host.clearTimeout(entry.timer);
-                    traversals.splice(traversals.indexOf(entry), 1);
-                    admit({
-                        local: "result",
-                        payload: { operation, ok: false, reason: String(error.message) },
-                        admission: { kind: "correlated", token }
-                    });
-                }
-            });
-        };
-        // ── The host notifies a traversal: classify it by the closed world (C.4) ──
-        const onPopState = () => {
-            const location = readHost();
-            const entry = traversals.shift();
-            if (entry === undefined) {
-                admit({
-                    local: "popped",
-                    payload: { location, classification: "independent" },
-                    admission: { kind: "independent" }
-                });
-                return;
-            }
-            if (entry.timer !== null)
-                host.clearTimeout(entry.timer);
-            if (entry.tainted) {
-                admit({
-                    local: "popped",
-                    payload: { location, classification: "unknown" },
-                    admission: { kind: "unknown" }
-                });
-                return;
-            }
-            admit({
-                local: "popped",
-                payload: { location, classification: "correlated" },
-                admission: { kind: "correlated", token: entry.token }
-            });
-        };
+        });
         return {
-            name: this.constructor.name,
-            ui: true,
-            channel: {
-                namespace: "history",
-                events: ["navigated", "requestResult", "refreshed", "failed"],
-                commands: {
-                    push: (payload, context) => write(context, "push", payload.location),
-                    replace: (payload, context) => write(context, "replace", payload.location),
-                    back: (_payload, context) => traverse(context, "back"),
-                    forward: (_payload, context) => traverse(context, "forward"),
-                    refresh: (_payload, context) => {
-                        const token = context.correlate();
-                        context.prepareEffect("history.refresh", () => {
-                            admit({
-                                local: "result",
-                                payload: { operation: "refresh", ok: true, location: readHost() },
-                                admission: { kind: "correlated", token }
-                            });
-                        });
-                    }
-                },
-                queries: {
-                    location: () => observation
-                }
+            read: readHost,
+            initial: (location) => Object.freeze({ location, mode: "initial", sequence: 1 }),
+            // The address found at startup enters the model as an independent fact (A5.c).
+            started: (reaction) => {
+                const { location } = reaction.observation;
+                reaction.emit("navigated", { location, mode: "initial", classification: "independent" });
+                reaction.trigger(RouterFeature.channel, "navigate", { location, mode: "replace" });
             },
+            refresh: {
+                react: (location, reaction) => {
+                    reaction.observe(advance(reaction.observation, location, reaction.observation.mode));
+                    reaction.emit("requestResult", { operation: "refresh", location });
+                },
+                refreshed: (location) => ({ location })
+            },
+            events: { navigated: true, requestResult: true },
+            notifications: {
+                popstate: notification({
+                    target: "window",
+                    type: "popstate",
+                    origin: "closed-world",
+                    capture: () => readHost(),
+                    react: (location, reaction, classification) => {
+                        reaction.observe(advance(reaction.observation, location, "pop"));
+                        reaction.emit("navigated", { location, mode: "pop", classification });
+                        // Relayed to the domain only if the right to command exists (D18, C.4).
+                        if (reaction.mayCommand()) {
+                            reaction.trigger(RouterFeature.channel, "navigate", { location, mode: "pop" });
+                        }
+                    }
+                })
+            },
+            operations: {
+                push: write("pushState"),
+                replace: write("replaceState"),
+                back: traverse("back"),
+                forward: traverse("forward")
+            },
+            queries: { location: (observation) => observation },
             // Projection of the domain onto the address (A4.d, B.5). An Event grants no right to command (D18).
-            listens: [
-                {
-                    namespace: "router",
-                    event: "routeChanged",
-                    handler: (payload, context) => {
-                        const { route, mode } = payload;
+            listen: {
+                router: {
+                    routeChanged: ({ route, mode }, reaction) => {
                         const desired = canonical(serializeRoute(route));
-                        const satisfied = desired === observation.location;
                         if (mode === "push") {
-                            write(context, "push", desired); // a new entry may be the requested effect, even at the same address
+                            reaction.perform("push", { location: desired }); // a new entry may be the requested effect
                         }
-                        else if (!satisfied) {
-                            write(context, "replace", desired); // replace, or a redirection after a traversal
+                        else if (desired !== reaction.observation.location) {
+                            reaction.perform("replace", { location: desired }); // replace, or a redirection after a traversal
                         }
                     }
                 }
-            ],
-            locals: {
-                // The address found at startup enters the model as an independent fact (A5.c).
-                initial: (payload, context) => {
-                    const { location } = payload;
-                    context.emit("navigated", { location, mode: "initial", classification: "independent" });
-                    context.trigger("router", "navigate", { location, mode: "replace" });
-                },
-                // A traversal notified by the host.
-                popped: (payload, context) => {
-                    const { location, classification } = payload;
-                    observe(context, location, "pop");
-                    context.emit("navigated", { location, mode: "pop", classification });
-                    // Relayed to the domain only if the right to command exists (D18, C.4): an independent traversal
-                    // has it, the result of a traversal requested by a reaction that had it continues it, and a
-                    // notification with an unknown antecedent never has it.
-                    if (context.mayCommand()) {
-                        context.trigger("router", "navigate", { location, mode: "pop" });
-                    }
-                },
-                // The result of an operation the adapter performed.
-                result: (payload, context) => {
-                    const result = payload;
-                    if (!result.ok) {
-                        context.emit("failed", {
-                            operation: result.operation,
-                            reason: result.reason ?? "unknown"
-                        });
-                        return;
-                    }
-                    if (result.operation === "push" || result.operation === "replace") {
-                        observe(context, result.location, result.operation);
-                    }
-                    else if (result.operation === "refresh") {
-                        observe(context, result.location, observation.mode);
-                    }
-                    context.emit("requestResult", {
-                        operation: result.operation,
-                        location: result.location ?? observation.location
-                    });
-                    if (result.operation === "refresh") {
-                        context.emit("refreshed", { location: result.location });
-                    }
-                }
-            },
-            init: (context) => {
-                handle = context.self;
-                // The address is resolved at creation (9.10); the observation is published only if startup validates.
-                observe(context, readHost(), "initial");
-                context.prepareEffect("history.observe", () => {
-                    host.addEventListener("popstate", onPopState, signal === undefined ? undefined : { signal });
-                    signal?.addEventListener("abort", () => {
-                        traversals.splice(0).forEach((entry) => entry.timer !== null && host.clearTimeout(entry.timer));
-                    });
-                    admit({
-                        local: "initial",
-                        payload: { location: observation.location },
-                        admission: { kind: "independent" }
-                    });
-                });
             }
         };
     }
 }
-/** Category of the catalogue (B.3): one adapter per category and per root. */
 HistoryAdapter.category = "history";
-/** Namespaces of Features that must be active for this adapter. */
-HistoryAdapter.requires = ["router"];
-
-/** The navigation state: the parsed address (D15). */
-class RouteEntity extends Entity {
-    defineInitialState() {
-        return { path: "/", query: {}, hash: "" };
-    }
-}
-
-/**
- * RouterFeature — the Feature of navigation provided by the framework (D15).
- *
- * Namespace `router`, reserved (I71): the Application instantiates it when
- * its Manifest activates navigation; it is not declared among the application
- * Features. It owns the navigation state only. The address belongs to the
- * history adapter (D7): this Feature never touches the host.
- *
- * Contract (the one the history adapter projects, B.5):
- *   - Command `router:navigate { location, mode }`
- *   - Event   `router:routeChanged { route, mode }`
- *   - Query   `router:currentRoute`
- *
- * A return or an advance is requested from the history adapter by a View
- * (`history:back`, `history:forward`, A4.b); the adapter then relays the
- * traversal here as `navigate` with the mode `"pop"`, when it is established
- * independent (C.4).
- */
-const routerFeatureDependencies = {};
-class RouterFeature extends Feature {
-    get dependencies() {
-        return routerFeatureDependencies;
-    }
-    get Entity() {
-        return RouteEntity;
-    }
-    /**
-     * Updates the navigation state, then announces it with the mode of the
-     * navigation. The Event goes out even when the route is unchanged: a push
-     * to the current address is a request for a new entry (B.5).
-     */
-    onNavigateCommand(payload, context) {
-        const route = parseLocation(payload.location);
-        context.mutate("router:setRoute", (draft) => {
-            draft.path = route.path;
-            draft.query = route.query;
-            draft.hash = route.hash;
-        });
-        context.emit("routeChanged", { route, mode: payload.mode });
-    }
-    onCurrentRouteQuery(_params, _context) {
-        return this.entity.state;
-    }
-}
-/** Framework class: may take the reserved namespace `router` (I71). */
-RouterFeature.framework = true;
-RouterFeature.channel = {
-    namespace: "router",
-    events: ["routeChanged"]
-};
+HistoryAdapter.part = "interface";
+HistoryAdapter.channel = Object
+    .freeze({
+    namespace: "history",
+    part: "interface"
+});
+builtin(HistoryAdapter);
 
 /** Splits a `"namespace:name"` key; a malformed key is an error (MALFORMED_KEY). */
 function parseNamespacedKey(key) {
@@ -17078,6 +17409,13 @@ class PresentationPart {
         _PresentationPart_local.set(this, new LocalStateHolder(this.constructor.name));
         _PresentationPart_bindings.set(this, []);
     }
+    /**
+     * Adapters of the host (ADR-36): same shape as `features`, kept apart so
+     * that the code says which Channels belong to the host. None by default.
+     */
+    get adapters() {
+        return {};
+    }
     // ─── Optional declarations ──────────────────────────────────────────
     /**
      * Template bindings (ADR-26): for each zone, the template, the declared
@@ -17148,7 +17486,7 @@ class PresentationPart {
     }
     /** @internal Reads the declarations once (I81) and returns what the description drives. */
     [(_PresentationPart_current = new WeakMap(), _PresentationPart_selectors = new WeakMap(), _PresentationPart_templated = new WeakMap(), _PresentationPart_hostRoot = new WeakMap(), _PresentationPart_projected = new WeakMap(), _PresentationPart_nodes = new WeakMap(), _PresentationPart_local = new WeakMap(), _PresentationPart_bindings = new WeakMap(), _PresentationPart_instances = new WeakSet(), DESCRIBE_PART)](options, base) {
-        const features = this.features;
+        const features = mergeConsumedChannels(this.features, this.adapters, this.constructor.name);
         const uiEvents = this.uiEvents;
         const selectors = this.uiElements;
         __classPrivateFieldSet(this, _PresentationPart_selectors, selectors, "f");
@@ -17919,9 +18257,16 @@ const stable = (value) => JSON.stringify(value ?? null, (_key, nested) => nested
     ? Object.fromEntries(Object.entries(nested).sort(([left], [right]) => (left < right ? -1 : 1)))
     : nested);
 class Composer {
+    /**
+     * Adapters of the host it listens to and queries (ADR-36), same shape as
+     * `features`, no `triggers` (D12). None by default.
+     */
+    get adapters() {
+        return {};
+    }
     /** @internal Description given to the kernel by the creator (Foundation or View). */
     [DESCRIBE]() {
-        const features = this.features;
+        const features = mergeConsumedChannels(this.features, this.adapters, this.constructor.name);
         const views = this.views;
         // Views present in the slot, by key — structural bookkeeping, rolled back with the unit (G7).
         const present = new Map();
@@ -18013,6 +18358,9 @@ class Composer {
         };
         return {
             name: this.constructor.name,
+            // 11.1: a Composer belongs to the user interface, so it may listen to and
+            // query the adapters of the interface (A4.b). It addresses no Command (D12).
+            ui: true,
             // P2, D16: only the Channels whose `queries` is not empty may be queried.
             queriedNamespaces: Object.entries(features)
                 .filter(([, entry]) => entry.queries.length > 0)
@@ -18029,6 +18377,8 @@ class Foundation {
     [DESCRIBE](options) {
         return {
             name: this.constructor.name,
+            // 11.1, D3: the Foundation belongs to the user interface.
+            ui: true,
             init: (context) => {
                 const anchor = context.admitDistributable(options?.anchor ?? "body");
                 for (const [key, { slot, composer }] of Object.entries(this.composers)) {
@@ -18042,7 +18392,114 @@ class Foundation {
     }
 }
 
-var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_adapterOptions, _Application_stop, _Application_started, _Application_root, _Application_featureInstances, _Application_validateManifest;
+const isInstance = (adapter) => "adapter" in adapter;
+const isScoped = (adapter) => adapter.prototype instanceof ScopedAdapter;
+/**
+ * Resolves the declared adapters and checks the host as a whole.
+ *
+ * @throws BonsaiError `NOT_AN_ADAPTER` — a class that does not extend the base of `@bonsai/host`
+ * @throws BonsaiError `SCOPE_REQUIRED` — a category of several instances listed without `scope`
+ * @throws BonsaiError `DUPLICATE_ADAPTER` — two instances of a category of single instance (A5.d, D7)
+ * @throws BonsaiError `DUPLICATE_NAMESPACE` — two adapters with the same namespace
+ * @throws BonsaiError `OVERLAPPING_PERIMETERS` — a perimeter extends another of its category (A1)
+ */
+function resolveAdapters(adapters) {
+    const resolved = adapters.map((declared) => {
+        const adapter = isInstance(declared) ? declared.adapter : declared;
+        if (!(adapter.prototype instanceof AdapterBase)) {
+            throw new BonsaiError("NOT_AN_ADAPTER", `${adapter.name ?? "this class"} is not an adapter of the host: extend a class of @bonsai/host (ADR-36)`);
+        }
+        const scoped = isScoped(adapter);
+        if (scoped && !isInstance(declared)) {
+            throw new BonsaiError("SCOPE_REQUIRED", `the adapters of the category "${adapter.category}" have several instances: declare each with \`${adapter.name}.scope(namespace, params)\``);
+        }
+        return {
+            instance: new adapter(),
+            category: adapter.category,
+            namespace: isInstance(declared)
+                ? declared.namespace
+                : adapter.channel.namespace,
+            params: isInstance(declared) ? declared.params : {},
+            scoped
+        };
+    });
+    const categories = new Set();
+    const namespaces = new Set();
+    const perimeters = new Map();
+    for (const { instance, category, namespace, params, scoped } of resolved) {
+        if (!scoped && categories.has(category)) {
+            throw new BonsaiError("DUPLICATE_ADAPTER", `two adapters of the category "${category}": a source of the host is admitted by one instance only (A5.d, D7)`);
+        }
+        categories.add(category);
+        if (namespaces.has(namespace)) {
+            throw new BonsaiError("DUPLICATE_NAMESPACE", `two adapters are declared under the namespace "${namespace}"`);
+        }
+        namespaces.add(namespace);
+        if (!scoped)
+            continue;
+        const perimeter = instance.constructor.perimeter(params);
+        const known = perimeters.get(category) ?? [];
+        const overlapping = known.find((other) => other.perimeter.startsWith(perimeter) || perimeter.startsWith(other.perimeter));
+        if (overlapping !== undefined) {
+            throw new BonsaiError("OVERLAPPING_PERIMETERS", `the perimeters "${overlapping.perimeter}" (${overlapping.namespace}) and "${perimeter}" (${namespace}) ` +
+                `of the category "${category}" overlap: no prefix may extend another (A1)`);
+        }
+        perimeters.set(category, [...known, { namespace, perimeter }]);
+    }
+    return resolved.map(({ instance, category, namespace, params }) => ({
+        instance,
+        category,
+        namespace,
+        params
+    }));
+}
+/**
+ * I70 — every dependency of an adapter names a Channel of the root.
+ *
+ * @throws BonsaiNamespaceError `NAMESPACE_UNKNOWN_REFERENCE`
+ */
+function checkAdapterDependencies(adapters, known) {
+    for (const { instance, namespace } of adapters) {
+        const { listens = [], queries = [], triggers = [] } = instance
+            .dependencies;
+        for (const token of [...listens, ...queries, ...triggers]) {
+            if (!known.has(token.namespace)) {
+                throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Adapter "${namespace}" declares unknown channel "${token.namespace}". ` +
+                    `Known namespaces: ${[...known].join(", ")}`);
+            }
+        }
+    }
+}
+/**
+ * ADR-36, A4.b — a Feature reaches adapters only under `adapters`, and only
+ * adapters of the domain; a Feature's Channel is never under `adapters`.
+ * Rechecked here: a cast could defeat the types (I66).
+ *
+ * @throws BonsaiError `ADAPTER_OUTSIDE_ADAPTERS`, `NOT_A_DOMAIN_ADAPTER`
+ */
+function checkFeatureAdapterReferences(feature, dependencies, adapters) {
+    const parts = new Map(adapters.map(({ instance, namespace }) => [namespace, instance.constructor.part]));
+    const { listens = [], queries = [], dependsOn = [], adapters: declared = {} } = dependencies;
+    for (const token of [...listens, ...queries, ...dependsOn]) {
+        if (parts.has(token.namespace)) {
+            throw new BonsaiError("ADAPTER_OUTSIDE_ADAPTERS", `Feature "${feature}" declares the adapter "${token.namespace}" outside \`adapters\`. ` +
+                `Declare it under \`adapters.listens\`, \`adapters.queries\` or \`adapters.triggers\`.`);
+        }
+    }
+    const { listens: heard = [], queries: asked = [], triggers = [] } = declared;
+    for (const token of [...heard, ...asked, ...triggers]) {
+        const part = parts.get(token.namespace);
+        if (part !== undefined && part !== "domain") {
+            throw new BonsaiError("NOT_A_DOMAIN_ADAPTER", `Feature "${feature}" declares "${token.namespace}", an adapter of the user interface. ` +
+                `A Feature reaches only the adapters of the domain (A4.b).`);
+        }
+        if (part === undefined) {
+            throw new BonsaiError("NOT_A_DOMAIN_ADAPTER", `Feature "${feature}" declares "${token.namespace}" under \`adapters\`, which is not an adapter of this application.`);
+        }
+    }
+}
+
+var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_started, _Application_root, _Application_featureInstances, _Application_validateManifest;
 class Application {
     constructor(options) {
         _Application_instances.add(this);
@@ -18055,7 +18512,6 @@ class Application {
         _Application_anchor.set(this, void 0);
         _Application_router.set(this, void 0);
         _Application_adapters.set(this, void 0);
-        _Application_adapterOptions.set(this, void 0);
         _Application_stop.set(this, new AbortController());
         _Application_started.set(this, false);
         _Application_root.set(this, null);
@@ -18070,25 +18526,12 @@ class Application {
         __classPrivateFieldSet(this, _Application_document, options?.document, "f");
         __classPrivateFieldSet(this, _Application_anchor, options?.anchor, "f");
         __classPrivateFieldSet(this, _Application_router, options?.router ?? false, "f");
-        __classPrivateFieldSet(this, _Application_adapters, options?.adapters ?? [], "f");
-        __classPrivateFieldSet(this, _Application_adapterOptions, options?.adapterOptions ?? {}, "f");
+        __classPrivateFieldSet(this, _Application_adapters, resolveAdapters(options?.adapters ?? []), "f");
         if (__classPrivateFieldGet(this, _Application_foundation, "f") !== null && __classPrivateFieldGet(this, _Application_document, "f") === undefined) {
             throw new BonsaiError("MISSING_DOCUMENT", "a `foundation` needs the host `document` it renders in");
         }
         if (__classPrivateFieldGet(this, _Application_adapters, "f").length > 0 && __classPrivateFieldGet(this, _Application_document, "f") === undefined) {
             throw new BonsaiError("MISSING_DOCUMENT", "`adapters` need the host `document` they observe");
-        }
-        const categories = new Set();
-        for (const adapter of __classPrivateFieldGet(this, _Application_adapters, "f")) {
-            if (categories.has(adapter.category)) {
-                throw new BonsaiError("DUPLICATE_ADAPTER", `two adapters of the category "${adapter.category}": a source of the host is admitted by one instance only (A5.d, D7)`);
-            }
-            categories.add(adapter.category);
-            for (const needed of adapter.requires ?? []) {
-                if (needed === "router" && !__classPrivateFieldGet(this, _Application_router, "f")) {
-                    throw new BonsaiError("MISSING_FEATURE", `the adapter "${adapter.category}" needs the Feature "${needed}": activate it with \`router: true\``);
-                }
-            }
         }
     }
     // ─── Public API ────────────────────────────────────────────────────────
@@ -18120,8 +18563,13 @@ class Application {
         const known = new Set(entries.map(([namespace]) => namespace));
         if (__classPrivateFieldGet(this, _Application_router, "f"))
             known.add("router");
+        for (const { namespace } of __classPrivateFieldGet(this, _Application_adapters, "f"))
+            known.add(namespace);
+        checkAdapterDependencies(__classPrivateFieldGet(this, _Application_adapters, "f"), known);
         for (const [index, [ownNamespace]] of entries.entries()) {
-            const { listens = [], queries = [], dependsOn = [] } = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index].dependencies;
+            const dependencies = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index].dependencies;
+            const { listens = [], queries = [], dependsOn = [], adapters = {} } = dependencies;
+            checkFeatureAdapterReferences(ownNamespace, dependencies, __classPrivateFieldGet(this, _Application_adapters, "f"));
             const queried = new Set(queries.map((token) => token.namespace));
             for (const dependency of dependsOn) {
                 // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
@@ -18129,7 +18577,14 @@ class Application {
                     throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
                 }
             }
-            const references = [...listens, ...queries, ...dependsOn].map((token) => token.namespace);
+            const references = [
+                ...listens,
+                ...queries,
+                ...dependsOn,
+                ...(adapters.listens ?? []),
+                ...(adapters.queries ?? []),
+                ...(adapters.triggers ?? [])
+            ].map((token) => token.namespace);
             for (const reference of references) {
                 if (!known.has(reference)) {
                     throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +
@@ -18146,8 +18601,9 @@ class Application {
             ...(__classPrivateFieldGet(this, _Application_document, "f") === undefined ? {} : { document: __classPrivateFieldGet(this, _Application_document, "f") })
         }), "f");
         // Features first (I56), then the adapters of the host, then the Foundation, then the other components.
-        const adapters = __classPrivateFieldGet(this, _Application_adapters, "f").map((Adapter) => describeComponent(new Adapter(), {
-            ...__classPrivateFieldGet(this, _Application_adapterOptions, "f")[Adapter.category],
+        const adapters = __classPrivateFieldGet(this, _Application_adapters, "f").map(({ instance, namespace, params }) => describeComponent(instance, {
+            namespace,
+            params,
             root: __classPrivateFieldGet(this, _Application_root, "f"),
             document: __classPrivateFieldGet(this, _Application_document, "f"),
             signal: __classPrivateFieldGet(this, _Application_stop, "f").signal
@@ -18178,7 +18634,7 @@ class Application {
         return __classPrivateFieldGet(this, _Application_started, "f");
     }
 }
-_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_adapterOptions = new WeakMap(), _Application_stop = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_instances = new WeakSet(), _Application_validateManifest = function _Application_validateManifest() {
+_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_stop = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_instances = new WeakSet(), _Application_validateManifest = function _Application_validateManifest() {
     const namespaces = Object.keys(__classPrivateFieldGet(this, _Application_manifest, "f"));
     // I21/I57/I71 — delegates to assertValidNamespace
     for (const namespace of namespaces) {
@@ -18205,4 +18661,4 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
     }
 };
 
-export { Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, immer$1 as Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, index$1 as RXJS, RouteEntity, RouterFeature, index as Valibot, View, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
+export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, immer$1 as Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, index$1 as RXJS, RouteEntity, RouterFeature, ScopedAdapter, index as Valibot, View, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, serializeRoute, ui, warning };

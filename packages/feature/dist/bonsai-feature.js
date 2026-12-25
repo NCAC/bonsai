@@ -1,10 +1,32 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-24T15:15:06.780Z
+ * Date: 2026-12-25T19:21:40.591Z
  */
-import { describeEntity, bindEntityState } from '@bonsai/entity';
 import { BonsaiError, hardInvariant } from '@bonsai/error';
+import { describeEntity, bindEntityState } from '@bonsai/entity';
+
+/**
+ * Joins the `features` and the `adapters` a View, a Behavior or a Composer
+ * declares (ADR-36): both reach a Channel the same way (A3), so the rest of
+ * the description reads them as one table.
+ *
+ * Refuses a namespace declared in both: the flat keys (`"history:back"`)
+ * would no longer say which Channel they name.
+ *
+ * @internal
+ */
+function mergeConsumedChannels(features, adapters, component) {
+    const merged = { ...features };
+    for (const [namespace, entry] of Object.entries(adapters)) {
+        if (Object.prototype.hasOwnProperty.call(features, namespace)) {
+            throw new BonsaiError("DUPLICATE_CHANNEL", `${component} declares "${namespace}" both in \`features\` and in \`adapters\`. ` +
+                `A namespace names one Channel: keep a single declaration.`);
+        }
+        merged[namespace] = entry;
+    }
+    return merged;
+}
 
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
@@ -216,8 +238,8 @@ class Feature {
             }
         }
         const dependencies = this.dependencies;
-        // Subscriptions to the declared external Channels (C3, I2, I48)
-        for (const external of dependencies.listens ?? []) {
+        // Subscriptions to the declared external Channels, Features and adapters (C3, I2, I48)
+        for (const external of [...(dependencies.listens ?? []), ...(dependencies.adapters?.listens ?? [])]) {
             const channelPascal = external.namespace[0].toUpperCase() + external.namespace.slice(1);
             const prefix = `on${channelPascal}`;
             for (const method of methods) {
@@ -236,7 +258,11 @@ class Feature {
         return {
             name: namespace,
             channel: { namespace, events, commands, queries },
-            queriedNamespaces: (dependencies.queries ?? []).map((token) => token.namespace),
+            queriedNamespaces: [
+                ...(dependencies.queries ?? []),
+                ...(dependencies.adapters?.queries ?? [])
+            ]
+                .map((token) => token.namespace),
             listens,
             locals: {
                 [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
@@ -293,11 +319,25 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
         context.local(ENTITY_UPDATED, event);
         return event;
     };
-    return {
+    // The tokens are restricted by the type (ADR-36, D17); checked again here, a
+    // Feature addressing a Command elsewhere than to a declared adapter of the domain.
+    const triggered = new Set((this.dependencies.adapters?.triggers ?? []).map((token) => token.namespace));
+    const trigger = (token, command, payload) => {
+        if (!triggered.has(token.namespace)) {
+            throw new BonsaiError("UNDECLARED_DEPENDENCY", `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" addresses "${token.namespace}:${command}" without declaring it ` +
+                `in \`adapters.triggers\`. A Feature commands only the adapters of the domain it declares (D17).`);
+        }
+        context.trigger(token.namespace, command, payload);
+    };
+    const featureContext = {
         ...__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context),
         emit: (event, payload) => context.emit(event, payload),
         mutate: mutate
     };
+    // Present only when the Feature commands an adapter of the domain: otherwise it commands nothing (D17).
+    return triggered.size > 0
+        ? { ...featureContext, trigger: trigger }
+        : featureContext;
 }, _Feature_checkEntityHandlers = function _Feature_checkEntityHandlers(methods, initial) {
     const stateKeys = new Set(Object.keys(initial));
     for (const method of methods) {
@@ -327,4 +367,4 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
     }
 };
 
-export { BonsaiNamespaceError, Feature, RESERVED_NAMESPACES, assertValidNamespace, describeFeature, isCamelCaseNamespace, isReservedNamespace };
+export { BonsaiNamespaceError, Feature, RESERVED_NAMESPACES, assertValidNamespace, describeFeature, isCamelCaseNamespace, isReservedNamespace, mergeConsumedChannels };

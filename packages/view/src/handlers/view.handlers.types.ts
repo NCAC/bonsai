@@ -21,6 +21,7 @@
 import type {
   TChannelHandlerName,
   TCommandPayloadFor,
+  TContractChannels,
   TEventPayloadFor,
   TFlatQueries,
   TFlatTriggers,
@@ -59,10 +60,10 @@ export type TQueryContext<TContract extends TViewContract> = {
   /** Causal context of the message being handled, established by the kernel (G8, ADR-04). Read-only. */
   readonly cause: TCausalContext;
   /** Synchronous, read-only Query on a declared Channel (G5). */
-  query<TKey extends TFlatQueries<TContract["features"]> & string>(
+  query<TKey extends TFlatQueries<TContractChannels<TContract>> & string>(
     key: TKey,
-    params: TQueryParamsFor<TContract["features"], TKey>
-  ): TQueryResultFor<TContract["features"], TKey>;
+    params: TQueryParamsFor<TContractChannels<TContract>, TKey>
+  ): TQueryResultFor<TContractChannels<TContract>, TKey>;
 };
 
 /**
@@ -74,9 +75,9 @@ export type TFactContext<TContract extends TViewContract = TViewContract> =
   & TLocalAccess<TContract>
   & {
     /** Addresses a Command of a declared Feature; delivered after the unit validates (G5). */
-    trigger<TKey extends TFlatTriggers<TContract["features"]> & string>(
+    trigger<TKey extends TFlatTriggers<TContractChannels<TContract>> & string>(
       key: TKey,
-      payload: TCommandPayloadFor<TContract["features"], TKey>
+      payload: TCommandPayloadFor<TContractChannels<TContract>, TKey>
     ): void;
   };
 
@@ -152,7 +153,7 @@ type TEventHandler<
   TNamespace extends string,
   TEventName extends string
 > = (
-  payload: TEventPayloadFor<TContract["features"], `${TNamespace}:${TEventName}`>,
+  payload: TEventPayloadFor<TContractChannels<TContract>, `${TNamespace}:${TEventName}`>,
   context: TEventContext<TContract>
 ) => void;
 
@@ -164,10 +165,12 @@ type TEventHandler<
 export type TEventCallbacks<TContract extends TViewContract, TOn extends string = never> =
   UnionToIntersection<
     {
-      [Namespace in keyof TContract["features"] & string]:
+      [Namespace in keyof TContractChannels<TContract> & string]:
         & {
           [
-            EventName in TContract["features"][Namespace]["listens"][number] as `${Namespace}:${
+            EventName in TContractChannels<
+              TContract
+            >[Namespace]["listens"][number] as `${Namespace}:${
               & EventName
               & string}` extends TOn ? never
               : TChannelHandlerName<Namespace, EventName & string>
@@ -175,11 +178,13 @@ export type TEventCallbacks<TContract extends TViewContract, TOn extends string 
         }
         & {
           [
-            EventName in TContract["features"][Namespace]["listens"][number] as `${Namespace}:${
+            EventName in TContractChannels<
+              TContract
+            >[Namespace]["listens"][number] as `${Namespace}:${
               & EventName
               & string}` extends TOn ? TChannelHandlerName<Namespace, EventName & string>
               : never
           ]?: TEventHandler<TContract, Namespace, EventName & string>;
         };
-    }[keyof TContract["features"] & string]
+    }[keyof TContractChannels<TContract> & string]
   >;

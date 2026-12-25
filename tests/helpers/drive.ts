@@ -46,9 +46,6 @@ export function drive(
     adapters?: ConstructorParameters<typeof Application>[0] extends infer Options
       ? (Options extends { adapters?: infer Adapters } ? Adapters : never)
       : never;
-    adapterOptions?: ConstructorParameters<typeof Application>[0] extends infer Options
-      ? (Options extends { adapterOptions?: infer AdapterOptions } ? AdapterOptions : never)
-      : never;
     /** Technical sink of the trace; `null` by default, so that failures under test stay off the console. */
     onTrace?: ((entry: TTraceEntry) => void) | null;
   } = {}
@@ -64,7 +61,11 @@ export function drive(
     queriedNamespaces: [
       ...Object.keys(features),
       ...(options.router === true ? ["router"] : []),
-      ...(options.adapters ?? []).map((adapter) => adapter.category)
+      ...(options.adapters ?? []).map((adapter) =>
+        "adapter" in adapter
+          ? adapter.namespace
+          : (adapter as unknown as { channel: { namespace: string } }).channel.namespace
+      )
     ],
     init: (probeContext) => {
       probe = probeContext.self;
@@ -116,8 +117,7 @@ export function drive(
     ...(options.document === undefined ? {} : { document: options.document }),
     ...(options.anchor === undefined ? {} : { anchor: options.anchor }),
     ...(options.router === undefined ? {} : { router: options.router }),
-    ...(options.adapters === undefined ? {} : { adapters: options.adapters }),
-    ...(options.adapterOptions === undefined ? {} : { adapterOptions: options.adapterOptions })
+    ...(options.adapters === undefined ? {} : { adapters: options.adapters })
   });
   application.start();
   const root = application.root!;

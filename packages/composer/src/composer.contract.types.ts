@@ -1,6 +1,8 @@
 import type {
+  TContractChannels,
   TFeatureReferenceForNamespace,
   TFlatQueries,
+  TQueryableAdapterContract,
   TQueryParamsFor,
   TQueryResultFor
 } from "@bonsai/feature";
@@ -26,10 +28,13 @@ export type TViewCatalog = Readonly<Record<string, TViewClass>>;
 /** The whole contract of a Composer: its Features and its Views. */
 export type TComposerContract<
   TFeatures extends TComposerFeatures = TComposerFeatures,
-  TViews extends TViewCatalog = TViewCatalog
+  TViews extends TViewCatalog = TViewCatalog,
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  TAdapters extends TQueryableAdapterContract = {}
 > = {
   readonly features: TFeatures;
   readonly views: TViews;
+  readonly adapters: TAdapters;
 };
 
 /**
@@ -39,10 +44,10 @@ export type TComposerContract<
 export type TComposeContext<TContract extends TComposerContract> = {
   /** Causal context of the treatment that recomposes, established by the kernel (G8, ADR-04). Read-only. */
   readonly cause: TCausalContext;
-  query<TKey extends TFlatQueries<TContract["features"]> & string>(
+  query<TKey extends TFlatQueries<TContractChannels<TContract>> & string>(
     key: TKey,
-    params: TQueryParamsFor<TContract["features"], TKey>
-  ): TQueryResultFor<TContract["features"], TKey>;
+    params: TQueryParamsFor<TContractChannels<TContract>, TKey>
+  ): TQueryResultFor<TContractChannels<TContract>, TKey>;
 };
 
 /**

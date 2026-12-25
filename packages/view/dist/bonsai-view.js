@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-24T15:15:11.909Z
+ * Date: 2026-12-25T19:16:15.329Z
  */
 import { capture, describeComponent, DESCRIBE } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';
@@ -40,6 +40,30 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
     var e = new Error(message);
     return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
 };
+
+/**
+ * Joins the `features` and the `adapters` a View, a Behavior or a Composer
+ * declares (ADR-36): both reach a Channel the same way (A3), so the rest of
+ * the description reads them as one table.
+ *
+ * Refuses a namespace declared in both: the flat keys (`"history:back"`)
+ * would no longer say which Channel they name.
+ *
+ * @internal
+ */
+function mergeConsumedChannels(features, adapters, component) {
+    if (adapters === undefined)
+        return features;
+    const merged = { ...features };
+    for (const [namespace, entry] of Object.entries(adapters)) {
+        if (Object.prototype.hasOwnProperty.call(features, namespace)) {
+            throw new BonsaiError("DUPLICATE_CHANNEL", `${component} declares "${namespace}" both in \`features\` and in \`adapters\`. ` +
+                `A namespace names one Channel: keep a single declaration.`);
+        }
+        merged[namespace] = entry;
+    }
+    return merged;
+}
 
 /** Splits a `"namespace:name"` key; a malformed key is an error (MALFORMED_KEY). */
 function parseNamespacedKey(key) {
@@ -1286,6 +1310,13 @@ class PresentationPart {
         _PresentationPart_local.set(this, new LocalStateHolder(this.constructor.name));
         _PresentationPart_bindings.set(this, []);
     }
+    /**
+     * Adapters of the host (ADR-36): same shape as `features`, kept apart so
+     * that the code says which Channels belong to the host. None by default.
+     */
+    get adapters() {
+        return {};
+    }
     // ─── Optional declarations ──────────────────────────────────────────
     /**
      * Template bindings (ADR-26): for each zone, the template, the declared
@@ -1356,7 +1387,7 @@ class PresentationPart {
     }
     /** @internal Reads the declarations once (I81) and returns what the description drives. */
     [(_PresentationPart_current = new WeakMap(), _PresentationPart_selectors = new WeakMap(), _PresentationPart_templated = new WeakMap(), _PresentationPart_hostRoot = new WeakMap(), _PresentationPart_projected = new WeakMap(), _PresentationPart_nodes = new WeakMap(), _PresentationPart_local = new WeakMap(), _PresentationPart_bindings = new WeakMap(), _PresentationPart_instances = new WeakSet(), DESCRIBE_PART)](options, base) {
-        const features = this.features;
+        const features = mergeConsumedChannels(this.features, this.adapters, this.constructor.name);
         const uiEvents = this.uiEvents;
         const selectors = this.uiElements;
         __classPrivateFieldSet(this, _PresentationPart_selectors, selectors, "f");

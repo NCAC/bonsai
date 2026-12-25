@@ -196,8 +196,10 @@ export abstract class Feature<
 
     const dependencies: TFeatureDependencies = this.dependencies;
 
-    // Subscriptions to the declared external Channels (C3, I2, I48)
-    for (const external of dependencies.listens ?? []) {
+    // Subscriptions to the declared external Channels, Features and adapters (C3, I2, I48)
+    for (
+      const external of [...(dependencies.listens ?? []), ...(dependencies.adapters?.listens ?? [])]
+    ) {
       const channelPascal = external.namespace[0]!.toUpperCase() + external.namespace.slice(1);
       const prefix = `on${channelPascal}`;
       for (const method of methods) {
@@ -216,7 +218,11 @@ export abstract class Feature<
     return {
       name: namespace,
       channel: { namespace, events, commands, queries },
-      queriedNamespaces: (dependencies.queries ?? []).map((token) => token.namespace),
+      queriedNamespaces: [
+        ...(dependencies.queries ?? []),
+        ...(dependencies.adapters?.queries ?? [])
+      ]
+        .map((token) => token.namespace),
       listens,
       locals: {
         [ENTITY_UPDATED]: (event, context) =>
@@ -308,11 +314,40 @@ export abstract class Feature<
       context.local(ENTITY_UPDATED, event);
       return event;
     };
-    return {
+    // The tokens are restricted by the type (ADR-36, D17); checked again here, a
+    // Feature addressing a Command elsewhere than to a declared adapter of the domain.
+    const triggered = new Set(
+      ((this.dependencies as TFeatureDependencies).adapters?.triggers ?? []).map((token) =>
+        token.namespace
+      )
+    );
+    const trigger = (
+      token: { readonly namespace: string },
+      command: string,
+      payload: unknown
+    ): void => {
+      if (!triggered.has(token.namespace)) {
+        throw new BonsaiError(
+          "UNDECLARED_DEPENDENCY",
+          `Feature "${this.#namespace}" addresses "${token.namespace}:${command}" without declaring it ` +
+            `in \`adapters.triggers\`. A Feature commands only the adapters of the domain it declares (D17).`
+        );
+      }
+      context.trigger(
+        token.namespace,
+        command,
+        payload
+      );
+    };
+    const featureContext = {
       ...this.#queryContext(context),
       emit: (event, payload) => context.emit(event, payload),
       mutate: mutate as TFeatureContext<TChannel, TEntity, TDependencies>["mutate"]
-    };
+    } as TFeatureContext<TChannel, TEntity, TDependencies>;
+    // Present only when the Feature commands an adapter of the domain: otherwise it commands nothing (D17).
+    return triggered.size > 0
+      ? { ...featureContext, trigger: trigger as typeof featureContext.trigger }
+      : featureContext;
   }
 
   /**
