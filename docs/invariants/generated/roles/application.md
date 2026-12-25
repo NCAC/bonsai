@@ -19,7 +19,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 ### P2 — Dépendances déclarées
 
-- `V` I70 — Toute référence à un namespace externe (`listens`, `queries`, `dependsOn`) est validée contre le manifest au bootstrap. ⟨boot · ✅ · R⟩
+- `V` I70 — Toute référence à un namespace externe (`listens`, `queries`, `dependsOn`, `adapters` d'une Feature ; dépendances déclarées d'un adaptateur) est validée contre le manifest et les adaptateurs déclarés au bootstrap. ⟨boot · ✅ · R⟩
 
 ### P5 — Interface de projection, domaine autonome
 

@@ -67,7 +67,7 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | [ADR-19](ADR-19-root-element.md) | Part de la View : attribuée par le Composer, créée par le noyau | 🟢 ⚠️ |
 | [ADR-20](ADR-20-foundation.md) | Foundation : un élément admis, des slots stables, aucun Channel en V1 | 🟢 ⚠️ |
 | [ADR-21](ADR-21-behavior-reutilisation.md) | Behavior et réutilisation de View | 🔵 ✅ |
-| [ADR-36](ADR-36-socle-adaptateurs-hote.md) | Socle des adaptateurs de l'hôte : `@bonsai/host`, classe de base déclarative, `get adapters()`, `scope` | 🟡 ⏳ |
+| [ADR-36](ADR-36-socle-adaptateurs-hote.md) | Socle des adaptateurs de l'hôte : `@bonsai/host`, classe de base déclarative, `get adapters()`, `scope` | 🟢 ✅ |
 
 ### Rendu
 

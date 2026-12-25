@@ -2,9 +2,9 @@
 
 | Champ | Valeur |
 | --- | --- |
-| **Statut** | 🟡 Proposed |
+| **Statut** | 🟢 Accepted |
 | **Invariants impactés** | I14, I17, I70 |
-| **Livré** | ⏳ strate 3a (ADR-31) |
+| **Livré** | ✅ strate 3a — `@bonsai/host` (`Adapter`, `ScopedAdapter`, `HistoryAdapter` réécrit), `get adapters()` (View, Behavior, Composer), clé `adapters` des dépendances d'une Feature ; adaptateurs du catalogue en 3b et 3c (ADR-31) |
 | **Spec** | [théorie, annexe B](../theorie.md) · [fiches des adaptateurs](../adaptateurs/README.md) |
 
 ## Contexte

@@ -36,7 +36,7 @@ Une Feature est l'**unité métier** du domaine. Elle possède un **Channel** (u
 - Elle **reçoit** des Commands sur son Channel et des Events des Channels qu'elle écoute.
 - Elle **répond** à des Queries (lecture seule, synchrones).
 - Elle **émet** des Events sur son propre Channel seulement (A3.e).
-- Elle **ne commande jamais** : son contexte n'offre pas de `trigger` (D17). Les Features se coordonnent par chorégraphie, en réagissant aux Events les unes des autres.
+- Elle **ne commande aucune Feature** (D17) : les Features se coordonnent par chorégraphie, en réagissant aux Events les unes des autres. Elle peut commander un **adaptateur du domaine** qu'elle déclare dans `adapters.triggers` (ADR-36) ; sans cette déclaration, son contexte n'offre pas de `trigger`.
 
 Chaque handler s'exécute dans une **unité de validation** (G7) : mutations et émissions d'un handler prennent effet ensemble après validation, ou pas du tout. Les messages émis ne sont délivrés qu'après (G5).
 
@@ -47,7 +47,11 @@ Chaque handler s'exécute dans une **unité de validation** (G7) : mutations et 
 const cartFeatureDependencies = {
   listens: [UserFeature.channel],      // Channels dont elle reçoit les Events
   queries: [PricingFeature.channel],   // Channels qu'elle peut interroger
-  dependsOn: [PricingFeature.channel]  // facultatif : interrogés pendant onInit (C.1), inclus dans queries
+  dependsOn: [PricingFeature.channel], // facultatif : interrogés pendant onInit (C.1), inclus dans queries
+  adapters: {                          // facultatif : adaptateurs du domaine seulement (ADR-36, A4.b)
+    queries: [cartStorage.channel],
+    triggers: [cartStorage.channel]    // context.trigger(cartStorage.channel, "set", { … })
+  }
 } as const satisfies TFeatureDependencies;
 
 type TCartFeatureDependencies = typeof cartFeatureDependencies;
@@ -124,7 +128,7 @@ type TFeatureContext<TChannel, TEntity, TDependencies> = TFeatureQueryContext<TD
 - **`context.query`** : synchrone. Un Channel non déclaré dans `queries` (`UNDECLARED_DEPENDENCY`, filet du noyau pour le code que les types n'atteignent pas), une cible absente, non prête ou occupée est une erreur de transport qui **fait échouer l'unité** (G7), même si l'auteur l'intercepte. Elle ne rend jamais `null` pour « inconnu ».
 - **`context.mutate`** : applique une recette Immer sur l'état que le noyau possède ; l'effet est journalisé et annulé si l'unité échoue. Les invariants de l'Entity sont vérifiés à la fin de l'unité (A4.a).
 - **`context.emit`** : l'Event est capturé par valeur et délivré aux abonnés présents à l'émission (D8).
-- Pas de `trigger` (D17). Une Query reçue ne peut ni émettre ni muter (A3.g).
+- **`context.trigger(jeton, commande, charge)`** : seulement vers un adaptateur du domaine déclaré dans `adapters.triggers` (D17, ADR-36) ; clé et charge typées par son Channel. Absent du contexte sans cette déclaration ; un appel non déclaré qui échappe aux types fait échouer l'unité (`UNDECLARED_DEPENDENCY`). Une Query reçue ne peut ni émettre, ni muter, ni commander (A3.g).
 - La conformité des handlers aux contrats est vérifiée à la compilation par `implements TFeatureCallbacks<…>` (I92, I88). Il n'y a pas de filet à l'exécution pour les handlers d'Events : `listens` ne porte que des jetons de Channel, non les noms d'Events attendus.
 
 ## 4. L'Entity et ses notifications

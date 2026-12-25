@@ -24,7 +24,7 @@ Une part, une identité ou un abonnement sont des ressources, pas des existences
 | **Feature** | Enfant déclaré de la racine, dans le Manifest (D14) ; vit jusqu'à la fin de la racine |
 | **Entity** | Ressource de la Feature, **pas un composant** ; son état est détenu par le noyau (D2 : jamais détruite pour être réinitialisée) |
 | **Channel d'une Feature** | Ressource liée à sa vie, enregistrée par le noyau sous son namespace |
-| **Adaptateur de l'hôte** | Enfant déclaré de la racine ; seul admetteur de ses sources (D7). Livré : l'adaptateur d'historique (`@bonsai/router`) |
+| **Adaptateur de l'hôte** | Enfant déclaré de la racine ; seul admetteur de ses sources (D7). Socle déclaratif et adaptateur d'historique livrés dans `@bonsai/host` (ADR-36) |
 | **Navigation** | Feature `router` fournie par le framework et adaptateur d'historique (D15) |
 
 `Feature.onInit(context)` est appelé une fois, dans l'unité de démarrage, après l'initialisation des Features qu'elle déclare dans `dependsOn` (C.1).

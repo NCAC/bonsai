@@ -8,7 +8,7 @@
 
 ---
 
-> Décisions : [ADR-07](../../adr/ADR-07-application-bootstrap.md) (démarrage), [ADR-08](../../adr/ADR-08-namespace-manifest.md) (Manifest applicatif), [ADR-09](../../adr/ADR-09-feature-contract.md) (constructeur inerte), [ADR-24](../../adr/ADR-24-hydratation-ssr.md) (`serverState`, cible) ; théorie 16.9, D14, D15, D1, annexe B.
+> Décisions : [ADR-07](../../adr/ADR-07-application-bootstrap.md) (démarrage), [ADR-36](../../adr/ADR-36-socle-adaptateurs-hote.md) (adaptateurs de l'hôte), [ADR-08](../../adr/ADR-08-namespace-manifest.md) (Manifest applicatif), [ADR-09](../../adr/ADR-09-feature-contract.md) (constructeur inerte), [ADR-24](../../adr/ADR-24-hydratation-ssr.md) (`serverState`, cible) ; théorie 16.9, D14, D15, D1, annexe B.
 
 ## 1. Rôle
 
@@ -27,8 +27,10 @@ const features = {
 const app = new Application({
   features,
   router: true,                       // Feature de navigation (D15)
-  adapters: [HistoryAdapter],         // adaptateurs de l'hôte (D7, annexe B)
-  adapterOptions: { history: { traversalTimeoutMs: 2000 } },
+  adapters: [                         // adaptateurs de l'hôte (D7, annexe B, ADR-36)
+    HistoryAdapter.with({ traversalTimeoutMs: 2000 }),
+    PrefixStoreAdapter.scope("cartStore", { prefix: "cart:" })  // catégorie à instances multiples
+  ],
   document,                           // hôte (D3) ; requis avec foundation ou adapters
   foundation: AppFoundation,
   anchor: "body",                     // élément de la Foundation (D3), "body" par défaut
@@ -41,8 +43,7 @@ app.start();
 | --- | --- |
 | `features` | Features applicatives : clé = namespace, valeur = classe (I68, I69) |
 | `router` | Active la Feature `router` fournie par le framework ([router.md](router.md)) |
-| `adapters` | Classes d'adaptateurs de l'hôte, une par catégorie (B.2) ; chacune peut exiger des Features (`requires`) |
-| `adapterOptions` | Paramètres de création sérialisables, par catégorie |
+| `adapters` | Adaptateurs de l'hôte (B.2, ADR-36) : une classe à instance unique (`HistoryAdapter`), ses paramètres par `Adapter.with(params)`, ou une instance déclarée par `ScopedAdapter.scope(namespace, params)` |
 | `document` | Document hôte ; les ressources distribuables et les parts y sont admises et matérialisées |
 | `foundation` | Classe de la Foundation, facultative ([foundation.md](../4-couche-concrete/foundation.md)) |
 | `anchor` | Sélecteur de l'élément que la Foundation admet |
@@ -59,7 +60,7 @@ class Application<TManifest extends TFeaturesManifest> {
 }
 ```
 
-`satisfies StrictManifest<AppManifest>` vérifie à la compilation : clé camelCase plate (I21), non réservée (`local`, `router`, I57, I71), `TSelfNamespace` accordé à la clé (I72). Le constructeur refuse : une `foundation` ou des `adapters` sans `document` ; deux adaptateurs de même catégorie ; un adaptateur dont la Feature requise (`router`) est absente.
+`satisfies StrictManifest<AppManifest>` vérifie à la compilation : clé camelCase plate (I21), non réservée (`local`, `router`, I57, I71), `TSelfNamespace` accordé à la clé (I72). Le constructeur refuse : une `foundation` ou des `adapters` sans `document` ; une entrée qui n'est pas un adaptateur (`NOT_AN_ADAPTER`) ; une catégorie à instances multiples donnée sans `scope` (`SCOPE_REQUIRED`) ; deux adaptateurs d'une même catégorie à instance unique (`DUPLICATE_ADAPTER`) ; deux namespaces identiques (`DUPLICATE_NAMESPACE`) ; deux instances d'une même catégorie dont les périmètres se recouvrent (`OVERLAPPING_PERIMETERS`). Les dépendances déclarées des adaptateurs (`listens`, `queries`, `triggers`) sont contrôlées au démarrage comme celles des Features (I70) : un adaptateur qui écoute `router` sans que la Feature de navigation soit activée est refusé.
 
 ## 3. `start()` — séquence
 
@@ -69,7 +70,7 @@ Les phases 0 n'ont **aucun effet de bord** : un Manifest invalide échoue avant 
 | --- | --- | --- |
 | **0a** | Format et réservation de chaque clé ; `static channel` présent ; `channel.namespace` = clé | I21, I22, I57, I71, I73 |
 | **0b** | Instanciation de chaque Feature (constructeur inerte) | I94 |
-| **0c** | Lecture de `listens`, `queries` et `dependsOn` ; tout namespace référencé existe dans le Manifest (`router` s'il est activé) ; toute dépendance initiale est une Query déclarée | I70, I93 |
+| **0c** | Lecture de `listens`, `queries` et `dependsOn` des Features, et des dépendances déclarées des adaptateurs ; tout namespace référencé existe (Manifest, `router` s'il est activé, namespaces des adaptateurs) ; toute dépendance initiale est une Query déclarée | I70, I93 |
 | **1** | Une `Root` ; dans **une seule unité de démarrage** (§2.5), création des enfants, dans cet ordre : Features (et `router`), adaptateurs, Foundation, `components` ; les Features respectent leurs dépendances initiales `queries` (C.1) | I56, G6 |
 
 - Chaque Feature est créée avec son Entity, ses handlers, puis `onInit(context)` (I56) ; la Foundation admet son ancre et crée ses Composers, qui créent leurs Views.

@@ -33,9 +33,10 @@ Most frontend frameworks _let_ you structure an app. Bonsai **forces** you to st
 | `@bonsai/application` | Bootstrap from the application manifest, one root per Application | 🟢 Delivered |
 | `@bonsai/feature` · `@bonsai/entity` | Business logic and state (strate 1a: patches, per-key handlers) | 🟢 Delivered |
 | `@bonsai/foundation` · `@bonsai/composer` · `@bonsai/view` | Layout, composition of Views, N1 DOM projections, Pug templates, local state, Behaviors | 🟢 Delivered |
-| `@bonsai/router` | `router` Feature and history adapter | 🟢 Delivered |
+| `@bonsai/router` | `router` Feature (navigation) | 🟢 Delivered |
+| `@bonsai/host` | Host adapters: declarative base (`Adapter`, `ScopedAdapter`), `HistoryAdapter`; `get adapters()` on consumers | 🟢 Strate 3a delivered |
 
-Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a to 1d ✅ · 2a (local state) ✅ · 2b (Behavior) ✅ · 3a to 3c (host adapters) ⏳ · 2c (SSR hydration, DevTools) ⏳.
+Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a to 1d ✅ · 2a (local state) ✅ · 2b (Behavior) ✅ · 3a (adapter base) ✅ · 3b and 3c (catalogue adapters) ⏳ · 2c (SSR hydration, DevTools) ⏳.
 
 **E2E gates** are green, without a single mock, in a real DOM (jsdom):
 

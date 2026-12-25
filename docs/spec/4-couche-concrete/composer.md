@@ -84,6 +84,7 @@ class MainComposer extends Composer<TMainContract> {
 
 | Règle | Ce que l'API garantit |
 | --- | --- |
+| Adaptateurs (ADR-36) | `get adapters()`, facultatif, déclare les adaptateurs de l'hôte écoutés et interrogés (`TQueryableAdapterContract`, troisième paramètre de `TComposerContract`), sans `triggers`. Un Composer relève de l'interface utilisateur (11.1) : il peut lire un adaptateur de l'interface, comme l'historique. |
 | D12, aucune Command | `TComposerFeatures` n'a pas de lane `triggers` ; `TComposeContext` n'offre que `query` (et `cause`, le contexte causal en lecture seule, ADR-04). |
 | D12, aucun état propre | `resolve` ne reçoit pas l'Event déclencheur : elle se recalcule à partir des seules Queries. Un même état du domaine donne une même composition, quel que soit l'ordre des Events qui y ont mené. Un champ mutable de sous-classe est un état indépendant, refusé en revue et par lint. |
 | D11, T7 | Le tableau rendu donne les Views et leur ordre dans le slot. Le Composer crée pour chacune un élément et lui en attribue la part, sans recouvrement. |
@@ -181,7 +182,7 @@ De même, les réservations d'Events portent sur les **occurrences d'abonnement 
 
 | Sujet | État |
 | --- | --- |
-| `Composer<TComposerContract>` : `features`, `views`, `resolve(context)`, composition `{ view, key, params? }` | Livré |
+| `Composer<TComposerContract>` : `features`, `adapters` (strate 3a), `views`, `resolve(context)`, composition `{ view, key, params? }` | Livré |
 | Réconciliation par clé, ordre explicite, annulation avec l'unité | Livré (tests `tests/unit/domain/composer/composer.reconciliation.test.ts`) |
 | Exécution à l'initialisation et sur chaque Event déclaré | Livré |
 | Composition imbriquée (View → Composer → View) | Livré |

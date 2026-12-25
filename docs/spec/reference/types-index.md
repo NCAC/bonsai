@@ -35,7 +35,7 @@
 | --- | --- | --- | --- |
 | `TBootstrapOptions` | Options optionnelles de `start()` : `{ serverState?: Record<string, TJsonSerializable> }`. Si `serverState` fourni, le framework pre-peuple les Entities silencieusement en phase 3 (ADR-24 H5) | ⏳ cible — `start()` livré n'accepte aucune option | [application.md](../3-couche-abstraite/application.md) |
 | Phase 0a / 0b / 0c | Phases sans effet de bord (ADR-07, ADR-09) : 0a = format du namespace et `channel` (I70, I71, I73) ; 0b = instanciation pure (`new FeatureClass(ns)`, constructeur inerte, I94) ; 0c = `listens`/`queries`/`dependsOn` et validation croisée (I70). Précèdent le démarrage de la racine | ✅ | [application.md](../3-couche-abstraite/application.md) |
-| `TApplicationOptions` | Options du constructeur `Application` : `features`, `foundation`, `document`, `anchor`, `router`, `adapters`, `adapterOptions`, `causalBound` (50 par défaut), `onTrace` | ✅ | [application.md](../3-couche-abstraite/application.md) |
+| `TApplicationOptions` | Options du constructeur `Application` : `features`, `foundation`, `document`, `anchor`, `router`, `adapters` (classes, `Adapter.with(params)` ou `ScopedAdapter.scope(namespace, params)`, ADR-36), `causalBound` (50 par défaut), `onTrace` | ✅ | [application.md](../3-couche-abstraite/application.md) |
 
 ## Types Entity
 
@@ -78,6 +78,8 @@
 | `TFeatureReference<TChannel, TNamespace>` | Référence Feature : tout objet exposant `channel: TChannelToken<TChannel, TNamespace>` (ADR-14) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TFeatureReferenceForNamespace<TNamespace>` | Référence Feature dont le namespace est imposé par la clé du contrat (I87 — vérifié compile-time) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TFlatListens<TContract>` / `TFlatTriggers<TContract>` / `TFlatQueries<TContract>` | Aplatissent `TFeatureContract` en **union** de clés `"ns:event"` / `"ns:cmd"` / `"ns:query"`. Alimentent `context.trigger`, `context.query` et la génération des handlers | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
+| `TAdapterContract` / `TQueryableAdapterContract` | Adaptateurs consommés par `get adapters()` (ADR-36) : `{ namespace → { adapter, listens, triggers, queries } }`, `adapter` étant une classe à instance unique ou une instance déclarée par `scope` ; sans `triggers` pour un Composer (D12). Clé ≡ namespace vérifiée au site d'usage (I87) | ✅ strate 3a | [application.md](../3-couche-abstraite/application.md), [router.md](../3-couche-abstraite/router.md) |
+| `TContractChannels<TContract>` | Réunion des `features` et des `adapters` d'un contrat : base des clés plates de `context.trigger`, `context.query`, des handlers et des liaisons de templates | ✅ strate 3a | [view.md](../4-couche-concrete/view.md) |
 | `TCommandPayloadFor<TContract, TKey>` / `TEventPayloadFor<TContract, TKey>` / `TQueryParamsFor<TContract, TKey>` / `TQueryResultFor<TContract, TKey>` | Extracteurs de payload typé pour une clé `"ns:name"` du contrat | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 | `TChannelCallbacks<TContract>` | Mapped type : signature des handlers `on{NS}{Event}Event` requise par `implements`. Symétrie avec `TContract[namespace].listens` (I48 channel) | ✅ | [feature.md](../3-couche-abstraite/feature.md) |
 
@@ -98,7 +100,7 @@
 
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
-| `TViewContract<TFeatures, TUI, TParams, TLocal>` | Composition `{ features: F; ui: U; params: P; local: L }` (ADR-14) ; `P` facultatif : paramètres de création (ADR-18) ; `L` facultatif : état local de présentation (ADR-17). Un seul générique sur la classe : `View<TContract>` | ✅ livré (`local` : strate 2a, view.md annexe B.2) | [view.md](../4-couche-concrete/view.md) |
+| `TViewContract<TFeatures, TUI, TParams, TLocal, TAdapters>` | Composition `{ features: F; ui: U; params: P; local: L; adapters: A }` (ADR-14) ; `P` facultatif : paramètres de création (ADR-18) ; `L` facultatif : état local de présentation (ADR-17) ; `A` facultatif : adaptateurs de l'hôte (ADR-36), déclarés par `get adapters()`. Un seul générique sur la classe : `View<TContract>` | ✅ livré (`local` : strate 2a, view.md annexe B.2) | [view.md](../4-couche-concrete/view.md) |
 | `TViewParamsOf<TView>` | Paramètres de création déclarés par le contrat d'une classe de View ; type les `params` d'une composition | ✅ livré (strate 1d) | [composer.md](../4-couche-concrete/composer.md) |
 | `TViewCallbacks<TContract>` | Clause `implements` unique : `TEventCallbacks<TContract> & TUICallbacks<TContract["ui"], TContract>` (I88). Couple imposé : `extends View<TContract>` + `implements TViewCallbacks<TContract>` | ✅ | [view.md](../4-couche-concrete/view.md) |
 | `TViewClass` | `abstract new (...args: any[]) => View<any>` — surface structurelle d'une classe View concrète, indépendante de son contrat. Utilisée par le catalogue du Composer | ✅ | [view.md](../4-couche-concrete/view.md) |
@@ -125,7 +127,7 @@
 
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
-| `TComposerContract<TFeatures, TViews>` | Contrat d'un Composer : `{ features: TFeatures; views: TViews }`, sans module UI (I35) ; `TViews` est le catalogue des Views (`Record<string, TViewClass>`) | ✅ | [composer.md](../4-couche-concrete/composer.md) |
+| `TComposerContract<TFeatures, TViews, TAdapters>` | Contrat d'un Composer : `{ features: TFeatures; views: TViews; adapters: TAdapters }`, sans module UI (I35) ; `TAdapters` facultatif, sans `triggers` (ADR-36) ; `TViews` est le catalogue des Views (`Record<string, TViewClass>`) | ✅ | [composer.md](../4-couche-concrete/composer.md) |
 | `TComposition<TCC>` | Retour de `resolve(context)` : `{ view: keyof V; key: string; params? }[]`, ordonné. Une View hors catalogue ou une entrée sans clé ne compile pas (I37) | ✅ | [composer.md](../4-couche-concrete/composer.md) |
 | `TComposerClass` | Surface structurelle d'une classe Composer, pour `TViewSlotDeclaration` | ✅ | [composer.md](../4-couche-concrete/composer.md) |
 
@@ -170,6 +172,8 @@
 | `StrictManifest<TManifest>` / `ValidatedManifest<TManifest>` / `CamelCaseNamespace<TName>` / `ReservedNamespace` | Types du manifest applicatif (ADR-08) | ✅ | `@bonsai/feature` |
 | `TFeatureClass<TEntity, TChannel, TNamespace>` / `TFeaturesManifest` | Constructeur générique d'une Feature ; forme lâche du manifest acceptée par `Application` (le contrôle strict est `StrictManifest`) | ✅ | `@bonsai/feature`, `@bonsai/application` |
 | `TEntityState<TEntity>` / `TEntityUpdateListener<TStructure>` | Structure d'état d'une classe Entity ; signature d'un listener catch-all | ✅ | `@bonsai/entity` |
+| `Adapter` / `ScopedAdapter` / `HistoryAdapter` | Socle des adaptateurs de l'hôte (`@bonsai/host`, ADR-36) : catégorie à instance unique (`with(params)`) ou à instances multiples (`scope(namespace, params)`, `perimeter`) ; description déclarative exhaustive (`describe`), Channel typé (`TAdapterChannel`, tronc commun `refresh` / `refreshed` / `failed`), dépendances déclarées (`TAdapterDependencies`, sans `triggers` pour le domaine) | ✅ strate 3a | [historique.md](../../adaptateurs/historique.md) |
+| `TAdapterToken<TChannel, TNamespace, TPart>` | Jeton de Channel d'un adaptateur, qui porte sa partie (`"interface"` ou `"domain"`, A4.b) (`@bonsai/kernel`) | ✅ strate 3a | [communication.md](../2-architecture/communication.md) |
 | `TUIPointerEvents`, `TUIFocusEvents`, `TUIKeyboardEvents`, `TUIClipboardEvents`, `TUIDragEvents`, `TUIAnimationEvents`, `TUIBaseEvents`, `TUIFormValueEvents`, `TUIFormContainerEvents`, `TUIScrollEvents`, `TUIMediaEvents`, `TUIToggleEvents` | Catégories d'événements DOM composant `TEventsFor<TElement>` (ADR-15) | ✅ | `@bonsai/view` |
 
 ---

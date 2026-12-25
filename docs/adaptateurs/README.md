@@ -20,6 +20,8 @@
 | [Adaptateur de l'environnement](environnement.md) | domaine | une | disponible |
 | [Adaptateur du presse-papiers](presse-papiers.md) | interface utilisateur | une par hôte | disponible (seule capacité soumise à autorisation en V1) |
 
+> **Implémentation (strate 3a, décembre 2026).** Les adaptateurs s'écrivent sur le socle déclaratif de `@bonsai/host` ([ADR-36](../adr/ADR-36-socle-adaptateurs-hote.md)) : classe `Adapter` (instance unique, paramètres par `with`) ou `ScopedAdapter` (instances multiples déclarées par `scope(namespace, params)`, périmètres disjoints contrôlés au démarrage), description exhaustive, Channel typé exporté, dépendances déclarées. Seul l'[adaptateur historique](historique.md) est livré ; le périmètre de la v1 et l'ordre des strates 3b et 3c sont fixés par l'[ADR-31](../adr/ADR-31-strates-perimetre-v1.md) (base de données indexée, cache, cookies et presse-papiers hors v1).
+
 ## Règles communes de lecture des fiches
 
 Ces règles développent la [théorie V0.9.5](../theorie.md), notamment §2.5, annexe C, A3.h, A5, G5, G7, G8, D9, D18, D19 et l'annexe B. Les fiches restent non normatives ; leur mise à jour ne vaut ni modification de la théorie ni preuve d'implémentation. Les règles communes s'appliquent à toutes leurs rubriques, y compris aux points d'extension ; les cas propres à chaque source sont explicités dans sa fiche.

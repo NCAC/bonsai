@@ -59,6 +59,6 @@
   nature: V
   parents: [P2, P8]
   roles: [Application]
-  enonce: Toute référence à un namespace externe (`listens`, `queries`, `dependsOn`) est validée contre le manifest au bootstrap.
+  enonce: Toute référence à un namespace externe (`listens`, `queries`, `dependsOn`, `adapters` d'une Feature ; dépendances déclarées d'un adaptateur) est validée contre le manifest et les adaptateurs déclarés au bootstrap.
   mode: boot
   etat: livre
