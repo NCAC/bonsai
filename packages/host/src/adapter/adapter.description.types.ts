@@ -91,6 +91,13 @@ export type TNotificationDescription<TReaction, TCaptured> = {
    * `unknown`: never correlatable; always admitted with an unknown antecedent.
    */
   readonly origin: "closed-world" | "unknown";
+  /**
+   * Whether the occurrence is a fact of this source (ADR-37): a key press that
+   * is no declared shortcut, a change of storage outside the perimeter. An
+   * occurrence refused here is neither captured nor admitted. A pure function
+   * of the event, which it does not modify. All are admitted by default.
+   */
+  readonly admits?: (event: Event) => boolean;
   /** Captures the occurrence as detached values (A3.d): no reference of the host. */
   readonly capture: (event: Event) => TCaptured;
   /** Treatment of the admitted occurrence. */

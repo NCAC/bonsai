@@ -210,6 +210,7 @@ export function declareAdapter(runtime: TAdapterRuntime): TComponentDeclaration 
 
   // ── A notification of the host: captured, then qualified (C.4) ──
   const listenerOf = (name: string, notification: TAnyNotification) => (event: Event): void => {
+    if (notification.admits !== undefined && !notification.admits(event)) return;
     const captured: unknown = notification.capture(event);
     const local = `notification.${name}`;
     const admitAs = (classification: TNotificationClassification, admission: TAdmission): void =>

@@ -51,3 +51,15 @@ export type {
   THistoryOperation,
   THistoryParams
 } from "./history/history.channel.types";
+export { StorageAdapter } from "./storage/storage.adapter.class";
+export { LocalStorageAdapter, SessionStorageAdapter } from "./storage/storage.categories";
+export type {
+  TStorageChannel,
+  TStorageEntries,
+  TStorageEntryState,
+  TStorageObservation,
+  TStorageOperation,
+  TStorageParams,
+  TStorageRead,
+  TStorageValue
+} from "./storage/storage.channel.types";
