@@ -23985,6 +23985,18 @@ type TChannelToken<TChannel extends TChannelDefinition, TNamespace extends strin
 };
 /** Extracts the channel definition carried by a `TChannelToken`. */
 type TTokenChannel<TToken> = TToken extends TChannelToken<infer Channel, any> ? Channel : never;
+/** Part of the model an adapter of the host belongs to (11.1, annex B.3). */
+type TAdapterPart = "interface" | "domain";
+/**
+ * Token of the Channel of an adapter of the host (ADR-36): a `TChannelToken`
+ * that also carries the adapter's part, so that the types can check A4.b — a
+ * Feature only depends on adapters of the domain. Declared here, not in
+ * `@bonsai/host`, so that `@bonsai/feature` can name it without depending on
+ * the adapters.
+ */
+type TAdapterToken<TChannel extends TChannelDefinition, TNamespace extends string = string, TPart extends TAdapterPart = TAdapterPart> = TChannelToken<TChannel, TNamespace> & {
+    readonly part: TPart;
+};
 
 /** Correlation of a provoked fact with the treatment that caused it (G8). */
 type TCorrelationToken = {
@@ -24664,8 +24676,51 @@ type TEntityRecipe<TStructure extends TJsonSerializable> = (draft: Draft<TStruct
  */
 declare function bindEntityState(entity: TAnyEntity, source: () => unknown): () => void;
 
+/** What a consumer declares for one Channel, Feature or adapter alike. */
+type TConsumedChannel = {
+    readonly listens: readonly string[];
+    readonly triggers?: readonly string[];
+    readonly queries: readonly string[];
+};
+/** Every Channel a consumer reaches, by namespace. */
+type TConsumedChannels = Readonly<Record<string, TConsumedChannel>>;
+/**
+ * Joins the `features` and the `adapters` a View, a Behavior or a Composer
+ * declares (ADR-36): both reach a Channel the same way (A3), so the rest of
+ * the description reads them as one table.
+ *
+ * Refuses a namespace declared in both: the flat keys (`"history:back"`)
+ * would no longer say which Channel they name.
+ *
+ * @internal
+ */
+declare function mergeConsumedChannels(features: TConsumedChannels, adapters: TConsumedChannels, component: string): TConsumedChannels;
+
 /** Token of any Channel, whatever its contract and namespace. */
-type TAnyChannelToken = TChannelToken<TChannelDefinition, string>;
+type TAnyChannelToken$1 = TChannelToken<TChannelDefinition, string>;
+/**
+ * Token of a Feature's Channel: it carries no part of the host. An adapter's
+ * token goes under `adapters`, so that the code says which Channels belong to
+ * the host (ADR-36).
+ */
+type TFeatureToken = TAnyChannelToken$1 & {
+    readonly part?: never;
+};
+/**
+ * Token of an adapter of the domain (A4.b): a Feature never reaches an
+ * adapter of the user interface. `HistoryAdapter.channel` is refused here.
+ */
+type TDomainAdapterToken = TAdapterToken<TChannelDefinition, string, "domain">;
+/**
+ * Adapters of the domain a Feature reaches (ADR-36, D17): it listens to their
+ * Events, asks their Queries and addresses them Commands, as a Feature may
+ * command an adapter of the domain and no other Feature.
+ */
+type TFeatureAdapterDependencies = {
+    readonly listens?: readonly TDomainAdapterToken[];
+    readonly queries?: readonly TDomainAdapterToken[];
+    readonly triggers?: readonly TDomainAdapterToken[];
+};
 /**
  * Dependencies declared by a Feature (P2, D16): the only Channels it may
  * interact with besides its own.
@@ -24675,6 +24730,9 @@ type TAnyChannelToken = TChannelToken<TChannelDefinition, string>;
  *   - `dependsOn` : Channels it queries **during its own initial unit** (C.1);
  *                   the kernel starts it after them. Each MUST also be in
  *                   `queries` (checked by `Feature`, see `TValidFeatureDependencies`).
+ *   - `adapters`  : adapters of the domain it listens to, queries and commands
+ *                   (ADR-36). Created after the Features, they are never in
+ *                   `dependsOn`.
  *
  * Declared once, as a constant co-located with the Feature, then given as the
  * fourth type parameter of `Feature` and returned by `get dependencies()`:
@@ -24683,7 +24741,8 @@ type TAnyChannelToken = TChannelToken<TChannelDefinition, string>;
  * const cartFeatureDependencies = {
  *   listens: [UserFeature.channel],
  *   queries: [CatalogFeature.channel],
- *   dependsOn: [CatalogFeature.channel]
+ *   dependsOn: [CatalogFeature.channel],
+ *   adapters: { queries: [cartStore.channel], triggers: [cartStore.channel] }
  * } as const satisfies TFeatureDependencies;
  *
  * type TCartFeatureDependencies = typeof cartFeatureDependencies;
@@ -24693,32 +24752,45 @@ type TAnyChannelToken = TChannelToken<TChannelDefinition, string>;
  * `{}`.
  */
 type TFeatureDependencies = {
-    readonly listens?: readonly TAnyChannelToken[];
-    readonly queries?: readonly TAnyChannelToken[];
-    readonly dependsOn?: readonly TAnyChannelToken[];
+    readonly listens?: readonly TFeatureToken[];
+    readonly queries?: readonly TFeatureToken[];
+    readonly dependsOn?: readonly TFeatureToken[];
+    readonly adapters?: TFeatureAdapterDependencies;
 };
+/** A tuple of tokens under `TKey`, or `readonly []` when absent. */
+type TTokensAt<TDeclaration, TKey extends string> = TDeclaration extends {
+    readonly [Key in TKey]: infer Tokens extends readonly TAnyChannelToken$1[];
+} ? Tokens : readonly [];
+/** The adapter dependencies of a Feature, or none. */
+type TAdaptersOf<TDependencies> = TDependencies extends {
+    readonly adapters: infer Adapters;
+} ? Adapters : Readonly<Record<never, never>>;
 /** Dependencies of a Feature that declares none (default of `Feature`). */
 type TNoFeatureDependencies = Readonly<Record<never, never>>;
-/** Tokens of the Channels listened to, as a tuple (`readonly []` when none). */
-type TListenedTokens<TDependencies> = TDependencies extends {
-    readonly listens: infer Listens extends readonly TAnyChannelToken[];
-} ? Listens : readonly [];
-/** Tokens of the queried Channels, as a tuple (`readonly []` when none). */
-type TQueriedTokens<TDependencies> = TDependencies extends {
-    readonly queries: infer Queries extends readonly TAnyChannelToken[];
-} ? Queries : readonly [];
+/** Tokens of the Channels listened to, Features then adapters, as a tuple (`readonly []` when none). */
+type TListenedTokens<TDependencies> = readonly [
+    ...TTokensAt<TDependencies, "listens">,
+    ...TTokensAt<TAdaptersOf<TDependencies>, "listens">
+];
+/** Tokens of the queried Channels, Features then adapters, as a tuple (`readonly []` when none). */
+type TQueriedTokens<TDependencies> = readonly [
+    ...TTokensAt<TDependencies, "queries">,
+    ...TTokensAt<TAdaptersOf<TDependencies>, "queries">
+];
 /** Union of the tokens of the queried Channels (`never` when none). */
-type TQueriedToken<TDependencies> = TDependencies extends {
-    readonly queries: infer Queries extends readonly TAnyChannelToken[];
-} ? Queries[number] : never;
+type TQueriedToken<TDependencies> = TQueriedTokens<TDependencies>[number];
+/** Tokens of the adapters it commands, as a tuple (`readonly []` when none). */
+type TTriggeredTokens<TDependencies> = TTokensAt<TAdaptersOf<TDependencies>, "triggers">;
+/** Union of the tokens of the adapters it commands (`never` when none). */
+type TTriggeredToken<TDependencies> = TTriggeredTokens<TDependencies>[number];
 /**
  * Constraint of the fourth type parameter of `Feature`: well-formed
- * dependencies whose `dependsOn` only names queried Channels (C.1). A startup
+ * dependencies whose `dependsOn` only names queried Features (C.1). A startup
  * dependency missing from `queries` fails to compile where the Feature is
  * declared.
  */
 type TValidFeatureDependencies<TDependencies> = TFeatureDependencies & {
-    readonly dependsOn?: readonly TQueriedToken<TDependencies>[];
+    readonly dependsOn?: readonly TTokensAt<TDependencies, "queries">[number][];
 };
 
 /** Key of the method through which a Feature describes itself to the kernel. */
@@ -24737,6 +24809,8 @@ declare function describeFeature(feature: Feature<any, any, any, any>): TManifes
  * runtime: nothing is emitted for it.
  */
 declare const QUERIED_CHANNELS: unique symbol;
+/** Type-only key of the marker of the commanded adapters. */
+declare const TRIGGERED_CHANNELS: unique symbol;
 /**
  * Read context: what a Query handler receives (A3.g). Read-only and transitive:
  * it can only query, and only the Channels declared in the `queries` of the
@@ -24769,6 +24843,17 @@ type TFeatureQueryContext<TDependencies extends TFeatureDependencies = TNoFeatur
  * addresses a Command (D17).
  */
 type TFeatureContext<TChannel extends TChannelDefinition = TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity, TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = TFeatureQueryContext<TDependencies> & {
+    /**
+     * Type-only marker, as for the queried Channels: two contexts that command
+     * different adapters are mutually unassignable.
+     */
+    readonly [TRIGGERED_CHANNELS]?: (tokens: TTriggeredTokens<TDependencies>) => TTriggeredTokens<TDependencies>;
+    /**
+     * Addresses a Command to an adapter of the domain declared in
+     * `adapters.triggers` (ADR-36, D17); delivered after the unit validates
+     * (G5). A Feature commands no other Feature: any other token fails to compile.
+     */
+    trigger<TToken extends TTriggeredToken<TDependencies>, TCommandName extends keyof TTokenChannel<TToken>["commands"] & string>(token: TToken, command: TCommandName, payload: TTokenChannel<TToken>["commands"][TCommandName]): void;
     /** Emits an Event on the Feature's own Channel (A3.e); delivered after the unit validates (G5). */
     emit<TEventName extends keyof TChannel["events"] & string>(event: TEventName, payload: TChannel["events"][TEventName]): void;
     /**
@@ -25047,6 +25132,67 @@ type TListenCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyE
 type TFeatureCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity, TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = TCommandCallbacks<TChannel, TEntity, TDependencies> & TQueryCallbacks<TChannel, TDependencies> & TListenCallbacks<TChannel, TEntity, TDependencies>;
 
 /**
+ * Adapters consumed by a View, a Behavior or a Composer (ADR-36).
+ *
+ * Declared by `get adapters()`, beside `get features()`: the distinction is
+ * visible in the code, while both reach a Channel the same way (A3). One entry
+ * per adapter, keyed by its namespace; `adapter` is the class of single
+ * instance (`HistoryAdapter`) or the declared instance (`cartStorage`), both
+ * carrying the typed token of the Channel.
+ *
+ * ```ts
+ * get adapters() {
+ *   return {
+ *     history: { adapter: HistoryAdapter, listens: ["navigated"], triggers: ["back"], queries: [] }
+ *   } satisfies TAdapterContract;
+ * }
+ * ```
+ *
+ * Declared here, not in `@bonsai/host`, so that the consumers' contracts name
+ * it without depending on the adapters.
+ */
+type TAdapterContract = {
+    readonly [Namespace in string]: {
+        readonly adapter: {
+            readonly channel: TAdapterToken<TChannelDefinition, Namespace>;
+        };
+        readonly listens: readonly string[];
+        readonly triggers: readonly string[];
+        readonly queries: readonly string[];
+    };
+};
+/** Adapters consumed by a Composer: no `triggers` (D12). */
+type TQueryableAdapterContract = {
+    readonly [Namespace in string]: {
+        readonly adapter: {
+            readonly channel: TAdapterToken<TChannelDefinition, Namespace>;
+        };
+        readonly listens: readonly string[];
+        readonly queries: readonly string[];
+    };
+};
+/**
+ * The entries of an adapter contract in the shape of a Feature contract, so
+ * that the key helpers (`TFlatQueries`, `TCommandPayloadFor`…) read both the
+ * same way: they only need the typed token of the Channel.
+ */
+type TAdapterEntries<TAdapters> = {
+    readonly [Namespace in keyof TAdapters]: Omit<TAdapters[Namespace], "adapter"> & {
+        readonly feature: TAdapters[Namespace] extends {
+            readonly adapter: infer Reference;
+        } ? Reference : never;
+    };
+};
+/**
+ * Every Channel a contract reaches: its Features and its adapters. Used in
+ * place of `TContract["features"]` wherever a key `"namespace:name"` is typed.
+ */
+type TContractChannels<TContract extends {
+    readonly features: unknown;
+    readonly adapters: unknown;
+}> = TContract["features"] & TAdapterEntries<TContract["adapters"]>;
+
+/**
  * Minimal structural constraint on any Feature a consumer component
  * (View, Composer, Behavior) can reference.
  *
@@ -25211,39 +25357,6 @@ type TRoute = {
 /** How an entry of the history is written, or followed (B.5). */
 type TNavigationMode = "push" | "replace" | "pop";
 
-/** What the adapter has integrated about the address (C.5). */
-type THistoryObservation = {
-    readonly location: string;
-    /** How the current entry was reached; `"initial"` before any navigation. */
-    readonly mode: "initial" | TNavigationMode;
-    /** Counts the integrated observations, so that an unchanged address stays distinguishable. */
-    readonly sequence: number;
-};
-/** Creation parameters given by the Application (never a reference of the model: they are the framework's). */
-type THistoryAdapterOptions = {
-    readonly root: Root;
-    readonly document: Document;
-    /** Removes the host observers when aborted (B.2). */
-    readonly signal?: AbortSignal;
-    /** Time after which an engaged traversal that the host did not notify is given up. Default 2000 ms. */
-    readonly traversalTimeoutMs?: number;
-};
-
-declare class HistoryAdapter {
-    /** Category of the catalogue (B.3): one adapter per category and per root. */
-    static readonly category = "history";
-    /** Namespaces of Features that must be active for this adapter. */
-    static readonly requires: readonly ["router"];
-    /**
-     * The only extension point: puts a location, already detached from the
-     * host, in the form the application wants (B.4). Applied to every location
-     * that is observed or written; it must be a pure function of its argument.
-     */
-    protected normalize(location: string): string;
-    /** @internal Description given to the kernel by the Application. */
-    [DESCRIBE$1](options: THistoryAdapterOptions): TComponentDeclaration;
-}
-
 /** Contract of the Channel of the Feature of navigation (B.5). */
 type TRouterChannel = {
     commands: {
@@ -25321,6 +25434,436 @@ declare function serializeRoute(route: TRoute): string;
 declare function canonicalLocation(location: string): string;
 
 /**
+ * Failure of an operation of an adapter (common trunk, ADR-36): the effect
+ * threw, was not attempted, or the host never notified what it should have
+ * produced.
+ */
+type TAdapterFailure = {
+    readonly operation: string;
+    readonly reason: string;
+};
+/**
+ * Channel of an adapter of the host: its own lanes, plus the common trunk that
+ * the base class provides to every adapter (ADR-36) — the Command `refresh`
+ * (reading of the host engaged after validation) and the Events `refreshed`
+ * and `failed`.
+ *
+ * @example
+ * ```ts
+ * export type THistoryChannel = TAdapterChannel<{
+ *   commands: { push: { location: string } };
+ *   events: { navigated: { location: string } };
+ *   queries: { location: { params: null; result: THistoryObservation } };
+ * }, { location: string }>;
+ * ```
+ */
+type TAdapterChannel<TOwn extends TChannelDefinition, TRefreshed> = {
+    readonly commands: TOwn["commands"] & {
+        readonly refresh: null;
+    };
+    readonly events: TOwn["events"] & {
+        readonly refreshed: TRefreshed;
+        readonly failed: TAdapterFailure;
+    };
+    readonly queries: TOwn["queries"];
+};
+/** Constraint of the Channel of an adapter: any `TAdapterChannel`. */
+type TAdapterChannelDefinition = {
+    readonly commands: {
+        readonly refresh: null;
+    };
+    readonly events: {
+        readonly refreshed: unknown;
+        readonly failed: TAdapterFailure;
+    };
+    readonly queries: Record<string, {
+        params: unknown;
+        result: unknown;
+    }>;
+};
+/** Names of the lanes that the base class handles itself (common trunk). */
+type TTrunkCommand = "refresh";
+type TTrunkEvent = "refreshed" | "failed";
+/** Commands of the Channel that the adapter describes as operations on the host. */
+type TOperationName<TChannel extends TAdapterChannelDefinition> = Exclude<keyof TChannel["commands"] & string, TTrunkCommand>;
+/** Events of the Channel that the adapter emits itself. */
+type TOwnEventName<TChannel extends TAdapterChannelDefinition> = Exclude<keyof TChannel["events"] & string, TTrunkEvent>;
+
+/** Token of any Channel, whatever its contract and namespace. */
+type TAnyChannelToken = TChannelToken<TChannelDefinition, string>;
+/**
+ * Dependencies declared by an adapter (P2, ADR-36), on the model of a
+ * Feature's: the only Channels it interacts with besides its own.
+ *
+ *   - `listens`  : Channels whose Events it listens to, typically to hold a
+ *                  resource of the host in projection of the domain (A4.d, B.5);
+ *   - `queries`  : Channels it may query;
+ *   - `triggers` : Channels it may command — an adapter of the user interface
+ *                  only, under the right to command (D18). An adapter of the
+ *                  domain never commands (D17 extended): the key does not exist
+ *                  for it (`TValidAdapterDependencies`).
+ *
+ * The Application refuses to start when a dependency names an absent Channel (I70).
+ */
+type TAdapterDependencies = {
+    readonly listens?: readonly TAnyChannelToken[];
+    readonly queries?: readonly TAnyChannelToken[];
+    readonly triggers?: readonly TAnyChannelToken[];
+};
+/** Dependencies of an adapter that declares none. */
+type TNoAdapterDependencies = Readonly<Record<never, never>>;
+/** Constraint of the dependencies of an adapter of a given part. */
+type TValidAdapterDependencies<TPart extends TAdapterPart> = TPart extends "interface" ? TAdapterDependencies : Omit<TAdapterDependencies, "triggers"> & {
+    readonly triggers?: never;
+};
+/** Union of the tokens of a key of the dependencies (`never` when none). */
+type TDependencyToken<TDependencies, TKey extends keyof TAdapterDependencies> = TDependencies extends {
+    readonly [K in TKey]: infer Tokens extends readonly TAnyChannelToken[];
+} ? Tokens[number] : never;
+
+/**
+ * Qualification of an admitted notification of the host (C.4, ADR-36).
+ *
+ *   - `independent` : no operation of the model able to produce it was engaged;
+ *   - `correlated`  : exactly one was, and the notification is its result;
+ *   - `unknown`     : several were, or the notification is never correlatable.
+ */
+type TNotificationClassification = "independent" | "correlated" | "unknown";
+/**
+ * What a reaction of an adapter may do, inside the validation unit of the
+ * message it handles. Everything else (admission, causal context, transport,
+ * observers of the host) is reserved to the base class (B.4).
+ */
+type TAdapterReaction<TPart extends TAdapterPart, TChannel extends TAdapterChannelDefinition, TObservation, TDependencies> = {
+    /** The observation integrated so far (C.5). */
+    readonly observation: TObservation;
+    /** Causal context of the message being handled (G8). Read-only. */
+    readonly cause: TCausalContext;
+    /** Integrates a new observation; undone if the unit fails (G7). Before any emission (A3.h). */
+    observe(next: TObservation): void;
+    /** Emits an Event of the adapter's own Channel; the common trunk is emitted by the base. */
+    emit<TEvent extends TOwnEventName<TChannel>>(event: TEvent, payload: TChannel["events"][TEvent]): void;
+    /** Prepares an operation of the adapter, engaged after validation (C.3). */
+    perform<TOperation extends TOperationName<TChannel>>(operation: TOperation, payload: TChannel["commands"][TOperation]): void;
+    /** Queries a Channel declared in the dependencies (P2). */
+    query<TToken extends TDependencyToken<TDependencies, "queries">, TQuery extends keyof TTokenChannel<TToken>["queries"] & string>(token: TToken, name: TQuery, params: TTokenChannel<TToken>["queries"][TQuery]["params"]): TTokenChannel<TToken>["queries"][TQuery]["result"];
+    /** Whether the trigger of this unit grants the right to command (D18). */
+    mayCommand(): boolean;
+} & (TPart extends "interface" ? {
+    /**
+     * Commands a Channel declared in `triggers` (user interface only, D18):
+     * fails the unit when the trigger grants no right — check `mayCommand()`.
+     */
+    trigger<TToken extends TDependencyToken<TDependencies, "triggers">, TCommand extends keyof TTokenChannel<TToken>["commands"] & string>(token: TToken, command: TCommand, payload: TTokenChannel<TToken>["commands"][TCommand]): void;
+} : unknown);
+/**
+ * Resources an operation holds on the host beyond its engagement (a listener
+ * of exit guard): the base releases them on `release` or at the end of the root.
+ */
+type TAdapterHolds = {
+    hold(key: string, dispose: () => void): void;
+    release(key: string): void;
+};
+/** A notification of the host, as an adapter describes it. */
+type TNotificationDescription<TReaction, TCaptured> = {
+    /** Where the host emits it. */
+    readonly target: "window" | "document";
+    /** Type of the event of the host. */
+    readonly type: string;
+    /**
+     * `closed-world`: qualified by the operations that declare they produce it (C.4).
+     * `unknown`: never correlatable; always admitted with an unknown antecedent.
+     */
+    readonly origin: "closed-world" | "unknown";
+    /** Captures the occurrence as detached values (A3.d): no reference of the host. */
+    readonly capture: (event: Event) => TCaptured;
+    /** Treatment of the admitted occurrence. */
+    readonly react: (captured: TCaptured, reaction: TReaction, classification: TNotificationClassification) => void;
+};
+/** An operation on the host, as an adapter describes it. */
+type TOperationDescription<TReaction, TPayload, TResult, TNotification extends string> = {
+    /**
+     * Validates or normalizes the request inside the unit that performs it,
+     * before anything is engaged: throwing fails that unit (G7), and nothing is
+     * written to the host. A pure function of the payload.
+     */
+    readonly prepare?: (payload: TPayload) => TPayload;
+    /**
+     * The effect on the host, engaged after validation (C.3). Returns the result
+     * captured as detached values; throws on failure (the base emits `failed`).
+     */
+    readonly effect: (payload: TPayload, holds: TAdapterHolds) => TResult;
+    /** Treatment of the result, in the unit of its correlated admission (G8). */
+    readonly react?: (result: TResult, reaction: TReaction) => void;
+    /**
+     * The notification of the host this operation may produce (closed world,
+     * C.4): the notification is its result, and the base waits for it at most
+     * `within` milliseconds before reporting the operation as failed, with the
+     * reason `unnotified`.
+     */
+    readonly produces?: {
+        readonly notification: TNotification;
+        readonly within: number;
+        readonly unnotified: string;
+    };
+};
+/**
+ * The description of an adapter (ADR-36): what it reads, what it observes,
+ * what it does on the host and what it answers. The base class executes it;
+ * the adapter contains no execution logic of its own.
+ */
+type TAdapterDescription<TPart extends TAdapterPart, TChannel extends TAdapterChannelDefinition, TObservation, TDependencies extends TValidAdapterDependencies<TPart>, TReading, TNotifications extends string = string> = {
+    /** Reads the host, as detached values: at creation and for `refresh`. */
+    readonly read: () => TReading;
+    /** The observation integrated at creation, published only if startup validates. */
+    readonly initial: (reading: TReading) => TObservation;
+    /** Treatment of the start of the adapter, admitted after startup as an independent fact (A5.c). */
+    readonly started?: (reaction: TAdapterReaction<TPart, TChannel, TObservation, TDependencies>) => void;
+    /** Common trunk: what `refresh` integrates, then what `refreshed` announces. */
+    readonly refresh: {
+        readonly react: (reading: TReading, reaction: TAdapterReaction<TPart, TChannel, TObservation, TDependencies>) => void;
+        readonly refreshed: (reading: TReading, observation: TObservation) => TChannel["events"]["refreshed"];
+    };
+    /** The Events of the adapter's own Channel (D16), each exactly once. */
+    readonly events: {
+        readonly [TEvent in TOwnEventName<TChannel>]: true;
+    };
+    readonly notifications?: {
+        readonly [TName in TNotifications]: TNotificationDescription<TAdapterReaction<TPart, TChannel, TObservation, TDependencies>, any>;
+    };
+    /** One operation per Command of the Channel, besides `refresh` — no more, no less. */
+    readonly operations: {
+        readonly [TOperation in TOperationName<TChannel>]: TOperationDescription<TAdapterReaction<TPart, TChannel, TObservation, TDependencies>, TChannel["commands"][TOperation], any, TNotifications>;
+    };
+    /** One answer per Query of the Channel, computed from the integrated observation only (C.5). */
+    readonly queries: {
+        readonly [TQuery in keyof TChannel["queries"]]: (observation: TObservation, params: TChannel["queries"][TQuery]["params"]) => TChannel["queries"][TQuery]["result"];
+    };
+    /** Treatments of the Events listened to, one per declared `(Channel, Event)` it handles. */
+    readonly listen?: {
+        readonly [TNamespace in TDependencyToken<TDependencies, "listens">["namespace"]]?: {
+            readonly [TEvent in keyof TTokenChannel<Extract<TDependencyToken<TDependencies, "listens">, {
+                readonly namespace: TNamespace;
+            }>>["events"]]?: (payload: TTokenChannel<Extract<TDependencyToken<TDependencies, "listens">, {
+                readonly namespace: TNamespace;
+            }>>["events"][TEvent], reaction: TAdapterReaction<TPart, TChannel, TObservation, TDependencies>) => void;
+        };
+    };
+};
+
+/** Creation parameters of an adapter: serializable values, never a reference (A3.d). */
+type TAdapterParams = Readonly<Record<string, unknown>>;
+/** What a description may read: the host, and the creation parameters of the instance. */
+type TAdapterHost<TParams extends TAdapterParams> = {
+    readonly window: Window;
+    readonly document: Document;
+    readonly params: TParams;
+};
+/** @internal What the Application gives to an adapter instance to describe it to the kernel. */
+type TAdapterDescribeOptions = {
+    readonly namespace: string;
+    readonly params: TAdapterParams;
+    readonly root: Root;
+    readonly document: Document;
+    /** Aborted when the Application stops (B.2). */
+    readonly signal: AbortSignal;
+};
+/**
+ * AdapterBase — what every adapter of the host shares (ADR-36, annex B).
+ *
+ * An adapter describes; the base executes. The subclass written by Bonsai
+ * gives `describe` (what it reads, observes, does on the host and answers) and
+ * `dependencies`; the engine (`declareAdapter`) realises everything that B.4
+ * reserves. A specialization written by an application only overrides the
+ * extension points its class exposes (pure functions on detached values,
+ * declared projections): redefining a reserved member is refused at startup.
+ *
+ * Type parameters:
+ *   - `TPart`         : `"interface"` or `"domain"` (11.1, B.3);
+ *   - `TChannel`      : the Channel, with the common trunk (`TAdapterChannel`);
+ *   - `TObservation`  : what the adapter has integrated about its source (C.5);
+ *   - `TReading`      : what one reading of the host captures;
+ *   - `TDependencies` : the Channels it listens to, queries or commands (P2);
+ *   - `TParams`       : its creation parameters.
+ */
+declare abstract class AdapterBase<TPart extends TAdapterPart, TChannel extends TAdapterChannelDefinition, TObservation, TReading, TDependencies extends TValidAdapterDependencies<TPart>, TParams extends TAdapterParams> {
+    /** Category of the catalogue (B.3). */
+    static readonly category: string;
+    /** Part of the model (11.1). */
+    static readonly part: TAdapterPart;
+    /** The Channels this adapter interacts with besides its own (P2). Reserved (B.4). */
+    abstract get dependencies(): TDependencies;
+    /** The description the base executes. Reserved (B.4). */
+    protected abstract describe(host: TAdapterHost<TParams>): TAdapterDescription<TPart, TChannel, TObservation, TDependencies, TReading>;
+    /** @internal Description given to the kernel by the Application. */
+    [DESCRIBE$1](options: TAdapterDescribeOptions): TComponentDeclaration;
+}
+type TAnyAdapterBase = AdapterBase<any, any, any, any, any, any>;
+/** A class of the catalogue, as the Application and the consumers see it. */
+type TAdapterClass = (abstract new () => TAnyAdapterBase) & {
+    readonly category: string;
+    readonly part: TAdapterPart;
+};
+/** The instance type of an adapter class. */
+type TInstanceOf<TClass> = TClass extends abstract new () => infer Instance ? Instance : never;
+/** The Channel of an adapter class. */
+type TAdapterChannelOf<TClass> = TInstanceOf<TClass> extends AdapterBase<any, infer Channel, any, any, any, any> ? Channel : never;
+/** The part of an adapter class. */
+type TAdapterPartOf<TClass> = TInstanceOf<TClass> extends AdapterBase<infer Part, any, any, any, any, any> ? Part : never;
+/** The creation parameters of an adapter class. */
+type TAdapterParamsOf<TClass> = TInstanceOf<TClass> extends AdapterBase<any, any, any, any, any, infer Params> ? Params : never;
+/**
+ * An instance of an adapter declared by an application: `Adapter.with(…)` or
+ * `ScopedAdapter.scope(…)` (ADR-36). Its `channel` carries the literal
+ * namespace, so that consumers stay typed instance by instance.
+ */
+type TAdapterInstance<TChannel extends TAdapterChannelDefinition = TAdapterChannelDefinition, TNamespace extends string = string, TPart extends TAdapterPart = TAdapterPart> = {
+    readonly adapter: TAdapterClass;
+    readonly namespace: TNamespace;
+    readonly params: TAdapterParams;
+    readonly channel: TAdapterToken<TChannel, TNamespace, TPart>;
+};
+/** What a consumer references: a class of single instance, or a declared instance. */
+type TAdapterReference = {
+    readonly channel: TAdapterToken<TAdapterChannelDefinition, string>;
+};
+/**
+ * Adapter — a category of single instance per root (the history, the
+ * document, the viewport…). Its namespace is its category; its token is its
+ * `static readonly channel`. `with(params)` gives it creation parameters.
+ */
+declare abstract class Adapter<TPart extends TAdapterPart, TChannel extends TAdapterChannelDefinition, TObservation, TReading, TDependencies extends TValidAdapterDependencies<TPart>, TParams extends TAdapterParams> extends AdapterBase<TPart, TChannel, TObservation, TReading, TDependencies, TParams> {
+    /** The typed token of the Channel (ADR-14): its namespace is the category. */
+    static readonly channel: TAdapterToken<TAdapterChannelDefinition, string>;
+    /** The instance of this category, with creation parameters. */
+    static with<TClass extends TAdapterClass & {
+        readonly channel: TAdapterToken<TAdapterChannelDefinition, string>;
+    }>(this: TClass, params: TAdapterParamsOf<TClass>): TAdapterInstance<TAdapterChannelOf<TClass>, TClass["channel"]["namespace"], TAdapterPartOf<TClass>>;
+}
+/**
+ * ScopedAdapter — a category of several instances per root, with disjoint
+ * perimeters (local and session storage…). Each instance is declared once by
+ * the application with `scope(namespace, params)`; no prefix of one perimeter
+ * may extend another (checked at startup).
+ */
+declare abstract class ScopedAdapter<TPart extends TAdapterPart, TChannel extends TAdapterChannelDefinition, TObservation, TReading, TDependencies extends TValidAdapterDependencies<TPart>, TParams extends TAdapterParams> extends AdapterBase<TPart, TChannel, TObservation, TReading, TDependencies, TParams> {
+    /** The perimeter of an instance, from its parameters (a key prefix for a storage). */
+    static perimeter(_params: TAdapterParams): string;
+    /** Declares one instance: its namespace, its parameters, hence its perimeter. */
+    static scope<TClass extends TAdapterClass, TNamespace extends string>(this: TClass, namespace: TNamespace, params: TAdapterParamsOf<TClass>): TAdapterInstance<TAdapterChannelOf<TClass>, TNamespace, TAdapterPartOf<TClass>>;
+}
+
+/**
+ * Types a notification so that its capture and its treatment agree, inside a
+ * description (the record of notifications cannot infer each one alone).
+ */
+declare function notification<TReaction, TCaptured>(description: TNotificationDescription<TReaction, TCaptured>): TNotificationDescription<TReaction, TCaptured>;
+/** Same as `notification`, for an operation and its result. */
+declare function operation<TReaction, TPayload, TResult, TNotification extends string = never>(description: TOperationDescription<TReaction, TPayload, TResult, TNotification>): TOperationDescription<TReaction, TPayload, TResult, TNotification>;
+
+/** What the adapter has integrated about the address (C.5). */
+type THistoryObservation = {
+    readonly location: string;
+    /** How the current entry was reached; `"initial"` before any navigation. */
+    readonly mode: "initial" | TNavigationMode;
+    /** Counts the integrated observations, so that an unchanged address stays distinguishable. */
+    readonly sequence: number;
+};
+/** Operations of the history on the host, besides the common `refresh`. */
+type THistoryOperation = "push" | "replace" | "back" | "forward";
+/** Creation parameters of the history adapter (`HistoryAdapter.with(…)`). */
+type THistoryParams = {
+    /** Time after which an engaged traversal that the host did not notify is given up. Default 2000 ms. */
+    readonly traversalTimeoutMs?: number;
+};
+/**
+ * Channel `history` (sheet `docs/adaptateurs/historique.md`, rubrics 16 to 18).
+ * Commands and Queries are addressed by components of the user interface only (A4.b).
+ */
+type THistoryChannel = TAdapterChannel<{
+    readonly commands: {
+        readonly push: {
+            readonly location: string;
+        };
+        readonly replace: {
+            readonly location: string;
+        };
+        readonly back: null;
+        readonly forward: null;
+    };
+    readonly events: {
+        readonly navigated: {
+            readonly location: string;
+            readonly mode: THistoryObservation["mode"];
+            readonly classification: TNotificationClassification;
+        };
+        readonly requestResult: {
+            readonly operation: THistoryOperation | "refresh";
+            readonly location: string;
+        };
+    };
+    readonly queries: {
+        readonly location: {
+            readonly params: null;
+            readonly result: THistoryObservation;
+        };
+    };
+}, {
+    readonly location: string;
+}>;
+
+/**
+ * HistoryAdapter — the adapter of the address and of the session history
+ * (theory annex A.4, B.3; sheet `docs/adaptateurs/historique.md`; ADR-36).
+ *
+ * A built-in component of the user interface, child of the root, namespace
+ * `history`. It is the only component that reads or writes the address. The
+ * application reaches it in three ways:
+ *
+ *   - Commands `history:push|replace|back|forward|refresh`, addressed by
+ *     components of the user interface only (A4.b, enforced by the kernel);
+ *   - Query `history:location`: the observation integrated at initialisation
+ *     or by an admission, never a fresh read of the host (C.5);
+ *   - Events `history:navigated|requestResult|refreshed|failed`.
+ *
+ * It also projects the domain: on `router:routeChanged` it writes the entry
+ * the mode asks for, unless the projection is already satisfied (B.5).
+ *
+ * Closed world (C.4): `back` and `forward` declare that they produce
+ * `popstate`, so the base qualifies each `popstate` — independent when no
+ * traversal is engaged (it grants the right to command, D18, and is relayed to
+ * the router as `router:navigate { mode: "pop" }`), the result of the single
+ * engaged traversal (a continuation, which keeps the right of the reaction
+ * that requested it), or of unknown antecedent when several are engaged (no
+ * right, no relay).
+ *
+ * The only extension point (B.4): `normalize`, a pure function on a location
+ * already detached from the host.
+ *
+ * Known limits: `popstate` is the only notification listened to (`hashchange`
+ * follows it for a change of fragment); a traversal is closed by the host
+ * notification or after `traversalTimeoutMs` (open point of the sheet, rubric 30).
+ */
+declare const historyDependencies: {
+    readonly listens: readonly [TChannelToken<TRouterChannel, "router">];
+    readonly triggers: readonly [TChannelToken<TRouterChannel, "router">];
+};
+type THistoryDependencies = typeof historyDependencies;
+declare class HistoryAdapter extends Adapter<"interface", THistoryChannel, THistoryObservation, string, THistoryDependencies, THistoryParams> {
+    static readonly category = "history";
+    static readonly part = "interface";
+    static readonly channel: TAdapterToken<THistoryChannel, "history", "interface">;
+    get dependencies(): THistoryDependencies;
+    /**
+     * The only extension point: puts a location, already detached from the
+     * host, in the form the application wants (B.4). Applied to every location
+     * observed or written; it must be a pure function of its argument.
+     */
+    protected normalize(location: string): string;
+    protected describe(host: TAdapterHost<THistoryParams>): TAdapterDescription<"interface", THistoryChannel, THistoryObservation, THistoryDependencies, string, "popstate">;
+}
+
+/**
  * Projection onto the element of a UI key. Each call *prepares* an effect,
  * engaged after the unit validates (C.3); none reads the document.
  */
@@ -25351,9 +25894,10 @@ type TComposerFeatures = {
 /** Finite catalogue of the Views a Composer can create. */
 type TViewCatalog = Readonly<Record<string, TViewClass>>;
 /** The whole contract of a Composer: its Features and its Views. */
-type TComposerContract<TFeatures extends TComposerFeatures = TComposerFeatures, TViews extends TViewCatalog = TViewCatalog> = {
+type TComposerContract<TFeatures extends TComposerFeatures = TComposerFeatures, TViews extends TViewCatalog = TViewCatalog, TAdapters extends TQueryableAdapterContract = {}> = {
     readonly features: TFeatures;
     readonly views: TViews;
+    readonly adapters: TAdapters;
 };
 /**
  * What `resolve` can do: read its causal context, ask Queries. Nothing else —
@@ -25362,7 +25906,7 @@ type TComposerContract<TFeatures extends TComposerFeatures = TComposerFeatures, 
 type TComposeContext<TContract extends TComposerContract> = {
     /** Causal context of the treatment that recomposes, established by the kernel (G8, ADR-04). Read-only. */
     readonly cause: TCausalContext;
-    query<TKey extends TFlatQueries<TContract["features"]> & string>(key: TKey, params: TQueryParamsFor<TContract["features"], TKey>): TQueryResultFor<TContract["features"], TKey>;
+    query<TKey extends TFlatQueries<TContractChannels<TContract>> & string>(key: TKey, params: TQueryParamsFor<TContractChannels<TContract>, TKey>): TQueryResultFor<TContractChannels<TContract>, TKey>;
 };
 /**
  * `params` of a composition entry, as the contract of the View declares them
@@ -25394,6 +25938,11 @@ type TComposerClass = abstract new (...args: any[]) => Composer<any>;
 declare abstract class Composer<TContract extends TComposerContract = TComposerContract> {
     /** Features it listens to and queries (no `triggers`, D12). */
     abstract get features(): TContract["features"];
+    /**
+     * Adapters of the host it listens to and queries (ADR-36), same shape as
+     * `features`, no `triggers` (D12). None by default.
+     */
+    get adapters(): TContract["adapters"];
     /** Finite catalogue of the Views it can create. */
     abstract get views(): TContract["views"];
     /**
@@ -25559,7 +26108,7 @@ type ExtractData<TEntry extends TUIEntry> = TEntry extends {
  * `with()`), `local` (its part of the View's local state). Same shape as a
  * View contract: the handler contexts, `bindLocal` and the callbacks are shared.
  */
-type TBehaviorContract<TFeatures extends TFeatureContract = TFeatureContract, TUI extends TUIContract = TUIContract, TParams extends TViewParams = {}, TLocal extends TLocalState = {}> = TViewContract<TFeatures, TUI, TParams, TLocal>;
+type TBehaviorContract<TFeatures extends TFeatureContract = TFeatureContract, TUI extends TUIContract = TUIContract, TParams extends TViewParams = {}, TLocal extends TLocalState = {}, TAdapters extends TAdapterContract = {}> = TViewContract<TFeatures, TUI, TParams, TLocal, TAdapters>;
 /**
  * Single `implements` clause of a Behavior (I88): the handlers of its host
  * events and listened Events (optional for an Event cited in an `on` of its
@@ -25637,16 +26186,19 @@ declare abstract class View<TContract extends TViewContract = TViewContract> ext
 type TViewParams = Readonly<Record<string, unknown>>;
 /**
  * Composite View contract — `features` (channel) + `ui` (DOM) + creation
- * `params` (ADR-18) + `local` state (ADR-17). A single generic on the class:
- * `View<TViewContract<TFeatures, TUI, TParams, TLocal>>`.
+ * `params` (ADR-18) + `local` state (ADR-17) + `adapters` of the host
+ * (ADR-36). A single generic on the class:
+ * `View<TViewContract<TFeatures, TUI, TParams, TLocal, TAdapters>>`.
  * `TParams` defaults to no parameters: the Composer then gives none.
  * `TLocal` defaults to no local state: the handlers then have no `local`.
+ * `TAdapters` defaults to no adapter: `get adapters()` may then be omitted.
  */
-type TViewContract<TFeatures extends TFeatureContract = TFeatureContract, TUI extends TUIContract = TUIContract, TParams extends TViewParams = {}, TLocal extends TLocalState = {}> = {
+type TViewContract<TFeatures extends TFeatureContract = TFeatureContract, TUI extends TUIContract = TUIContract, TParams extends TViewParams = {}, TLocal extends TLocalState = {}, TAdapters extends TAdapterContract = {}> = {
     readonly features: TFeatures;
     readonly ui: TUI;
     readonly params: TParams;
     readonly local: TLocal;
+    readonly adapters: TAdapters;
 };
 /** Creation parameters declared by the contract of a View class (ADR-18). */
 type TViewParamsOf<TView extends TViewClass> = 0 extends 1 & TView ? TViewParams : InstanceType<TView> extends View<infer Contract> ? Contract["params"] : never;
@@ -25749,7 +26301,7 @@ type TQueryContext<TContract extends TViewContract> = {
     /** Causal context of the message being handled, established by the kernel (G8, ADR-04). Read-only. */
     readonly cause: TCausalContext;
     /** Synchronous, read-only Query on a declared Channel (G5). */
-    query<TKey extends TFlatQueries<TContract["features"]> & string>(key: TKey, params: TQueryParamsFor<TContract["features"], TKey>): TQueryResultFor<TContract["features"], TKey>;
+    query<TKey extends TFlatQueries<TContractChannels<TContract>> & string>(key: TKey, params: TQueryParamsFor<TContractChannels<TContract>, TKey>): TQueryResultFor<TContractChannels<TContract>, TKey>;
 };
 /**
  * Context of the reaction to a fact of the host. It offers `trigger`: the
@@ -25757,7 +26309,7 @@ type TQueryContext<TContract extends TViewContract> = {
  */
 type TFactContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract> & TLocalAccess<TContract> & {
     /** Addresses a Command of a declared Feature; delivered after the unit validates (G5). */
-    trigger<TKey extends TFlatTriggers<TContract["features"]> & string>(key: TKey, payload: TCommandPayloadFor<TContract["features"], TKey>): void;
+    trigger<TKey extends TFlatTriggers<TContractChannels<TContract>> & string>(key: TKey, payload: TCommandPayloadFor<TContractChannels<TContract>, TKey>): void;
 };
 /**
  * Context of the reaction to an Event. No `trigger`: an Event, its local relay
@@ -25796,19 +26348,19 @@ type TUICallbacks<TUI extends TUIContract, TContract extends TViewContract = TVi
     [Key in keyof TUI]: TUIEntryHandlers<Key & string, TUI[Key], TContract>;
 }[keyof TUI]>;
 /** Handler of the Event `TNamespace:TEventName` of a View. */
-type TEventHandler<TContract extends TViewContract, TNamespace extends string, TEventName extends string> = (payload: TEventPayloadFor<TContract["features"], `${TNamespace}:${TEventName}`>, context: TEventContext<TContract>) => void;
+type TEventHandler<TContract extends TViewContract, TNamespace extends string, TEventName extends string> = (payload: TEventPayloadFor<TContractChannels<TContract>, `${TNamespace}:${TEventName}`>, context: TEventContext<TContract>) => void;
 /**
  * Event handlers of the `listens` of a `TFeatureContract` (I48 channel):
  * REQUIRED, except for an Event of `TOn`, which re-runs a template binding and
  * whose handler is optional (I82 amended, ADR-26).
  */
 type TEventCallbacks<TContract extends TViewContract, TOn extends string = never> = UnionToIntersection<{
-    [Namespace in keyof TContract["features"] & string]: {
-        [EventName in TContract["features"][Namespace]["listens"][number] as `${Namespace}:${EventName & string}` extends TOn ? never : TChannelHandlerName<Namespace, EventName & string>]: TEventHandler<TContract, Namespace, EventName & string>;
+    [Namespace in keyof TContractChannels<TContract> & string]: {
+        [EventName in TContractChannels<TContract>[Namespace]["listens"][number] as `${Namespace}:${EventName & string}` extends TOn ? never : TChannelHandlerName<Namespace, EventName & string>]: TEventHandler<TContract, Namespace, EventName & string>;
     } & {
-        [EventName in TContract["features"][Namespace]["listens"][number] as `${Namespace}:${EventName & string}` extends TOn ? TChannelHandlerName<Namespace, EventName & string> : never]?: TEventHandler<TContract, Namespace, EventName & string>;
+        [EventName in TContractChannels<TContract>[Namespace]["listens"][number] as `${Namespace}:${EventName & string}` extends TOn ? TChannelHandlerName<Namespace, EventName & string> : never]?: TEventHandler<TContract, Namespace, EventName & string>;
     };
-}[keyof TContract["features"] & string]>;
+}[keyof TContractChannels<TContract> & string]>;
 
 /**
  * Compiled template of a projection zone (ADR-22, 5-rendu §4.6). The compiler
@@ -25831,13 +26383,13 @@ type TBindingLocalKeys<TContract extends TViewContract> = readonly [
     ...TLocalKey<TContract>[]
 ];
 /** Parameters of a Query binding: a value, or a function of the creation parameters (A3.d). */
-type TQueryParams<TContract extends TViewContract, TKey extends string, TLocalArgument> = TQueryParamsFor<TContract["features"], TKey> | ((viewParams: Readonly<TContract["params"]>, ...local: [TLocalArgument] extends [never] ? [] : [local: TLocalArgument]) => TQueryParamsFor<TContract["features"], TKey>);
+type TQueryParams<TContract extends TViewContract, TKey extends string, TLocalArgument> = TQueryParamsFor<TContractChannels<TContract>, TKey> | ((viewParams: Readonly<TContract["params"]>, ...local: [TLocalArgument] extends [never] ? [] : [local: TLocalArgument]) => TQueryParamsFor<TContractChannels<TContract>, TKey>);
 /**
  * Binding fed by a declared Query and re-run by the Events of `on` (ADR-26).
  * Built with `bind<TContract>()(...)` for `select` and the template to be typed by
  * the result of the Query.
  */
-type TQueryBinding<TContract extends TViewContract, TKey extends TFlatQueries<TContract["features"]> & string, TData = TQueryResultFor<TContract["features"], TKey>, TOn extends TBindingEvents<TContract> = TBindingEvents<TContract>> = {
+type TQueryBinding<TContract extends TViewContract, TKey extends TFlatQueries<TContractChannels<TContract>> & string, TData = TQueryResultFor<TContractChannels<TContract>, TKey>, TOn extends TBindingEvents<TContract> = TBindingEvents<TContract>> = {
     readonly template: TProjectionTemplate<TData>;
     /** `"ns:query"` key of a Query declared in `features[ns].queries`. */
     readonly query: TKey;
@@ -25847,20 +26399,20 @@ type TQueryBinding<TContract extends TViewContract, TKey extends TFlatQueries<TC
     readonly on: TOn;
     readonly local?: undefined;
     /** Pure presentation derivation of the result, without business authority (A4.d). */
-    readonly select?: (result: TQueryResultFor<TContract["features"], TKey>) => TData;
+    readonly select?: (result: TQueryResultFor<TContractChannels<TContract>, TKey>) => TData;
 };
 /**
  * Binding fed by a declared Query and re-run by keys of the local state (ADR-17),
  * and by the Events of `on` if any. `params` and `select` receive the local state.
  */
-type TQueryLocalBinding<TContract extends TViewContract, TKey extends TFlatQueries<TContract["features"]> & string, TData = TQueryResultFor<TContract["features"], TKey>, TOn extends TBindingEvents<TContract> | undefined = TBindingEvents<TContract> | undefined> = {
+type TQueryLocalBinding<TContract extends TViewContract, TKey extends TFlatQueries<TContractChannels<TContract>> & string, TData = TQueryResultFor<TContractChannels<TContract>, TKey>, TOn extends TBindingEvents<TContract> | undefined = TBindingEvents<TContract> | undefined> = {
     readonly template: TProjectionTemplate<TData>;
     readonly query: TKey;
     readonly params?: TQueryParams<TContract, TKey, TLocalValue<TContract>>;
     readonly on?: TOn;
     /** Keys of the local state that re-run the binding at the end of a handler, never empty. */
     readonly local: TBindingLocalKeys<TContract>;
-    readonly select?: (result: TQueryResultFor<TContract["features"], TKey>, local: TLocalValue<TContract>) => TData;
+    readonly select?: (result: TQueryResultFor<TContractChannels<TContract>, TKey>, local: TLocalValue<TContract>) => TData;
 };
 /**
  * Binding fed by the local state alone (ADR-17): no Query; its data is the
@@ -25876,8 +26428,8 @@ type TLocalBinding<TContract extends TViewContract, TData = TLocalValue<TContrac
 };
 /** Non-empty list of `"ns:event"` keys a binding is re-run by. */
 type TBindingEvents<TContract extends TViewContract> = readonly [
-    TFlatListens<TContract["features"]>,
-    ...TFlatListens<TContract["features"]>[]
+    TFlatListens<TContractChannels<TContract>>,
+    ...TFlatListens<TContractChannels<TContract>>[]
 ];
 /** Static binding: no data, projected once when the View is created. */
 type TStaticBinding = {
@@ -25888,8 +26440,8 @@ type TStaticBinding = {
 };
 /** Any binding of a View: static, fed by one of its declared Queries, or by its local state. */
 type TTemplateBinding<TContract extends TViewContract> = TStaticBinding | TLocalBinding<TContract, unknown> | {
-    [Key in TFlatQueries<TContract["features"]> & string]: TQueryBinding<TContract, Key, unknown> | TQueryLocalBinding<TContract, Key, unknown>;
-}[TFlatQueries<TContract["features"]> & string];
+    [Key in TFlatQueries<TContractChannels<TContract>> & string]: TQueryBinding<TContract, Key, unknown> | TQueryLocalBinding<TContract, Key, unknown>;
+}[TFlatQueries<TContractChannels<TContract>> & string];
 /**
  * Template bindings of a View (ADR-22 modes):
  *   - `null` — mode A, no template (N1 projections through `getUI()` only);
@@ -25913,12 +26465,12 @@ type TTemplateEvents<TTemplates> = TTemplates extends null ? never : {
  * as is, which must therefore be the data of the template.
  */
 type TBind<TContract extends TViewContract> = {
-    <TKey extends TFlatQueries<TContract["features"]> & string, const TOn extends TBindingEvents<TContract>, TData>(binding: TQueryBinding<TContract, TKey, TData, TOn> & {
-        readonly select: (result: TQueryResultFor<TContract["features"], TKey>) => TData;
+    <TKey extends TFlatQueries<TContractChannels<TContract>> & string, const TOn extends TBindingEvents<TContract>, TData>(binding: TQueryBinding<TContract, TKey, TData, TOn> & {
+        readonly select: (result: TQueryResultFor<TContractChannels<TContract>, TKey>) => TData;
     }): TQueryBinding<TContract, TKey, TData, TOn>;
-    <TKey extends TFlatQueries<TContract["features"]> & string, const TOn extends TBindingEvents<TContract>>(binding: TQueryBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn> & {
+    <TKey extends TFlatQueries<TContractChannels<TContract>> & string, const TOn extends TBindingEvents<TContract>>(binding: TQueryBinding<TContract, TKey, TQueryResultFor<TContractChannels<TContract>, TKey>, TOn> & {
         readonly select?: undefined;
-    }): TQueryBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn>;
+    }): TQueryBinding<TContract, TKey, TQueryResultFor<TContractChannels<TContract>, TKey>, TOn>;
 };
 /**
  * Signatures of the helper returned by `bindLocal<TContract>()` (ADR-17): a
@@ -25927,12 +26479,12 @@ type TBind<TContract extends TViewContract> = {
  * data is the local state, or what `select` derives from it.
  */
 type TBindLocal<TContract extends TViewContract> = {
-    <TKey extends TFlatQueries<TContract["features"]> & string, TData, const TOn extends TBindingEvents<TContract> | undefined = undefined>(binding: TQueryLocalBinding<TContract, TKey, TData, TOn> & {
-        readonly select: (result: TQueryResultFor<TContract["features"], TKey>, local: TLocalValue<TContract>) => TData;
+    <TKey extends TFlatQueries<TContractChannels<TContract>> & string, TData, const TOn extends TBindingEvents<TContract> | undefined = undefined>(binding: TQueryLocalBinding<TContract, TKey, TData, TOn> & {
+        readonly select: (result: TQueryResultFor<TContractChannels<TContract>, TKey>, local: TLocalValue<TContract>) => TData;
     }): TQueryLocalBinding<TContract, TKey, TData, TOn>;
-    <TKey extends TFlatQueries<TContract["features"]> & string, const TOn extends TBindingEvents<TContract> | undefined = undefined>(binding: TQueryLocalBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn> & {
+    <TKey extends TFlatQueries<TContractChannels<TContract>> & string, const TOn extends TBindingEvents<TContract> | undefined = undefined>(binding: TQueryLocalBinding<TContract, TKey, TQueryResultFor<TContractChannels<TContract>, TKey>, TOn> & {
         readonly select?: undefined;
-    }): TQueryLocalBinding<TContract, TKey, TQueryResultFor<TContract["features"], TKey>, TOn>;
+    }): TQueryLocalBinding<TContract, TKey, TQueryResultFor<TContractChannels<TContract>, TKey>, TOn>;
     <TData>(binding: TLocalBinding<TContract, TData> & {
         readonly select: (local: TLocalValue<TContract>) => TData;
     }): TLocalBinding<TContract, TData>;
@@ -26026,6 +26578,11 @@ declare abstract class PresentationPart<TContract extends TViewContract = TViewC
     #private;
     /** Features: Events it listens to, Queries it asks, Commands it addresses. */
     abstract get features(): TContract["features"];
+    /**
+     * Adapters of the host (ADR-36): same shape as `features`, kept apart so
+     * that the code says which Channels belong to the host. None by default.
+     */
+    get adapters(): TContract["adapters"];
     /** UI keys with their element subtype and the host events they declare. */
     abstract get uiEvents(): TContract["ui"];
     /** CSS selector of each UI key, resolved inside the View's part. */
@@ -26281,6 +26838,14 @@ declare abstract class Foundation {
 }
 
 /**
+ * The adapters of an Application (ADR-36): classes of single instance, and
+ * instances declared by `with` or `scope`. Resolved and checked before any
+ * side effect, so that a misdeclared host never reaches the kernel.
+ */
+/** What `adapters` accepts: a class of single instance, or a declared instance. */
+type TApplicationAdapter = TAdapterClass | TAdapterInstance;
+
+/**
  * Application Features manifest — loose structural type accepted at runtime
  * by `Application`. Strict consistency (camelCase, reserved words,
  * `TSelfNamespace ↔ key` agreement) is enforced on the caller side by
@@ -26304,9 +26869,12 @@ type TFeaturesManifest = Readonly<Record<string, new (namespace: string) => Feat
  *   Default `"body"`.
  * - `router`: activates the Feature of navigation (D15), namespace `router`
  *   (reserved: it is not declared among `features`).
- * - `adapters`: built-in adapters of the host (D7, annex B), one per category
- *   (B.2). They are created after the Features and before the Foundation, and
- *   need `document`. A class lists the namespaces it requires (`requires`).
+ * - `adapters`: adapters of the host (D7, annex B, ADR-36): a class of single
+ *   instance (`HistoryAdapter`), the same with creation parameters
+ *   (`HistoryAdapter.with({ … })`), or an instance of a category of several
+ *   (`LocalStorageAdapter.scope("cartStorage", { prefix: "cart:" })`). They are
+ *   created after the Features and before the Foundation, and need `document`.
+ *   Their dependencies must name Channels of the root (I70).
  * - `causalBound`: the bound on causal chains fixed by the Manifest (D9).
  *   Default 50.
  * - `onTrace`: technical sink of the kernel trace (O2), outside the
@@ -26321,16 +26889,9 @@ type TApplicationOptions<TManifest extends TFeaturesManifest = TFeaturesManifest
     readonly document?: Document;
     readonly anchor?: string;
     readonly router?: boolean;
-    readonly adapters?: readonly TAdapterClass[];
-    /** Serializable creation parameters of the adapters, by category (Manifest, 16.9). */
-    readonly adapterOptions?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+    readonly adapters?: readonly TApplicationAdapter[];
     readonly causalBound?: number;
     readonly onTrace?: ((entry: TTraceEntry) => void) | null;
-};
-/** A built-in adapter class: a category, the namespaces it needs, and its description for the kernel. */
-type TAdapterClass = (new () => object) & {
-    readonly category: string;
-    readonly requires?: readonly string[];
 };
 
 declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifest> {
@@ -26359,5 +26920,5 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
     get started(): boolean;
 }
 
-export { Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, Valibot, View, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterClass, TAnyEntity, TApplicationOptions, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TDOMEventFor, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryAdapterOptions, THistoryObservation, TIntentForm, TInvariantDetails, TJsonSerializable, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoFeatureDependencies, TOriginKind, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };
+export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, Entity, Feature, Foundation, HistoryAdapter, Immer, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, ScopedAdapter, Valibot, View, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, serializeRoute, ui, warning };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterChannel, TAdapterChannelDefinition, TAdapterChannelOf, TAdapterClass, TAdapterContract, TAdapterDependencies, TAdapterDescribeOptions, TAdapterDescription, TAdapterEntries, TAdapterFailure, TAdapterHolds, TAdapterHost, TAdapterInstance, TAdapterParams, TAdapterParamsOf, TAdapterPartOf, TAdapterReaction, TAdapterReference, TAnyEntity, TApplicationAdapter, TApplicationOptions, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConsumedChannel, TConsumedChannels, TContractChannels, TDOMEventFor, TDependencyToken, TDomainAdapterToken, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureAdapterDependencies, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryChannel, THistoryObservation, THistoryOperation, THistoryParams, TIntentForm, TInvariantDetails, TJsonSerializable, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoAdapterDependencies, TNoFeatureDependencies, TNotificationClassification, TNotificationDescription, TOperationDescription, TOperationName, TOriginKind, TOwnEventName, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TQueryableAdapterContract, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TSlotDeclaration, TStaticBinding, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TTriggeredToken, TTriggeredTokens, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidAdapterDependencies, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };
