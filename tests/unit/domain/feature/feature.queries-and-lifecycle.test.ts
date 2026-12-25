@@ -175,8 +175,8 @@ describe("Feature on the kernel — lot M6.1", () => {
     });
   });
 
-  describe("D17 — a Feature never addresses a Command", () => {
-    it("its context offers no trigger at runtime", () => {
+  describe("D17 — a Feature addresses no Command to a Feature", () => {
+    it("without adapters.triggers, its context offers no trigger at runtime", () => {
       let seen: Record<string, unknown> | null = null;
       class Spy extends CartFeature {
         override onAddItemCommand(

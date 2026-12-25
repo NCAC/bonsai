@@ -1,5 +1,5 @@
 import { BonsaiError } from "@bonsai/error";
-import { BonsaiNamespaceError } from "@bonsai/feature";
+import { BonsaiNamespaceError, type TFeatureDependencies } from "@bonsai/feature";
 import {
   AdapterBase,
   ScopedAdapter,
@@ -129,6 +129,52 @@ export function checkAdapterDependencies(
             `Known namespaces: ${[...known].join(", ")}`
         );
       }
+    }
+  }
+}
+
+/**
+ * ADR-36, A4.b — a Feature reaches adapters only under `adapters`, and only
+ * adapters of the domain; a Feature's Channel is never under `adapters`.
+ * Rechecked here: a cast could defeat the types (I66).
+ *
+ * @throws BonsaiError `ADAPTER_OUTSIDE_ADAPTERS`, `NOT_A_DOMAIN_ADAPTER`
+ */
+export function checkFeatureAdapterReferences(
+  feature: string,
+  dependencies: TFeatureDependencies,
+  adapters: readonly TResolvedAdapter[]
+): void {
+  const parts = new Map(
+    adapters.map((
+      { instance, namespace }
+    ) => [namespace, (instance.constructor as TAdapterClass).part])
+  );
+  const { listens = [], queries = [], dependsOn = [], adapters: declared = {} } = dependencies;
+  for (const token of [...listens, ...queries, ...dependsOn]) {
+    if (parts.has(token.namespace)) {
+      throw new BonsaiError(
+        "ADAPTER_OUTSIDE_ADAPTERS",
+        `Feature "${feature}" declares the adapter "${token.namespace}" outside \`adapters\`. ` +
+          `Declare it under \`adapters.listens\`, \`adapters.queries\` or \`adapters.triggers\`.`
+      );
+    }
+  }
+  const { listens: heard = [], queries: asked = [], triggers = [] } = declared;
+  for (const token of [...heard, ...asked, ...triggers]) {
+    const part = parts.get(token.namespace);
+    if (part !== undefined && part !== "domain") {
+      throw new BonsaiError(
+        "NOT_A_DOMAIN_ADAPTER",
+        `Feature "${feature}" declares "${token.namespace}", an adapter of the user interface. ` +
+          `A Feature reaches only the adapters of the domain (A4.b).`
+      );
+    }
+    if (part === undefined) {
+      throw new BonsaiError(
+        "NOT_A_DOMAIN_ADAPTER",
+        `Feature "${feature}" declares "${token.namespace}" under \`adapters\`, which is not an adapter of this application.`
+      );
     }
   }
 }
