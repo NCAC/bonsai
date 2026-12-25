@@ -8,7 +8,7 @@
 
 > 🇫🇷→🇬🇧 **Secondary language while the project is unreleased** — [README.md](README.md) (French) is the actively maintained source; this file may lag behind. Full English documentation is planned once the project is mature enough for public exposure (ADR-34).
 >
-> ⚠️ **Work in Progress** — version `0.2.0` released (November 2026); on `develop`: strates 0, 1, 2a and 2b delivered, strate 2c in progress. The API is `0.x` and may still change before `1.0` (ADR-33).
+> ⚠️ **Work in Progress** — version `0.2.0` released (November 2026); on `develop`: strates 0, 1, 2a and 2b delivered, strate 3 (host adapters) in progress, then 2c. The API is `0.x` and may still change before `1.0` (ADR-33).
 
 TypeScript framework for opinionated frontend applications — event-driven architecture, strict unidirectional data flow, compile-time safety, and a "type-as-contract" philosophy.
 
@@ -35,7 +35,7 @@ Most frontend frameworks _let_ you structure an app. Bonsai **forces** you to st
 | `@bonsai/foundation` · `@bonsai/composer` · `@bonsai/view` | Layout, composition of Views, N1 DOM projections, Pug templates, local state, Behaviors | 🟢 Delivered |
 | `@bonsai/router` | `router` Feature and history adapter | 🟢 Delivered |
 
-Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a to 1d ✅ · 2a (local state) ✅ · 2b (Behavior) ✅ · 2c (SSR hydration, DevTools) ⏳.
+Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a to 1d ✅ · 2a (local state) ✅ · 2b (Behavior) ✅ · 3a to 3c (host adapters) ⏳ · 2c (SSR hydration, DevTools) ⏳.
 
 **E2E gates** are green, without a single mock, in a real DOM (jsdom):
 

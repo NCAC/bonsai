@@ -3,7 +3,7 @@
 | Champ | Valeur |
 | --- | --- |
 | **Statut** | 🟢 Accepted |
-| **Livré** | Strate 0 ✅ (gate E2E vert) · 1a ✅ · 1b ✅ (borne causale, échec par unité, contexte causal exposé par `context.cause` — ADR-04 ; racine unique `BonsaiError`, signalement par la trace — ADR-05) · 1c ✅ (templates alimentés par Query — ADR-26 ; `ProjectionList` et capture — ADR-23 ; compilateur Pug `tools/pug-compiler` et `ProjectionSwitch` — ADR-22) · 1d ✅ (composition par clé, `View.composers` et cascade ; destruction d’une View sans élément et `params` typés — ADR-18 ; gate `strate-1.catalog-cart-stock` vert, avec et sans template Pug) · 2a ✅ (`localState` de la View — ADR-17) · 2b ✅ (Behavior — ADR-21 ; gate `strate-2.local-state-behavior` vert) · 2c ⏳ ; le Router (ADR-13) est livré |
+| **Livré** | Strate 0 ✅ (gate E2E vert) · 1a ✅ · 1b ✅ (borne causale, échec par unité, contexte causal exposé par `context.cause` — ADR-04 ; racine unique `BonsaiError`, signalement par la trace — ADR-05) · 1c ✅ (templates alimentés par Query — ADR-26 ; `ProjectionList` et capture — ADR-23 ; compilateur Pug `tools/pug-compiler` et `ProjectionSwitch` — ADR-22) · 1d ✅ (composition par clé, `View.composers` et cascade ; destruction d’une View sans élément et `params` typés — ADR-18 ; gate `strate-1.catalog-cart-stock` vert, avec et sans template Pug) · 2a ✅ (`localState` de la View — ADR-17) · 2b ✅ (Behavior — ADR-21 ; gate `strate-2.local-state-behavior` vert) · 3a, 3b, 3c ⏳ (adaptateurs de l'hôte) · 2c ⏳ ; le Router (ADR-13) et l'adaptateur historique sont livrés |
 | **Spec** | [TESTING.md](../guides/TESTING.md) · [CHANGELOG.md](../../CHANGELOG.md) |
 
 ## Contexte
@@ -28,11 +28,16 @@ commence pas la strate N+1 sans suite verte sur la strate N.
 | **1c** | Rendu PDR : templates N2/N3 alimentés par Query (ADR-22, ADR-26), `ProjectionList` (ADR-23), compilateur Pug | — |
 | **1d** | Composer N instances, `View.composers`, cascade (ADR-18) | chorégraphie multi-Features avec metas traçables + N instances |
 | **2** | `localState` (2a), Behavior (2b), hydratation SSR et DevTools (2c) | `localState` dual avec Behavior |
+| **3a** — socle des adaptateurs | Paquet `@bonsai/host` : classe de base qui réalise les opérations réservées de l'annexe B.4 (catégorie et unicité du périmètre, observateurs de l'hôte, admission, état d'observation, Queries sur l'observation intégrée, effets corrélés, destruction) ; `HistoryAdapter` y est réécrit et quitte `@bonsai/router` | tests de l'adaptateur historique inchangés |
+| **3b** — adaptateurs de premier jour | Document (titre, métadonnées, langue, raccourcis globaux D10), stockage local et stockage de session, cycle de vie | titre projeté depuis le domaine, panier persisté puis restauré après rechargement |
+| **3c** — catalogue synchrone | Viewport, défilement, connectivité, environnement | — |
 
-1a et 1b sont indépendantes ; 1c dépend de 1b, 1d de 1c.
+1a et 1b sont indépendantes ; 1c dépend de 1b, 1d de 1c. **Ordre de livraison : 2a, 2b, puis 3a, 3b, 3c, puis 2c.** La strate 3 passe avant 2c : l'hydratation restaure un état dont une part vient de l'hôte (stockage), et se construit sur des adaptateurs déjà livrés.
 
-**Périmètre v1 = strates 0 + 1 + 2**, et rien d'autre. **Exclus de v1** :
-`VirtualizedList` (ADR-23), FormBehavior complet (ADR-25), mode ESM et
+**Périmètre v1 = strates 0 + 1 + 2 + 3**, et rien d'autre. **Exclus de v1** :
+`VirtualizedList` (ADR-23), FormBehavior complet (ADR-25),
+adaptateurs de base de données indexée, du cache, des cookies et du
+presse-papiers (catalogue de l'annexe B, asynchrones ou soumis à autorisation), mode ESM et
 `BonsaiRegistry` (ADR-27), helpers de test publics, event sourcing, extensions
 de Foundation, plateforme et plugins, time-travel, extension navigateur,
 rendu serveur Node. Ces sujets vont dans la [roadmap](../ROADMAP.md) ; ajouter
@@ -44,6 +49,8 @@ un élément à la v1 passe par une révision de cet ADR.
 - **Phasage par couche (abstraite puis concrète)** — la couche abstraite seule n'a rien de visible à tester de bout en bout.
 - **Périmètre ouvert (« tout ADR Accepted est v1 »)** — pas de date de fin.
 - **Liste restreinte au kernel** — une v1 sans rendu PDR ni composition ne valide pas l'architecture.
+- **Adaptateurs après la v1** — une application conforme ne pourrait ni changer son titre, ni persister un état, ni réagir à la visibilité de l'onglet : D7 interdit d'atteindre ces sources sans leur adaptateur.
+- **Un paquet par adaptateur** — douze paquets pour une base commune et des fiches de même forme ; un seul `@bonsai/host`, un dossier par catégorie.
 
 ## Conséquences
 

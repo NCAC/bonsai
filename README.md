@@ -6,7 +6,7 @@
 
 # Framework Bonsai
 
-> ⚠️ **Work in Progress** — version `0.2.0` publiée (novembre 2026) ; sur `develop` : strates 0, 1, 2a et 2b livrées, strate 2c en cours. L'API est en `0.x` et peut encore changer avant la `1.0` (ADR-33).
+> ⚠️ **Work in Progress** — version `0.2.0` publiée (novembre 2026) ; sur `develop` : strates 0, 1, 2a et 2b livrées, strate 3 (adaptateurs de l'hôte) en cours, puis 2c. L'API est en `0.x` et peut encore changer avant la `1.0` (ADR-33).
 
 Framework TypeScript pour applications frontend opinionées — architecture événementielle, flux de données strictement unidirectionnel, sécurité au compile-time, et une philosophie « le type EST le contrat ».
 
@@ -33,7 +33,7 @@ La plupart des frameworks frontend te _laissent_ structurer une app. Bonsai te *
 | `@bonsai/foundation` · `@bonsai/composer` · `@bonsai/view` | Layout, composition des Views, projections DOM N1, templates Pug, état local, Behaviors | 🟢 Livré |
 | `@bonsai/router` | Feature `router` et adaptateur d'historique | 🟢 Livré |
 
-Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)) : strate 0 ✅ · 1a à 1d ✅ · 2a (état local) ✅ · 2b (Behavior) ✅ · 2c (hydratation SSR, DevTools) ⏳.
+Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)) : strate 0 ✅ · 1a à 1d ✅ · 2a (état local) ✅ · 2b (Behavior) ✅ · 3a à 3c (adaptateurs de l'hôte) ⏳ · 2c (hydratation SSR, DevTools) ⏳.
 
 **Gates E2E** verts, sans aucun mock, dans un vrai DOM (jsdom) :
 
