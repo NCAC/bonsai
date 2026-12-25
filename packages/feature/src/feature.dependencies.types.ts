@@ -79,23 +79,40 @@ type TAdaptersOf<TDependencies> = TDependencies extends {
 /** Dependencies of a Feature that declares none (default of `Feature`). */
 export type TNoFeatureDependencies = Readonly<Record<never, never>>;
 
+/** Dependencies typed `any` (a manifest of any Feature) give `any` tokens, not a union of guesses. */
+type TIfAny<TDependencies, TAny, TOtherwise> = 0 extends 1 & TDependencies ? TAny : TOtherwise;
+
 /** Tokens of the Channels listened to, Features then adapters, as a tuple (`readonly []` when none). */
-export type TListenedTokens<TDependencies> = readonly [
-  ...TTokensAt<TDependencies, "listens">,
-  ...TTokensAt<TAdaptersOf<TDependencies>, "listens">
-];
+export type TListenedTokens<TDependencies> = TIfAny<
+  TDependencies,
+  readonly TAnyChannelToken[],
+  readonly [
+    ...TTokensAt<TDependencies, "listens">,
+    ...TTokensAt<TAdaptersOf<TDependencies>, "listens">
+  ]
+>;
 
 /** Tokens of the queried Channels, Features then adapters, as a tuple (`readonly []` when none). */
-export type TQueriedTokens<TDependencies> = readonly [
-  ...TTokensAt<TDependencies, "queries">,
-  ...TTokensAt<TAdaptersOf<TDependencies>, "queries">
-];
+export type TQueriedTokens<TDependencies> = TIfAny<
+  TDependencies,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  any,
+  readonly [
+    ...TTokensAt<TDependencies, "queries">,
+    ...TTokensAt<TAdaptersOf<TDependencies>, "queries">
+  ]
+>;
 
 /** Union of the tokens of the queried Channels (`never` when none). */
 export type TQueriedToken<TDependencies> = TQueriedTokens<TDependencies>[number];
 
 /** Tokens of the adapters it commands, as a tuple (`readonly []` when none). */
-export type TTriggeredTokens<TDependencies> = TTokensAt<TAdaptersOf<TDependencies>, "triggers">;
+export type TTriggeredTokens<TDependencies> = TIfAny<
+  TDependencies,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  any,
+  TTokensAt<TAdaptersOf<TDependencies>, "triggers">
+>;
 
 /** Union of the tokens of the adapters it commands (`never` when none). */
 export type TTriggeredToken<TDependencies> = TTriggeredTokens<TDependencies>[number];

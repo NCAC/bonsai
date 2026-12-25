@@ -57,7 +57,8 @@ export type {
 export type {
   TDocumentProjectionDependencies,
   TDocumentProjections,
-  TDocumentProjector
+  TDocumentProjector,
+  TDocumentRelay
 } from "./document/document.projections.types";
 export { HistoryAdapter } from "./history/history.adapter.class";
 export type {

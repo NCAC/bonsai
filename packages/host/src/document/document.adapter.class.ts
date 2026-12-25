@@ -151,7 +151,15 @@ export class DocumentAdapter extends Adapter<
     };
 
     // The projections declared by the application, as treatments of the Events listened to.
-    const { on, dependencies } = this.projections;
+    const { on, dependencies, shortcuts: relays = {}, started } = this.projections;
+    for (const name of Object.keys(relays)) {
+      if (!shortcuts.some((shortcut) => shortcut.name === name)) {
+        throw new BonsaiError(
+          "UNDECLARED_SHORTCUT",
+          `${this.constructor.name} relays the shortcut "${name}", which its parameters do not declare`
+        );
+      }
+    }
     const listened = new Set(
       (dependencies.listens ?? []).map((token: { namespace: string }) => token.namespace)
     );
@@ -196,6 +204,9 @@ export class DocumentAdapter extends Adapter<
     return {
       read,
       initial: (reading) => Object.freeze({ ...reading, shortcut: null }),
+      ...(started === undefined
+        ? {}
+        : { started: (reaction: TDocumentReaction) => started(projectorOf(reaction)) }),
       refresh: {
         react: (reading, reaction) =>
           reaction.observe(Object.freeze({ ...reaction.observation, ...reading })),
@@ -227,6 +238,12 @@ export class DocumentAdapter extends Adapter<
               })
             );
             reaction.emit("shortcut", { name, sequence, classification });
+            // Relayed to the domain only if the press grants the right to command (D10, D18).
+            const relay =
+              (relays as Record<string, ((document: unknown) => void) | undefined>)[name];
+            if (relay !== undefined && reaction.mayCommand()) {
+              relay({ ...projectorOf(reaction), trigger: reaction.trigger });
+            }
           }
         })
       },

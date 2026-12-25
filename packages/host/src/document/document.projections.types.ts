@@ -15,6 +15,8 @@ import type { TDocumentChannel, TDocumentObservation } from "./document.channel.
 export type TDocumentProjectionDependencies = {
   readonly listens?: readonly TChannelToken<TChannelDefinition, string>[];
   readonly queries?: readonly TChannelToken<TChannelDefinition, string>[];
+  /** Channels a declared shortcut may command (D10, D18): never an Event. */
+  readonly triggers?: readonly TChannelToken<TChannelDefinition, string>[];
 };
 
 /**
@@ -36,11 +38,38 @@ export type TDocumentProjector<TDependencies> = {
   >["query"];
 };
 
-/** The declared projections: dependencies, then one treatment per Event projected. */
+/**
+ * What a declared shortcut may do (D10, D18): the press is an independent fact
+ * admitted by the document, so its treatment may address a Command to the
+ * Channels declared in `triggers` — as the history relays `router:navigate`.
+ */
+export type TDocumentRelay<TDependencies> = TDocumentProjector<TDependencies> & {
+  readonly trigger: TAdapterReaction<
+    "interface",
+    TDocumentChannel,
+    TDocumentObservation,
+    TDependencies
+  >["trigger"];
+};
+
+/**
+ * The declared projections: dependencies, one treatment per Event projected,
+ * and what each declared shortcut relays.
+ */
 export type TDocumentProjections<
   TDependencies extends TDocumentProjectionDependencies = TDocumentProjectionDependencies
 > = {
   readonly dependencies: TDependencies;
+  /**
+   * The initial projection, once the root has started (A5.c): the state of the
+   * domain is read by its Queries — an Event emitted during startup reaches
+   * only the components already created (D8).
+   */
+  readonly started?: (document: TDocumentProjector<TDependencies>) => void;
+  /** By name of a shortcut declared in the parameters of the document. */
+  readonly shortcuts?: {
+    readonly [TName in string]?: (document: TDocumentRelay<TDependencies>) => void;
+  };
   readonly on: {
     readonly [TNamespace in TDependencyToken<TDependencies, "listens">["namespace"]]?: {
       readonly [

@@ -285,6 +285,59 @@ describe("Document adapter (ADR-37)", () => {
     );
   });
 
+  it("projects the state of the domain once started, then relays a declared shortcut (D10, D18)", () => {
+    class KeyboardShop extends DocumentAdapter {
+      protected override get projections() {
+        return documentProjections({
+          dependencies: { queries: [CartFeature.channel], triggers: [CartFeature.channel] },
+          started: (document) =>
+            document.setMeta(
+              "cart-count",
+              String(document.query(
+                CartFeature.channel,
+                "count",
+                null
+              ))
+            ),
+          shortcuts: {
+            add: (document) =>
+              document.trigger(
+                CartFeature.channel,
+                "addItem",
+                null
+              )
+          },
+          on: {}
+        });
+      }
+    }
+    const driver = start([KeyboardShop.with({ shortcuts: { add: "Mod+Enter" } })], {
+      cart: CartFeature
+    });
+    expect(driver.ask(
+      "document",
+      "meta",
+      { name: "cart-count" }
+    )).toBe("0");
+    press({ key: "Enter", ctrlKey: true });
+    expect(driver.ask(
+      "cart",
+      "count",
+      null
+    )).toBe(1);
+  });
+
+  it("relaying a shortcut the parameters do not declare is refused at startup", () => {
+    class Unbound extends DocumentAdapter {
+      protected override get projections() {
+        return { dependencies: {}, on: {}, shortcuts: { save: () => undefined } } as never;
+      }
+    }
+    expect(refusal(() => start([Unbound]))).toMatch(
+      /Unbound relays the shortcut "save", which its parameters do not declare/
+    );
+  });
+
   it("refresh reads the host again", () => {
     const driver = start();
     document.title = "Changed elsewhere";

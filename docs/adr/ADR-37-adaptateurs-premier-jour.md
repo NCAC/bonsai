@@ -58,9 +58,21 @@ Quatre questions restaient ouvertes dans les fiches ou dans l'ADR-31 :
 3. **Les raccourcis globaux sont des paramètres de création du document** (D10, 16.9) :
    `DocumentAdapter.with({ shortcuts: { search: "Mod+K", close: { keys: "Escape", cancelDefault: true } } })`.
    `Mod` désigne Ctrl, ou Cmd sous macOS. Un appui déclaré est admis par l'adaptateur comme fait
-   indépendant et annoncé par `document:shortcut { name, sequence }` ; une View l'écoute par
-   `get adapters()`. Un appui non déclaré n'est pas admis par le document : il reste un fait de la
-   part où il survient. L'annulation de l'action par défaut est déclarée, comme pour une View (D20).
+   indépendant et annoncé par `document:shortcut { name, sequence }`. Un appui non déclaré n'est pas
+   admis par le document : il reste un fait de la part où il survient. L'annulation de l'action par
+   défaut est déclarée, comme pour une View (D20).
+
+   **Qui commande sur un raccourci.** Une View peut écouter `document:shortcut` par
+   `get adapters()`, mais un Event ne donne pas le droit de commander (D18) : elle s'en sert pour son
+   état local ou une projection. Seul le document, qui admet l'appui comme fait indépendant, peut le
+   relayer au domaine, comme l'historique relaie `router:navigate`. La sous-classe le déclare dans
+   `projections.shortcuts`, avec les Channels commandés dans `projections.dependencies.triggers` :
+
+   ```ts
+   shortcuts: { add: (document) => document.trigger(CartFeature.channel, "addItem", { name: "boots" }) }
+   ```
+
+   Un relais d'un raccourci que les paramètres ne déclarent pas est refusé au démarrage.
 
 4. **Le plein écran est hors de la strate 3b.** Le document livre le titre, les métadonnées et les
    attributs de l'élément racine (dont `lang`). Le plein écran reviendra avec l'activation de
@@ -70,7 +82,14 @@ Quatre questions restaient ouvertes dans les fiches ou dans l'ADR-31 :
    du domaine (A4.d, B.5) : une sous-classe de `DocumentAdapter` redéfinit le point d'extension
    protégé `projections`, qui déclare les Channels écoutés et interrogés et ce que chaque Event
    projette. Les dépendances du document en sont dérivées : la sous-classe ne redéfinit ni
-   `describe` ni `dependencies` (B.4, ADR-36).
+   `describe` ni `dependencies` (B.4, ADR-36). Une projection d'un Channel non écouté est refusée au
+   démarrage.
+
+   **Projection initiale.** Un Event émis pendant le démarrage n'atteint que les composants déjà
+   créés (D8) : le panier restauré dans `onInit` n'est annoncé à personne. L'état initial se lit donc
+   par Query : `projections.started` projette une fois la racine démarrée (le titre du panier
+   restauré), et une View lie son affichage à la même Query par un template (`bind`), projeté à sa
+   création.
 
 6. **Coordination entre racines d'un même hôte** (B.2, B.3). À son démarrage, une Application
    réserve auprès de la fenêtre les catégories à instance unique (document, historique) et les
@@ -95,5 +114,11 @@ Quatre questions restaient ouvertes dans les fiches ou dans l'ADR-31 :
 - `@bonsai/host` gagne `LocalStorageAdapter`, `SessionStorageAdapter`, `LifecycleAdapter` et
   `DocumentAdapter`. Une notification peut déclarer `admits(event)` : un événement qu'elle refuse
   n'est pas un fait de sa source (un appui non déclaré).
+- Les types dérivés des dépendances d'une Feature (`TQueriedTokens`…) rendent `any` pour des
+  dépendances `any`, afin qu'une Feature typée reste assignable au manifeste de l'Application.
 - Limite connue : la Query `get` d'un stockage rend l'union des types de valeurs de ses entrées, la
   clé demandée ne restreignant pas le type du résultat.
+- Écart constaté avec C.1 : la racine crée ses enfants un à un, et établit le Channel de chacun à sa
+  création ; la théorie veut tous les Channels établis avant les consultations initiales. Sans
+  `dependsOn`, une Feature qui consulte un adaptateur dans `onInit` reçoit donc « no Channel » au lieu
+  de « non prêt ». Le comportement reste un refus (G7) ; l'écart est à traiter dans le noyau.
