@@ -57,14 +57,26 @@ class CartFeature extends Feature<SavedEntity, TCartChannel, "cart", TDependenci
     return SavedEntity;
   }
   onSaveCommand({ value }: { value: string }, context: TContext): void {
-    context.trigger(cartStore.channel, "set", { key: "last", value });
+    context.trigger(
+      cartStore.channel,
+      "set",
+      { key: "last", value }
+    );
   }
   onSaveElsewhereCommand({ value }: { value: string }, context: TContext): void {
     // Defeats the types, as a cast would: the Feature checks again (I66).
-    context.trigger(prefsStore.channel as never, "set" as never, { key: "last", value } as never);
+    context.trigger(
+      prefsStore.channel as never,
+      "set" as never,
+      { key: "last", value } as never
+    );
   }
   onCartStoreChangedEvent(_payload: { key: string; value: string }, context: TContext): void {
-    const saved = context.query(cartStore.channel, "get", { key: "last" });
+    const saved = context.query(
+      cartStore.channel,
+      "get",
+      { key: "last" }
+    );
     context.mutate("cart:saved", (draft) => {
       draft.saved = saved;
     });
@@ -113,14 +125,26 @@ describe("A Feature and the adapters of the domain (ADR-36)", () => {
 
   it("commands the adapter, hears its Event and asks its Query", () => {
     const driver = start();
-    driver.send("cart", "save", { value: "socks" });
+    driver.send(
+      "cart",
+      "save",
+      { value: "socks" }
+    );
     expect(window.localStorage.getItem("cart:last")).toBe("socks");
-    expect(driver.ask("cart", "saved", null)).toBe("socks");
+    expect(driver.ask(
+      "cart",
+      "saved",
+      null
+    )).toBe("socks");
   });
 
   it("commanding an adapter it does not declare fails its unit", () => {
     const driver = start();
-    driver.send("cart", "saveElsewhere", { value: "socks" });
+    driver.send(
+      "cart",
+      "saveElsewhere",
+      { value: "socks" }
+    );
     expect(window.localStorage.getItem("prefs:last")).toBeNull();
     expect(String(driver.failures()[0]?.error)).toMatch(
       /Feature "cart" addresses "prefsStore:set" without declaring it in `adapters.triggers`/

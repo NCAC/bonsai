@@ -104,7 +104,11 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
     for (const [index, [ownNamespace]] of entries.entries()) {
       const dependencies: TFeatureDependencies = this.#featureInstances[index]!.dependencies;
       const { listens = [], queries = [], dependsOn = [], adapters = {} } = dependencies;
-      checkFeatureAdapterReferences(ownNamespace, dependencies, this.#adapters);
+      checkFeatureAdapterReferences(
+        ownNamespace,
+        dependencies,
+        this.#adapters
+      );
       const queried = new Set(queries.map((token) => token.namespace));
       for (const dependency of dependsOn) {
         // C.1: an initial dependency is a Query made at startup, so it must be a declared one.

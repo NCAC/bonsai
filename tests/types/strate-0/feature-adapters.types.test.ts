@@ -55,19 +55,51 @@ const adapterInDependsOn = {
 type TContext = TFeatureContext<{ commands: {}; events: {}; queries: {} }, never, typeof valid>;
 // Never executed: the calls are only type-checked.
 const calls = (context: TContext): void => {
-  context.trigger(cartStore.channel, "set", { key: "k", value: "v" });
-  context.query(prefsStore.channel, "get", { key: "k" });
-  context.query(RouterFeature.channel, "currentRoute", null);
-  // @ts-expect-error — prefsStore is only queried, not commanded
-  context.trigger(prefsStore.channel, "set", { key: "k", value: "v" });
-  // @ts-expect-error — no Command `clear` on the adapter
-  context.trigger(cartStore.channel, "clear", null);
-  // @ts-expect-error — the payload of `set` has a value
-  context.trigger(cartStore.channel, "set", { key: "k" });
-  // @ts-expect-error — a Feature commands no Feature (D17)
-  context.trigger(RouterFeature.channel, "navigate", { location: "/", mode: "push" });
-  // @ts-expect-error — cartStore is listened to, not queried
-  context.query(cartStore.channel, "get", { key: "k" });
+  context.trigger(
+    cartStore.channel,
+    "set",
+    { key: "k", value: "v" }
+  );
+  context.query(
+    prefsStore.channel,
+    "get",
+    { key: "k" }
+  );
+  context.query(
+    RouterFeature.channel,
+    "currentRoute",
+    null
+  );
+  context.trigger(
+    // @ts-expect-error — prefsStore is only queried, not commanded
+    prefsStore.channel,
+    "set",
+    { key: "k", value: "v" }
+  );
+  context.trigger(
+    cartStore.channel,
+    // @ts-expect-error — no Command `clear` on the adapter
+    "clear",
+    null
+  );
+  context.trigger(
+    cartStore.channel,
+    "set",
+    // @ts-expect-error — the payload of `set` has a value
+    { key: "k" }
+  );
+  context.trigger(
+    // @ts-expect-error — a Feature commands no Feature (D17)
+    RouterFeature.channel,
+    "navigate",
+    { location: "/", mode: "push" }
+  );
+  context.query(
+    // @ts-expect-error — cartStore is listened to, not queried
+    cartStore.channel,
+    "get",
+    { key: "k" }
+  );
 };
 
 describe("The adapters of a Feature (ADR-36)", () => {

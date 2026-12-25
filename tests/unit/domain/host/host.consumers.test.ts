@@ -133,7 +133,11 @@ const start = (foundation: new () => Foundation = Page): TDrive => {
 describe("Consumers of adapters (ADR-36)", () => {
   beforeEach(() => {
     resetDOM();
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(
+      null,
+      "",
+      "/"
+    );
     document.body.innerHTML = `<div id="main"></div>`;
     seen.locations = [];
     seen.composed = [];

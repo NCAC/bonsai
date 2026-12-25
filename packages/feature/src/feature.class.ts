@@ -333,7 +333,11 @@ export abstract class Feature<
             `in \`adapters.triggers\`. A Feature commands only the adapters of the domain it declares (D17).`
         );
       }
-      context.trigger(token.namespace, command, payload);
+      context.trigger(
+        token.namespace,
+        command,
+        payload
+      );
     };
     const featureContext = {
       ...this.#queryContext(context),
