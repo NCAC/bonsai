@@ -51,6 +51,13 @@ export type {
   THistoryOperation,
   THistoryParams
 } from "./history/history.channel.types";
+export { LifecycleAdapter } from "./lifecycle/lifecycle.adapter.class";
+export type {
+  TLifecycleChannel,
+  TLifecycleObservation,
+  TLifecycleReading,
+  TLifecycleSignal
+} from "./lifecycle/lifecycle.channel.types";
 export { StorageAdapter } from "./storage/storage.adapter.class";
 export { LocalStorageAdapter, SessionStorageAdapter } from "./storage/storage.categories";
 export type {
