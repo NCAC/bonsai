@@ -67,7 +67,7 @@ export function claimHost(
     ...claims.map((claim) => ({ ...claim, owner }))
   ]);
   return () => {
-    const remaining = (registry.get(host) ?? []).filter((claim) => claim.owner !== owner);
+    const remaining = registry.get(host)!.filter((claim) => claim.owner !== owner);
     registry.set(host, remaining);
   };
 }

@@ -224,6 +224,7 @@ describe("Document adapter (ADR-37)", () => {
     press({ key: "K", ctrlKey: true });
     expect(press({ key: "Escape" })).toBe(true); // its default action is cancelled, by declaration
     press({ key: "k" }); // not declared: a fact of the part where it occurs, not of the document
+    document.dispatchEvent(new window.Event("keydown")); // no key at all: not a shortcut
     expect(events(driver, "shortcut")).toEqual([
       { name: "search", sequence: 1, classification: "independent" },
       { name: "search", sequence: 2, classification: "independent" },
@@ -290,7 +291,7 @@ describe("Document adapter (ADR-37)", () => {
       protected override get projections() {
         return documentProjections({
           dependencies: { queries: [CartFeature.channel], triggers: [CartFeature.channel] },
-          started: (document) =>
+          started: (document) => {
             document.setMeta(
               "cart-count",
               String(document.query(
@@ -298,7 +299,9 @@ describe("Document adapter (ADR-37)", () => {
                 "count",
                 null
               ))
-            ),
+            );
+            document.setRootAttribute("data-cart", "ready");
+          },
           shortcuts: {
             add: (document) =>
               document.trigger(
@@ -319,6 +322,7 @@ describe("Document adapter (ADR-37)", () => {
       "meta",
       { name: "cart-count" }
     )).toBe("0");
+    expect(document.documentElement.getAttribute("data-cart")).toBe("ready");
     press({ key: "Enter", ctrlKey: true });
     expect(driver.ask(
       "cart",

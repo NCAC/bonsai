@@ -41,7 +41,7 @@ export function parseShortcuts(
       ? { keys: declaration }
       : declaration;
     const parts = keys.split("+").map((part) => part.trim());
-    const key = parts.pop() ?? "";
+    const key = parts.pop()!; // a split always gives at least one part
     const modifiers = parts.map((part) => part.toLowerCase());
     const unknown = modifiers.find((modifier) => !MODIFIERS.has(modifier));
     if (key === "" || unknown !== undefined) {

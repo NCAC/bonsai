@@ -10,7 +10,7 @@
  */
 
 import { Application } from "@bonsai/application";
-import { HistoryAdapter, ScopedAdapter } from "@bonsai/host";
+import { HistoryAdapter, LifecycleAdapter, ScopedAdapter } from "@bonsai/host";
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import { drive, type TDrive } from "../../../helpers/drive";
 import { guards, PrefixStoreAdapter } from "./host.fixtures";
@@ -168,7 +168,11 @@ describe("The base of the adapters (ADR-36)", () => {
       expect(() => nested.start()).toThrow(
         /the perimeter "cart:items:" \(cartItems\) overlaps "cart:" \(cartStore\), declared by another root/
       );
-      const disjoint = new Application({ document, adapters: [prefsStore], onTrace: null });
+      const disjoint = new Application({
+        document,
+        adapters: [prefsStore, LifecycleAdapter],
+        onTrace: null
+      });
       expect(() => disjoint.start()).not.toThrow();
       disjoint.stop();
       first.stop();
