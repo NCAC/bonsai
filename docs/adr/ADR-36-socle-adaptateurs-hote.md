@@ -26,18 +26,29 @@ les occasions de violer B.4, et aucune View ne peut aujourd'hui adresser un adap
    l'observation, ses Events et ses dépendances. La base réalise tout le reste dans des champs
    privés : B.4 tient par construction. Le protocole du monde fermé (C.4) y est générique : une
    opération déclare la notification qu'elle peut produire (`produces`).
-3. **Points d'extension seuls ouverts à une sous-classe** (B.4) : fonctions pures sur des valeurs
+   Chaque notification déclare sa qualification : **monde fermé** (indépendante si aucune
+   opération qui la produit n'est en cours, corrélée si une seule l'est, d'antécédent inconnu
+   sinon), ou **toujours d'antécédent inconnu** quand rien ne permet de la corréler (l'événement
+   `storage` d'un autre onglet, la visibilité, le focus de la fenêtre), sans droit de commander.
+   Une opération peut rendre une **ressource tenue sur l'hôte** (un écouteur de garde de sortie),
+   que la base retire à sa libération ou à la fin de la racine.
+3. **Un tronc commun** fourni par la base à tout adaptateur : la Command `refresh` (relecture de
+   l'hôte engagée après validation) et les Events `refreshed` et `failed` (échec ou non-tentative
+   d'une opération, avec son nom et sa raison).
+4. **Points d'extension seuls ouverts à une sous-classe** (B.4) : fonctions pures sur des valeurs
    déjà détachées (normaliser, filtrer, sérialiser, valider) et projections déclarées d'Events du
-   domaine (A4.d, B.5).
-4. **Accès typé par un jeton**, comme une Feature : `static readonly channel` (catégorie unique) ou
+   domaine (A4.d, B.5), avec leurs dépendances, contrôlées comme les autres. La méthode qui décrit
+   l'adaptateur est réservée : une sous-classe applicative qui la redéfinit est refusée au
+   démarrage, TypeScript n'ayant pas de `final`.
+5. **Accès typé par un jeton**, comme une Feature : `static readonly channel` (catégorie unique) ou
    `Adapter.scope(namespace, paramètres)` (instances multiples, périmètres disjoints), dont le jeton
    porte le namespace littéral.
-5. **Déclaration par les consommateurs dans une clé distincte** : `get adapters()` pour une View,
+6. **Déclaration par les consommateurs dans une clé distincte** : `get adapters()` pour une View,
    un Behavior ou un Composer, à côté de `get features()` ; clé `adapters` dans les dépendances
    d'une Feature, qui n'accepte que des adaptateurs du domaine (A4.b vérifiée à la compilation).
-6. **Messages typés** : chaque adaptateur exporte la définition de son Channel ; sa description
+7. **Messages typés** : chaque adaptateur exporte la définition de son Channel ; sa description
    exige une opération par Command et une Query par Query du Channel, ni plus ni moins.
-7. **Dépendances déclarées** sur le modèle de la Feature (`listens`, `queries`) ; `triggers`
+8. **Dépendances déclarées** sur le modèle de la Feature (`listens`, `queries`) ; `triggers`
    n'existe que pour un adaptateur de l'interface (D17 étendu, D18). `requires` disparaît : I70
    refuse une dépendance vers un Channel absent.
 
