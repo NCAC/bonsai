@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🟢 Accepted |
 | **Invariants impactés** | I70, I93 |
-| **Livré** | ⏳ strate 3b (ADR-31) |
+| **Livré** | ✅ strate 3b — `DocumentAdapter`, `LocalStorageAdapter`, `SessionStorageAdapter`, `LifecycleAdapter` dans `@bonsai/host` ; `dependsOn` vers un adaptateur du domaine ; coordination entre racines ; gate `strate-3b.persisted-cart-title` |
 | **Spec** | [fiches des adaptateurs](../adaptateurs/README.md) · [ADR-36](ADR-36-socle-adaptateurs-hote.md) |
 
 ## Contexte

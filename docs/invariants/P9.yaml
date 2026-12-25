@@ -200,7 +200,7 @@
   nature: D
   parents: [P9]
   roles: [Feature]
-  enonce: "Les dépendances d'une Feature (`listens`, `queries`, `dependsOn`) sont un `abstract get dependencies()` d'instance, typé par son quatrième paramètre de type, que toute Feature concrète implémente."
+  enonce: "Les dépendances d'une Feature (`listens`, `queries`, `dependsOn`, `adapters`) sont un `abstract get dependencies()` d'instance, typé par son quatrième paramètre de type, que toute Feature concrète implémente."
   pourquoi: >
     Un getter d'instance, lu après un constructeur inerte (I94), permet de valider les références
     au bootstrap (I70) tout en étant imposé au compile-time (ADR-09). Un seul objet, lié au paramètre

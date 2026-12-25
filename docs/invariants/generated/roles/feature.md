@@ -60,7 +60,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 - `D` I92 — Toute Feature concrète `implements TFeatureCallbacks<TChannel, TEntity, TDependencies>` ; un handler absent ou mal signé est une erreur de compilation. ⟨type · ✅ · T⟩
 - `D` I73 — Chaque Feature déclare `static readonly channel` — son contrat de communication typé, unique pont entre la classe et son Channel. ⟨type · ✅ · R T⟩
 - `D` I74 — La définition du Channel, le type d'état et la classe Feature sont co-localisés dans le fichier `*.feature.ts` du domaine. ⟨revue · 📐 · R⟩
-- `D` I93 — Les dépendances d'une Feature (`listens`, `queries`, `dependsOn`) sont un `abstract get dependencies()` d'instance, typé par son quatrième paramètre de type, que toute Feature concrète implémente. ⟨type · ✅ · T⟩
+- `D` I93 — Les dépendances d'une Feature (`listens`, `queries`, `dependsOn`, `adapters`) sont un `abstract get dependencies()` d'instance, typé par son quatrième paramètre de type, que toute Feature concrète implémente. ⟨type · ✅ · T⟩
 
 ## Règles transversales
 

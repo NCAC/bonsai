@@ -145,7 +145,7 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
       - `C` I84 — Un élément UI déclaré avec `events` non vide exige ses handlers DOM ; `events` vide déclare un élément non interactif. ⟨type+boot · ✅ · R T⟩
 - `D` I73 = I47 — Chaque Feature déclare `static readonly channel` — son contrat de communication typé, unique pont entre la classe et son Channel. ⟨type · ✅ · R T⟩
 - `D` I74 = I49 — La définition du Channel, le type d'état et la classe Feature sont co-localisés dans le fichier `*.feature.ts` du domaine. ⟨revue · 📐 · R⟩
-- `D` I93 — Les dépendances d'une Feature (`listens`, `queries`, `dependsOn`) sont un `abstract get dependencies()` d'instance, typé par son quatrième paramètre de type, que toute Feature concrète implémente. ⟨type · ✅ · T⟩
+- `D` I93 — Les dépendances d'une Feature (`listens`, `queries`, `dependsOn`, `adapters`) sont un `abstract get dependencies()` d'instance, typé par son quatrième paramètre de type, que toute Feature concrète implémente. ⟨type · ✅ · T⟩
 - `D` I81 — Les getters `features`, `uiEvents` et `uiElements` d'un consommateur sont évalués une seule fois, quand il est décrit au noyau à sa création. ⟨boot · ✅ · R⟩
 - `D` I83 — Tous les composants consommateurs composent leur contrat selon le même pattern modulaire (`TFeatureContract`, `TUIContract`, `TUIElements`). ⟨revue · 📐 · R⟩
 - `D` I85 — `ui<TElement>()(events)` est le helper officiel pour construire une `TUIEntry`. ⟨revue · 📐 · R T⟩

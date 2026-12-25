@@ -148,9 +148,11 @@ Chacun s'exécute dans sa **propre unité**, après celle qui a muté. Un handle
 
 `queries` (dans `dependencies`) est une **permission** d'interroger ; elle ne fixe aucun ordre. Deux Features peuvent se déclarer mutuellement en `queries` sans cycle.
 
-`dependsOn` déclare les **dépendances initiales** (C.1) : les Features que celle-ci interroge **pendant son unité de démarrage**. Une Feature démarre après celles dont elle dépend, quel que soit l'ordre du Manifest ; à défaut, l'ordre du Manifest décide. Chaque entrée de `dependsOn` doit figurer aussi dans `queries` : le paramètre de type de `Feature` le vérifie à la compilation (TS2344), `Application` en filet à l'exécution (`FEATURE_DEPENDENCY_NOT_QUERIED`). Un cycle de `dependsOn`, ou une cible inconnue, est refusé avant tout démarrage (`ManifestError`, `NAMESPACE_UNKNOWN_REFERENCE`). `listens` ne crée aucune dépendance.
+`dependsOn` déclare les **dépendances initiales** (C.1) : les Features, ou les adaptateurs du domaine ([ADR-37](../../adr/ADR-37-adaptateurs-premier-jour.md)), que celle-ci interroge **pendant son unité de démarrage**. Une Feature démarre après celles dont elle dépend, quel que soit l'ordre du Manifest ; à défaut, l'ordre du Manifest décide. Un adaptateur dont elle dépend est créé avant elle : c'est ainsi qu'un panier se restaure depuis le stockage local dans `onInit`, avant d'être publié. Chaque entrée de `dependsOn` doit figurer aussi dans `queries` ou dans `adapters.queries` : le paramètre de type de `Feature` le vérifie à la compilation (TS2344), `Application` en filet à l'exécution (`FEATURE_DEPENDENCY_NOT_QUERIED`). Un cycle de `dependsOn`, ou une cible inconnue, est refusé avant tout démarrage (`ManifestError`, `NAMESPACE_UNKNOWN_REFERENCE`). `listens` ne crée aucune dépendance.
 
-Une Query adressée pendant l'initialisation à une Feature qui n'est pas prête, faute de `dependsOn`, est refusée (`TARGET_NOT_READY`) et fait échouer le démarrage.
+Une Query adressée pendant l'initialisation à une Feature qui n'est pas prête, faute de `dependsOn`, est refusée (`TARGET_NOT_READY`) et fait échouer le démarrage ; vers un adaptateur pas encore créé, le refus est `UNKNOWN_TARGET` (écart avec C.1 constaté dans l'ADR-37).
+
+Un Event émis dans `onInit` n'atteint que les composants déjà créés (D8) : l'état restauré se lit par Query, par un template lié à une Query (View) ou par la projection initiale du document (`projections.started`).
 
 
 ## 6. Manifest et identité

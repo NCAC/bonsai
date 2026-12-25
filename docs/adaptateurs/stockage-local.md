@@ -2,6 +2,8 @@
 
 *V0.9.4 — 30 octobre 2026. Fiche non normative ; la [théorie](../theorie.md), notamment l’annexe C et A5, fait autorité. Les [contrats communs](README.md) s'appliquent aux 30 rubriques : disponibilité/publication, valeurs capturées sans alias mutable, effets post-validation, occurrences de vie et causalité observable. « Disponible » désigne le catalogue, non une implémentation vérifiée.*
 
+> **Implémentation (strate 3b, décembre 2026).** `LocalStorageAdapter` de `@bonsai/host` ([ADR-37](../adr/ADR-37-adaptateurs-premier-jour.md)), instances déclarées par `LocalStorageAdapter.entries<TEntrées>().scope(namespace, { prefix })`. Valeurs JSON, sérialisées par l'adaptateur ; `get` distingue présente, absente et indisponible (illisible ou non JSON) ; `keys`. Commands `set`, `remove`, `clear`, `refresh` ; Events `changed`, `changedElsewhere` (événement `storage` d'un autre document, antécédent inconnu), `refreshed`, `failed`. Un stockage refusé par l'hôte est indisponible sans empêcher le démarrage. Périmètres disjoints dans une racine et entre racines (B.3). Une Feature peut en dépendre à son démarrage (`dependsOn`). Rubrique 30 : un `clear` interrompu est annoncé par `failed`, l'observation inchangée.
+
 | # | Rubrique | Contenu |
 | --- | --- | --- |
 | 1 | Nom canonique | Adaptateur du stockage local. |

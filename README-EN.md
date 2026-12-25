@@ -34,16 +34,17 @@ Most frontend frameworks _let_ you structure an app. Bonsai **forces** you to st
 | `@bonsai/feature` · `@bonsai/entity` | Business logic and state (strate 1a: patches, per-key handlers) | 🟢 Delivered |
 | `@bonsai/foundation` · `@bonsai/composer` · `@bonsai/view` | Layout, composition of Views, N1 DOM projections, Pug templates, local state, Behaviors | 🟢 Delivered |
 | `@bonsai/router` | `router` Feature (navigation) | 🟢 Delivered |
-| `@bonsai/host` | Host adapters: declarative base (`Adapter`, `ScopedAdapter`), `HistoryAdapter`; `get adapters()` on consumers | 🟢 Strate 3a delivered |
+| `@bonsai/host` | Host adapters: declarative base (`Adapter`, `ScopedAdapter`), history, document, local and session storage, lifecycle; `get adapters()` on consumers | 🟢 Strates 3a and 3b delivered |
 
-Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a to 1d ✅ · 2a (local state) ✅ · 2b (Behavior) ✅ · 3a (adapter base) ✅ · 3b and 3c (catalogue adapters) ⏳ · 2c (SSR hydration, DevTools) ⏳.
+Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a to 1d ✅ · 2a (local state) ✅ · 2b (Behavior) ✅ · 3a (adapter base) ✅ · 3b (first-day adapters) ✅ · 3c (synchronous catalogue) ⏳ · 2c (SSR hydration, DevTools) ⏳.
 
 **E2E gates** are green, without a single mock, in a real DOM (jsdom):
 
 - [`strate-0.cart-round-trip.test.ts`](tests/e2e/strate-0.cart-round-trip.test.ts) — click → Command → mutation → Event → projection;
 - [`navigation-round-trip.test.ts`](tests/e2e/navigation-round-trip.test.ts) — click on a link → route → address → the user goes back;
 - [`strate-1.catalog-cart-stock.test.ts`](tests/e2e/strate-1.catalog-cart-stock.test.ts) — three choreographed Features, Queries and templates;
-- [`strate-2.local-state-behavior.test.ts`](tests/e2e/strate-2.local-state-behavior.test.ts) — View local state and Behavior.
+- [`strate-2.local-state-behavior.test.ts`](tests/e2e/strate-2.local-state-behavior.test.ts) — View local state and Behavior;
+- [`strate-3b.persisted-cart-title.test.ts`](tests/e2e/strate-3b.persisted-cart-title.test.ts) — cart persisted in the local storage and restored after a reload, title projected from the domain, global shortcut relayed.
 
 ## Quick look
 
