@@ -42,8 +42,24 @@ export type {
   TNotificationDescription,
   TOperationDescription
 } from "./adapter/adapter.description.types";
+export { claimHost, type THostClaim } from "./adapter/adapter.host-claims";
 
 // ── Catalogue V1 (annex B.3) ─────────────────────────────────────────────────
+export { DocumentAdapter, documentProjections } from "./document/document.adapter.class";
+export type {
+  TDocumentChannel,
+  TDocumentObservation,
+  TDocumentOperation,
+  TDocumentParams,
+  TDocumentReading,
+  TShortcutDeclaration
+} from "./document/document.channel.types";
+export type {
+  TDocumentProjectionDependencies,
+  TDocumentProjections,
+  TDocumentProjector,
+  TDocumentRelay
+} from "./document/document.projections.types";
 export { HistoryAdapter } from "./history/history.adapter.class";
 export type {
   THistoryChannel,
@@ -51,3 +67,22 @@ export type {
   THistoryOperation,
   THistoryParams
 } from "./history/history.channel.types";
+export { LifecycleAdapter } from "./lifecycle/lifecycle.adapter.class";
+export type {
+  TLifecycleChannel,
+  TLifecycleObservation,
+  TLifecycleReading,
+  TLifecycleSignal
+} from "./lifecycle/lifecycle.channel.types";
+export { StorageAdapter } from "./storage/storage.adapter.class";
+export { LocalStorageAdapter, SessionStorageAdapter } from "./storage/storage.categories";
+export type {
+  TStorageChannel,
+  TStorageEntries,
+  TStorageEntryState,
+  TStorageObservation,
+  TStorageOperation,
+  TStorageParams,
+  TStorageRead,
+  TStorageValue
+} from "./storage/storage.channel.types";

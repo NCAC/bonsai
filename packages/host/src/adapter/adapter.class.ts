@@ -62,6 +62,8 @@ export abstract class AdapterBase<
   static readonly category: string;
   /** Part of the model (11.1). */
   static readonly part: TAdapterPart;
+  /** One instance per host, whatever the number of roots (B.2): the document, the history. */
+  static readonly perHost: boolean = false;
 
   /** The Channels this adapter interacts with besides its own (P2). Reserved (B.4). */
   abstract get dependencies(): TDependencies;
@@ -110,6 +112,7 @@ type TAnyAdapterBase = AdapterBase<any, any, any, any, any, any>;
 export type TAdapterClass = (abstract new () => TAnyAdapterBase) & {
   readonly category: string;
   readonly part: TAdapterPart;
+  readonly perHost: boolean;
 };
 
 /** The instance type of an adapter class. */

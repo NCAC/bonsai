@@ -2,6 +2,8 @@
 
 *V0.9.4 — 30 octobre 2026. Fiche non normative ; la [théorie](../theorie.md), notamment l’annexe C et A5, fait autorité. Les [contrats communs](README.md) s'appliquent aux 30 rubriques : disponibilité/publication, valeurs capturées sans alias mutable, effets post-validation, occurrences de vie et causalité observable. « Disponible » désigne le catalogue, non une implémentation vérifiée.*
 
+> **Implémentation (strate 3b, décembre 2026).** `SessionStorageAdapter` de `@bonsai/host` ([ADR-37](../adr/ADR-37-adaptateurs-premier-jour.md)) : même contrat que le stockage local (base commune `StorageAdapter`), sur le stockage de session de la fenêtre ; instances par `SessionStorageAdapter.entries<TEntrées>().scope(namespace, { prefix })`.
+
 | # | Rubrique | Contenu |
 | --- | --- | --- |
 | 1 | Nom canonique | Adaptateur du stockage de session. |

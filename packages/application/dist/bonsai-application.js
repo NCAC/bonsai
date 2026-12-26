@@ -1,13 +1,13 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-25T19:22:00.790Z
+ * Date: 2026-12-25T22:14:08.692Z
  */
 import { BonsaiError, isDev } from '@bonsai/error';
 import { BonsaiNamespaceError, describeFeature, assertValidNamespace } from '@bonsai/feature';
+import { AdapterBase, ScopedAdapter, claimHost } from '@bonsai/host';
 import { reportToConsole, Root, describeComponent } from '@bonsai/kernel';
 import { RouterFeature } from '@bonsai/router';
-import { AdapterBase, ScopedAdapter } from '@bonsai/host';
 
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
@@ -106,6 +106,23 @@ function resolveAdapters(adapters) {
     }));
 }
 /**
+ * B.2, B.3, ADR-37 — what a root reserves on its host for its adapters: the
+ * categories of one instance per host, and the perimeters of its instances.
+ */
+function hostClaims(adapters) {
+    return adapters.map(({ instance, category, namespace, params }) => {
+        const adapter = instance.constructor;
+        return {
+            category,
+            namespace,
+            perHost: adapter.perHost,
+            perimeter: isScoped(adapter)
+                ? adapter.perimeter(params)
+                : null
+        };
+    });
+}
+/**
  * I70 — every dependency of an adapter names a Channel of the root.
  *
  * @throws BonsaiNamespaceError `NAMESPACE_UNKNOWN_REFERENCE`
@@ -131,8 +148,8 @@ function checkAdapterDependencies(adapters, known) {
  */
 function checkFeatureAdapterReferences(feature, dependencies, adapters) {
     const parts = new Map(adapters.map(({ instance, namespace }) => [namespace, instance.constructor.part]));
-    const { listens = [], queries = [], dependsOn = [], adapters: declared = {} } = dependencies;
-    for (const token of [...listens, ...queries, ...dependsOn]) {
+    const { listens = [], queries = [], adapters: declared = {} } = dependencies;
+    for (const token of [...listens, ...queries]) {
         if (parts.has(token.namespace)) {
             throw new BonsaiError("ADAPTER_OUTSIDE_ADAPTERS", `Feature "${feature}" declares the adapter "${token.namespace}" outside \`adapters\`. ` +
                 `Declare it under \`adapters.listens\`, \`adapters.queries\` or \`adapters.triggers\`.`);
@@ -151,7 +168,7 @@ function checkFeatureAdapterReferences(feature, dependencies, adapters) {
     }
 }
 
-var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_started, _Application_root, _Application_featureInstances, _Application_validateManifest;
+var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_release, _Application_started, _Application_root, _Application_featureInstances, _Application_startRoot, _Application_validateManifest;
 class Application {
     constructor(options) {
         _Application_instances.add(this);
@@ -165,6 +182,8 @@ class Application {
         _Application_router.set(this, void 0);
         _Application_adapters.set(this, void 0);
         _Application_stop.set(this, new AbortController());
+        /** Releases what this root reserved on its host (B.2, B.3); nothing before start(). */
+        _Application_release.set(this, () => undefined);
         _Application_started.set(this, false);
         _Application_root.set(this, null);
         _Application_featureInstances.set(this, []);
@@ -222,11 +241,12 @@ class Application {
             const dependencies = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index].dependencies;
             const { listens = [], queries = [], dependsOn = [], adapters = {} } = dependencies;
             checkFeatureAdapterReferences(ownNamespace, dependencies, __classPrivateFieldGet(this, _Application_adapters, "f"));
-            const queried = new Set(queries.map((token) => token.namespace));
+            // C.1, ADR-37: a Feature may wait for a queried Feature or a queried adapter of the domain.
+            const queried = new Set([...queries, ...(adapters.queries ?? [])].map((token) => token.namespace));
             for (const dependency of dependsOn) {
                 // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
                 if (!queried.has(dependency.namespace)) {
-                    throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
+                    throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\` or \`adapters.queries\`.`);
                 }
             }
             const references = [
@@ -246,29 +266,18 @@ class Application {
         }
         // The Feature of navigation is provided by the framework, outside the manifest (D15, I71).
         const framework = __classPrivateFieldGet(this, _Application_router, "f") ? [new RouterFeature("router")] : [];
-        // ── Phase 1 — kernel startup (§2.5, C.1) ─────────────────────────────
-        __classPrivateFieldSet(this, _Application_root, new Root({
-            causalBound: __classPrivateFieldGet(this, _Application_causalBound, "f"),
-            ...(__classPrivateFieldGet(this, _Application_onTrace, "f") === null ? {} : { onTrace: __classPrivateFieldGet(this, _Application_onTrace, "f") }),
-            ...(__classPrivateFieldGet(this, _Application_document, "f") === undefined ? {} : { document: __classPrivateFieldGet(this, _Application_document, "f") })
-        }), "f");
-        // Features first (I56), then the adapters of the host, then the Foundation, then the other components.
-        const adapters = __classPrivateFieldGet(this, _Application_adapters, "f").map(({ instance, namespace, params }) => describeComponent(instance, {
-            namespace,
-            params,
-            root: __classPrivateFieldGet(this, _Application_root, "f"),
-            document: __classPrivateFieldGet(this, _Application_document, "f"),
-            signal: __classPrivateFieldGet(this, _Application_stop, "f").signal
-        }));
-        const foundation = __classPrivateFieldGet(this, _Application_foundation, "f") === null
-            ? []
-            : [describeComponent(new (__classPrivateFieldGet(this, _Application_foundation, "f"))(), { anchor: __classPrivateFieldGet(this, _Application_anchor, "f") })];
-        __classPrivateFieldGet(this, _Application_root, "f").startFromManifest([
-            ...[...__classPrivateFieldGet(this, _Application_featureInstances, "f"), ...framework].map((instance) => describeFeature(instance)),
-            ...adapters,
-            ...foundation,
-            ...__classPrivateFieldGet(this, _Application_components, "f")
-        ]);
+        // B.2, B.3, ADR-37: the categories of one instance per host and the perimeters
+        // are reserved against the other roots of the host, before any effect.
+        if (__classPrivateFieldGet(this, _Application_document, "f") !== undefined && __classPrivateFieldGet(this, _Application_adapters, "f").length > 0) {
+            __classPrivateFieldSet(this, _Application_release, claimHost(__classPrivateFieldGet(this, _Application_document, "f"), this, hostClaims(__classPrivateFieldGet(this, _Application_adapters, "f"))), "f");
+        }
+        try {
+            __classPrivateFieldGet(this, _Application_instances, "m", _Application_startRoot).call(this, framework);
+        }
+        catch (error) {
+            __classPrivateFieldGet(this, _Application_release, "f").call(this); // a root abandoned at startup reserves nothing (§2.5)
+            throw error;
+        }
     }
     /** The communication root (one per Application, G6); `null` before start(). */
     get root() {
@@ -280,13 +289,37 @@ class Application {
      */
     stop() {
         __classPrivateFieldGet(this, _Application_stop, "f").abort();
+        __classPrivateFieldGet(this, _Application_release, "f").call(this);
     }
     /** Whether the application has started. */
     get started() {
         return __classPrivateFieldGet(this, _Application_started, "f");
     }
 }
-_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_stop = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_instances = new WeakSet(), _Application_validateManifest = function _Application_validateManifest() {
+_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_stop = new WeakMap(), _Application_release = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_instances = new WeakSet(), _Application_startRoot = function _Application_startRoot(framework) {
+    __classPrivateFieldSet(this, _Application_root, new Root({
+        causalBound: __classPrivateFieldGet(this, _Application_causalBound, "f"),
+        ...(__classPrivateFieldGet(this, _Application_onTrace, "f") === null ? {} : { onTrace: __classPrivateFieldGet(this, _Application_onTrace, "f") }),
+        ...(__classPrivateFieldGet(this, _Application_document, "f") === undefined ? {} : { document: __classPrivateFieldGet(this, _Application_document, "f") })
+    }), "f");
+    // Features first (I56), then the adapters of the host, then the Foundation, then the other components.
+    const adapters = __classPrivateFieldGet(this, _Application_adapters, "f").map(({ instance, namespace, params }) => describeComponent(instance, {
+        namespace,
+        params,
+        root: __classPrivateFieldGet(this, _Application_root, "f"),
+        document: __classPrivateFieldGet(this, _Application_document, "f"),
+        signal: __classPrivateFieldGet(this, _Application_stop, "f").signal
+    }));
+    const foundation = __classPrivateFieldGet(this, _Application_foundation, "f") === null
+        ? []
+        : [describeComponent(new (__classPrivateFieldGet(this, _Application_foundation, "f"))(), { anchor: __classPrivateFieldGet(this, _Application_anchor, "f") })];
+    __classPrivateFieldGet(this, _Application_root, "f").startFromManifest([
+        ...[...__classPrivateFieldGet(this, _Application_featureInstances, "f"), ...framework].map((instance) => describeFeature(instance)),
+        ...adapters,
+        ...foundation,
+        ...__classPrivateFieldGet(this, _Application_components, "f")
+    ]);
+}, _Application_validateManifest = function _Application_validateManifest() {
     const namespaces = Object.keys(__classPrivateFieldGet(this, _Application_manifest, "f"));
     // I21/I57/I71 — delegates to assertValidNamespace
     for (const namespace of namespaces) {

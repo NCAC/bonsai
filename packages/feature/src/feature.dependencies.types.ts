@@ -37,8 +37,8 @@ export type TFeatureAdapterDependencies = {
  *                   the kernel starts it after them. Each MUST also be in
  *                   `queries` (checked by `Feature`, see `TValidFeatureDependencies`).
  *   - `adapters`  : adapters of the domain it listens to, queries and commands
- *                   (ADR-36). Created after the Features, they are never in
- *                   `dependsOn`.
+ *                   (ADR-36). One under `adapters.queries` may be in `dependsOn`:
+ *                   it is then created before the Feature (ADR-37).
  *
  * Declared once, as a constant co-located with the Feature, then given as the
  * fourth type parameter of `Feature` and returned by `get dependencies()`:
@@ -60,7 +60,7 @@ export type TFeatureAdapterDependencies = {
 export type TFeatureDependencies = {
   readonly listens?: readonly TFeatureToken[];
   readonly queries?: readonly TFeatureToken[];
-  readonly dependsOn?: readonly TFeatureToken[];
+  readonly dependsOn?: readonly (TFeatureToken | TDomainAdapterToken)[];
   readonly adapters?: TFeatureAdapterDependencies;
 };
 
@@ -79,33 +79,51 @@ type TAdaptersOf<TDependencies> = TDependencies extends {
 /** Dependencies of a Feature that declares none (default of `Feature`). */
 export type TNoFeatureDependencies = Readonly<Record<never, never>>;
 
+/** Dependencies typed `any` (a manifest of any Feature) give `any` tokens, not a union of guesses. */
+type TIfAny<TDependencies, TAny, TOtherwise> = 0 extends 1 & TDependencies ? TAny : TOtherwise;
+
 /** Tokens of the Channels listened to, Features then adapters, as a tuple (`readonly []` when none). */
-export type TListenedTokens<TDependencies> = readonly [
-  ...TTokensAt<TDependencies, "listens">,
-  ...TTokensAt<TAdaptersOf<TDependencies>, "listens">
-];
+export type TListenedTokens<TDependencies> = TIfAny<
+  TDependencies,
+  readonly TAnyChannelToken[],
+  readonly [
+    ...TTokensAt<TDependencies, "listens">,
+    ...TTokensAt<TAdaptersOf<TDependencies>, "listens">
+  ]
+>;
 
 /** Tokens of the queried Channels, Features then adapters, as a tuple (`readonly []` when none). */
-export type TQueriedTokens<TDependencies> = readonly [
-  ...TTokensAt<TDependencies, "queries">,
-  ...TTokensAt<TAdaptersOf<TDependencies>, "queries">
-];
+export type TQueriedTokens<TDependencies> = TIfAny<
+  TDependencies,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  any,
+  readonly [
+    ...TTokensAt<TDependencies, "queries">,
+    ...TTokensAt<TAdaptersOf<TDependencies>, "queries">
+  ]
+>;
 
 /** Union of the tokens of the queried Channels (`never` when none). */
 export type TQueriedToken<TDependencies> = TQueriedTokens<TDependencies>[number];
 
 /** Tokens of the adapters it commands, as a tuple (`readonly []` when none). */
-export type TTriggeredTokens<TDependencies> = TTokensAt<TAdaptersOf<TDependencies>, "triggers">;
+export type TTriggeredTokens<TDependencies> = TIfAny<
+  TDependencies,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  any,
+  TTokensAt<TAdaptersOf<TDependencies>, "triggers">
+>;
 
 /** Union of the tokens of the adapters it commands (`never` when none). */
 export type TTriggeredToken<TDependencies> = TTriggeredTokens<TDependencies>[number];
 
 /**
  * Constraint of the fourth type parameter of `Feature`: well-formed
- * dependencies whose `dependsOn` only names queried Features (C.1). A startup
+ * dependencies whose `dependsOn` only names queried Channels, Features or
+ * adapters of the domain (C.1, ADR-37). A startup
  * dependency missing from `queries` fails to compile where the Feature is
  * declared.
  */
 export type TValidFeatureDependencies<TDependencies> = TFeatureDependencies & {
-  readonly dependsOn?: readonly TTokensAt<TDependencies, "queries">[number][];
+  readonly dependsOn?: readonly TQueriedToken<TDependencies>[];
 };

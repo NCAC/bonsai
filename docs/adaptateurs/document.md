@@ -2,6 +2,8 @@
 
 *V0.9.4 — 30 octobre 2026. Fiche non normative ; la [théorie](../theorie.md), notamment l’annexe C et A5, fait autorité. Les [contrats communs](README.md) s'appliquent aux 30 rubriques : disponibilité/publication, valeurs capturées sans alias mutable, effets post-validation, occurrences de vie et causalité observable. « Disponible » désigne le catalogue, non une implémentation vérifiée.*
 
+> **Implémentation (strate 3b, décembre 2026).** `DocumentAdapter` de `@bonsai/host` ([ADR-37](../adr/ADR-37-adaptateurs-premier-jour.md)) : Commands `setTitle`, `setMeta`, `setRootAttribute` (une valeur `null` retire), `refresh` ; Queries `title`, `meta`, `rootAttribute` ; Events `shortcut`, `projectionResult`, `refreshed`, `failed`. Raccourcis globaux déclarés en paramètres (`DocumentAdapter.with({ shortcuts: { search: "Mod+K" } })`, `cancelDefault` déclaré) ; un appui déclaré est un fait indépendant, que seul le document relaie au domaine (`projections.shortcuts`, D18). Projections applicatives par sous-classe (`projections` : Events projetés, projection initiale `started`), dépendances dérivées. Une instance par hôte, réservée entre racines (B.2). **Plein écran non livré** (hors 3b) ; `fullscreenChanged` et `isFullscreen` absents.
+
 | # | Rubrique | Contenu |
 | --- | --- | --- |
 | 1 | Nom canonique | Adaptateur du document. |

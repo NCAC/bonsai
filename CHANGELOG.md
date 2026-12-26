@@ -12,6 +12,13 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Added
 
+- **Strate 3b — adaptateurs de premier jour** ([ADR-37](docs/adr/ADR-37-adaptateurs-premier-jour.md)), dans `@bonsai/host` :
+  - `LocalStorageAdapter` et `SessionStorageAdapter` (base `StorageAdapter`) : instances par `entries<TEntrées>().scope(namespace, { prefix })`, valeurs JSON typées (`TStorageValue`), `get` présente / absente / indisponible, `keys`, `set` / `remove` / `clear`, `changed` / `changedElsewhere` ;
+  - `LifecycleAdapter` : visibilité, focus de la fenêtre, gel, restauration, fermeture (antécédent inconnu), garde de sortie `guardExit` / `releaseExit` ;
+  - `DocumentAdapter` : titre, métadonnées, attributs racine, raccourcis globaux déclarés (`with({ shortcuts })`, D10) ; point d'extension `projections` (`documentProjections`) : Events du domaine projetés, projection initiale `started`, relais des raccourcis au domaine (D18) ;
+  - une notification peut déclarer `admits(event)` ; `claimHost` coordonne les adaptateurs entre les racines d'un même document (B.2, B.3)
+- **Démarrage depuis un adaptateur du domaine** (ADR-37, C.1) : `dependsOn` d'une Feature accepte un adaptateur du domaine déclaré sous `adapters.queries`, créé avant elle
+- Gate [`strate-3b.persisted-cart-title`](tests/e2e/strate-3b.persisted-cart-title.test.ts)
 - **Strate 3a — socle des adaptateurs de l'hôte** ([ADR-36](docs/adr/ADR-36-socle-adaptateurs-hote.md)) : nouveau paquet `@bonsai/host`. Classes `Adapter` (catégorie à instance unique, paramètres par `Adapter.with(params)`) et `ScopedAdapter` (instances multiples déclarées par `ScopedAdapter.scope(namespace, params)`, périmètres disjoints contrôlés au démarrage) ; description déclarative exhaustive (une opération par Command, une réponse par Query, Events listés), tronc commun `refresh` / `refreshed` / `failed` (`TAdapterChannel`), monde fermé (C.4) et ressources tenues gérés par la base, membres réservés (`describe`, `dependencies`) refusés au démarrage s'ils sont redéfinis (`RESERVED_OPERATION`). `TAdapterToken` et `TAdapterPart` dans `@bonsai/kernel`
 - **`get adapters()`** chez la View, le Behavior et le Composer (ADR-36) : `TAdapterContract` / `TQueryableAdapterContract`, cinquième paramètre de `TViewContract` / `TBehaviorContract`, troisième de `TComposerContract` ; clés plates typées sur `features` et `adapters` réunis (`TContractChannels`) ; un namespace déclaré des deux côtés est refusé (`DUPLICATE_CHANNEL`)
 - **Clé `adapters` des dépendances d'une Feature** (ADR-36, D17, A4.b) : `{ listens, queries, triggers }`, adaptateurs du domaine seulement ; `context.trigger(jeton, commande, charge)` vers les adaptateurs de `adapters.triggers`. Démarrage : `ADAPTER_OUTSIDE_ADAPTERS`, `NOT_A_DOMAIN_ADAPTER`
@@ -25,6 +32,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Changed
 
+- **Cassant** — Une seconde Application qui active le document ou l'historique sur un document où une autre racine les a déjà activés est refusée à `start()` (`HOST_ALREADY_CLAIMED`, B.2) ; de même un périmètre de stockage qui prolonge celui d'une autre racine (`OVERLAPPING_PERIMETERS`). `stop()` libère ces réservations
 - **Cassant** — `HistoryAdapter` quitte `@bonsai/router` pour `@bonsai/host` (réexporté par `@bonsai/core`), réécrit sur le socle de l'ADR-36 : Channel typé `THistoryChannel` ; ses paramètres passent par `HistoryAdapter.with({ traversalTimeoutMs })`. Comportement inchangé
 - **Cassant** — `Application` : l'option `adapterOptions` est supprimée (paramètres par `with` ou `scope`) ; l'étiquette `requires` des adaptateurs est remplacée par leurs dépendances déclarées (`listens`, `queries`, `triggers`), contrôlées par I70 au démarrage. Nouveaux refus : `NOT_AN_ADAPTER`, `SCOPE_REQUIRED`, `DUPLICATE_NAMESPACE`, `OVERLAPPING_PERIMETERS`
 - **Cassant** — `TFeatureDependencies` : un jeton d'adaptateur n'est plus accepté dans `listens`, `queries` ou `dependsOn` ; il se déclare sous `adapters`

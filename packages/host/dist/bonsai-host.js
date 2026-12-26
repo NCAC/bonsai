@@ -1,7 +1,7 @@
 /**
  * @bonsai/host - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-25T19:21:48.217Z
+ * Date: 2026-12-25T22:13:58.051Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { DESCRIBE } from '@bonsai/kernel';
@@ -146,7 +146,7 @@ class ClosedWorld {
 _ClosedWorld_engaged = new WeakMap(), _ClosedWorld_host = new WeakMap();
 
 const TRUNK_EVENTS = ["refreshed", "failed"];
-const reasonOf = (error) => error instanceof Error ? error.message : String(error);
+const reasonOf$1 = (error) => error instanceof Error ? error.message : String(error);
 function declareAdapter(runtime) {
     const { description, dependencies, namespace, part, root, signal } = runtime;
     const host = runtime.window;
@@ -211,7 +211,7 @@ function declareAdapter(runtime) {
                     value = operation.effect(payload, heldResources);
                 }
                 catch (error) {
-                    fail(name, reasonOf(error), token);
+                    fail(name, reasonOf$1(error), token);
                     return;
                 }
                 admit("result", { operation: name, ok: true, value }, { kind: "correlated", token });
@@ -224,12 +224,14 @@ function declareAdapter(runtime) {
             }
             catch (error) {
                 withdraw();
-                fail(name, reasonOf(error), token);
+                fail(name, reasonOf$1(error), token);
             }
         });
     };
     // ── A notification of the host: captured, then qualified (C.4) ──
     const listenerOf = (name, notification) => (event) => {
+        if (notification.admits !== undefined && !notification.admits(event))
+            return;
         const captured = notification.capture(event);
         const local = `notification.${name}`;
         const admitAs = (classification, admission) => admit(local, { captured, classification }, admission);
@@ -275,7 +277,7 @@ function declareAdapter(runtime) {
                     value = description.read();
                 }
                 catch (error) {
-                    fail("refresh", reasonOf(error), token);
+                    fail("refresh", reasonOf$1(error), token);
                     return;
                 }
                 admit("result", { operation: "refresh", ok: true, value }, {
@@ -387,6 +389,8 @@ class AdapterBase {
         });
     }
 }
+/** One instance per host, whatever the number of roots (B.2): the document, the history. */
+AdapterBase.perHost = false;
 /**
  * Adapter — a category of single instance per root (the history, the
  * document, the viewport…). Its namespace is its category; its token is its
@@ -436,6 +440,300 @@ function notification(description) {
 function operation(description) {
     return description;
 }
+
+const registry = new WeakMap();
+/**
+ * Reserves the claims of a root on a host, all or none.
+ *
+ * @returns the release of these claims, to call when the root stops.
+ * @throws BonsaiError `HOST_ALREADY_CLAIMED` — a category of one instance per
+ *   host is already active in another root; `OVERLAPPING_PERIMETERS` — a
+ *   perimeter extends one of another root.
+ */
+function claimHost(host, owner, claims) {
+    const existing = (registry.get(host) ?? []).filter((claim) => claim.owner !== owner);
+    for (const claim of claims) {
+        for (const other of existing) {
+            if (other.category !== claim.category)
+                continue;
+            if (claim.perHost) {
+                throw new BonsaiError("HOST_ALREADY_CLAIMED", `the adapter of the category "${claim.category}" is already active in another root of this host: ` +
+                    `one instance per host (B.2)`);
+            }
+            if (claim.perimeter !== null && other.perimeter !== null &&
+                (other.perimeter.startsWith(claim.perimeter) || claim.perimeter.startsWith(other.perimeter))) {
+                throw new BonsaiError("OVERLAPPING_PERIMETERS", `the perimeter "${claim.perimeter}" (${claim.namespace}) overlaps "${other.perimeter}" (${other.namespace}), ` +
+                    `declared by another root of this host: no prefix may extend another (B.3)`);
+            }
+        }
+    }
+    registry.set(host, [
+        ...(registry.get(host) ?? []),
+        ...claims.map((claim) => ({ ...claim, owner }))
+    ]);
+    return () => {
+        const remaining = registry.get(host).filter((claim) => claim.owner !== owner);
+        registry.set(host, remaining);
+    };
+}
+
+const MODIFIERS = new Set(["mod", "ctrl", "meta", "alt", "shift"]);
+/** Single characters compare without case: `K` and `k` are the same key. */
+const keyOf = (key) => key.length === 1 ? key.toLowerCase() : key;
+/**
+ * Parses the declared shortcuts. `Mod` becomes Cmd on macOS, Ctrl elsewhere.
+ *
+ * @throws BonsaiError `INVALID_SHORTCUT` — no key, an unknown modifier, or two
+ *   names for the same keys.
+ */
+function parseShortcuts(declared, mac) {
+    const shortcuts = [];
+    const seen = new Map();
+    for (const [name, declaration] of Object.entries(declared)) {
+        const { keys, cancelDefault = false } = typeof declaration === "string"
+            ? { keys: declaration }
+            : declaration;
+        const parts = keys.split("+").map((part) => part.trim());
+        const key = parts.pop(); // a split always gives at least one part
+        const modifiers = parts.map((part) => part.toLowerCase());
+        const unknown = modifiers.find((modifier) => !MODIFIERS.has(modifier));
+        if (key === "" || unknown !== undefined) {
+            throw new BonsaiError("INVALID_SHORTCUT", `The shortcut "${name}" ("${keys}") is invalid: ` +
+                (key === ""
+                    ? "it has no key"
+                    : `"${unknown}" is not a modifier (Mod, Ctrl, Meta, Alt, Shift)`));
+        }
+        const shortcut = Object.freeze({
+            name,
+            key: keyOf(key),
+            ctrl: modifiers.includes("ctrl") || (modifiers.includes("mod") && !mac),
+            meta: modifiers.includes("meta") || (modifiers.includes("mod") && mac),
+            alt: modifiers.includes("alt"),
+            shift: modifiers.includes("shift"),
+            cancelDefault
+        });
+        const signature = JSON.stringify([
+            shortcut.key,
+            shortcut.ctrl,
+            shortcut.meta,
+            shortcut.alt,
+            shortcut.shift
+        ]);
+        const other = seen.get(signature);
+        if (other !== undefined) {
+            throw new BonsaiError("INVALID_SHORTCUT", `The shortcuts "${other}" and "${name}" declare the same keys ("${keys}")`);
+        }
+        seen.set(signature, name);
+        shortcuts.push(shortcut);
+    }
+    return Object.freeze(shortcuts);
+}
+/** The declared shortcut a key press is, if any. */
+function matchShortcut(shortcuts, event) {
+    const press = event;
+    if (typeof press.key !== "string")
+        return undefined;
+    const key = keyOf(press.key);
+    return shortcuts.find((shortcut) => shortcut.key === key &&
+        shortcut.ctrl === press.ctrlKey &&
+        shortcut.meta === press.metaKey &&
+        shortcut.alt === press.altKey &&
+        shortcut.shift === press.shiftKey);
+}
+
+const frozenRecord = (entries) => Object.freeze(Object.fromEntries(entries));
+/** A name of meta or attribute: refused empty, so that nothing is written by mistake. */
+const named = (payload) => {
+    if (typeof payload.name !== "string" || payload.name.trim() === "") {
+        throw new Error("a metadata or an attribute of the document needs a name");
+    }
+    return payload;
+};
+class DocumentAdapter extends Adapter {
+    /** Derived from the projections: a subclass declares them there, never here (B.4). */
+    get dependencies() {
+        return this.projections.dependencies;
+    }
+    /**
+     * The only extension point (A4.d, B.5): the Events of the domain the
+     * document projects, with the Channels they need. None by default.
+     *
+     * ```ts
+     * class ShopDocument extends DocumentAdapter {
+     *   protected override get projections() {
+     *     return documentProjections({
+     *       dependencies: { listens: [CartFeature.channel], queries: [CartFeature.channel] },
+     *       on: {
+     *         cart: {
+     *           itemAdded: (_item, document) =>
+     *             document.setTitle(`(${document.query(CartFeature.channel, "count", null)}) Mon panier`)
+     *         }
+     *       }
+     *     });
+     *   }
+     * }
+     * ```
+     */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    get projections() {
+        return { dependencies: {}, on: {} };
+    }
+    describe(host) {
+        const { window, document } = host;
+        const shortcuts = parseShortcuts(host.params.shortcuts ?? {}, /Mac|iPhone|iPad/.test(window.navigator.platform));
+        const read = () => Object.freeze({
+            title: document.title,
+            metas: frozenRecord(Array.from(document.head.querySelectorAll("meta[name]")).map((meta) => [meta.name, meta.content])),
+            rootAttributes: frozenRecord(Array.from(document.documentElement.attributes).map((attribute) => [attribute.name, attribute.value]))
+        });
+        const projected = (reaction, operation, name, value, observation) => {
+            reaction.observe(observation);
+            reaction.emit("projectionResult", { operation, name, value });
+        };
+        const withEntry = (record, name, value) => {
+            const next = { ...record };
+            if (value === null)
+                delete next[name];
+            else
+                next[name] = value;
+            return Object.freeze(next);
+        };
+        // The projections declared by the application, as treatments of the Events listened to.
+        const { on, dependencies, shortcuts: relays = {}, started } = this.projections;
+        for (const name of Object.keys(relays)) {
+            if (!shortcuts.some((shortcut) => shortcut.name === name)) {
+                throw new BonsaiError("UNDECLARED_SHORTCUT", `${this.constructor.name} relays the shortcut "${name}", which its parameters do not declare`);
+            }
+        }
+        const listened = new Set((dependencies.listens ?? []).map((token) => token.namespace));
+        const projectorOf = (reaction) => ({
+            get observation() {
+                return reaction.observation;
+            },
+            setTitle: (title) => reaction.perform("setTitle", { title }),
+            setMeta: (name, content) => reaction.perform("setMeta", { name, content }),
+            setRootAttribute: (name, value) => reaction.perform("setRootAttribute", { name, value }),
+            query: reaction.query
+        });
+        const listen = {};
+        for (const [namespace, events] of Object.entries(on)) {
+            if (!listened.has(namespace)) {
+                throw new BonsaiError("UNDECLARED_DEPENDENCY", `${this.constructor.name} projects Events of "${namespace}" without listening to it: ` +
+                    `add its token to projections.dependencies.listens (D16).`);
+            }
+            listen[namespace] = {};
+            for (const [event, project] of Object.entries(events)) {
+                listen[namespace][event] = (payload, reaction) => project(payload, projectorOf(reaction));
+            }
+        }
+        return {
+            read,
+            initial: (reading) => Object.freeze({ ...reading, shortcut: null }),
+            ...(started === undefined
+                ? {}
+                : { started: (reaction) => started(projectorOf(reaction)) }),
+            refresh: {
+                react: (reading, reaction) => reaction.observe(Object.freeze({ ...reaction.observation, ...reading })),
+                refreshed: (reading) => reading
+            },
+            events: { shortcut: true, projectionResult: true },
+            notifications: {
+                // A declared shortcut: no operation produces it, so it is an independent fact (C.4, D10).
+                keydown: notification({
+                    target: "document",
+                    type: "keydown",
+                    origin: "closed-world",
+                    admits: (event) => matchShortcut(shortcuts, event) !== undefined,
+                    capture: (event) => {
+                        const shortcut = matchShortcut(shortcuts, event);
+                        if (shortcut.cancelDefault)
+                            event.preventDefault(); // declared, as for a View (D20)
+                        return shortcut.name;
+                    },
+                    react: (name, reaction, classification) => {
+                        const sequence = (reaction.observation.shortcut?.sequence ?? 0) + 1;
+                        reaction.observe(Object.freeze({
+                            ...reaction.observation,
+                            shortcut: Object.freeze({ name, sequence })
+                        }));
+                        reaction.emit("shortcut", { name, sequence, classification });
+                        // Relayed to the domain only if the press grants the right to command (D10, D18).
+                        const relay = relays[name];
+                        if (relay !== undefined && reaction.mayCommand()) {
+                            relay({ ...projectorOf(reaction), trigger: reaction.trigger });
+                        }
+                    }
+                })
+            },
+            operations: {
+                setTitle: operation({
+                    prepare: ({ title }) => ({ title: String(title) }),
+                    effect: ({ title }) => {
+                        document.title = title;
+                        return document.title;
+                    },
+                    react: (title, reaction) => projected(reaction, "setTitle", null, title, Object.freeze({ ...reaction.observation, title }))
+                }),
+                setMeta: operation({
+                    prepare: named,
+                    effect: ({ name, content }) => {
+                        let meta = Array.from(document.head.querySelectorAll("meta[name]"))
+                            .find((candidate) => candidate.name === name);
+                        if (content === null) {
+                            meta?.remove();
+                        }
+                        else {
+                            if (meta === undefined) {
+                                meta = document.createElement("meta");
+                                meta.name = name;
+                                document.head.append(meta);
+                            }
+                            meta.content = content;
+                        }
+                        return { name, content };
+                    },
+                    react: ({ name, content }, reaction) => projected(reaction, "setMeta", name, content, Object.freeze({
+                        ...reaction.observation,
+                        metas: withEntry(reaction.observation.metas, name, content)
+                    }))
+                }),
+                setRootAttribute: operation({
+                    prepare: named,
+                    effect: ({ name, value }) => {
+                        if (value === null)
+                            document.documentElement.removeAttribute(name);
+                        else
+                            document.documentElement.setAttribute(name, value);
+                        return { name, value };
+                    },
+                    react: ({ name, value }, reaction) => projected(reaction, "setRootAttribute", name, value, Object.freeze({
+                        ...reaction.observation,
+                        rootAttributes: withEntry(reaction.observation.rootAttributes, name, value)
+                    }))
+                })
+            },
+            queries: {
+                title: (observation) => observation.title,
+                meta: (observation, { name }) => observation.metas[name] ?? null,
+                rootAttribute: (observation, { name }) => observation.rootAttributes[name] ?? null
+            },
+            listen: listen
+        };
+    }
+}
+DocumentAdapter.category = "document";
+DocumentAdapter.part = "interface";
+DocumentAdapter.perHost = true;
+DocumentAdapter.channel = Object
+    .freeze({
+    namespace: "document",
+    part: "interface"
+});
+/** Declares the projections of a document, with their types inferred (ADR-37). */
+function documentProjections(projections) {
+    return projections;
+}
+builtin(DocumentAdapter);
 
 /**
  * HistoryAdapter — the adapter of the address and of the session history
@@ -571,6 +869,7 @@ class HistoryAdapter extends Adapter {
 }
 HistoryAdapter.category = "history";
 HistoryAdapter.part = "interface";
+HistoryAdapter.perHost = true;
 HistoryAdapter.channel = Object
     .freeze({
     namespace: "history",
@@ -578,4 +877,317 @@ HistoryAdapter.channel = Object
 });
 builtin(HistoryAdapter);
 
-export { Adapter, AdapterBase, HistoryAdapter, ScopedAdapter, notification, operation };
+/** Exit guard of the host: asks the browser to confirm leaving the page. */
+const confirmExit = (event) => {
+    event.preventDefault();
+    event.returnValue = "";
+};
+class LifecycleAdapter extends Adapter {
+    get dependencies() {
+        return {};
+    }
+    describe(host) {
+        const { window, document } = host;
+        const read = () => Object.freeze({
+            visibility: document.visibilityState === "hidden" ? "hidden" : "visible",
+            hasFocus: document.hasFocus()
+        });
+        /** A signal of the host: integrated with what it changes, then announced. */
+        const signal = (target, type, named, admits) => notification({
+            target,
+            type,
+            origin: "unknown",
+            ...(admits === undefined ? {} : { admits }),
+            capture: named,
+            react: (name, reaction, classification) => {
+                const previous = reaction.observation;
+                reaction.observe(Object.freeze({
+                    ...previous,
+                    ...(name === "hidden" || name === "visible" ? { visibility: name } : {}),
+                    ...(name === "focused" || name === "blurred" ? { hasFocus: name === "focused" } : {}),
+                    ...(name === "frozen" || name === "resumed" ? { frozen: name === "frozen" } : {}),
+                    lastSignal: name,
+                    sequence: previous.sequence + 1
+                }));
+                reaction.emit(name, { classification });
+            }
+        });
+        // The focus events of elements do not bubble: only those of the window itself.
+        const ofWindow = (event) => event.target === window;
+        const guard = (exitGuarded) => (_result, reaction) => {
+            reaction.observe(Object.freeze({ ...reaction.observation, exitGuarded }));
+            reaction.emit("guardResult", { exitGuarded });
+        };
+        return {
+            read,
+            initial: (reading) => Object.freeze({
+                ...reading,
+                frozen: false,
+                exitGuarded: false,
+                lastSignal: null,
+                sequence: 0
+            }),
+            refresh: {
+                react: (reading, reaction) => reaction.observe(Object.freeze({ ...reaction.observation, ...reading })),
+                refreshed: (reading) => reading
+            },
+            events: {
+                hidden: true,
+                visible: true,
+                focused: true,
+                blurred: true,
+                frozen: true,
+                resumed: true,
+                restored: true,
+                closing: true,
+                guardResult: true
+            },
+            notifications: {
+                visibilitychange: signal("document", "visibilitychange", () => document.visibilityState === "hidden" ? "hidden" : "visible"),
+                focus: signal("window", "focus", () => "focused", ofWindow),
+                blur: signal("window", "blur", () => "blurred", ofWindow),
+                freeze: signal("document", "freeze", () => "frozen"),
+                resume: signal("document", "resume", () => "resumed"),
+                // Only a page shown again from the back-forward cache is restored.
+                pageshow: signal("window", "pageshow", () => "restored", (event) => event.persisted),
+                pagehide: signal("window", "pagehide", () => "closing")
+            },
+            operations: {
+                guardExit: operation({
+                    effect: (_payload, holds) => {
+                        window.addEventListener("beforeunload", confirmExit);
+                        holds.hold("exitGuard", () => window.removeEventListener("beforeunload", confirmExit));
+                        return null;
+                    },
+                    react: guard(true)
+                }),
+                releaseExit: operation({
+                    effect: (_payload, holds) => {
+                        holds.release("exitGuard");
+                        return null;
+                    },
+                    react: guard(false)
+                })
+            },
+            queries: {
+                visibility: (observation) => observation.visibility,
+                hasFocus: (observation) => observation.hasFocus
+            }
+        };
+    }
+}
+LifecycleAdapter.category = "lifecycle";
+LifecycleAdapter.part = "domain";
+LifecycleAdapter.channel = Object
+    .freeze({
+    namespace: "lifecycle",
+    part: "domain"
+});
+builtin(LifecycleAdapter);
+
+const reasonOf = (error) => error instanceof Error ? error.message : String(error);
+/** What is known of a raw value of the host. */
+const parse = (raw) => {
+    try {
+        return Object.freeze({ state: "present", value: JSON.parse(raw) });
+    }
+    catch {
+        return Object.freeze({ state: "unavailable", reason: "the stored value is not JSON" });
+    }
+};
+/** The observation with some entries replaced or removed (`undefined`). */
+const withEntries = (observation, changes) => {
+    const entries = { ...observation.entries };
+    for (const [key, state] of Object.entries(changes)) {
+        if (state === undefined)
+            delete entries[key];
+        else
+            entries[key] = state;
+    }
+    return Object.freeze({ entries: Object.freeze(entries), unavailable: observation.unavailable });
+};
+class StorageAdapter extends ScopedAdapter {
+    /** The perimeter of an instance is its key prefix (B.3). */
+    static perimeter(params) {
+        return params.prefix;
+    }
+    /**
+     * Types the entries of the instances declared next (ADR-37):
+     * `LocalStorageAdapter.entries<TCartEntries>().scope("cartStorage", { prefix: "cart:" })`.
+     * Types only: nothing is checked at runtime.
+     */
+    static entries() {
+        // eslint-disable-next-line @typescript-eslint/no-this-alias
+        const category = this;
+        return Object.freeze({
+            scope: (namespace, params) => category.scope.call(category, namespace, params)
+        });
+    }
+    get dependencies() {
+        return {};
+    }
+    describe(host) {
+        const { window } = host;
+        const { prefix } = host.params;
+        const area = this.constructor.area;
+        const storage = () => window[area];
+        const ownKeys = () => {
+            const keys = [];
+            const source = storage();
+            for (let index = 0; index < source.length; index++) {
+                const key = source.key(index);
+                if (key !== null && key.startsWith(prefix))
+                    keys.push(key);
+            }
+            return keys;
+        };
+        const read = () => {
+            try {
+                const entries = {};
+                for (const key of ownKeys()) {
+                    entries[key.slice(prefix.length)] = parse(storage().getItem(key) ?? "");
+                }
+                return Object.freeze({ entries: Object.freeze(entries), unavailable: null });
+            }
+            catch (error) {
+                return Object.freeze({ entries: Object.freeze({}), unavailable: reasonOf(error) });
+            }
+        };
+        const announce = (reaction, operation, keys) => reaction.emit("changed", { operation, keys: Object.freeze(keys) });
+        return {
+            read,
+            initial: (observation) => observation,
+            refresh: {
+                react: (observation, reaction) => reaction.observe(observation),
+                refreshed: (observation) => ({ count: Object.keys(observation.entries).length })
+            },
+            events: { changed: true, changedElsewhere: true },
+            notifications: {
+                // Only another document changes a storage behind this one: never correlatable (C.4).
+                storage: notification({
+                    target: "window",
+                    type: "storage",
+                    origin: "unknown",
+                    admits: (event) => {
+                        const { key, storageArea } = event;
+                        try {
+                            return storageArea === storage() && (key === null || key.startsWith(prefix));
+                        }
+                        catch {
+                            return false;
+                        }
+                    },
+                    capture: (event) => {
+                        const { key, newValue } = event;
+                        return { key: key === null ? null : key.slice(prefix.length), raw: newValue };
+                    },
+                    react: ({ key, raw }, reaction, classification) => {
+                        const previous = reaction.observation;
+                        // A key of null: the whole storage was cleared elsewhere.
+                        const keys = key === null ? Object.keys(previous.entries) : [key];
+                        const changes = {};
+                        for (const own of keys) {
+                            changes[own] = key === null || raw === null
+                                ? undefined
+                                : parse(raw);
+                        }
+                        reaction.observe(withEntries(previous, changes));
+                        reaction.emit("changedElsewhere", { keys: Object.freeze(keys), classification });
+                    }
+                })
+            },
+            operations: {
+                set: operation({
+                    prepare: ({ key, value }) => {
+                        if (typeof key !== "string" || key === "") {
+                            throw new Error("a storage entry needs a key");
+                        }
+                        const json = JSON.stringify(value);
+                        if (json === undefined)
+                            throw new Error(`the value of "${key}" is not JSON`);
+                        return { key, value: JSON.parse(json) };
+                    },
+                    effect: ({ key, value }) => {
+                        storage().setItem(prefix + key, JSON.stringify(value));
+                        return { key, value };
+                    },
+                    react: ({ key, value }, reaction) => {
+                        reaction.observe(withEntries(reaction.observation, {
+                            [key]: Object.freeze({ state: "present", value })
+                        }));
+                        announce(reaction, "set", [key]);
+                    }
+                }),
+                remove: operation({
+                    prepare: ({ key }) => {
+                        if (typeof key !== "string" || key === "") {
+                            throw new Error("a storage entry needs a key");
+                        }
+                        return { key };
+                    },
+                    effect: ({ key }) => {
+                        storage().removeItem(prefix + key);
+                        return key;
+                    },
+                    react: (key, reaction) => {
+                        reaction.observe(withEntries(reaction.observation, { [key]: undefined }));
+                        announce(reaction, "remove", [key]);
+                    }
+                }),
+                clear: operation({
+                    effect: () => {
+                        const removed = ownKeys();
+                        for (const key of removed)
+                            storage().removeItem(key);
+                        return removed.map((key) => key.slice(prefix.length));
+                    },
+                    react: (keys, reaction) => {
+                        reaction.observe(Object.freeze({
+                            entries: Object.freeze({}),
+                            unavailable: reaction.observation.unavailable
+                        }));
+                        announce(reaction, "clear", keys);
+                    }
+                })
+            },
+            queries: {
+                get: (observation, { key }) => {
+                    if (observation.unavailable !== null) {
+                        return { state: "unavailable", reason: observation.unavailable };
+                    }
+                    return observation.entries[key] ?? { state: "absent" };
+                },
+                keys: (observation) => Object.freeze(Object.keys(observation.entries).sort())
+            }
+        };
+    }
+}
+StorageAdapter.part = "domain";
+
+/**
+ * LocalStorageAdapter — the local storage of the host, one instance per key
+ * prefix (sheet « stockage local », ADR-37). Shared by the documents of the
+ * same origin, kept after the window is closed.
+ *
+ * ```ts
+ * export const cartStorage = LocalStorageAdapter.entries<TCartEntries>()
+ *   .scope("cartStorage", { prefix: "cart:" });
+ * ```
+ */
+class LocalStorageAdapter extends StorageAdapter {
+}
+LocalStorageAdapter.category = "localStorage";
+LocalStorageAdapter.area = "localStorage";
+/**
+ * SessionStorageAdapter — the session storage of the host, one instance per
+ * key prefix (sheet « stockage de session », ADR-37). Kept for the session of
+ * the window only.
+ */
+class SessionStorageAdapter extends StorageAdapter {
+}
+SessionStorageAdapter.category = "sessionStorage";
+SessionStorageAdapter.area = "sessionStorage";
+builtin(LocalStorageAdapter);
+builtin(SessionStorageAdapter);
+
+export { Adapter, AdapterBase, DocumentAdapter, HistoryAdapter, LifecycleAdapter, LocalStorageAdapter, ScopedAdapter, SessionStorageAdapter, StorageAdapter, claimHost, documentProjections, notification, operation };
