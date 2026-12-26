@@ -8,7 +8,7 @@
 
 > 🇫🇷→🇬🇧 **Secondary language while the project is unreleased** — [README.md](README.md) (French) is the actively maintained source; this file may lag behind. Full English documentation is planned once the project is mature enough for public exposure (ADR-34).
 >
-> ⚠️ **Work in Progress** — version `0.2.0` released (November 2026); on `develop`: strates 0, 1, 2a and 2b delivered, strate 3 (host adapters) in progress, then 2c. The API is `0.x` and may still change before `1.0` (ADR-33).
+> ⚠️ **Work in Progress** — version `0.2.0` released (November 2026); on `develop`: strates 0, 1, 2a, 2b, 3 and 2c-1 (hydration) delivered; 2c-2 (DevTools) remains. The API is `0.x` and may still change before `1.0` (ADR-33).
 
 TypeScript framework for opinionated frontend applications — event-driven architecture, strict unidirectional data flow, compile-time safety, and a "type-as-contract" philosophy.
 
@@ -36,7 +36,7 @@ Most frontend frameworks _let_ you structure an app. Bonsai **forces** you to st
 | `@bonsai/router` | `router` Feature (navigation) | 🟢 Delivered |
 | `@bonsai/host` | Host adapters: declarative base (`Adapter`, `ScopedAdapter`), history, document, local and session storage, lifecycle, viewport, scrolling, connectivity, environment; `get adapters()` on consumers | 🟢 Strate 3 delivered |
 
-Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a to 1d ✅ · 2a (local state) ✅ · 2b (Behavior) ✅ · 3a (adapter base) ✅ · 3b (first-day adapters) ✅ · 3c (synchronous catalogue) ✅ · 2c (SSR hydration, DevTools) ⏳.
+Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a to 1d ✅ · 2a (local state) ✅ · 2b (Behavior) ✅ · 3a (adapter base) ✅ · 3b (first-day adapters) ✅ · 3c (synchronous catalogue) ✅ · 2c-1 (SSR hydration) ✅ · 2c-2 (DevTools) ⏳.
 
 **E2E gates** are green, without a single mock, in a real DOM (jsdom):
 
@@ -45,6 +45,7 @@ Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a 
 - [`strate-1.catalog-cart-stock.test.ts`](tests/e2e/strate-1.catalog-cart-stock.test.ts) — three choreographed Features, Queries and templates;
 - [`strate-2.local-state-behavior.test.ts`](tests/e2e/strate-2.local-state-behavior.test.ts) — View local state and Behavior;
 - [`strate-3b.persisted-cart-title.test.ts`](tests/e2e/strate-3b.persisted-cart-title.test.ts) — cart persisted in the local storage and restored after a reload, title projected from the domain, global shortcut relayed;
+- [`strate-2c.hydration.test.ts`](tests/e2e/strate-2c.hydration.test.ts) — page rendered by the server adopted without being rewritten, `serverState`, SSR and SPA in one slot;
 - [`strate-3c.synchronous-catalogue.test.ts`](tests/e2e/strate-3c.synchronous-catalogue.test.ts) — breakpoint shown, back to the top on a change of route, going offline, language of the environment.
 
 ## Quick look

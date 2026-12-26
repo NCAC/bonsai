@@ -12,6 +12,12 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Added
 
+- **Strate 2c-1 — hydratation** ([ADR-24](docs/adr/ADR-24-hydratation-ssr.md), [ADR-39](docs/adr/ADR-39-hydratation-mise-en-oeuvre.md)) :
+  - le noyau adopte la part qu'un serveur a rendue sous `data-bonsai-part="<clé>"` au lieu de la créer (`wasAdopted`) ; SSR et SPA coexistent dans un slot ;
+  - une part adoptée garde son template ; ses templates liés à une Query passent par `setup()` puis `project()` ;
+  - à sa première composition, le Composer retire les parts rendues sous une clé qu'il ne compose plus ;
+  - `app.start({ serverState })` (`TStartOptions`) : état initial des Entities par namespace, sans Event, vérifié par leur schéma ; clé inconnue refusée (`UNKNOWN_SERVER_STATE`)
+- Gate [`strate-2c.hydration`](tests/e2e/strate-2c.hydration.test.ts)
 - **Strate 3c — catalogue synchrone** ([ADR-38](docs/adr/ADR-38-catalogue-synchrone.md)), dans `@bonsai/host` :
   - `ViewportAdapter` : taille regroupée par image, points de rupture en largeurs minimales (`with({ breakpoints })`), orientation, préférences sombre et mouvement réduit, requêtes média déclarées (`with({ media })`), inconnues sans `matchMedia` ;
   - `ScrollAdapter` : `to`, `toTop`, `restore`, `scrolled` regroupé par image ; projections (`scrollProjections`), par exemple `router:routeChanged` en `push` → retour en haut ;
@@ -38,6 +44,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Changed
 
+- Chaque Composer engage à son démarrage un effet `prune server parts` sur son slot (ADR-39) : il apparaît dans les rapports d'effets
 - **Cassant** — Une seconde Application qui active le document ou l'historique sur un document où une autre racine les a déjà activés est refusée à `start()` (`HOST_ALREADY_CLAIMED`, B.2) ; de même un périmètre de stockage qui prolonge celui d'une autre racine (`OVERLAPPING_PERIMETERS`). `stop()` libère ces réservations
 - **Cassant** — `HistoryAdapter` quitte `@bonsai/router` pour `@bonsai/host` (réexporté par `@bonsai/core`), réécrit sur le socle de l'ADR-36 : Channel typé `THistoryChannel` ; ses paramètres passent par `HistoryAdapter.with({ traversalTimeoutMs })`. Comportement inchangé
 - **Cassant** — `Application` : l'option `adapterOptions` est supprimée (paramètres par `with` ou `scope`) ; l'étiquette `requires` des adaptateurs est remplacée par leurs dépendances déclarées (`listens`, `queries`, `triggers`), contrôlées par I70 au démarrage. Nouveaux refus : `NOT_AN_ADAPTER`, `SCOPE_REQUIRED`, `DUPLICATE_NAMESPACE`, `OVERLAPPING_PERIMETERS`

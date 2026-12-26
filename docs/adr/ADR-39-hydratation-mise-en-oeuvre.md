@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🟢 Accepted |
 | **Invariants impactés** | — |
-| **Livré** | ⏳ strate 2c-1 (ADR-31) |
+| **Livré** | ✅ strate 2c-1 — gate `strate-2c.hydration` |
 | **Spec** | [ADR-24](ADR-24-hydratation-ssr.md) · [5-rendu.md](../spec/5-rendu.md) · [application.md](../spec/3-couche-abstraite/application.md) |
 
 ## Contexte
