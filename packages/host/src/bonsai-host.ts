@@ -46,6 +46,12 @@ export { claimHost, type THostClaim } from "./adapter/adapter.host-claims";
 
 // ── Catalogue V1 (annex B.3) ─────────────────────────────────────────────────
 export type { TProjectionDependencies, TProjections } from "./adapter/adapter.projections";
+export {
+  ConnectivityAdapter,
+  type TConnectivityChannel,
+  type TConnectivityObservation,
+  type TConnectivityReading
+} from "./connectivity/connectivity.adapter.class";
 export { DocumentAdapter, documentProjections } from "./document/document.adapter.class";
 export type {
   TDocumentChannel,
@@ -61,6 +67,11 @@ export type {
   TDocumentProjector,
   TDocumentRelay
 } from "./document/document.projections.types";
+export {
+  EnvironmentAdapter,
+  type TEnvironmentChannel,
+  type TEnvironmentReading
+} from "./environment/environment.adapter.class";
 export { HistoryAdapter } from "./history/history.adapter.class";
 export type {
   THistoryChannel,
