@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-25T19:21:40.591Z
+ * Date: 2026-12-26T10:20:38.141Z
  */
 import { BonsaiError, hardInvariant } from '@bonsai/error';
 import { describeEntity, bindEntityState } from '@bonsai/entity';
@@ -72,8 +72,40 @@ const DESCRIBE = Symbol("bonsai.feature.describe");
  * the root: its Channel, subscriptions, local message, Entity and initial
  * Query dependencies (D16, C.1). Creates the Entity (I22).
  */
-function describeFeature(feature) {
-    return feature[DESCRIBE]();
+function describeFeature(feature, serverState) {
+    return feature[DESCRIBE](serverState);
+}
+
+/**
+ * `context.mutate` of a Feature (ADR-10): the recipe is applied by the kernel
+ * to the Entity it owns; a change is described as a `TEntityEvent` and
+ * notified by a deferred local message (G5, D8). A recipe that changes nothing
+ * notifies nothing.
+ *
+ * @internal
+ */
+function entityMutation(context, notification) {
+    return (intent, paramsOrRecipe, maybeRecipe) => {
+        const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
+        const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe;
+        const change = context.mutate(recipe);
+        if (change === null)
+            return null; // no-op: no notification
+        const event = {
+            intent,
+            payload: params?.payload,
+            context: context.cause,
+            // Keys derived from the first path segment of each patch (I97)
+            changedKeys: [...new Set(change.patches.map((patch) => String(patch.path[0])))],
+            patches: [...change.patches],
+            inversePatches: [...change.inversePatches],
+            previousState: change.previous,
+            nextState: change.next,
+            timestamp: Date.now()
+        };
+        context.local(notification, event);
+        return event;
+    };
 }
 
 /**
@@ -210,7 +242,13 @@ class Feature {
         // Default no-op — subclasses override
     }
     // ─── Framework description (internal) ──────────────────────────────────
-    [(_Feature_namespace = new WeakMap(), _Feature_entity = new WeakMap(), _Feature_instances = new WeakSet(), DESCRIBE)]() {
+    /**
+     * @param serverState — the state the server rendered for this namespace
+     *   (ADR-24 H5, ADR-39): it replaces `defineInitialState()` as the initial
+     *   state of the Entity, without any Event; the kernel freezes it and the
+     *   schema and invariants check it at the end of startup (A4.a, G7).
+     */
+    [(_Feature_namespace = new WeakMap(), _Feature_entity = new WeakMap(), _Feature_instances = new WeakSet(), DESCRIBE)](serverState) {
         const namespace = __classPrivateFieldGet(this, _Feature_namespace, "f");
         // I22 — 1:1 Entity creation through the Entity getter (ADR-09)
         const EntityClass = this.Entity;
@@ -267,7 +305,9 @@ class Feature {
             locals: {
                 [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
             },
-            entity: definition,
+            entity: serverState === undefined
+                ? definition
+                : { ...definition, initial: serverState.state },
             init: (context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context))),
             dependsOn: (dependencies.dependsOn ?? []).map((token) => token.namespace)
         };
@@ -297,28 +337,7 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
         query: query
     };
 }, _Feature_featureContext = function _Feature_featureContext(context) {
-    const mutate = (intent, paramsOrRecipe, maybeRecipe) => {
-        const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
-        const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe;
-        const change = context.mutate(recipe);
-        if (change === null)
-            return null; // no-op: no notification
-        const event = {
-            intent,
-            payload: params?.payload,
-            context: context.cause,
-            // Keys derived from the first path segment of each patch (I97)
-            changedKeys: [...new Set(change.patches.map((patch) => String(patch.path[0])))],
-            patches: [...change.patches],
-            inversePatches: [...change.inversePatches],
-            previousState: change.previous,
-            nextState: change.next,
-            timestamp: Date.now()
-        };
-        // The notification is a deferred local message (G5, D8).
-        context.local(ENTITY_UPDATED, event);
-        return event;
-    };
+    const mutate = entityMutation(context, ENTITY_UPDATED);
     // The tokens are restricted by the type (ADR-36, D17); checked again here, a
     // Feature addressing a Command elsewhere than to a declared adapter of the domain.
     const triggered = new Set((this.dependencies.adapters?.triggers ?? []).map((token) => token.namespace));
