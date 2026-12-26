@@ -86,6 +86,16 @@ export type {
   TLifecycleReading,
   TLifecycleSignal
 } from "./lifecycle/lifecycle.channel.types";
+export { ScrollAdapter, scrollProjections } from "./scroll/scroll.adapter.class";
+export type {
+  TScrollChannel,
+  TScrollPosition,
+  TScrollProjections,
+  TScrollProjector,
+  TScrollReading,
+  TScrollRequestResult,
+  TScrollRestoration
+} from "./scroll/scroll.channel.types";
 export { StorageAdapter } from "./storage/storage.adapter.class";
 export { LocalStorageAdapter, SessionStorageAdapter } from "./storage/storage.categories";
 export type {
