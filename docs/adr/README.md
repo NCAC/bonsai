@@ -69,6 +69,7 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | [ADR-21](ADR-21-behavior-reutilisation.md) | Behavior et réutilisation de View | 🔵 ✅ |
 | [ADR-36](ADR-36-socle-adaptateurs-hote.md) | Socle des adaptateurs de l'hôte : `@bonsai/host`, classe de base déclarative, `get adapters()`, `scope` | 🟢 ✅ |
 | [ADR-37](ADR-37-adaptateurs-premier-jour.md) | Adaptateurs de premier jour : document, stockages, cycle de vie ; `dependsOn` vers un adaptateur du domaine, JSON typé, raccourcis déclarés | 🟢 ✅ |
+| [ADR-38](ADR-38-catalogue-synchrone.md) | Catalogue synchrone : viewport, défilement, connectivité, environnement ; un Event par image, points de rupture en largeurs minimales, projection du défilement | 🟢 ⏳ |
 
 ### Rendu
 

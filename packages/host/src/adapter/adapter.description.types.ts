@@ -98,13 +98,21 @@ export type TNotificationDescription<TReaction, TCaptured> = {
    * of the event, which it does not modify. All are admitted by default.
    */
   readonly admits?: (event: Event) => boolean;
+  /**
+   * Coalescing (D19, ADR-38): with `"frame"`, only the last occurrence of each
+   * frame of display is admitted; the others are abandoned, and counted
+   * (`coalesced`), never merged nor given a cause. Admitted one by one otherwise.
+   */
+  readonly coalesce?: "frame";
   /** Captures the occurrence as detached values (A3.d): no reference of the host. */
   readonly capture: (event: Event) => TCaptured;
   /** Treatment of the admitted occurrence. */
   readonly react: (
     captured: TCaptured,
     reaction: TReaction,
-    classification: TNotificationClassification
+    classification: TNotificationClassification,
+    /** Occurrences abandoned in its frame before this one (0 without coalescing). */
+    coalesced: number
   ) => void;
 };
 

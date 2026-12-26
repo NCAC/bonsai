@@ -45,6 +45,7 @@ export type {
 export { claimHost, type THostClaim } from "./adapter/adapter.host-claims";
 
 // ── Catalogue V1 (annex B.3) ─────────────────────────────────────────────────
+export type { TProjectionDependencies, TProjections } from "./adapter/adapter.projections";
 export { DocumentAdapter, documentProjections } from "./document/document.adapter.class";
 export type {
   TDocumentChannel,

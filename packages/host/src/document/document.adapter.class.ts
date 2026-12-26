@@ -5,6 +5,7 @@ import { Adapter, type TAdapterHost } from "../adapter/adapter.class";
 import type { TAdapterDependencies } from "../adapter/adapter.dependencies.types";
 import { notification, operation } from "../adapter/adapter.description";
 import type { TAdapterDescription, TAdapterReaction } from "../adapter/adapter.description.types";
+import { projectionTreatments } from "../adapter/adapter.projections";
 import type {
   TDocumentChannel,
   TDocumentObservation,
@@ -151,7 +152,8 @@ export class DocumentAdapter extends Adapter<
     };
 
     // The projections declared by the application, as treatments of the Events listened to.
-    const { on, dependencies, shortcuts: relays = {}, started } = this.projections;
+    const projections = this.projections;
+    const relays = projections.shortcuts ?? {};
     for (const name of Object.keys(relays)) {
       if (!shortcuts.some((shortcut) => shortcut.name === name)) {
         throw new BonsaiError(
@@ -160,9 +162,6 @@ export class DocumentAdapter extends Adapter<
         );
       }
     }
-    const listened = new Set(
-      (dependencies.listens ?? []).map((token: { namespace: string }) => token.namespace)
-    );
     const projectorOf = (
       reaction: TDocumentReaction
     ): TDocumentProjector<TAdapterDependencies> => ({
@@ -174,39 +173,16 @@ export class DocumentAdapter extends Adapter<
       setRootAttribute: (name, value) => reaction.perform("setRootAttribute", { name, value }),
       query: reaction.query
     });
-    const listen: Record<
-      string,
-      Record<string, (payload: unknown, reaction: TDocumentReaction) => void>
-    > = {};
-    for (
-      const [namespace, events] of Object.entries(on as Record<string, Record<string, unknown>>)
-    ) {
-      if (!listened.has(namespace)) {
-        throw new BonsaiError(
-          "UNDECLARED_DEPENDENCY",
-          `${this.constructor.name} projects Events of "${namespace}" without listening to it: ` +
-            `add its token to projections.dependencies.listens (D16).`
-        );
-      }
-      listen[namespace] = {};
-      for (const [event, project] of Object.entries(events)) {
-        listen[namespace]![event] = (payload, reaction) =>
-          (project as (
-            payload: unknown,
-            document: TDocumentProjector<TAdapterDependencies>
-          ) => void)(
-            payload,
-            projectorOf(reaction)
-          );
-      }
-    }
+    const { listen, started } = projectionTreatments(
+      this.constructor.name,
+      projections,
+      projectorOf
+    );
 
     return {
       read,
       initial: (reading) => Object.freeze({ ...reading, shortcut: null }),
-      ...(started === undefined
-        ? {}
-        : { started: (reaction: TDocumentReaction) => started(projectorOf(reaction)) }),
+      ...(started === undefined ? {} : { started }),
       refresh: {
         react: (reading, reaction) =>
           reaction.observe(Object.freeze({ ...reaction.observation, ...reading })),
