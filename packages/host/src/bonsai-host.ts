@@ -98,3 +98,11 @@ export type {
   TStorageRead,
   TStorageValue
 } from "./storage/storage.channel.types";
+export { ViewportAdapter } from "./viewport/viewport.adapter.class";
+export type {
+  TViewportChannel,
+  TViewportParams,
+  TViewportPreference,
+  TViewportReading,
+  TViewportSize
+} from "./viewport/viewport.channel.types";

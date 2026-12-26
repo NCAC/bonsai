@@ -338,7 +338,14 @@ export function declareAdapter(runtime: TAdapterRuntime): TComponentDeclaration 
       context.prepareEffect(`${namespace}.observe`, () => {
         const options = { signal };
         for (const [name, notification] of Object.entries(notifications)) {
-          const target: EventTarget = notification.target === "window" ? host : runtime.document;
+          const target: EventTarget | null = notification.target === "window"
+            ? host
+            : notification.target === "document"
+            ? runtime.document
+            : typeof host.matchMedia === "function"
+            ? host.matchMedia(notification.target.media)
+            : null;
+          if (target === null) continue;
           target.addEventListener(
             notification.type,
             listenerOf(name, notification),

@@ -82,8 +82,12 @@ export type TAdapterHolds = {
 
 /** A notification of the host, as an adapter describes it. */
 export type TNotificationDescription<TReaction, TCaptured> = {
-  /** Where the host emits it. */
-  readonly target: "window" | "document";
+  /**
+   * Where the host emits it: the window, the document, or the list of a media
+   * query (ADR-38). A host without `matchMedia` emits nothing for a media
+   * query: the adapter then reads it as unknown.
+   */
+  readonly target: "window" | "document" | { readonly media: string };
   /** Type of the event of the host. */
   readonly type: string;
   /**
