@@ -105,6 +105,7 @@ describe("Composer on the kernel", () => {
         ({
           cause: { id, parentId, originId: "o", originKind: "startup", depth: 0 } as TCausalContext,
           designation: () => ({}),
+          project: () => undefined,
           resolve: () => ({ id: "slot", label: "body/main" }),
           query: () => [{ id: "a", variant: "x" }, { id: "b", variant: "x" }],
           create: (_declaration: unknown, options: { part: { portion: string } }) =>

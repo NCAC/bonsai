@@ -76,7 +76,7 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
     // Views present in the slot, by key — structural bookkeeping, rolled back with the unit (G7).
     const present = new Map<string, TPresent>();
 
-    const reconcile = (context: TUnitContext): void => {
+    const reconcile = (context: TUnitContext): ReadonlySet<string> => {
       const slot = context.resolve(context.designation()!);
       const composition = this.resolve({
         cause: context.cause,
@@ -150,12 +150,34 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
           present.delete(entry.key);
         });
       });
+      return keys;
+    };
+
+    // ADR-39: at the first composition, the parts the server rendered under a key
+    // that is not composed are removed from the slot; the composed ones are adopted (H1).
+    const pruneServerParts = (context: TUnitContext, composed: ReadonlySet<string>): void => {
+      context.project(
+        context.resolve(context.designation()!),
+        "prune server parts",
+        (slot) => {
+          for (const child of Array.from(slot.children)) {
+            const key = child.getAttribute("data-bonsai-part");
+            if (key !== null && !composed.has(key)) child.remove();
+          }
+        }
+      );
     };
 
     const listens: NonNullable<TComponentDeclaration["listens"]>[number][] = [];
     for (const [namespace, entry] of Object.entries(features)) {
       for (const event of entry.listens) {
-        listens.push({ namespace, event, handler: (_payload, context) => reconcile(context) });
+        listens.push({
+          namespace,
+          event,
+          handler: (_payload, context) => {
+            reconcile(context);
+          }
+        });
       }
     }
 
@@ -189,7 +211,7 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
         .map(([namespace]) => namespace),
       listens,
       locals: { $effects: engaged },
-      init: (context) => reconcile(context)
+      init: (context) => pruneServerParts(context, reconcile(context))
     };
   }
 }

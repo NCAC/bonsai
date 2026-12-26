@@ -1,5 +1,5 @@
 import { BonsaiError } from "@bonsai/error";
-import type { TResourceHandle, TUnitContext } from "@bonsai/kernel";
+import { type TResourceHandle, type TUnitContext, wasAdopted } from "@bonsai/kernel";
 import type { TCheckedBinding } from "./view.template-check.types";
 
 /** Confined local state of a View used by its projections (16.5); journaled, so a failed unit restores it (G7). */
@@ -144,6 +144,14 @@ export function projectBindings(parameters: {
           state.selectors
         );
         if (creation) {
+          // ADR-24 H1, H2, H4: on a part rendered by the server, the nodes are located,
+          // then projected with the same data — no visible change if they did not move.
+          if (wasAdopted(root)) {
+            const located = template.setup(container);
+            state.nodes.set(container, located);
+            template.project(located, data);
+            return;
+          }
           container.replaceChildren(template.create(data));
           state.nodes.set(container, template.setup(container));
           return;

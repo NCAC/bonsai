@@ -25,7 +25,11 @@ import {
   resolveAdapters,
   type TResolvedAdapter
 } from "./application.adapters";
-import type { TApplicationOptions, TFeaturesManifest } from "./application.options.types";
+import type {
+  TApplicationOptions,
+  TFeaturesManifest,
+  TStartOptions
+} from "./application.options.types";
 
 export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest> {
   readonly #manifest: TManifest;
@@ -43,6 +47,8 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
   #started = false;
   #root: Root | null = null;
   #featureInstances: Feature<any, any, any, any>[] = [];
+  /** The state rendered by the server, by namespace (ADR-24 H5); only during start(). */
+  #serverState: Readonly<Record<string, unknown>> | null = null;
 
   constructor(options?: TApplicationOptions<TManifest>) {
     this.#manifest = options?.features ?? ({} as TManifest);
@@ -80,10 +86,11 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
    * @throws `StartupError` when a Feature fails during startup: the model
    *   under construction is abandoned (§2.5).
    */
-  start(): void {
+  start(options: TStartOptions = {}): void {
     if (this.#started) {
       throw new BonsaiError("ALREADY_STARTED", "Cannot start() — already started");
     }
+    this.#serverState = options.serverState ?? null;
 
     // ── Phase 0a — format + channel validation (ADR-08 — I70/I71/I73) ───
     this.#validateManifest();
@@ -150,6 +157,22 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
     // The Feature of navigation is provided by the framework, outside the manifest (D15, I71).
     const framework = this.#router ? [new RouterFeature("router")] : [];
 
+    // ADR-39: a state for a namespace that names no Feature is a mistake, not a silent no-op.
+    if (this.#serverState !== null) {
+      const known = new Set(
+        [...this.#featureInstances, ...framework].map((instance) => instance.namespace)
+      );
+      const unknown = Object.keys(this.#serverState).filter((namespace) => !known.has(namespace));
+      if (unknown.length > 0) {
+        throw new BonsaiError(
+          "UNKNOWN_SERVER_STATE",
+          `serverState names no Feature: ${
+            unknown.map((name) => `"${name}"`).join(", ")
+          } (ADR-24 H5)`
+        );
+      }
+    }
+
     // B.2, B.3, ADR-37: the categories of one instance per host and the perimeters
     // are reserved against the other roots of the host, before any effect.
     if (this.#document !== undefined && this.#adapters.length > 0) {
@@ -189,7 +212,13 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
       ? []
       : [describeComponent(new this.#foundation(), { anchor: this.#anchor })];
     this.#root.startFromManifest([
-      ...[...this.#featureInstances, ...framework].map((instance) => describeFeature(instance)),
+      ...[...this.#featureInstances, ...framework].map((instance) => {
+        const serverState = this.#serverState;
+        return serverState !== null &&
+            Object.prototype.hasOwnProperty.call(serverState, instance.namespace)
+          ? describeFeature(instance, { state: serverState[instance.namespace] })
+          : describeFeature(instance);
+      }),
       ...adapters,
       ...foundation,
       ...this.#components
