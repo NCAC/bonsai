@@ -123,7 +123,6 @@ Il n'existe **aucun hook de montage ou de démontage** (`onAttach`, `onDetach`, 
 - **Arrêt** : pas de fin ordonnée du modèle ; `stop()` ne retire que les observateurs de l'hôte.
 - **Ressources libres** : minuteries ou requêtes créées par du code applicatif ne sont ni instrumentées ni annulées par le noyau ; seules les sources déclarées (DOM des parts, adaptateurs) le sont.
 - **Behavior et état local** (strate 2) : inclusion des Behaviors dans l'unité de la View, état local de présentation (ADR-17).
-- **Hydratation** (strate 2) : la part d'une View est toujours un élément créé par le noyau ; un DOM pré-rendu n'est pas réutilisé.
 
 ---
 

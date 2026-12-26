@@ -2,7 +2,7 @@
 
 > **Déclaration du Manifest, démarrage sur le noyau, arrêt partiel**
 
-> 🟢 **Aligné sur la théorie V0.9.5 et sur le code livré (lots M6.1 à M6.3, 1er novembre 2026).** Non livrés : arrêt complet, SSR, configuration globale (§5). En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
+> 🟢 **Aligné sur la théorie V0.9.5 et sur le code livré (lots M6.1 à M6.3, 1er novembre 2026).** Non livrés : arrêt complet, configuration globale (§5). En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
 
 [← Retour à la couche abstraite](README.md)
 
@@ -91,7 +91,7 @@ Les phases 0 n'ont **aucun effet de bord** : un Manifest invalide échoue avant 
 | Élément | Statut |
 | --- | --- |
 | Arrêt ordonné (`onDestroy`, destruction de la racine) | Cible |
-| `start({ serverState })` : pré-peuplement SSR silencieux ([ADR-24](../../adr/ADR-24-hydratation-ssr.md)) | Cible |
+| `start({ serverState })` : pré-peuplement SSR silencieux ([ADR-24](../../adr/ADR-24-hydratation-ssr.md), [ADR-39](../../adr/ADR-39-hydratation-mise-en-oeuvre.md)) | Livré (strate 2c-1) |
 | Erreur de démarrage typée par phase | Cible |
 | Configuration globale (mode strict, niveau de log, DevTools) | Point d'entrée non tranché |
 | Foundation obligatoire (I33) | Suspendu : une Application sans Foundation est légitime (tests, sans interface) |

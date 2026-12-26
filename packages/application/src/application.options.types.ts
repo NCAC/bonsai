@@ -56,3 +56,16 @@ export type TApplicationOptions<
   readonly causalBound?: number;
   readonly onTrace?: ((entry: TTraceEntry) => void) | null;
 };
+
+/**
+ * Options of `start()` (ADR-24, ADR-39).
+ *
+ * `serverState`: the state the server rendered, by namespace of Feature. Each
+ * slice becomes the initial state of the Entity of its Feature, without any
+ * Event, before `onInit`; the schema and invariants of the Entity check it at
+ * the end of startup. The framework never reads it in the DOM: the application
+ * chooses its source (inline JSON, fetch…).
+ */
+export type TStartOptions = {
+  readonly serverState?: Readonly<Record<string, unknown>>;
+};

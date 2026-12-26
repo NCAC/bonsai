@@ -3,7 +3,8 @@ import {
   describeComponent,
   type TComponentDeclaration,
   type TDomAdmission,
-  type TUnitContext
+  type TUnitContext,
+  wasAdopted
 } from "@bonsai/kernel";
 import { channelHandlerName, uiHandlerName } from "./handlers/view.handler-names";
 import type { TFact } from "./handlers/view.handlers.types";
@@ -90,6 +91,8 @@ export function describeView(parameters: {
             part,
             "template",
             (element) => {
+              // ADR-24 H2: a part adopted from the server already holds its template.
+              if (wasAdopted(element)) return;
               element.innerHTML = initial;
             }
           );
