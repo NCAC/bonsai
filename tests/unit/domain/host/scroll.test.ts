@@ -38,7 +38,8 @@ class ShopScroll extends ScrollAdapter {
   protected override get projections() {
     return scrollProjections({
       dependencies: { listens: [RouterFeature.channel] },
-      on: { router: { routeChanged: (_route, scroll) => scroll.toTop() } }
+      // A new page starts at the top; going back keeps the browser's restoration.
+      on: { router: { routeChanged: ({ mode }, scroll) => mode === "push" && scroll.toTop() } }
     });
   }
 }

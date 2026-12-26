@@ -30,7 +30,7 @@ import type {
  *   protected override get projections() {
  *     return scrollProjections({
  *       dependencies: { listens: [RouterFeature.channel] },
- *       on: { router: { routeChanged: (_route, scroll) => scroll.toTop() } }
+ *       on: { router: { routeChanged: ({ mode }, scroll) => mode === "push" && scroll.toTop() } }
  *     });
  *   }
  * }

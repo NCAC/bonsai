@@ -40,10 +40,12 @@ Trois questions restaient ouvertes :
    toujours observées (`prefersDark`, `prefersReducedMotion`).
 
 3. **Le défilement projette les routes.** Comme le titre du document (ADR-37), une sous-classe de
-   `ScrollAdapter` déclare des projections : `router:routeChanged` → `scroll.toTop()`. La
-   projection est une opération de l'adaptateur, non une Command ; l'Event ne donne aucun droit de
-   commander. La restauration au retour arrière reste celle du navigateur (`scrollRestoration`,
-   réglable par `scroll:restore`). Les projections deviennent un mécanisme commun aux adaptateurs
+   `ScrollAdapter` déclare des projections : `router:routeChanged` en mode `push` → `scroll.toTop()`.
+   La projection est une opération de l'adaptateur, non une Command ; l'Event ne donne aucun droit
+   de commander. Seule une navigation `push` ouvre une page nouvelle : un retour arrière (`pop`) et
+   la lecture initiale de l'adresse laissent agir la restauration du navigateur
+   (`scrollRestoration`, réglable par `scroll:restore`), qu'un retour en haut systématique
+   écraserait au rechargement. Les projections deviennent un mécanisme commun aux adaptateurs
    de l'interface (`TProjections`) : `dependencies`, `on`, `started`, plus les relais propres à
    chacun (raccourcis du document).
 
