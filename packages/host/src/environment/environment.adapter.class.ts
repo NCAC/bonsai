@@ -86,7 +86,7 @@ export class EnvironmentAdapter extends Adapter<
    */
   protected normalizeLanguage(tag: string): string | null {
     try {
-      return Intl.getCanonicalLocales(tag)[0] ?? null;
+      return Intl.getCanonicalLocales(tag)[0]!; // one valid tag gives one canonical tag
     } catch {
       return null;
     }

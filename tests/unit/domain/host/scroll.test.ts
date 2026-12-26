@@ -187,6 +187,37 @@ describe("Scroll adapter (ADR-38)", () => {
     )).toEqual({ x: 0, y: 0 });
   });
 
+  it("a projection may scroll to a position computed from the observation", () => {
+    class Anchored extends ScrollAdapter {
+      protected override get projections() {
+        return scrollProjections({
+          dependencies: { listens: [RouterFeature.channel] },
+          on: {
+            router: {
+              routeChanged: (_route, scroll) =>
+                scroll.to({ y: scroll.observation.y + 50 }, "smooth")
+            }
+          }
+        });
+      }
+    }
+    const driver = start(Anchored, true);
+    driver.send(
+      "router",
+      "navigate",
+      { location: "/a", mode: "push" }
+    );
+    driver.send(
+      "router",
+      "navigate",
+      { location: "/b", mode: "push" }
+    );
+    expect(requests).toEqual([
+      { left: 0, top: 170, behavior: "smooth" },
+      { left: 0, top: 220, behavior: "smooth" }
+    ]);
+  });
+
   it("refresh reads the host again", () => {
     const driver = start();
     Object.defineProperty(

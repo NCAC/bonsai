@@ -185,6 +185,27 @@ describe("Environment adapter (ADR-38)", () => {
     }
   });
 
+  it("a time zone or a regional format the host does not give is unknown", () => {
+    const original = Intl.DateTimeFormat;
+    Intl.DateTimeFormat =
+      (() => ({ resolvedOptions: () => ({}) })) as unknown as typeof Intl.DateTimeFormat;
+    try {
+      const driver = start([EnvironmentAdapter]);
+      expect(driver.ask(
+        "environment",
+        "timeZone",
+        null
+      )).toBeNull();
+      expect(driver.ask(
+        "environment",
+        "locale",
+        null
+      )).toBeNull();
+    } finally {
+      Intl.DateTimeFormat = original;
+    }
+  });
+
   it("the normalization of languages is an extension point", () => {
     class BaseLanguages extends EnvironmentAdapter {
       protected override normalizeLanguage(tag: string): string | null {
