@@ -1,7 +1,7 @@
 /**
  * @bonsai/host - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-25T22:13:58.051Z
+ * Date: 2026-12-26T09:54:30.623Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { DESCRIBE } from '@bonsai/kernel';
@@ -145,6 +145,52 @@ class ClosedWorld {
 }
 _ClosedWorld_engaged = new WeakMap(), _ClosedWorld_host = new WeakMap();
 
+function notificationListeners(host, closedWorld, admit) {
+    /** Admits one captured occurrence, qualified at the moment of its admission (C.4). */
+    const admitNotification = (name, notification, captured, coalesced) => {
+        const local = `notification.${name}`;
+        if (notification.origin === "unknown") {
+            admit(local, { captured, classification: "unknown", coalesced }, { kind: "unknown" });
+            return;
+        }
+        const { classification, admission } = closedWorld.qualify(name);
+        admit(local, { captured, classification, coalesced }, admission);
+    };
+    /** Frames requested and not yet run, cancelled when the root stops. */
+    const frames = new Set();
+    const listenerOf = (name, notification) => {
+        let pending = null;
+        return (event) => {
+            if (notification.admits !== undefined && !notification.admits(event))
+                return;
+            const captured = notification.capture(event);
+            if (notification.coalesce !== "frame") {
+                admitNotification(name, notification, captured, 0);
+                return;
+            }
+            // D19: the last occurrence of the frame is kept; those before it are abandoned.
+            if (pending !== null) {
+                pending = { captured, coalesced: pending.coalesced + 1 };
+                return;
+            }
+            pending = { captured, coalesced: 0 };
+            const frame = host.requestAnimationFrame(() => {
+                frames.delete(frame);
+                const last = pending;
+                pending = null;
+                admitNotification(name, notification, last.captured, last.coalesced);
+            });
+            frames.add(frame);
+        };
+    };
+    const cancelFrames = () => {
+        for (const frame of frames)
+            host.cancelAnimationFrame(frame);
+        frames.clear();
+    };
+    return { listenerOf, cancelFrames };
+}
+
 const TRUNK_EVENTS = ["refreshed", "failed"];
 const reasonOf$1 = (error) => error instanceof Error ? error.message : String(error);
 function declareAdapter(runtime) {
@@ -229,19 +275,7 @@ function declareAdapter(runtime) {
         });
     };
     // ── A notification of the host: captured, then qualified (C.4) ──
-    const listenerOf = (name, notification) => (event) => {
-        if (notification.admits !== undefined && !notification.admits(event))
-            return;
-        const captured = notification.capture(event);
-        const local = `notification.${name}`;
-        const admitAs = (classification, admission) => admit(local, { captured, classification }, admission);
-        if (notification.origin === "unknown") {
-            admitAs("unknown", { kind: "unknown" });
-            return;
-        }
-        const { classification, admission } = closedWorld.qualify(name);
-        admitAs(classification, admission);
-    };
+    const { listenerOf, cancelFrames } = notificationListeners(host, closedWorld, admit);
     const locals = {
         result: (payload, context) => {
             const result = payload;
@@ -259,8 +293,8 @@ function declareAdapter(runtime) {
     };
     for (const [name, notification] of Object.entries(notifications)) {
         locals[`notification.${name}`] = (payload, context) => {
-            const { captured, classification } = payload;
-            notification.react(captured, reactionOf(context), classification);
+            const { captured, classification, coalesced } = payload;
+            notification.react(captured, reactionOf(context), classification, coalesced);
         };
     }
     if (description.started !== undefined) {
@@ -328,10 +362,19 @@ function declareAdapter(runtime) {
             context.prepareEffect(`${namespace}.observe`, () => {
                 const options = { signal };
                 for (const [name, notification] of Object.entries(notifications)) {
-                    const target = notification.target === "window" ? host : runtime.document;
+                    const target = notification.target === "window"
+                        ? host
+                        : notification.target === "document"
+                            ? runtime.document
+                            : typeof host.matchMedia === "function"
+                                ? host.matchMedia(notification.target.media)
+                                : null;
+                    if (target === null)
+                        continue;
                     target.addEventListener(notification.type, listenerOf(name, notification), options);
                 }
                 signal.addEventListener("abort", () => {
+                    cancelFrames();
                     closedWorld.close();
                     for (const key of [...holds.keys()])
                         heldResources.release(key);
@@ -477,6 +520,83 @@ function claimHost(host, owner, claims) {
     };
 }
 
+/**
+ * ConnectivityAdapter — the network connection as the host reports it (sheet
+ * « connectivité », ADR-38). An adapter of the domain, one per root.
+ *
+ * No operation of the model takes the host online or offline: by the closed
+ * world (C.4), each `online` / `offline` notification is an independent fact,
+ * which a Feature may treat as such.
+ */
+class ConnectivityAdapter extends Adapter {
+    get dependencies() {
+        return {};
+    }
+    describe(host) {
+        const { navigator } = host.window;
+        const change = (online) => notification({
+            target: "window",
+            type: online ? "online" : "offline",
+            origin: "closed-world",
+            capture: () => online,
+            react: (now, reaction, classification) => {
+                reaction.observe(Object.freeze({ online: now, sequence: reaction.observation.sequence + 1 }));
+                reaction.emit(now ? "online" : "offline", { classification });
+            }
+        });
+        return {
+            read: () => Object.freeze({ online: typeof navigator.onLine === "boolean" ? navigator.onLine : null }),
+            initial: (reading) => Object.freeze({ ...reading, sequence: 0 }),
+            refresh: {
+                react: (reading, reaction) => reaction.observe(Object.freeze({ ...reaction.observation, ...reading })),
+                refreshed: (reading) => reading
+            },
+            events: { online: true, offline: true },
+            notifications: { online: change(true), offline: change(false) },
+            operations: {},
+            queries: { online: (observation) => observation.online }
+        };
+    }
+}
+ConnectivityAdapter.category = "connectivity";
+ConnectivityAdapter.part = "domain";
+ConnectivityAdapter.channel = Object.freeze({
+    namespace: "connectivity",
+    part: "domain"
+});
+builtin(ConnectivityAdapter);
+
+/**
+ * The `listen` and `started` of a description, from declared projections.
+ *
+ * @throws BonsaiError `UNDECLARED_DEPENDENCY` — an Event projected from a
+ *   Channel not listened to (D16).
+ * @internal
+ */
+function projectionTreatments(adapter, projections, projectorOf) {
+    const { dependencies, on, started } = projections;
+    const listened = new Set((dependencies.listens ?? []).map((token) => token.namespace));
+    const listen = {};
+    for (const [namespace, events] of Object.entries(on)) {
+        if (!listened.has(namespace)) {
+            throw new BonsaiError("UNDECLARED_DEPENDENCY", `${adapter} projects Events of "${namespace}" without listening to it: ` +
+                `add its token to projections.dependencies.listens (D16).`);
+        }
+        const treatments = {};
+        for (const [event, project] of Object.entries(events)) {
+            const treatment = project;
+            treatments[event] = (payload, reaction) => treatment(payload, projectorOf(reaction));
+        }
+        listen[namespace] = treatments;
+    }
+    return {
+        listen,
+        ...(started === undefined
+            ? {}
+            : { started: (reaction) => started(projectorOf(reaction)) })
+    };
+}
+
 const MODIFIERS = new Set(["mod", "ctrl", "meta", "alt", "shift"]);
 /** Single characters compare without case: `K` and `k` are the same key. */
 const keyOf = (key) => key.length === 1 ? key.toLowerCase() : key;
@@ -599,13 +719,13 @@ class DocumentAdapter extends Adapter {
             return Object.freeze(next);
         };
         // The projections declared by the application, as treatments of the Events listened to.
-        const { on, dependencies, shortcuts: relays = {}, started } = this.projections;
+        const projections = this.projections;
+        const relays = projections.shortcuts ?? {};
         for (const name of Object.keys(relays)) {
             if (!shortcuts.some((shortcut) => shortcut.name === name)) {
                 throw new BonsaiError("UNDECLARED_SHORTCUT", `${this.constructor.name} relays the shortcut "${name}", which its parameters do not declare`);
             }
         }
-        const listened = new Set((dependencies.listens ?? []).map((token) => token.namespace));
         const projectorOf = (reaction) => ({
             get observation() {
                 return reaction.observation;
@@ -615,23 +735,11 @@ class DocumentAdapter extends Adapter {
             setRootAttribute: (name, value) => reaction.perform("setRootAttribute", { name, value }),
             query: reaction.query
         });
-        const listen = {};
-        for (const [namespace, events] of Object.entries(on)) {
-            if (!listened.has(namespace)) {
-                throw new BonsaiError("UNDECLARED_DEPENDENCY", `${this.constructor.name} projects Events of "${namespace}" without listening to it: ` +
-                    `add its token to projections.dependencies.listens (D16).`);
-            }
-            listen[namespace] = {};
-            for (const [event, project] of Object.entries(events)) {
-                listen[namespace][event] = (payload, reaction) => project(payload, projectorOf(reaction));
-            }
-        }
+        const { listen, started } = projectionTreatments(this.constructor.name, projections, projectorOf);
         return {
             read,
             initial: (reading) => Object.freeze({ ...reading, shortcut: null }),
-            ...(started === undefined
-                ? {}
-                : { started: (reaction) => started(projectorOf(reaction)) }),
+            ...(started === undefined ? {} : { started }),
             refresh: {
                 react: (reading, reaction) => reaction.observe(Object.freeze({ ...reaction.observation, ...reading })),
                 refreshed: (reading) => reading
@@ -734,6 +842,88 @@ function documentProjections(projections) {
     return projections;
 }
 builtin(DocumentAdapter);
+
+/**
+ * EnvironmentAdapter — languages, time zone and regional format of the user
+ * (sheet « environnement », ADR-38). An adapter of the domain, one per root.
+ *
+ * No operation of the model changes them: by the closed world (C.4), a
+ * `languagechange` notification is an independent fact. Its only extension
+ * point normalizes the language tags (rubric 19).
+ */
+class EnvironmentAdapter extends Adapter {
+    get dependencies() {
+        return {};
+    }
+    /**
+     * Extension point: a language tag of the host, normalized — `null` drops it.
+     * By default, the canonical form of BCP 47 (`en-us` → `en-US`); an invalid
+     * tag is dropped.
+     */
+    normalizeLanguage(tag) {
+        try {
+            return Intl.getCanonicalLocales(tag)[0]; // one valid tag gives one canonical tag
+        }
+        catch {
+            return null;
+        }
+    }
+    describe(host) {
+        const { navigator } = host.window;
+        const languages = () => {
+            const declared = navigator.languages.length > 0 ? navigator.languages : [navigator.language];
+            const normalized = [];
+            for (const tag of declared) {
+                const language = this.normalizeLanguage(tag);
+                if (language !== null && !normalized.includes(language))
+                    normalized.push(language);
+            }
+            return Object.freeze(normalized);
+        };
+        const read = () => {
+            const options = Intl.DateTimeFormat().resolvedOptions();
+            return Object.freeze({
+                languages: languages(),
+                timeZone: options.timeZone ?? null,
+                locale: options.locale ?? null
+            });
+        };
+        return {
+            read,
+            initial: (reading) => reading,
+            refresh: {
+                react: (reading, reaction) => reaction.observe(reading),
+                refreshed: (reading) => reading
+            },
+            events: { languagesChanged: true },
+            notifications: {
+                languagechange: notification({
+                    target: "window",
+                    type: "languagechange",
+                    origin: "closed-world",
+                    capture: languages,
+                    react: (now, reaction, classification) => {
+                        reaction.observe(Object.freeze({ ...reaction.observation, languages: now }));
+                        reaction.emit("languagesChanged", { languages: now, classification });
+                    }
+                })
+            },
+            operations: {},
+            queries: {
+                languages: (observation) => observation.languages,
+                timeZone: (observation) => observation.timeZone,
+                locale: (observation) => observation.locale
+            }
+        };
+    }
+}
+EnvironmentAdapter.category = "environment";
+EnvironmentAdapter.part = "domain";
+EnvironmentAdapter.channel = Object.freeze({
+    namespace: "environment",
+    part: "domain"
+});
+builtin(EnvironmentAdapter);
 
 /**
  * HistoryAdapter — the adapter of the address and of the session history
@@ -985,6 +1175,124 @@ LifecycleAdapter.channel = Object
 });
 builtin(LifecycleAdapter);
 
+const finite = (value, fallback) => typeof value === "number" && Number.isFinite(value) ? value : fallback;
+class ScrollAdapter extends Adapter {
+    /** Derived from the projections: a subclass declares them there, never here (B.4). */
+    get dependencies() {
+        return this.projections.dependencies;
+    }
+    /** The only extension point (A4.d, ADR-38): the Events of the domain the scrolling projects. */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    get projections() {
+        return { dependencies: {}, on: {} };
+    }
+    describe(host) {
+        const { window } = host;
+        const position = () => Object.freeze({ x: window.scrollX, y: window.scrollY });
+        const restoration = () => {
+            const mode = window.history?.scrollRestoration;
+            return mode === "auto" || mode === "manual" ? mode : null;
+        };
+        const read = () => Object.freeze({ ...position(), restoration: restoration() });
+        const scrollTo = (requested, behavior, operationName) => {
+            window.scrollTo({ left: requested.x, top: requested.y, behavior });
+            return { operation: operationName, requested, observed: position() };
+        };
+        const requested = (reaction, result) => {
+            reaction.observe(Object.freeze({ ...reaction.observation, ...result.observed }));
+            reaction.emit("requestResult", result);
+        };
+        const projectorOf = (reaction) => ({
+            get observation() {
+                return reaction.observation;
+            },
+            to: (target, behavior) => reaction.perform("to", { ...target, ...(behavior === undefined ? {} : { behavior }) }),
+            toTop: () => reaction.perform("toTop", null),
+            query: reaction.query
+        });
+        const { listen, started } = projectionTreatments(this.constructor.name, this.projections, projectorOf);
+        return {
+            read,
+            initial: (reading) => reading,
+            ...(started === undefined ? {} : { started }),
+            refresh: {
+                react: (reading, reaction) => reaction.observe(reading),
+                refreshed: (reading) => reading
+            },
+            events: { scrolled: true, requestResult: true },
+            notifications: {
+                scroll: notification({
+                    target: "window",
+                    type: "scroll",
+                    origin: "unknown",
+                    coalesce: "frame",
+                    capture: position,
+                    react: (now, reaction, classification, coalesced) => {
+                        reaction.observe(Object.freeze({ ...reaction.observation, ...now }));
+                        reaction.emit("scrolled", { ...now, coalesced, classification });
+                    }
+                })
+            },
+            operations: {
+                to: operation({
+                    // An absent coordinate keeps the observed one; a non-finite one is refused here (G7).
+                    prepare: (payload) => {
+                        for (const axis of ["x", "y"]) {
+                            if (payload[axis] !== undefined && !Number.isFinite(payload[axis])) {
+                                throw new Error(`the ${axis} of a scrolling must be a finite number`);
+                            }
+                        }
+                        return payload;
+                    },
+                    effect: ({ x, y, behavior = "auto" }) => {
+                        const current = position();
+                        return scrollTo({ x: finite(x, current.x), y: finite(y, current.y) }, behavior, "to");
+                    },
+                    react: (result, reaction) => requested(reaction, result)
+                }),
+                toTop: operation({
+                    effect: () => scrollTo({ x: 0, y: 0 }, "auto", "toTop"),
+                    react: (result, reaction) => requested(reaction, result)
+                }),
+                restore: operation({
+                    prepare: (payload) => {
+                        if (payload.restoration !== "auto" && payload.restoration !== "manual") {
+                            throw new Error(`the restoration of the scrolling is "auto" or "manual"`);
+                        }
+                        return payload;
+                    },
+                    effect: ({ restoration: mode }) => {
+                        window.history.scrollRestoration = mode;
+                        return mode;
+                    },
+                    react: (mode, reaction) => {
+                        reaction.observe(Object.freeze({ ...reaction.observation, restoration: mode }));
+                        reaction.emit("requestResult", { operation: "restore", restoration: mode });
+                    }
+                })
+            },
+            queries: {
+                position: ({ x, y }) => Object.freeze({ x, y }),
+                restoration: (observation) => observation.restoration
+            },
+            listen: listen
+        };
+    }
+}
+ScrollAdapter.category = "scroll";
+ScrollAdapter.part = "interface";
+ScrollAdapter.perHost = true;
+ScrollAdapter.channel = Object
+    .freeze({
+    namespace: "scroll",
+    part: "interface"
+});
+/** Declares the projections of the scrolling, with their types inferred (ADR-38). */
+function scrollProjections(projections) {
+    return projections;
+}
+builtin(ScrollAdapter);
+
 const reasonOf = (error) => error instanceof Error ? error.message : String(error);
 /** What is known of a raw value of the host. */
 const parse = (raw) => {
@@ -1190,4 +1498,146 @@ SessionStorageAdapter.area = "sessionStorage";
 builtin(LocalStorageAdapter);
 builtin(SessionStorageAdapter);
 
-export { Adapter, AdapterBase, DocumentAdapter, HistoryAdapter, LifecycleAdapter, LocalStorageAdapter, ScopedAdapter, SessionStorageAdapter, StorageAdapter, claimHost, documentProjections, notification, operation };
+const PREFERENCES = {
+    dark: "(prefers-color-scheme: dark)",
+    reducedMotion: "(prefers-reduced-motion: reduce)"
+};
+/**
+ * The breakpoints, ordered by minimal width.
+ *
+ * @throws BonsaiError `INVALID_BREAKPOINTS` — a width that is not a finite
+ *   number at least 0, or two breakpoints at the same width.
+ */
+const orderBreakpoints = (declared) => {
+    const ordered = Object.entries(declared).sort(([, a], [, b]) => a - b);
+    for (const [index, [name, width]] of ordered.entries()) {
+        if (!Number.isFinite(width) || width < 0) {
+            throw new BonsaiError("INVALID_BREAKPOINTS", `The breakpoint "${name}" needs a minimal width of at least 0`);
+        }
+        const previous = ordered[index - 1];
+        if (previous !== undefined && previous[1] === width) {
+            throw new BonsaiError("INVALID_BREAKPOINTS", `The breakpoints "${previous[0]}" and "${name}" have the same minimal width (${width})`);
+        }
+    }
+    return ordered;
+};
+class ViewportAdapter extends Adapter {
+    get dependencies() {
+        return {};
+    }
+    describe(host) {
+        const { window } = host;
+        const breakpoints = orderBreakpoints(host.params.breakpoints ?? {});
+        const declaredMedia = host.params.media ?? {};
+        const matches = (query) => typeof window.matchMedia === "function" ? window.matchMedia(query).matches : null;
+        const sizeOf = () => Object.freeze({
+            width: window.innerWidth,
+            height: window.innerHeight,
+            devicePixelRatio: window.devicePixelRatio
+        });
+        const breakpointOf = (width) => {
+            let current = null;
+            for (const [name, minimal] of breakpoints)
+                if (width >= minimal)
+                    current = name;
+            return current;
+        };
+        const orientationOf = ({ width, height }) => height >= width ? "portrait" : "landscape";
+        const read = () => {
+            const size = sizeOf();
+            return Object.freeze({
+                ...size,
+                orientation: orientationOf(size),
+                breakpoint: breakpointOf(size.width),
+                prefersDark: matches(PREFERENCES.dark),
+                prefersReducedMotion: matches(PREFERENCES.reducedMotion),
+                media: Object.freeze(Object.fromEntries(Object.entries(declaredMedia).map(([name, query]) => [name, matches(query)])))
+            });
+        };
+        /** A change of a media query: its new state, captured from the event of its list. */
+        const mediaNotification = (query, react) => notification({
+            target: { media: query },
+            type: "change",
+            origin: "unknown",
+            capture: (event) => event.matches,
+            react
+        });
+        const preference = (name) => mediaNotification(PREFERENCES[name], (now, reaction, classification) => {
+            const key = name === "dark" ? "prefersDark" : "prefersReducedMotion";
+            reaction.observe(Object.freeze({ ...reaction.observation, [key]: now }));
+            reaction.emit("preferenceChanged", { preference: name, matches: now, classification });
+        });
+        const notifications = {
+            resize: notification({
+                target: "window",
+                type: "resize",
+                origin: "unknown",
+                coalesce: "frame",
+                capture: sizeOf,
+                react: (size, reaction, classification, coalesced) => {
+                    const previous = reaction.observation;
+                    const orientation = orientationOf(size);
+                    const breakpoint = breakpointOf(size.width);
+                    reaction.observe(Object.freeze({ ...previous, ...size, orientation, breakpoint }));
+                    reaction.emit("resized", { ...size, coalesced, classification });
+                    if (breakpoint !== previous.breakpoint) {
+                        reaction.emit("breakpointChanged", {
+                            breakpoint,
+                            previous: previous.breakpoint,
+                            classification
+                        });
+                    }
+                    if (orientation !== previous.orientation) {
+                        reaction.emit("orientationChanged", { orientation, classification });
+                    }
+                }
+            }),
+            "preference.dark": preference("dark"),
+            "preference.reducedMotion": preference("reducedMotion")
+        };
+        for (const [name, query] of Object.entries(declaredMedia)) {
+            notifications[`media.${name}`] = mediaNotification(query, (now, reaction, classification) => {
+                reaction.observe(Object.freeze({
+                    ...reaction.observation,
+                    media: Object.freeze({ ...reaction.observation.media, [name]: now })
+                }));
+                reaction.emit("mediaChanged", { name, matches: now, classification });
+            });
+        }
+        return {
+            read,
+            initial: (reading) => reading,
+            refresh: {
+                react: (reading, reaction) => reaction.observe(reading),
+                refreshed: (reading) => reading
+            },
+            events: {
+                resized: true,
+                breakpointChanged: true,
+                orientationChanged: true,
+                preferenceChanged: true,
+                mediaChanged: true
+            },
+            notifications,
+            operations: {},
+            queries: {
+                size: ({ width, height, devicePixelRatio }) => Object.freeze({ width, height, devicePixelRatio }),
+                orientation: (observation) => observation.orientation,
+                breakpoint: (observation) => observation.breakpoint,
+                prefersDark: (observation) => observation.prefersDark,
+                prefersReducedMotion: (observation) => observation.prefersReducedMotion,
+                media: (observation, { name }) => observation.media[name] ?? null
+            }
+        };
+    }
+}
+ViewportAdapter.category = "viewport";
+ViewportAdapter.part = "domain";
+ViewportAdapter.channel = Object
+    .freeze({
+    namespace: "viewport",
+    part: "domain"
+});
+builtin(ViewportAdapter);
+
+export { Adapter, AdapterBase, ConnectivityAdapter, DocumentAdapter, EnvironmentAdapter, HistoryAdapter, LifecycleAdapter, LocalStorageAdapter, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, ViewportAdapter, claimHost, documentProjections, notification, operation, scrollProjections };
