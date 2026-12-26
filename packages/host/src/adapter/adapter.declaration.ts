@@ -18,6 +18,7 @@ import type {
   TNotificationDescription,
   TOperationDescription
 } from "./adapter.description.types";
+import { notificationListeners } from "./adapter.notification-listeners";
 
 /**
  * The engine of the adapters (ADR-36): turns the description of an adapter
@@ -209,23 +210,11 @@ export function declareAdapter(runtime: TAdapterRuntime): TComponentDeclaration 
   };
 
   // ── A notification of the host: captured, then qualified (C.4) ──
-  const listenerOf = (name: string, notification: TAnyNotification) => (event: Event): void => {
-    if (notification.admits !== undefined && !notification.admits(event)) return;
-    const captured: unknown = notification.capture(event);
-    const local = `notification.${name}`;
-    const admitAs = (classification: TNotificationClassification, admission: TAdmission): void =>
-      admit(
-        local,
-        { captured, classification },
-        admission
-      );
-    if (notification.origin === "unknown") {
-      admitAs("unknown", { kind: "unknown" });
-      return;
-    }
-    const { classification, admission } = closedWorld.qualify(name);
-    admitAs(classification, admission);
-  };
+  const { listenerOf, cancelFrames } = notificationListeners(
+    host,
+    closedWorld,
+    admit
+  );
 
   const locals: Record<string, TDeferredHandler> = {
     result: (payload, context) => {
@@ -244,14 +233,16 @@ export function declareAdapter(runtime: TAdapterRuntime): TComponentDeclaration 
   };
   for (const [name, notification] of Object.entries(notifications)) {
     locals[`notification.${name}`] = (payload, context) => {
-      const { captured, classification } = payload as {
+      const { captured, classification, coalesced } = payload as {
         captured: unknown;
         classification: TNotificationClassification;
+        coalesced: number;
       };
       notification.react(
         captured,
         reactionOf(context),
-        classification
+        classification,
+        coalesced
       );
     };
   }
@@ -347,7 +338,14 @@ export function declareAdapter(runtime: TAdapterRuntime): TComponentDeclaration 
       context.prepareEffect(`${namespace}.observe`, () => {
         const options = { signal };
         for (const [name, notification] of Object.entries(notifications)) {
-          const target: EventTarget = notification.target === "window" ? host : runtime.document;
+          const target: EventTarget | null = notification.target === "window"
+            ? host
+            : notification.target === "document"
+            ? runtime.document
+            : typeof host.matchMedia === "function"
+            ? host.matchMedia(notification.target.media)
+            : null;
+          if (target === null) continue;
           target.addEventListener(
             notification.type,
             listenerOf(name, notification),
@@ -355,6 +353,7 @@ export function declareAdapter(runtime: TAdapterRuntime): TComponentDeclaration 
           );
         }
         signal.addEventListener("abort", () => {
+          cancelFrames();
           closedWorld.close();
           for (const key of [...holds.keys()]) heldResources.release(key);
         });

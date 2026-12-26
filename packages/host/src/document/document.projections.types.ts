@@ -1,6 +1,5 @@
-import type { TChannelDefinition, TChannelToken, TTokenChannel } from "@bonsai/kernel";
-import type { TDependencyToken } from "../adapter/adapter.dependencies.types";
 import type { TAdapterReaction } from "../adapter/adapter.description.types";
+import type { TProjectionDependencies, TProjections } from "../adapter/adapter.projections";
 import type { TDocumentChannel, TDocumentObservation } from "./document.channel.types";
 
 /**
@@ -11,13 +10,8 @@ import type { TDocumentChannel, TDocumentObservation } from "./document.channel.
  * are derived from it (B.4, ADR-36).
  */
 
-/** What a projection may listen to and query: the Channels of the domain. */
-export type TDocumentProjectionDependencies = {
-  readonly listens?: readonly TChannelToken<TChannelDefinition, string>[];
-  readonly queries?: readonly TChannelToken<TChannelDefinition, string>[];
-  /** Channels a declared shortcut may command (D10, D18): never an Event. */
-  readonly triggers?: readonly TChannelToken<TChannelDefinition, string>[];
-};
+/** What the projections of a document may listen to, query and — for shortcuts — command. */
+export type TDocumentProjectionDependencies = TProjectionDependencies;
 
 /**
  * What a projection may do: write the document — after validation, as any
@@ -53,35 +47,14 @@ export type TDocumentRelay<TDependencies> = TDocumentProjector<TDependencies> & 
 };
 
 /**
- * The declared projections: dependencies, one treatment per Event projected,
- * and what each declared shortcut relays.
+ * The declared projections of a document (ADR-37): the common projections
+ * (`dependencies`, `on`, `started`), and what each declared shortcut relays.
  */
 export type TDocumentProjections<
   TDependencies extends TDocumentProjectionDependencies = TDocumentProjectionDependencies
-> = {
-  readonly dependencies: TDependencies;
-  /**
-   * The initial projection, once the root has started (A5.c): the state of the
-   * domain is read by its Queries — an Event emitted during startup reaches
-   * only the components already created (D8).
-   */
-  readonly started?: (document: TDocumentProjector<TDependencies>) => void;
+> = TProjections<TDependencies, TDocumentProjector<TDependencies>> & {
   /** By name of a shortcut declared in the parameters of the document. */
   readonly shortcuts?: {
     readonly [TName in string]?: (document: TDocumentRelay<TDependencies>) => void;
-  };
-  readonly on: {
-    readonly [TNamespace in TDependencyToken<TDependencies, "listens">["namespace"]]?: {
-      readonly [
-        TEvent in keyof TTokenChannel<
-          Extract<TDependencyToken<TDependencies, "listens">, { readonly namespace: TNamespace }>
-        >["events"]
-      ]?: (
-        payload: TTokenChannel<
-          Extract<TDependencyToken<TDependencies, "listens">, { readonly namespace: TNamespace }>
-        >["events"][TEvent],
-        document: TDocumentProjector<TDependencies>
-      ) => void;
-    };
   };
 };

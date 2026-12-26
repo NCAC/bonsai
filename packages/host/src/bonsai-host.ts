@@ -45,6 +45,13 @@ export type {
 export { claimHost, type THostClaim } from "./adapter/adapter.host-claims";
 
 // ── Catalogue V1 (annex B.3) ─────────────────────────────────────────────────
+export type { TProjectionDependencies, TProjections } from "./adapter/adapter.projections";
+export {
+  ConnectivityAdapter,
+  type TConnectivityChannel,
+  type TConnectivityObservation,
+  type TConnectivityReading
+} from "./connectivity/connectivity.adapter.class";
 export { DocumentAdapter, documentProjections } from "./document/document.adapter.class";
 export type {
   TDocumentChannel,
@@ -60,6 +67,11 @@ export type {
   TDocumentProjector,
   TDocumentRelay
 } from "./document/document.projections.types";
+export {
+  EnvironmentAdapter,
+  type TEnvironmentChannel,
+  type TEnvironmentReading
+} from "./environment/environment.adapter.class";
 export { HistoryAdapter } from "./history/history.adapter.class";
 export type {
   THistoryChannel,
@@ -74,6 +86,16 @@ export type {
   TLifecycleReading,
   TLifecycleSignal
 } from "./lifecycle/lifecycle.channel.types";
+export { ScrollAdapter, scrollProjections } from "./scroll/scroll.adapter.class";
+export type {
+  TScrollChannel,
+  TScrollPosition,
+  TScrollProjections,
+  TScrollProjector,
+  TScrollReading,
+  TScrollRequestResult,
+  TScrollRestoration
+} from "./scroll/scroll.channel.types";
 export { StorageAdapter } from "./storage/storage.adapter.class";
 export { LocalStorageAdapter, SessionStorageAdapter } from "./storage/storage.categories";
 export type {
@@ -86,3 +108,11 @@ export type {
   TStorageRead,
   TStorageValue
 } from "./storage/storage.channel.types";
+export { ViewportAdapter } from "./viewport/viewport.adapter.class";
+export type {
+  TViewportChannel,
+  TViewportParams,
+  TViewportPreference,
+  TViewportReading,
+  TViewportSize
+} from "./viewport/viewport.channel.types";

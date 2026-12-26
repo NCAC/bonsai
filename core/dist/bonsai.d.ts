@@ -25569,8 +25569,14 @@ type TAdapterHolds = {
 };
 /** A notification of the host, as an adapter describes it. */
 type TNotificationDescription<TReaction, TCaptured> = {
-    /** Where the host emits it. */
-    readonly target: "window" | "document";
+    /**
+     * Where the host emits it: the window, the document, or the list of a media
+     * query (ADR-38). A host without `matchMedia` emits nothing for a media
+     * query: the adapter then reads it as unknown.
+     */
+    readonly target: "window" | "document" | {
+        readonly media: string;
+    };
     /** Type of the event of the host. */
     readonly type: string;
     /**
@@ -25585,10 +25591,18 @@ type TNotificationDescription<TReaction, TCaptured> = {
      * of the event, which it does not modify. All are admitted by default.
      */
     readonly admits?: (event: Event) => boolean;
+    /**
+     * Coalescing (D19, ADR-38): with `"frame"`, only the last occurrence of each
+     * frame of display is admitted; the others are abandoned, and counted
+     * (`coalesced`), never merged nor given a cause. Admitted one by one otherwise.
+     */
+    readonly coalesce?: "frame";
     /** Captures the occurrence as detached values (A3.d): no reference of the host. */
     readonly capture: (event: Event) => TCaptured;
     /** Treatment of the admitted occurrence. */
-    readonly react: (captured: TCaptured, reaction: TReaction, classification: TNotificationClassification) => void;
+    readonly react: (captured: TCaptured, reaction: TReaction, classification: TNotificationClassification, 
+    /** Occurrences abandoned in its frame before this one (0 without coalescing). */
+    coalesced: number) => void;
 };
 /** An operation on the host, as an adapter describes it. */
 type TOperationDescription<TReaction, TPayload, TResult, TNotification extends string> = {
@@ -25805,6 +25819,96 @@ type THostClaim = {
 declare function claimHost(host: object, owner: object, claims: readonly THostClaim[]): () => void;
 
 /**
+ * Projections of the domain onto an adapter of the user interface (A4.d, B.5,
+ * ADR-37, ADR-38): the extension point of the document and of the scrolling.
+ * A subclass declares the Channels it listens to, queries and — for the
+ * relays of independent facts only — commands, then what each Event projects
+ * and what is projected once the root has started. The dependencies of the
+ * adapter are derived from it (B.4, ADR-36).
+ */
+/** What projections may listen to, query and command. */
+type TProjectionDependencies = {
+    readonly listens?: readonly TChannelToken<TChannelDefinition, string>[];
+    readonly queries?: readonly TChannelToken<TChannelDefinition, string>[];
+    /** Commanded only by the relay of an independent fact (D18): never on an Event. */
+    readonly triggers?: readonly TChannelToken<TChannelDefinition, string>[];
+};
+/** The Event projected by a treatment, typed by the token of its Channel. */
+type TListened<TDependencies, TNamespace> = Extract<TDependencyToken<TDependencies, "listens">, {
+    readonly namespace: TNamespace;
+}>;
+/**
+ * Declared projections, `TProjector` being what a treatment may do on the
+ * adapter: its own operations, the Queries it declares.
+ */
+type TProjections<TDependencies extends TProjectionDependencies, TProjector> = {
+    readonly dependencies: TDependencies;
+    /**
+     * The initial projection, once the root has started (A5.c): the state of the
+     * domain is read by its Queries — an Event emitted during startup reaches
+     * only the components already created (D8).
+     */
+    readonly started?: (projector: TProjector) => void;
+    readonly on: {
+        readonly [TNamespace in TDependencyToken<TDependencies, "listens">["namespace"]]?: {
+            readonly [TEvent in keyof TTokenChannel<TListened<TDependencies, TNamespace>>["events"]]?: (payload: TTokenChannel<TListened<TDependencies, TNamespace>>["events"][TEvent], projector: TProjector) => void;
+        };
+    };
+};
+
+/**
+ * What the connectivity adapter knows of the network: online, offline, or
+ * unknown (`null`) when the host does not say. « Online » is an observation of
+ * the host, not a proof of access to any outside system (sheet, rubric 9).
+ */
+type TConnectivityReading = {
+    readonly online: boolean | null;
+};
+/** The observation of the connectivity adapter, with the sequence of its changes. */
+type TConnectivityObservation = TConnectivityReading & {
+    readonly sequence: number;
+};
+/**
+ * The Channel of the connectivity adapter (sheet « connectivité »).
+ *
+ *   - Commands: `refresh` (common trunk) only.
+ *   - Queries: `online` — the integrated observation only, never `navigator.onLine` afresh.
+ *   - Events: `online`, `offline`, `refreshed`, `failed`.
+ */
+type TConnectivityChannel = TAdapterChannel<{
+    readonly commands: Readonly<Record<never, never>>;
+    readonly events: {
+        readonly online: {
+            readonly classification: TNotificationClassification;
+        };
+        readonly offline: {
+            readonly classification: TNotificationClassification;
+        };
+    };
+    readonly queries: {
+        readonly online: {
+            readonly params: null;
+            readonly result: boolean | null;
+        };
+    };
+}, TConnectivityReading>;
+/**
+ * ConnectivityAdapter — the network connection as the host reports it (sheet
+ * « connectivité », ADR-38). An adapter of the domain, one per root.
+ *
+ * No operation of the model takes the host online or offline: by the closed
+ * world (C.4), each `online` / `offline` notification is an independent fact,
+ * which a Feature may treat as such.
+ */
+declare class ConnectivityAdapter extends Adapter<"domain", TConnectivityChannel, TConnectivityObservation, TConnectivityReading, TNoAdapterDependencies, Readonly<Record<never, never>>> {
+    static readonly category = "connectivity";
+    static readonly part = "domain";
+    static readonly channel: TAdapterToken<TConnectivityChannel, "connectivity", "domain">;
+    get dependencies(): TNoAdapterDependencies;
+    protected describe(host: TAdapterHost<Readonly<Record<never, never>>>): TAdapterDescription<"domain", TConnectivityChannel, TConnectivityObservation, TNoAdapterDependencies, TConnectivityReading, "online" | "offline">;
+}
+
+/**
  * A global shortcut (D10, ADR-37): keys joined by `+`, the last one being the
  * key itself — `"Mod+K"`, `"Ctrl+Shift+P"`, `"Escape"`. `Mod` is Cmd on macOS,
  * Ctrl elsewhere. `cancelDefault` cancels the action of the browser, by
@@ -25902,13 +26006,8 @@ type TDocumentChannel = TAdapterChannel<{
  * « (3) Mon panier » from `cart:itemAdded`. The dependencies of the document
  * are derived from it (B.4, ADR-36).
  */
-/** What a projection may listen to and query: the Channels of the domain. */
-type TDocumentProjectionDependencies = {
-    readonly listens?: readonly TChannelToken<TChannelDefinition, string>[];
-    readonly queries?: readonly TChannelToken<TChannelDefinition, string>[];
-    /** Channels a declared shortcut may command (D10, D18): never an Event. */
-    readonly triggers?: readonly TChannelToken<TChannelDefinition, string>[];
-};
+/** What the projections of a document may listen to, query and — for shortcuts — command. */
+type TDocumentProjectionDependencies = TProjectionDependencies;
 /**
  * What a projection may do: write the document — after validation, as any
  * operation (C.3) — and ask the Queries it declares. It addresses no Command:
@@ -25931,29 +26030,13 @@ type TDocumentRelay<TDependencies> = TDocumentProjector<TDependencies> & {
     readonly trigger: TAdapterReaction<"interface", TDocumentChannel, TDocumentObservation, TDependencies>["trigger"];
 };
 /**
- * The declared projections: dependencies, one treatment per Event projected,
- * and what each declared shortcut relays.
+ * The declared projections of a document (ADR-37): the common projections
+ * (`dependencies`, `on`, `started`), and what each declared shortcut relays.
  */
-type TDocumentProjections<TDependencies extends TDocumentProjectionDependencies = TDocumentProjectionDependencies> = {
-    readonly dependencies: TDependencies;
-    /**
-     * The initial projection, once the root has started (A5.c): the state of the
-     * domain is read by its Queries — an Event emitted during startup reaches
-     * only the components already created (D8).
-     */
-    readonly started?: (document: TDocumentProjector<TDependencies>) => void;
+type TDocumentProjections<TDependencies extends TDocumentProjectionDependencies = TDocumentProjectionDependencies> = TProjections<TDependencies, TDocumentProjector<TDependencies>> & {
     /** By name of a shortcut declared in the parameters of the document. */
     readonly shortcuts?: {
         readonly [TName in string]?: (document: TDocumentRelay<TDependencies>) => void;
-    };
-    readonly on: {
-        readonly [TNamespace in TDependencyToken<TDependencies, "listens">["namespace"]]?: {
-            readonly [TEvent in keyof TTokenChannel<Extract<TDependencyToken<TDependencies, "listens">, {
-                readonly namespace: TNamespace;
-            }>>["events"]]?: (payload: TTokenChannel<Extract<TDependencyToken<TDependencies, "listens">, {
-                readonly namespace: TNamespace;
-            }>>["events"][TEvent], document: TDocumentProjector<TDependencies>) => void;
-        };
     };
 };
 
@@ -25989,6 +26072,69 @@ declare class DocumentAdapter extends Adapter<"interface", TDocumentChannel, TDo
 }
 /** Declares the projections of a document, with their types inferred (ADR-37). */
 declare function documentProjections<const TDependencies extends TDocumentProjections["dependencies"]>(projections: TDocumentProjections<TDependencies>): TDocumentProjections<TDependencies>;
+
+/**
+ * What the environment adapter knows of the user's preferences (sheet
+ * « environnement »): preferred languages, normalized; time zone and regional
+ * format, `null` when the host does not give them.
+ */
+type TEnvironmentReading = {
+    readonly languages: readonly string[];
+    readonly timeZone: string | null;
+    readonly locale: string | null;
+};
+/**
+ * The Channel of the environment adapter.
+ *
+ *   - Commands: `refresh` (common trunk) only — the only way to read the time
+ *     zone and the regional format again: the host notifies no change of them.
+ *   - Queries: `languages`, `timeZone`, `locale` — the integrated observation only.
+ *   - Events: `languagesChanged`, `refreshed`, `failed`.
+ */
+type TEnvironmentChannel = TAdapterChannel<{
+    readonly commands: Readonly<Record<never, never>>;
+    readonly events: {
+        readonly languagesChanged: {
+            readonly languages: readonly string[];
+            readonly classification: TNotificationClassification;
+        };
+    };
+    readonly queries: {
+        readonly languages: {
+            readonly params: null;
+            readonly result: readonly string[];
+        };
+        readonly timeZone: {
+            readonly params: null;
+            readonly result: string | null;
+        };
+        readonly locale: {
+            readonly params: null;
+            readonly result: string | null;
+        };
+    };
+}, TEnvironmentReading>;
+/**
+ * EnvironmentAdapter — languages, time zone and regional format of the user
+ * (sheet « environnement », ADR-38). An adapter of the domain, one per root.
+ *
+ * No operation of the model changes them: by the closed world (C.4), a
+ * `languagechange` notification is an independent fact. Its only extension
+ * point normalizes the language tags (rubric 19).
+ */
+declare class EnvironmentAdapter extends Adapter<"domain", TEnvironmentChannel, TEnvironmentReading, TEnvironmentReading, TNoAdapterDependencies, Readonly<Record<never, never>>> {
+    static readonly category = "environment";
+    static readonly part = "domain";
+    static readonly channel: TAdapterToken<TEnvironmentChannel, "environment", "domain">;
+    get dependencies(): TNoAdapterDependencies;
+    /**
+     * Extension point: a language tag of the host, normalized — `null` drops it.
+     * By default, the canonical form of BCP 47 (`en-us` → `en-US`); an invalid
+     * tag is dropped.
+     */
+    protected normalizeLanguage(tag: string): string | null;
+    protected describe(host: TAdapterHost<Readonly<Record<never, never>>>): TAdapterDescription<"domain", TEnvironmentChannel, TEnvironmentReading, TNoAdapterDependencies, TEnvironmentReading, "languagechange">;
+}
 
 /** What the adapter has integrated about the address (C.5). */
 type THistoryObservation = {
@@ -26155,6 +26301,95 @@ declare class LifecycleAdapter extends Adapter<"domain", TLifecycleChannel, TLif
     protected describe(host: TAdapterHost<Readonly<Record<never, never>>>): TAdapterDescription<"domain", TLifecycleChannel, TLifecycleObservation, TNoAdapterDependencies, TLifecycleReading, "visibilitychange" | "focus" | "blur" | "freeze" | "resume" | "pageshow" | "pagehide">;
 }
 
+/** A position of the window, in CSS pixels. */
+type TScrollPosition = {
+    readonly x: number;
+    readonly y: number;
+};
+/** The restoration of the scrolling by the browser on a traversal of the history. */
+type TScrollRestoration = "auto" | "manual";
+/** What the scroll adapter reads of the host: at creation and for `refresh`. */
+type TScrollReading = TScrollPosition & {
+    /** `null` when the host has no history to restore from. */
+    readonly restoration: TScrollRestoration | null;
+};
+/**
+ * The result of a request: what was asked, and the position observed right
+ * after — a request carried out is not a scrolling achieved (sheet, rubric 18):
+ * a smooth scrolling goes on after it.
+ */
+type TScrollRequestResult = {
+    readonly operation: "to" | "toTop";
+    readonly requested: TScrollPosition;
+    readonly observed: TScrollPosition;
+} | {
+    readonly operation: "restore";
+    readonly restoration: TScrollRestoration;
+};
+/**
+ * The Channel of the scroll adapter (sheet « défilement »).
+ *
+ *   - Commands: `to`, `toTop`, `restore` (mode of restoration), `refresh`.
+ *   - Queries: `position`, `restoration` — the integrated observation only.
+ *   - Events: `scrolled` (one per frame at most, of unknown antecedent),
+ *     `requestResult`, `refreshed`, `failed`.
+ */
+type TScrollChannel = TAdapterChannel<{
+    readonly commands: {
+        readonly to: Partial<TScrollPosition> & {
+            readonly behavior?: "auto" | "smooth";
+        };
+        readonly toTop: null;
+        readonly restore: {
+            readonly restoration: TScrollRestoration;
+        };
+    };
+    readonly events: {
+        readonly scrolled: TScrollPosition & {
+            readonly coalesced: number;
+            readonly classification: TNotificationClassification;
+        };
+        readonly requestResult: TScrollRequestResult;
+    };
+    readonly queries: {
+        readonly position: {
+            readonly params: null;
+            readonly result: TScrollPosition;
+        };
+        readonly restoration: {
+            readonly params: null;
+            readonly result: TScrollRestoration | null;
+        };
+    };
+}, TScrollReading>;
+/**
+ * What a projection may do on the scrolling (ADR-38): its own operations,
+ * engaged after validation, and the Queries it declares. No Command: an Event
+ * grants no right to command (D18).
+ */
+type TScrollProjector<TDependencies> = {
+    readonly observation: TScrollReading;
+    to(position: Partial<TScrollPosition>, behavior?: "auto" | "smooth"): void;
+    toTop(): void;
+    readonly query: TAdapterReaction<"interface", TScrollChannel, TScrollReading, TDependencies>["query"];
+};
+/** The declared projections of the scrolling: `router:routeChanged` → `toTop()`. */
+type TScrollProjections<TDependencies extends TProjectionDependencies = TProjectionDependencies> = TProjections<TDependencies, TScrollProjector<TDependencies>>;
+
+declare class ScrollAdapter extends Adapter<"interface", TScrollChannel, TScrollReading, TScrollReading, TAdapterDependencies, Readonly<Record<never, never>>> {
+    static readonly category = "scroll";
+    static readonly part = "interface";
+    static readonly perHost = true;
+    static readonly channel: TAdapterToken<TScrollChannel, "scroll", "interface">;
+    /** Derived from the projections: a subclass declares them there, never here (B.4). */
+    get dependencies(): TAdapterDependencies;
+    /** The only extension point (A4.d, ADR-38): the Events of the domain the scrolling projects. */
+    protected get projections(): TScrollProjections<any>;
+    protected describe(host: TAdapterHost<Readonly<Record<never, never>>>): TAdapterDescription<"interface", TScrollChannel, TScrollReading, TAdapterDependencies, TScrollReading, "scroll">;
+}
+/** Declares the projections of the scrolling, with their types inferred (ADR-38). */
+declare function scrollProjections<const TDependencies extends TScrollProjections["dependencies"]>(projections: TScrollProjections<TDependencies>): TScrollProjections<TDependencies>;
+
 /**
  * A JSON value, read-only (ADR-37): what a storage writes and gives back.
  * Read-only arrays and objects are accepted, so that the entries of the
@@ -26295,6 +26530,109 @@ declare class LocalStorageAdapter extends StorageAdapter {
 declare class SessionStorageAdapter extends StorageAdapter {
     static readonly category = "sessionStorage";
     static readonly area = "sessionStorage";
+}
+
+/** Creation parameters of the viewport adapter (ADR-38): serializable (A3.d). */
+type TViewportParams = {
+    /**
+     * Breakpoints by minimal width in CSS pixels, mobile-first:
+     * `{ sm: 0, md: 768, lg: 1200 }`. The current one is the largest reached.
+     */
+    readonly breakpoints?: Readonly<Record<string, number>>;
+    /** Free media queries, by name: `{ print: "print", wide: "(min-aspect-ratio: 16/9)" }`. */
+    readonly media?: Readonly<Record<string, string>>;
+};
+/** The size of the window, in CSS pixels, with the density of its pixels. */
+type TViewportSize = {
+    readonly width: number;
+    readonly height: number;
+    readonly devicePixelRatio: number;
+};
+/** The preferences of the user the viewport always observes. */
+type TViewportPreference = "dark" | "reducedMotion";
+/**
+ * What the viewport knows (sheet, rubric 9): size, orientation, breakpoint,
+ * preferences and declared media queries. A preference or a media query the
+ * host cannot evaluate is unknown (`null`), never `false`.
+ */
+type TViewportReading = TViewportSize & {
+    readonly orientation: "portrait" | "landscape";
+    readonly breakpoint: string | null;
+    readonly prefersDark: boolean | null;
+    readonly prefersReducedMotion: boolean | null;
+    readonly media: Readonly<Record<string, boolean | null>>;
+};
+type TObserved = {
+    readonly classification: TNotificationClassification;
+};
+/**
+ * The Channel of the viewport adapter (sheet « viewport »).
+ *
+ *   - Commands: `refresh` (common trunk) only: it changes nothing of the host.
+ *   - Queries: `size`, `orientation`, `breakpoint`, `prefersDark`,
+ *     `prefersReducedMotion`, `media` — the integrated observation only.
+ *   - Events: `resized` (one per frame at most, ADR-38), `breakpointChanged`,
+ *     `orientationChanged`, `preferenceChanged`, `mediaChanged`, `refreshed`,
+ *     `failed`. Their antecedent is unknown: nothing tells who resized.
+ */
+type TViewportChannel = TAdapterChannel<{
+    readonly commands: Readonly<Record<never, never>>;
+    readonly events: {
+        readonly resized: TViewportSize & TObserved & {
+            readonly coalesced: number;
+        };
+        readonly breakpointChanged: TObserved & {
+            readonly breakpoint: string | null;
+            readonly previous: string | null;
+        };
+        readonly orientationChanged: TObserved & {
+            readonly orientation: "portrait" | "landscape";
+        };
+        readonly preferenceChanged: TObserved & {
+            readonly preference: TViewportPreference;
+            readonly matches: boolean;
+        };
+        readonly mediaChanged: TObserved & {
+            readonly name: string;
+            readonly matches: boolean;
+        };
+    };
+    readonly queries: {
+        readonly size: {
+            readonly params: null;
+            readonly result: TViewportSize;
+        };
+        readonly orientation: {
+            readonly params: null;
+            readonly result: "portrait" | "landscape";
+        };
+        readonly breakpoint: {
+            readonly params: null;
+            readonly result: string | null;
+        };
+        readonly prefersDark: {
+            readonly params: null;
+            readonly result: boolean | null;
+        };
+        readonly prefersReducedMotion: {
+            readonly params: null;
+            readonly result: boolean | null;
+        };
+        readonly media: {
+            readonly params: {
+                readonly name: string;
+            };
+            readonly result: boolean | null;
+        };
+    };
+}, TViewportReading>;
+
+declare class ViewportAdapter extends Adapter<"domain", TViewportChannel, TViewportReading, TViewportReading, TNoAdapterDependencies, TViewportParams> {
+    static readonly category = "viewport";
+    static readonly part = "domain";
+    static readonly channel: TAdapterToken<TViewportChannel, "viewport", "domain">;
+    get dependencies(): TNoAdapterDependencies;
+    protected describe(host: TAdapterHost<TViewportParams>): TAdapterDescription<"domain", TViewportChannel, TViewportReading, TNoAdapterDependencies, TViewportReading, string>;
 }
 
 /**
@@ -27354,5 +27692,5 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
     get started(): boolean;
 }
 
-export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, DocumentAdapter, Entity, Feature, Foundation, HistoryAdapter, Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, ScopedAdapter, SessionStorageAdapter, StorageAdapter, Valibot, View, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterChannel, TAdapterChannelDefinition, TAdapterChannelOf, TAdapterClass, TAdapterContract, TAdapterDependencies, TAdapterDescribeOptions, TAdapterDescription, TAdapterEntries, TAdapterFailure, TAdapterHolds, TAdapterHost, TAdapterInstance, TAdapterParams, TAdapterParamsOf, TAdapterPartOf, TAdapterReaction, TAdapterReference, TAnyEntity, TApplicationAdapter, TApplicationOptions, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConsumedChannel, TConsumedChannels, TContractChannels, TDOMEventFor, TDependencyToken, TDocumentChannel, TDocumentObservation, TDocumentOperation, TDocumentParams, TDocumentProjectionDependencies, TDocumentProjections, TDocumentProjector, TDocumentReading, TDocumentRelay, TDomainAdapterToken, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureAdapterDependencies, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryChannel, THistoryObservation, THistoryOperation, THistoryParams, THostClaim, TIntentForm, TInvariantDetails, TJsonSerializable, TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TLifecycleSignal, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoAdapterDependencies, TNoFeatureDependencies, TNotificationClassification, TNotificationDescription, TOperationDescription, TOperationName, TOriginKind, TOwnEventName, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TQueryableAdapterContract, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TShortcutDeclaration, TSlotDeclaration, TStaticBinding, TStorageChannel, TStorageEntries, TStorageEntryState, TStorageObservation, TStorageOperation, TStorageParams, TStorageRead, TStorageValue, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TTriggeredToken, TTriggeredTokens, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidAdapterDependencies, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, UnionToIntersection, ValidatedManifest };
+export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, scrollProjections, serializeRoute, ui, warning };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterChannel, TAdapterChannelDefinition, TAdapterChannelOf, TAdapterClass, TAdapterContract, TAdapterDependencies, TAdapterDescribeOptions, TAdapterDescription, TAdapterEntries, TAdapterFailure, TAdapterHolds, TAdapterHost, TAdapterInstance, TAdapterParams, TAdapterParamsOf, TAdapterPartOf, TAdapterReaction, TAdapterReference, TAnyEntity, TApplicationAdapter, TApplicationOptions, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConnectivityChannel, TConnectivityObservation, TConnectivityReading, TConsumedChannel, TConsumedChannels, TContractChannels, TDOMEventFor, TDependencyToken, TDocumentChannel, TDocumentObservation, TDocumentOperation, TDocumentParams, TDocumentProjectionDependencies, TDocumentProjections, TDocumentProjector, TDocumentReading, TDocumentRelay, TDomainAdapterToken, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEnvironmentChannel, TEnvironmentReading, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureAdapterDependencies, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryChannel, THistoryObservation, THistoryOperation, THistoryParams, THostClaim, TIntentForm, TInvariantDetails, TJsonSerializable, TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TLifecycleSignal, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoAdapterDependencies, TNoFeatureDependencies, TNotificationClassification, TNotificationDescription, TOperationDescription, TOperationName, TOriginKind, TOwnEventName, TProjectionDependencies, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TProjections, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TQueryableAdapterContract, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TScrollChannel, TScrollPosition, TScrollProjections, TScrollProjector, TScrollReading, TScrollRequestResult, TScrollRestoration, TShortcutDeclaration, TSlotDeclaration, TStaticBinding, TStorageChannel, TStorageEntries, TStorageEntryState, TStorageObservation, TStorageOperation, TStorageParams, TStorageRead, TStorageValue, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TTriggeredToken, TTriggeredTokens, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidAdapterDependencies, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, TViewportChannel, TViewportParams, TViewportPreference, TViewportReading, TViewportSize, UnionToIntersection, ValidatedManifest };

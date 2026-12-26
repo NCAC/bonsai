@@ -2,6 +2,8 @@
 
 *V0.9.4 — 30 octobre 2026. Fiche non normative ; la [théorie](../theorie.md), notamment l’annexe C et A5, fait autorité. Les [contrats communs](README.md) s'appliquent aux 30 rubriques : disponibilité/publication, valeurs capturées sans alias mutable, effets post-validation, occurrences de vie et causalité observable. « Disponible » désigne le catalogue, non une implémentation vérifiée.*
 
+> **Implémentation (strate 3c, décembre 2026).** `ScrollAdapter` de `@bonsai/host` ([ADR-38](../adr/ADR-38-catalogue-synchrone.md)) : Commands `to`, `toTop`, `restore` (mode `scrollRestoration` du navigateur), `refresh` ; Queries `position`, `restoration` ; Events `scrolled` (un par image, antécédent inconnu même après une demande), `requestResult` (position demandée et position observée), `refreshed`, `failed`. Une instance par hôte, réservée entre racines. Point d'extension `projections` (`scrollProjections`) : `router:routeChanged` en mode `push` → `toTop()`, sans Command (D18). Rubrique 30 : la restauration par entrée d'historique reste au navigateur, reportée.
+
 | # | Rubrique | Contenu |
 | --- | --- | --- |
 | 1 | Nom canonique | Adaptateur du défilement. |
