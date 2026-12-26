@@ -32,9 +32,9 @@ La plupart des frameworks frontend te _laissent_ structurer une app. Bonsai te *
 | `@bonsai/feature` · `@bonsai/entity` | Logique métier et état (strate 1a : patches, handlers par clé) | 🟢 Livré |
 | `@bonsai/foundation` · `@bonsai/composer` · `@bonsai/view` | Layout, composition des Views, projections DOM N1, templates Pug, état local, Behaviors | 🟢 Livré |
 | `@bonsai/router` | Feature `router` (navigation) | 🟢 Livré |
-| `@bonsai/host` | Adaptateurs de l'hôte : socle déclaratif (`Adapter`, `ScopedAdapter`), historique, document, stockages local et de session, cycle de vie ; `get adapters()` chez les consommateurs | 🟢 Strates 3a et 3b livrées |
+| `@bonsai/host` | Adaptateurs de l'hôte : socle déclaratif (`Adapter`, `ScopedAdapter`), historique, document, stockages local et de session, cycle de vie, viewport, défilement, connectivité, environnement ; `get adapters()` chez les consommateurs | 🟢 Strate 3 livrée |
 
-Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)) : strate 0 ✅ · 1a à 1d ✅ · 2a (état local) ✅ · 2b (Behavior) ✅ · 3a (socle des adaptateurs) ✅ · 3b (adaptateurs de premier jour) ✅ · 3c (catalogue synchrone) ⏳ · 2c (hydratation SSR, DevTools) ⏳.
+Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)) : strate 0 ✅ · 1a à 1d ✅ · 2a (état local) ✅ · 2b (Behavior) ✅ · 3a (socle des adaptateurs) ✅ · 3b (adaptateurs de premier jour) ✅ · 3c (catalogue synchrone) ✅ · 2c (hydratation SSR, DevTools) ⏳.
 
 **Gates E2E** verts, sans aucun mock, dans un vrai DOM (jsdom) :
 
@@ -42,7 +42,8 @@ Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)) : strate 0 ✅ · 1a
 - [`navigation-round-trip.test.ts`](tests/e2e/navigation-round-trip.test.ts) — clic sur un lien → route → adresse → retour arrière de l'utilisateur ;
 - [`strate-1.catalog-cart-stock.test.ts`](tests/e2e/strate-1.catalog-cart-stock.test.ts) — trois Features chorégraphiées, Queries et templates ;
 - [`strate-2.local-state-behavior.test.ts`](tests/e2e/strate-2.local-state-behavior.test.ts) — état local de la View et Behavior ;
-- [`strate-3b.persisted-cart-title.test.ts`](tests/e2e/strate-3b.persisted-cart-title.test.ts) — panier persisté dans le stockage local et restauré après rechargement, titre projeté depuis le domaine, raccourci global relayé.
+- [`strate-3b.persisted-cart-title.test.ts`](tests/e2e/strate-3b.persisted-cart-title.test.ts) — panier persisté dans le stockage local et restauré après rechargement, titre projeté depuis le domaine, raccourci global relayé ;
+- [`strate-3c.synchronous-catalogue.test.ts`](tests/e2e/strate-3c.synchronous-catalogue.test.ts) — point de rupture affiché, retour en haut sur changement de route, passage hors ligne, langue de l'environnement.
 
 ## Aperçu rapide
 

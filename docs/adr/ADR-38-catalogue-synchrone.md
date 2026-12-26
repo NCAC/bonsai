@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🟢 Accepted |
 | **Invariants impactés** | — |
-| **Livré** | ⏳ strate 3c (ADR-31) |
+| **Livré** | ✅ strate 3c — `ViewportAdapter`, `ScrollAdapter`, `ConnectivityAdapter`, `EnvironmentAdapter` dans `@bonsai/host` ; `coalesce: "frame"` ; projections communes ; gate `strate-3c.synchronous-catalogue` |
 | **Spec** | [fiches des adaptateurs](../adaptateurs/README.md) · [ADR-36](ADR-36-socle-adaptateurs-hote.md) · [ADR-37](ADR-37-adaptateurs-premier-jour.md) |
 
 ## Contexte

@@ -2,6 +2,8 @@
 
 *V0.9.4 — 30 octobre 2026. Fiche non normative ; la [théorie](../theorie.md), notamment l’annexe C et A5, fait autorité. Les [contrats communs](README.md) s'appliquent aux 30 rubriques : disponibilité/publication, valeurs capturées sans alias mutable, effets post-validation, occurrences de vie et causalité observable. « Disponible » désigne le catalogue, non une implémentation vérifiée.*
 
+> **Implémentation (strate 3c, décembre 2026).** `ViewportAdapter` de `@bonsai/host` ([ADR-38](../adr/ADR-38-catalogue-synchrone.md)) : Queries `size`, `orientation`, `breakpoint`, `prefersDark`, `prefersReducedMotion`, `media` ; Events `resized` (un par image au plus, `coalesced` compte les occurrences abandonnées), `breakpointChanged`, `orientationChanged`, `preferenceChanged`, `mediaChanged`, `refreshed`, `failed`, tous d'antécédent inconnu. Points de rupture en largeurs minimales (`with({ breakpoints: { sm: 0, md: 768 } })`), requêtes média déclarées (`with({ media })`) ; une préférence ou une requête que l'hôte ne sait pas évaluer est inconnue (`null`). Rubrique 30 tranchée : regroupement par image.
+
 | # | Rubrique | Contenu |
 | --- | --- | --- |
 | 1 | Nom canonique | Adaptateur Viewport. |

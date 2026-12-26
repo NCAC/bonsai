@@ -12,6 +12,12 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Added
 
+- **Strate 3c — catalogue synchrone** ([ADR-38](docs/adr/ADR-38-catalogue-synchrone.md)), dans `@bonsai/host` :
+  - `ViewportAdapter` : taille regroupée par image, points de rupture en largeurs minimales (`with({ breakpoints })`), orientation, préférences sombre et mouvement réduit, requêtes média déclarées (`with({ media })`), inconnues sans `matchMedia` ;
+  - `ScrollAdapter` : `to`, `toTop`, `restore`, `scrolled` regroupé par image ; projections (`scrollProjections`), par exemple `router:routeChanged` en `push` → retour en haut ;
+  - `ConnectivityAdapter` et `EnvironmentAdapter` : faits indépendants (monde fermé), langues normalisées ;
+  - une notification peut déclarer `coalesce: "frame"` (D19) et cibler la liste d'une requête média ; projections communes aux adaptateurs de l'interface (`TProjections`)
+- Gate [`strate-3c.synchronous-catalogue`](tests/e2e/strate-3c.synchronous-catalogue.test.ts)
 - **Strate 3b — adaptateurs de premier jour** ([ADR-37](docs/adr/ADR-37-adaptateurs-premier-jour.md)), dans `@bonsai/host` :
   - `LocalStorageAdapter` et `SessionStorageAdapter` (base `StorageAdapter`) : instances par `entries<TEntrées>().scope(namespace, { prefix })`, valeurs JSON typées (`TStorageValue`), `get` présente / absente / indisponible, `keys`, `set` / `remove` / `clear`, `changed` / `changedElsewhere` ;
   - `LifecycleAdapter` : visibilité, focus de la fenêtre, gel, restauration, fermeture (antécédent inconnu), garde de sortie `guardExit` / `releaseExit` ;
