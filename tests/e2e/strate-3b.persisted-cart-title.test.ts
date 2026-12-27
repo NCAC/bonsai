@@ -6,8 +6,8 @@
  *   - a `cart` Feature keeps its items in the local storage (`cartStorage`,
  *     typed entries): each addition is written after validation;
  *   - at startup it depends on `cartStorage` (C.1): it reads the saved items in
- *     `onInit` and is published with them — no Event, which would reach only the
- *     components already created (D8);
+ *     `onInit` and is published with them — no Event, which would not reach the
+ *     Views created afterwards (D8);
  *   - the document projects the cart onto the title, « (2) Mon panier »: from
  *     its Query once started, then from its Events (A4.d) — a subclass of
  *     `DocumentAdapter`; the View binds the count to the same Query;

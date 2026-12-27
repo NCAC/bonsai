@@ -85,9 +85,10 @@ Quatre questions restaient ouvertes dans les fiches ou dans l'ADR-31 :
    `describe` ni `dependencies` (B.4, ADR-36). Une projection d'un Channel non écouté est refusée au
    démarrage.
 
-   **Projection initiale.** Un Event émis pendant le démarrage n'atteint que les composants déjà
-   créés (D8) : le panier restauré dans `onInit` n'est annoncé à personne. L'état initial se lit donc
-   par Query : `projections.started` projette une fois la racine démarrée (le titre du panier
+   **Projection initiale.** Un Event émis pendant le démarrage n'atteint que les abonnés présents à
+   l'émission (D8) : les enfants de la racine, déclarés avant toute initialisation (C.1), mais pas les
+   composants qu'une initialisation crée ensuite (Composers, Views). Un Event ne suffit donc pas à
+   montrer le panier restauré dans `onInit`. L'état initial se lit par Query : `projections.started` projette une fois la racine démarrée (le titre du panier
    restauré), et une View lie son affichage à la même Query par un template (`bind`), projeté à sa
    création.
 
@@ -118,7 +119,7 @@ Quatre questions restaient ouvertes dans les fiches ou dans l'ADR-31 :
   dépendances `any`, afin qu'une Feature typée reste assignable au manifeste de l'Application.
 - Limite connue : la Query `get` d'un stockage rend l'union des types de valeurs de ses entrées, la
   clé demandée ne restreignant pas le type du résultat.
-- Écart constaté avec C.1 : la racine crée ses enfants un à un, et établit le Channel de chacun à sa
-  création ; la théorie veut tous les Channels établis avant les consultations initiales. Sans
-  `dependsOn`, une Feature qui consulte un adaptateur dans `onInit` reçoit donc « no Channel » au lieu
-  de « non prêt ». Le comportement reste un refus (G7) ; l'écart est à traiter dans le noyau.
+- Écart constaté avec C.1, puis corrigé : la racine créait ses enfants un à un, en établissant le
+  Channel de chacun à sa création. Elle déclare désormais tous ses enfants et établit leurs Channels
+  avant de les initialiser : sans `dependsOn`, une Feature qui consulte un adaptateur dans `onInit`
+  reçoit « non prêt » (`TARGET_NOT_READY`), comme le veut D14.

@@ -150,9 +150,9 @@ Chacun s'exécute dans sa **propre unité**, après celle qui a muté. Un handle
 
 `dependsOn` déclare les **dépendances initiales** (C.1) : les Features, ou les adaptateurs du domaine ([ADR-37](../../adr/ADR-37-adaptateurs-premier-jour.md)), que celle-ci interroge **pendant son unité de démarrage**. Une Feature démarre après celles dont elle dépend, quel que soit l'ordre du Manifest ; à défaut, l'ordre du Manifest décide. Un adaptateur dont elle dépend est créé avant elle : c'est ainsi qu'un panier se restaure depuis le stockage local dans `onInit`, avant d'être publié. Chaque entrée de `dependsOn` doit figurer aussi dans `queries` ou dans `adapters.queries` : le paramètre de type de `Feature` le vérifie à la compilation (TS2344), `Application` en filet à l'exécution (`FEATURE_DEPENDENCY_NOT_QUERIED`). Un cycle de `dependsOn`, ou une cible inconnue, est refusé avant tout démarrage (`ManifestError`, `NAMESPACE_UNKNOWN_REFERENCE`). `listens` ne crée aucune dépendance.
 
-Une Query adressée pendant l'initialisation à une Feature qui n'est pas prête, faute de `dependsOn`, est refusée (`TARGET_NOT_READY`) et fait échouer le démarrage ; vers un adaptateur pas encore créé, le refus est `UNKNOWN_TARGET` (écart avec C.1 constaté dans l'ADR-37).
+La racine déclare tous ses enfants et établit leurs Channels avant de les initialiser (C.1). Une Query adressée pendant l'initialisation à une Feature ou à un adaptateur qui n'est pas prêt, faute de `dependsOn`, est donc refusée comme non prête (`TARGET_NOT_READY`, D14) et fait échouer le démarrage ; vers un namespace qu'aucun enfant ne déclare, le refus est `UNKNOWN_TARGET`.
 
-Un Event émis dans `onInit` n'atteint que les composants déjà créés (D8) : l'état restauré se lit par Query, par un template lié à une Query (View) ou par la projection initiale du document (`projections.started`).
+Un Event émis dans `onInit` n'atteint que les abonnés présents à l'émission (D8) : les enfants de la racine, déjà déclarés, le reçoivent après le démarrage ; les Composers et les Views, créés ensuite par l'initialisation de la Foundation, non. L'état restauré se lit par Query, par un template lié à une Query (View) ou par la projection initiale du document (`projections.started`).
 
 
 ## 6. Manifest et identité

@@ -34,7 +34,8 @@ export type TProjections<TDependencies extends TProjectionDependencies, TProject
   /**
    * The initial projection, once the root has started (A5.c): the state of the
    * domain is read by its Queries — an Event emitted during startup reaches
-   * only the components already created (D8).
+   * only the subscribers present at its emission (D8), not the Composers and
+   * Views created afterwards.
    */
   readonly started?: (projector: TProjector) => void;
   readonly on: {

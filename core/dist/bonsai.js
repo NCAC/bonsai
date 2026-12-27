@@ -15679,7 +15679,15 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
  *
  * @internal
  */
-function createComponent(state, { parent, declaration, options = {}, cause, unit }) {
+function createComponent(state, scope) {
+    return initializeComponent(state, declareComponent(state, scope), scope);
+}
+/**
+ * Declares a component (C.1): its record, its Channel established, its
+ * subscriptions and its part — not yet ready to consult. A Query towards it
+ * fails as not ready (`TARGET_NOT_READY`) until its initialization succeeds.
+ */
+function declareComponent(state, { parent, declaration, options = {}, cause, unit }) {
     const record = {
         handle: Object.freeze({ occurrence: nextId(state, "c"), name: declaration.name }),
         declaration,
@@ -15761,11 +15769,19 @@ function createComponent(state, { parent, declaration, options = {}, cause, unit
             parent.children.splice(index, 1);
         state.components.delete(record.handle.occurrence);
     });
-    if (declaration.init !== undefined) {
+    return record;
+}
+/**
+ * Initializes a declared component (C.1), in the unit of its creator (§2.5);
+ * on success, it is ready to consult.
+ */
+function initializeComponent(state, record, { cause, unit }) {
+    const { init } = record.declaration;
+    if (init !== undefined) {
         // The child's initialisation belongs to its creator's unit (§2.5).
         state.activeComponents.push(record);
         try {
-            declaration.init(createUnitContext(state, { self: record, cause, unit }));
+            init(createUnitContext(state, { self: record, cause, unit }));
         }
         finally {
             state.activeComponents.pop();
@@ -16642,16 +16658,23 @@ class Root {
         drain(state);
     }
     /**
-     * Starts from a Manifest (16.9, D14): the root creates its declared children
-     * in an order that respects their initial Query dependencies; among children
+     * Starts from a Manifest (16.9, D14). C.1: the root first declares all its
+     * children and establishes their Channels, then initializes them in an
+     * order that respects their initial Query dependencies; among children
      * without remaining dependency, declaration order decides; a cycle or an
-     * unknown dependency is refused before startup (C.1).
+     * unknown dependency is refused before startup. A Channel established does
+     * not make its target consultable: a Query towards a child not yet
+     * initialized fails as not ready (D14).
      */
     startFromManifest(entries) {
         const ordered = orderManifest(entries);
+        const state = __classPrivateFieldGet(this, _Root_state, "f");
         this.start((context) => {
-            for (const entry of ordered)
-                context.create(entry);
+            const scope = { cause: context.cause, unit: state.currentUnit };
+            const declared = ordered.map((declaration) => declareComponent(state, { ...scope, parent: state.rootRecord, declaration }));
+            for (const record of declared) {
+                initializeComponent(state, record, scope);
+            }
         });
     }
     /**

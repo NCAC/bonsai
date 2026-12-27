@@ -47,6 +47,10 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 - **Dépendances déclarées d'une Feature** ([ADR-09](docs/adr/ADR-09-feature-contract.md), I17) : `TFeatureDependencies` (`listens`, `queries`, `dependsOn`), `TNoFeatureDependencies`, `TValidFeatureDependencies`, `TListenedTokens`, `TQueriedToken`, `TQueriedTokens` dans `@bonsai/feature` ; `context.query` d'une Feature n'accepte que les jetons de ses `queries`, et un handler annoté avec d'autres dépendances est refusé par `implements TFeatureCallbacks` (TS2416) ; une entrée de `dependsOn` absente de `queries` ne compile plus (TS2344)
 - **Refus d'une Query non déclarée par le noyau** (P2, D16, I14, I16) : `TComponentDeclaration.queriedNamespaces`, code `UNDECLARED_DEPENDENCY` de `TransportError` ; la Feature, la View (Behaviors compris) et le Composer remplissent ce champ depuis leurs déclarations
 
+### Fixed
+
+- **C.1, D14** — La racine déclare tous ses enfants et établit leurs Channels avant de les initialiser (`declareComponent`, puis `initializeComponent` dans l'ordre des dépendances). Une Query vers un enfant pas encore initialisé est refusée comme non prête (`TARGET_NOT_READY`) au lieu de `UNKNOWN_TARGET`, et un Event émis pendant le démarrage atteint aussi les enfants de la racine déclarés après son auteur (écart relevé dans l'ADR-37)
+
 ### Changed
 
 - La trace de la racine est bornée : 1 000 entrées par défaut (tampon circulaire), réglable par l'option `traceLimit` ; `onTrace` reçoit toujours toutes les entrées
