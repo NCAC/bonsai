@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-26T10:20:38.141Z
+ * Date: 2026-12-27T17:41:19.739Z
  */
 import { BonsaiError, hardInvariant } from '@bonsai/error';
 import { describeEntity, bindEntityState } from '@bonsai/entity';
@@ -106,6 +106,33 @@ function entityMutation(context, notification) {
         context.local(notification, event);
         return event;
     };
+}
+/**
+ * The local message by which the DevTools restore the state of an Entity
+ * (ADR-40). Reserved: no component declares it.
+ */
+const RESTORE_ENTITY = "bonsai.restoreEntity";
+/**
+ * Restores the state of an Entity as a mutation (I96): rewritten key by key,
+ * only the keys that differ, so that `changedKeys` stays exact (I97) and the
+ * handlers by key run as after any change. The intent is `devtools:restore`;
+ * the schema and the invariants check the result at the end of the unit (A4.a).
+ *
+ * @internal
+ */
+function restoreEntity(context, notification, state) {
+    const next = state;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    entityMutation(context, notification)("devtools:restore", (draft) => {
+        for (const key of Object.keys(draft)) {
+            if (!Object.prototype.hasOwnProperty.call(next, key))
+                delete draft[key];
+        }
+        for (const [key, value] of Object.entries(next)) {
+            if (!same(draft[key], value))
+                draft[key] = JSON.parse(JSON.stringify(value));
+        }
+    });
 }
 
 /**
@@ -303,6 +330,8 @@ class Feature {
                 .map((token) => token.namespace),
             listens,
             locals: {
+                // ADR-40: a restoration of the DevTools, admitted with an unknown antecedent.
+                [RESTORE_ENTITY]: (state, context) => restoreEntity(context, ENTITY_UPDATED, state),
                 [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
             },
             entity: serverState === undefined
@@ -386,4 +415,4 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
     }
 };
 
-export { BonsaiNamespaceError, Feature, RESERVED_NAMESPACES, assertValidNamespace, describeFeature, isCamelCaseNamespace, isReservedNamespace, mergeConsumedChannels };
+export { BonsaiNamespaceError, Feature, RESERVED_NAMESPACES, RESTORE_ENTITY, assertValidNamespace, describeFeature, isCamelCaseNamespace, isReservedNamespace, mergeConsumedChannels };

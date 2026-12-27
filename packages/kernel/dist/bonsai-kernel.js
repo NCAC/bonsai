@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-26T10:20:32.920Z
+ * Date: 2026-12-27T17:41:14.974Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -249,6 +249,7 @@ function createRootState(options) {
         now: options.now ?? (() => performance.now()),
         document: options.document ?? null,
         onTrace: options.onTrace,
+        traceLimit: Math.max(1, Math.floor(options.traceLimit ?? 1000)),
         rights: new Map(),
         simulating: null,
         registry: new Map(),
@@ -285,6 +286,8 @@ function nextId(state, prefix) {
 }
 function recordTrace(state, entry) {
     state.trace.push(entry);
+    if (state.trace.length > state.traceLimit)
+        state.trace.shift(); // ADR-40: a ring buffer
     if (state.onTrace === undefined)
         return;
     try {
@@ -313,44 +316,6 @@ function childContext(state, parent) {
         originKind: parent.originKind,
         depth: parent.depth + 1
     });
-}
-
-/**
- * Creation order of the children declared by a Manifest (16.9, D14, C.1).
- *
- * @internal
- */
-/**
- * Orders the entries so that each comes after its initial Query dependencies;
- * among entries without remaining dependency, declaration order decides. A
- * cycle or an unknown dependency is refused before startup (C.1).
- */
-function orderManifest(entries) {
-    const byNamespace = new Map();
-    for (const entry of entries) {
-        if (entry.channel !== undefined)
-            byNamespace.set(entry.channel.namespace, entry);
-    }
-    for (const entry of entries) {
-        for (const dependency of entry.dependsOn ?? []) {
-            if (!byNamespace.has(dependency)) {
-                throw new ManifestError("UNKNOWN_DEPENDENCY", `${entry.name} depends on unknown namespace "${dependency}" (C.1)`);
-            }
-        }
-    }
-    const ordered = [];
-    const placed = new Set();
-    while (ordered.length < entries.length) {
-        const next = entries.find((entry) => !placed.has(entry) &&
-            (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
-        if (next === undefined) {
-            const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
-            throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
-        }
-        ordered.push(next);
-        placed.add(next);
-    }
-    return ordered;
 }
 
 /**
@@ -384,6 +349,153 @@ function captureInUnit(unit, value) {
     catch (error) {
         return failUnit(unit, error);
     }
+}
+
+/**
+ * Deferred delivery (G5, D8): the queue is drained one unit at a time, never
+ * reentrantly, and only once the Root has started.
+ *
+ * @internal
+ */
+/** Delivers deferred messages one unit at a time, never reentrantly (G5). */
+function drain(state) {
+    if (state.draining || state.currentUnit !== null || state.lifecycle !== "started")
+        return;
+    state.draining = true;
+    // ADR-35: the queue is drained in one go, without yielding to the host.
+    const startedAt = state.now();
+    const context = state.queue[0]?.context;
+    let units = 0;
+    try {
+        while (state.queue.length > 0) {
+            const delivery = state.queue.shift();
+            deliver(state, delivery);
+            units++;
+        }
+    }
+    finally {
+        state.draining = false;
+        if (context !== undefined) {
+            reportLongRun(state, { type: "long-drain", startedAt, units, context });
+        }
+    }
+}
+function deliver(state, delivery) {
+    let owner;
+    let handler;
+    switch (delivery.kind) {
+        case "command":
+            if (!delivery.channel.alive) {
+                return abandon(state, { reason: "channel destroyed", delivery });
+            }
+            owner = delivery.channel.owner;
+            handler = owner.declaration.channel?.commands?.[delivery.name];
+            break;
+        case "event":
+            if (!delivery.subscription.alive) {
+                return abandon(state, { reason: "subscription destroyed", delivery });
+            }
+            owner = delivery.subscription.owner;
+            handler = delivery.subscription.handler;
+            break;
+        case "local":
+            owner = delivery.target;
+            handler = owner.declaration.locals?.[delivery.name];
+            break;
+    }
+    if (owner.status === "destroyed") {
+        return abandon(state, { reason: "recipient destroyed", delivery });
+    }
+    if (handler === undefined) {
+        return abandon(state, { reason: "no declared handler", delivery });
+    }
+    recordTrace(state, {
+        type: "delivered",
+        kind: delivery.kind,
+        to: owner.handle.name,
+        name: delivery.name,
+        context: delivery.context
+    });
+    const run = handler;
+    // D18: an Event never grants the right; a Command or a local message carries its producer's.
+    if (delivery.kind === "event")
+        state.rights.set(delivery.context.id, false);
+    const right = state.rights.get(delivery.context.id) ?? false;
+    runUnit(state, {
+        owner,
+        cause: delivery.context,
+        body: (context) => run(delivery.payload, context),
+        right
+    });
+}
+function abandon(state, { reason, delivery }) {
+    recordTrace(state, {
+        type: "delivery-abandoned",
+        reason,
+        name: delivery.name,
+        context: delivery.context
+    });
+}
+
+/**
+ * Admission of an occurrence of the host or of an external system (A5.c).
+ *
+ * @internal
+ */
+/**
+ * The preamble mutates nothing: it checks the occurrence of life, qualifies
+ * the context (C.4), captures the payload and queues a local message.
+ */
+function admit(state, { target, local, payload, admission }) {
+    if (state.lifecycle === "abandoned") {
+        recordTrace(state, { type: "admission-abandoned", reason: "root abandoned", name: local });
+        return;
+    }
+    const record = state.components.get(target.occurrence);
+    if (record === undefined || record.status === "destroyed") {
+        recordTrace(state, {
+            type: "admission-abandoned",
+            reason: "occurrence no longer alive",
+            name: local
+        });
+        return;
+    }
+    if (record.declaration.locals?.[local] === undefined) {
+        throw new TransportError("UNDECLARED_MESSAGE", `local "${local}" not declared by ${record.handle.name}`);
+    }
+    let context;
+    if (admission.kind === "correlated") {
+        if (admission.token.occurrence !== record.handle.occurrence) {
+            recordTrace(state, {
+                type: "admission-abandoned",
+                reason: "result routed to another occurrence",
+                name: local
+            });
+            return;
+        }
+        const child = childContext(state, admission.token.context);
+        if (child.depth > state.causalBound) {
+            // Refused at the preamble: no treatment starts, nothing is revoked (D9).
+            recordTrace(state, { type: "admission-abandoned", reason: "causal bound", name: local });
+            return;
+        }
+        context = child;
+        // A correlated result continues the reaction that armed it, with its right (D18).
+        state.rights.set(context.id, state.rights.get(admission.token.context.id) ?? false);
+    }
+    else {
+        context = originContext(state, admission.kind === "independent" ? "spontaneous" : "unknown");
+        // Only an established independent fact grants the right to command (D18, C.4).
+        state.rights.set(context.id, admission.kind === "independent");
+    }
+    state.queue.push({
+        kind: "local",
+        target: record,
+        name: local,
+        payload: capture(payload),
+        context
+    });
+    drain(state);
 }
 
 /**
@@ -1282,20 +1394,30 @@ function checkInvariants(unit) {
     for (const record of unit.touched) {
         if (record.status === "destroyed" || record.entity === null)
             continue;
-        for (const invariant of record.entity.definition.invariants ?? []) {
-            let result;
-            try {
-                result = invariant.check(record.entity.state);
-            }
-            catch (error) {
-                return { error };
-            }
-            const issues = typeof result === "boolean" ? [] : result;
-            if (result === false || issues.length > 0) {
-                return {
-                    error: new InvariantError(record.entity.definition.name, invariant.name, issues)
-                };
-            }
+        const failure = checkEntityState(record.entity.definition, record.entity.state);
+        if (failure !== null)
+            return failure;
+    }
+    return null;
+}
+/**
+ * A4.a: the invariants of an Entity, checked on a state — its own at the end
+ * of a unit, or a candidate before a restoration (ADR-40).
+ */
+function checkEntityState(definition, state) {
+    for (const invariant of definition.invariants ?? []) {
+        let result;
+        try {
+            result = invariant.check(state);
+        }
+        catch (error) {
+            return { error };
+        }
+        const issues = typeof result === "boolean" ? [] : result;
+        if (result === false || issues.length > 0) {
+            return {
+                error: new InvariantError(definition.name, invariant.name, issues)
+            };
         }
     }
     return null;
@@ -1323,151 +1445,86 @@ function reportLongRun(state, report) {
     }
 }
 
-/**
- * Deferred delivery (G5, D8): the queue is drained one unit at a time, never
- * reentrantly, and only once the Root has started.
- *
- * @internal
- */
-/** Delivers deferred messages one unit at a time, never reentrantly (G5). */
-function drain(state) {
-    if (state.draining || state.currentUnit !== null || state.lifecycle !== "started")
-        return;
-    state.draining = true;
-    // ADR-35: the queue is drained in one go, without yielding to the host.
-    const startedAt = state.now();
-    const context = state.queue[0]?.context;
-    let units = 0;
-    try {
-        while (state.queue.length > 0) {
-            const delivery = state.queue.shift();
-            deliver(state, delivery);
-            units++;
-        }
-    }
-    finally {
-        state.draining = false;
-        if (context !== undefined) {
-            reportLongRun(state, { type: "long-drain", startedAt, units, context });
-        }
-    }
-}
-function deliver(state, delivery) {
-    let owner;
-    let handler;
-    switch (delivery.kind) {
-        case "command":
-            if (!delivery.channel.alive) {
-                return abandon(state, { reason: "channel destroyed", delivery });
+function inspectRoot(state) {
+    const living = () => Array.from(state.registry.values()).filter((channel) => channel.alive);
+    const recordOf = (namespace) => {
+        const channel = state.registry.get(namespace);
+        return channel?.alive === true ? channel.owner : null;
+    };
+    return Object.freeze({
+        channels: () => living().map(({ namespace, owner }) => {
+            var _a;
+            const declaration = owner.declaration.channel;
+            const events = {};
+            for (const event of declaration?.events ?? [])
+                events[event] = [];
+            for (const subscription of state.subscriptions) {
+                if (!subscription.alive || subscription.namespace !== namespace)
+                    continue;
+                (events[_a = subscription.event] ?? (events[_a] = [])).push(subscription.owner.handle.name);
             }
-            owner = delivery.channel.owner;
-            handler = owner.declaration.channel?.commands?.[delivery.name];
-            break;
-        case "event":
-            if (!delivery.subscription.alive) {
-                return abandon(state, { reason: "subscription destroyed", delivery });
+            return Object.freeze({
+                namespace,
+                owner: owner.handle.name,
+                commands: Object.freeze(Object.keys(declaration?.commands ?? {})),
+                queries: Object.freeze(Object.keys(declaration?.queries ?? {})),
+                events: Object.freeze(events)
+            });
+        }),
+        entities: () => {
+            const entities = {};
+            for (const { namespace, owner } of living()) {
+                if (owner.entity !== null)
+                    entities[namespace] = owner.entity.state;
             }
-            owner = delivery.subscription.owner;
-            handler = delivery.subscription.handler;
-            break;
-        case "local":
-            owner = delivery.target;
-            handler = owner.declaration.locals?.[delivery.name];
-            break;
-    }
-    if (owner.status === "destroyed") {
-        return abandon(state, { reason: "recipient destroyed", delivery });
-    }
-    if (handler === undefined) {
-        return abandon(state, { reason: "no declared handler", delivery });
-    }
-    recordTrace(state, {
-        type: "delivered",
-        kind: delivery.kind,
-        to: owner.handle.name,
-        name: delivery.name,
-        context: delivery.context
-    });
-    const run = handler;
-    // D18: an Event never grants the right; a Command or a local message carries its producer's.
-    if (delivery.kind === "event")
-        state.rights.set(delivery.context.id, false);
-    const right = state.rights.get(delivery.context.id) ?? false;
-    runUnit(state, {
-        owner,
-        cause: delivery.context,
-        body: (context) => run(delivery.payload, context),
-        right
-    });
-}
-function abandon(state, { reason, delivery }) {
-    recordTrace(state, {
-        type: "delivery-abandoned",
-        reason,
-        name: delivery.name,
-        context: delivery.context
+            return entities;
+        },
+        ownerOf: (namespace) => recordOf(namespace)?.handle ?? null,
+        checkEntity: (namespace, candidate) => {
+            const entity = recordOf(namespace)?.entity ?? null;
+            if (entity === null)
+                throw new Error(`the Channel "${namespace}" has no Entity`);
+            return checkEntityState(entity.definition, candidate);
+        }
     });
 }
 
 /**
- * Admission of an occurrence of the host or of an external system (A5.c).
+ * Creation order of the children declared by a Manifest (16.9, D14, C.1).
  *
  * @internal
  */
 /**
- * The preamble mutates nothing: it checks the occurrence of life, qualifies
- * the context (C.4), captures the payload and queues a local message.
+ * Orders the entries so that each comes after its initial Query dependencies;
+ * among entries without remaining dependency, declaration order decides. A
+ * cycle or an unknown dependency is refused before startup (C.1).
  */
-function admit(state, { target, local, payload, admission }) {
-    if (state.lifecycle === "abandoned") {
-        recordTrace(state, { type: "admission-abandoned", reason: "root abandoned", name: local });
-        return;
+function orderManifest(entries) {
+    const byNamespace = new Map();
+    for (const entry of entries) {
+        if (entry.channel !== undefined)
+            byNamespace.set(entry.channel.namespace, entry);
     }
-    const record = state.components.get(target.occurrence);
-    if (record === undefined || record.status === "destroyed") {
-        recordTrace(state, {
-            type: "admission-abandoned",
-            reason: "occurrence no longer alive",
-            name: local
-        });
-        return;
-    }
-    if (record.declaration.locals?.[local] === undefined) {
-        throw new TransportError("UNDECLARED_MESSAGE", `local "${local}" not declared by ${record.handle.name}`);
-    }
-    let context;
-    if (admission.kind === "correlated") {
-        if (admission.token.occurrence !== record.handle.occurrence) {
-            recordTrace(state, {
-                type: "admission-abandoned",
-                reason: "result routed to another occurrence",
-                name: local
-            });
-            return;
+    for (const entry of entries) {
+        for (const dependency of entry.dependsOn ?? []) {
+            if (!byNamespace.has(dependency)) {
+                throw new ManifestError("UNKNOWN_DEPENDENCY", `${entry.name} depends on unknown namespace "${dependency}" (C.1)`);
+            }
         }
-        const child = childContext(state, admission.token.context);
-        if (child.depth > state.causalBound) {
-            // Refused at the preamble: no treatment starts, nothing is revoked (D9).
-            recordTrace(state, { type: "admission-abandoned", reason: "causal bound", name: local });
-            return;
+    }
+    const ordered = [];
+    const placed = new Set();
+    while (ordered.length < entries.length) {
+        const next = entries.find((entry) => !placed.has(entry) &&
+            (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
+        if (next === undefined) {
+            const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
+            throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
         }
-        context = child;
-        // A correlated result continues the reaction that armed it, with its right (D18).
-        state.rights.set(context.id, state.rights.get(admission.token.context.id) ?? false);
+        ordered.push(next);
+        placed.add(next);
     }
-    else {
-        context = originContext(state, admission.kind === "independent" ? "spontaneous" : "unknown");
-        // Only an established independent fact grants the right to command (D18, C.4).
-        state.rights.set(context.id, admission.kind === "independent");
-    }
-    state.queue.push({
-        kind: "local",
-        target: record,
-        name: local,
-        payload: capture(payload),
-        context
-    });
-    drain(state);
+    return ordered;
 }
 
 /**
@@ -1559,6 +1616,14 @@ class Root {
      */
     admit(target, { local, payload, admission }) {
         admit(__classPrivateFieldGet(this, _Root_state, "f"), { target, local, payload, admission });
+    }
+    /**
+     * A reading of the living Channels, their subscribers and the state of the
+     * Entities, for the DevTools (ADR-40). Outside the application transport
+     * (O2): it admits nothing and creates no message.
+     */
+    inspect() {
+        return inspectRoot(__classPrivateFieldGet(this, _Root_state, "f"));
     }
 }
 _Root_state = new WeakMap();
