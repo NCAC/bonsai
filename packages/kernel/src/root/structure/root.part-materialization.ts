@@ -11,6 +11,19 @@ import type { TComponentRecord, TResourceRecord, TUnit } from "../root.records.t
 import type { TRootState } from "../root.state";
 import { registerHostSources } from "./root.host-sources";
 
+/** Elements of parts adopted from a server rendering (ADR-24 H1, ADR-39). */
+const adopted = new WeakSet<Element>();
+
+/**
+ * Whether the element of a part was adopted from a server rendering rather
+ * than created (ADR-24 H1): its View then locates its nodes with `setup()`
+ * instead of writing its template. Meaningful once the part is materialized,
+ * that is in an engaged projection (C.3).
+ */
+export function wasAdopted(element: Element): boolean {
+  return adopted.has(element);
+}
+
 export type TPartMaterialization = {
   /** The component the part is attributed to. */
   readonly record: TComponentRecord;
@@ -56,6 +69,17 @@ export function preparePartMaterialization(
         element = matches[0]!;
         element.setAttribute("data-bonsai-part", portion);
       } else {
+        // H1: a part rendered by the server under the same key, and not occupied yet, is adopted.
+        const occupied = new Set(Array.from(container.portions.values(), (each) => each.element));
+        const rendered = Array.from(host.children).find((child) =>
+          child.getAttribute("data-bonsai-part") === portion && !occupied.has(child)
+        );
+        if (rendered !== undefined) {
+          adopted.add(rendered);
+          part.element = rendered;
+          registerHostSources(state, { record, element: rendered });
+          return;
+        }
         element = document.createElement("div");
         element.setAttribute("data-bonsai-part", portion);
         // Order is explicit: before the part named by `before`, otherwise at the end (Composer §1.3).

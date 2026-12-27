@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-24T15:15:02.142Z
+ * Date: 2026-12-26T10:20:32.920Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -452,6 +452,17 @@ function registerHostSources(state, { record, element }) {
  *
  * @internal
  */
+/** Elements of parts adopted from a server rendering (ADR-24 H1, ADR-39). */
+const adopted = new WeakSet();
+/**
+ * Whether the element of a part was adopted from a server rendering rather
+ * than created (ADR-24 H1): its View then locates its nodes with `setup()`
+ * instead of writing its template. Meaningful once the part is materialized,
+ * that is in an engaged projection (C.3).
+ */
+function wasAdopted(element) {
+    return adopted.has(element);
+}
 /** Prepares the effect; without a host document there is nothing to materialize. */
 function preparePartMaterialization(state, { record, part, placement, cause, unit }) {
     if (state.document === null)
@@ -482,6 +493,15 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
                 element.setAttribute("data-bonsai-part", portion);
             }
             else {
+                // H1: a part rendered by the server under the same key, and not occupied yet, is adopted.
+                const occupied = new Set(Array.from(container.portions.values(), (each) => each.element));
+                const rendered = Array.from(host.children).find((child) => child.getAttribute("data-bonsai-part") === portion && !occupied.has(child));
+                if (rendered !== undefined) {
+                    adopted.add(rendered);
+                    part.element = rendered;
+                    registerHostSources(state, { record, element: rendered });
+                    return;
+                }
                 element = document.createElement("div");
                 element.setAttribute("data-bonsai-part", portion);
                 // Order is explicit: before the part named by `before`, otherwise at the end (Composer §1.3).
@@ -1543,4 +1563,4 @@ class Root {
 }
 _Root_state = new WeakMap();
 
-export { DESCRIBE, InvariantError, ManifestError, Root, StartupError, TransportError, capture, describeComponent, reportToConsole };
+export { DESCRIBE, InvariantError, ManifestError, Root, StartupError, TransportError, capture, describeComponent, reportToConsole, wasAdopted };

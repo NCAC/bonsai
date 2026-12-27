@@ -1,7 +1,7 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-25T22:14:08.692Z
+ * Date: 2026-12-26T10:20:57.421Z
  */
 import { BonsaiError, isDev } from '@bonsai/error';
 import { BonsaiNamespaceError, describeFeature, assertValidNamespace } from '@bonsai/feature';
@@ -168,7 +168,7 @@ function checkFeatureAdapterReferences(feature, dependencies, adapters) {
     }
 }
 
-var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_release, _Application_started, _Application_root, _Application_featureInstances, _Application_startRoot, _Application_validateManifest;
+var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_release, _Application_started, _Application_root, _Application_featureInstances, _Application_serverState, _Application_startRoot, _Application_validateManifest;
 class Application {
     constructor(options) {
         _Application_instances.add(this);
@@ -187,6 +187,8 @@ class Application {
         _Application_started.set(this, false);
         _Application_root.set(this, null);
         _Application_featureInstances.set(this, []);
+        /** The state rendered by the server, by namespace (ADR-24 H5); only during start(). */
+        _Application_serverState.set(this, null);
         __classPrivateFieldSet(this, _Application_manifest, options?.features ?? {}, "f");
         __classPrivateFieldSet(this, _Application_components, options?.components ?? [], "f");
         __classPrivateFieldSet(this, _Application_causalBound, options?.causalBound ?? 50, "f");
@@ -217,10 +219,11 @@ class Application {
      * @throws `StartupError` when a Feature fails during startup: the model
      *   under construction is abandoned (§2.5).
      */
-    start() {
+    start(options = {}) {
         if (__classPrivateFieldGet(this, _Application_started, "f")) {
             throw new BonsaiError("ALREADY_STARTED", "Cannot start() — already started");
         }
+        __classPrivateFieldSet(this, _Application_serverState, options.serverState ?? null, "f");
         // ── Phase 0a — format + channel validation (ADR-08 — I70/I71/I73) ───
         __classPrivateFieldGet(this, _Application_instances, "m", _Application_validateManifest).call(this);
         __classPrivateFieldSet(this, _Application_started, true, "f");
@@ -266,6 +269,14 @@ class Application {
         }
         // The Feature of navigation is provided by the framework, outside the manifest (D15, I71).
         const framework = __classPrivateFieldGet(this, _Application_router, "f") ? [new RouterFeature("router")] : [];
+        // ADR-39: a state for a namespace that names no Feature is a mistake, not a silent no-op.
+        if (__classPrivateFieldGet(this, _Application_serverState, "f") !== null) {
+            const known = new Set([...__classPrivateFieldGet(this, _Application_featureInstances, "f"), ...framework].map((instance) => instance.namespace));
+            const unknown = Object.keys(__classPrivateFieldGet(this, _Application_serverState, "f")).filter((namespace) => !known.has(namespace));
+            if (unknown.length > 0) {
+                throw new BonsaiError("UNKNOWN_SERVER_STATE", `serverState names no Feature: ${unknown.map((name) => `"${name}"`).join(", ")} (ADR-24 H5)`);
+            }
+        }
         // B.2, B.3, ADR-37: the categories of one instance per host and the perimeters
         // are reserved against the other roots of the host, before any effect.
         if (__classPrivateFieldGet(this, _Application_document, "f") !== undefined && __classPrivateFieldGet(this, _Application_adapters, "f").length > 0) {
@@ -296,7 +307,7 @@ class Application {
         return __classPrivateFieldGet(this, _Application_started, "f");
     }
 }
-_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_stop = new WeakMap(), _Application_release = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_instances = new WeakSet(), _Application_startRoot = function _Application_startRoot(framework) {
+_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_stop = new WeakMap(), _Application_release = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_serverState = new WeakMap(), _Application_instances = new WeakSet(), _Application_startRoot = function _Application_startRoot(framework) {
     __classPrivateFieldSet(this, _Application_root, new Root({
         causalBound: __classPrivateFieldGet(this, _Application_causalBound, "f"),
         ...(__classPrivateFieldGet(this, _Application_onTrace, "f") === null ? {} : { onTrace: __classPrivateFieldGet(this, _Application_onTrace, "f") }),
@@ -314,7 +325,13 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
         ? []
         : [describeComponent(new (__classPrivateFieldGet(this, _Application_foundation, "f"))(), { anchor: __classPrivateFieldGet(this, _Application_anchor, "f") })];
     __classPrivateFieldGet(this, _Application_root, "f").startFromManifest([
-        ...[...__classPrivateFieldGet(this, _Application_featureInstances, "f"), ...framework].map((instance) => describeFeature(instance)),
+        ...[...__classPrivateFieldGet(this, _Application_featureInstances, "f"), ...framework].map((instance) => {
+            const serverState = __classPrivateFieldGet(this, _Application_serverState, "f");
+            return serverState !== null &&
+                Object.prototype.hasOwnProperty.call(serverState, instance.namespace)
+                ? describeFeature(instance, { state: serverState[instance.namespace] })
+                : describeFeature(instance);
+        }),
         ...adapters,
         ...foundation,
         ...__classPrivateFieldGet(this, _Application_components, "f")

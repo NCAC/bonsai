@@ -3,7 +3,7 @@
 | Champ | Valeur |
 | --- | --- |
 | **Statut** | 🟢 Accepted |
-| **Livré** | ⏳ strate 2c (ADR-31) — `setup()`, adoption par `keyAttribute` et `serverState` absents ; seule la réutilisation d'un élément existant est livrée (ADR-19) |
+| **Livré** | ✅ strate 2c-1 — adoption par `data-bonsai-part`, `setup()` sur part adoptée, `serverState` ; mise en œuvre dans l'[ADR-39](ADR-39-hydratation-mise-en-oeuvre.md) |
 | **Spec** | [5-rendu.md](../spec/5-rendu.md) · [application.md](../spec/3-couche-abstraite/application.md) |
 
 ## Contexte

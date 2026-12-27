@@ -1,7 +1,7 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-25T19:21:51.850Z
+ * Date: 2026-12-26T10:20:50.749Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { mergeConsumedChannels } from '@bonsai/feature';
@@ -1313,11 +1313,29 @@ class Composer {
                     present.delete(entry.key);
                 });
             });
+            return keys;
+        };
+        // ADR-39: at the first composition, the parts the server rendered under a key
+        // that is not composed are removed from the slot; the composed ones are adopted (H1).
+        const pruneServerParts = (context, composed) => {
+            context.project(context.resolve(context.designation()), "prune server parts", (slot) => {
+                for (const child of Array.from(slot.children)) {
+                    const key = child.getAttribute("data-bonsai-part");
+                    if (key !== null && !composed.has(key))
+                        child.remove();
+                }
+            });
         };
         const listens = [];
         for (const [namespace, entry] of Object.entries(features)) {
             for (const event of entry.listens) {
-                listens.push({ namespace, event, handler: (_payload, context) => reconcile(context) });
+                listens.push({
+                    namespace,
+                    event,
+                    handler: (_payload, context) => {
+                        reconcile(context);
+                    }
+                });
             }
         }
         // C.3, D12: a View whose element was not created is destroyed logically, with its
@@ -1350,7 +1368,7 @@ class Composer {
                 .map(([namespace]) => namespace),
             listens,
             locals: { $effects: engaged },
-            init: (context) => reconcile(context)
+            init: (context) => pruneServerParts(context, reconcile(context))
         };
     }
 }

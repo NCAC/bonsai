@@ -33,7 +33,7 @@
 > | Templates réactifs (Query déclarée, `on`, `select`), Render Contract | ✅ Strate 1c, lot 2 | §2, §7, §7bis |
 > | `ProjectionList`, réconciliation keyed, capture de l'item | ✅ Strate 1c, lot 3 | §6 |
 > | Compilateur Pug → PDR (`create`/`setup`/`project`), `ProjectionSwitch` | ✅ Strate 1c, lot 4 | §4, §5, §8, §10 |
-> | Hydratation SSR (H1–H5) | ⏳ Strate 2c | §7bis.3 |
+> | Hydratation SSR (H1–H5) | ✅ Strate 2c-1 ([ADR-39](../adr/ADR-39-hydratation-mise-en-oeuvre.md)) | §7bis.3 |
 > | Directive `@ui`, callbacks d'animation de liste, `VirtualizedList` | Hors v1 ([roadmap](../ROADMAP.md)) | §8.2, §11 |
 
 ## 1. Résumé exécutif
@@ -966,11 +966,11 @@ agit comme un filtre — seules les mutations réellement nécessaires atteignen
 
 | Règle | Nom | Énoncé |
 | --- | --- | --- |
-| **H1** | Détection par nœud | ⏳ À la matérialisation de la part d'une View, le noyau chercherait dans le slot un élément pré-rendu de sa clé (`keyAttribute`) → **trouvé** = adopté (mode SSR, `setup()`), **absent** = créé (`<div data-bonsai-part>`, livré). La détection est **par nœud**, pas globale. |
-| **H2** | `setup()` = hydratation | `setup()` localise les nœuds dynamiques dans un DOM existant. Il n'y a **pas** de procédure d'hydratation séparée — `setup()` EST l'hydratation. Pas de branche `if (SSR)` dans le code applicatif. |
+| **H1** | Détection par part | À la matérialisation de la part d'une View, le noyau cherche parmi les enfants directs du slot un élément `data-bonsai-part="<clé>"` qu'aucune part n'occupe → **trouvé** = adopté (mode SSR, `setup()`), **absent** = créé (`<div data-bonsai-part>`). La détection est **par part**, pas globale : SSR et SPA coexistent dans un slot. À sa première composition, le Composer retire les parts rendues sous une clé qu'il ne compose plus ([ADR-39](../adr/ADR-39-hydratation-mise-en-oeuvre.md)). |
+| **H2** | `setup()` = hydratation | Sur une part adoptée, la View n'écrit pas son `template` ; chaque template lié à une Query appelle `setup()` sur le DOM existant puis `project()`, au lieu de `create()`. Il n'y a **pas** de procédure d'hydratation séparée. Pas de branche `if (SSR)` dans le code applicatif. |
 | **H3** | ProjectionList par `keyAttribute` | `ProjectionList.setup()` indexe les items existants par `keyAttribute` (`data-item-id` / `data-key`). Les items sont adoptés, jamais recréés. Résultat : `Map<key, { el, nodes }>` — zéro création DOM. |
-| **H4** | Première projection = no-op | Après la création de la View, la première projection passe dans le pipeline L1→L2. Le selector retourne des données identiques au DOM servi → `shallowEqual` → **SKIP**. Zéro mutation DOM après bootstrap. |
-| **H5** | `serverState` unique | `TBootstrapOptions.serverState` est le **seul** mécanisme d'état sérialisé du framework. Le framework ne lit **jamais** le DOM pour extraire du state (esprit I39). Le développeur contrôle l'injection (JSON inline, fetch, localStorage, etc.). |
+| **H4** | Première projection sans effet visible | Sur une part adoptée, la première projection appelle `project()` avec les données du domaine : si elles sont celles que le serveur a rendues, un `project()` qui compare avant d'écrire ne change rien au DOM (les nœuds gardent leur identité). Si elles diffèrent, le domaine l'emporte. |
+| **H5** | `serverState` unique | `app.start({ serverState })` (`TStartOptions`) est le **seul** mécanisme d'état sérialisé du framework : chaque part, rangée sous le namespace d'une Feature, devient l'état initial de son Entity, sans Event, avant `onInit` ; schéma et invariants la vérifient au démarrage (G7) ; une clé qui ne nomme aucune Feature est refusée. Le framework ne lit **jamais** le DOM pour extraire du state (esprit I39). Le développeur contrôle l'injection (JSON inline, fetch, localStorage, etc.). |
 
 ```text
 T0 ─── SSR ──────────────────────────────────────────────────────────────

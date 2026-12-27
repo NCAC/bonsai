@@ -14651,8 +14651,40 @@ const DESCRIBE$1 = Symbol("bonsai.feature.describe");
  * the root: its Channel, subscriptions, local message, Entity and initial
  * Query dependencies (D16, C.1). Creates the Entity (I22).
  */
-function describeFeature(feature) {
-    return feature[DESCRIBE$1]();
+function describeFeature(feature, serverState) {
+    return feature[DESCRIBE$1](serverState);
+}
+
+/**
+ * `context.mutate` of a Feature (ADR-10): the recipe is applied by the kernel
+ * to the Entity it owns; a change is described as a `TEntityEvent` and
+ * notified by a deferred local message (G5, D8). A recipe that changes nothing
+ * notifies nothing.
+ *
+ * @internal
+ */
+function entityMutation(context, notification) {
+    return (intent, paramsOrRecipe, maybeRecipe) => {
+        const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
+        const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe;
+        const change = context.mutate(recipe);
+        if (change === null)
+            return null; // no-op: no notification
+        const event = {
+            intent,
+            payload: params?.payload,
+            context: context.cause,
+            // Keys derived from the first path segment of each patch (I97)
+            changedKeys: [...new Set(change.patches.map((patch) => String(patch.path[0])))],
+            patches: [...change.patches],
+            inversePatches: [...change.inversePatches],
+            previousState: change.previous,
+            nextState: change.next,
+            timestamp: Date.now()
+        };
+        context.local(notification, event);
+        return event;
+    };
 }
 
 /**
@@ -14789,7 +14821,13 @@ class Feature {
         // Default no-op — subclasses override
     }
     // ─── Framework description (internal) ──────────────────────────────────
-    [(_Feature_namespace = new WeakMap(), _Feature_entity = new WeakMap(), _Feature_instances = new WeakSet(), DESCRIBE$1)]() {
+    /**
+     * @param serverState — the state the server rendered for this namespace
+     *   (ADR-24 H5, ADR-39): it replaces `defineInitialState()` as the initial
+     *   state of the Entity, without any Event; the kernel freezes it and the
+     *   schema and invariants check it at the end of startup (A4.a, G7).
+     */
+    [(_Feature_namespace = new WeakMap(), _Feature_entity = new WeakMap(), _Feature_instances = new WeakSet(), DESCRIBE$1)](serverState) {
         const namespace = __classPrivateFieldGet(this, _Feature_namespace, "f");
         // I22 — 1:1 Entity creation through the Entity getter (ADR-09)
         const EntityClass = this.Entity;
@@ -14846,7 +14884,9 @@ class Feature {
             locals: {
                 [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
             },
-            entity: definition,
+            entity: serverState === undefined
+                ? definition
+                : { ...definition, initial: serverState.state },
             init: (context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context))),
             dependsOn: (dependencies.dependsOn ?? []).map((token) => token.namespace)
         };
@@ -14876,28 +14916,7 @@ _a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
         query: query
     };
 }, _Feature_featureContext = function _Feature_featureContext(context) {
-    const mutate = (intent, paramsOrRecipe, maybeRecipe) => {
-        const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
-        const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe;
-        const change = context.mutate(recipe);
-        if (change === null)
-            return null; // no-op: no notification
-        const event = {
-            intent,
-            payload: params?.payload,
-            context: context.cause,
-            // Keys derived from the first path segment of each patch (I97)
-            changedKeys: [...new Set(change.patches.map((patch) => String(patch.path[0])))],
-            patches: [...change.patches],
-            inversePatches: [...change.inversePatches],
-            previousState: change.previous,
-            nextState: change.next,
-            timestamp: Date.now()
-        };
-        // The notification is a deferred local message (G5, D8).
-        context.local(ENTITY_UPDATED, event);
-        return event;
-    };
+    const mutate = entityMutation(context, ENTITY_UPDATED);
     // The tokens are restricted by the type (ADR-36, D17); checked again here, a
     // Feature addressing a Command elsewhere than to a declared adapter of the domain.
     const triggered = new Set((this.dependencies.adapters?.triggers ?? []).map((token) => token.namespace));
@@ -15449,6 +15468,17 @@ function registerHostSources(state, { record, element }) {
  *
  * @internal
  */
+/** Elements of parts adopted from a server rendering (ADR-24 H1, ADR-39). */
+const adopted = new WeakSet();
+/**
+ * Whether the element of a part was adopted from a server rendering rather
+ * than created (ADR-24 H1): its View then locates its nodes with `setup()`
+ * instead of writing its template. Meaningful once the part is materialized,
+ * that is in an engaged projection (C.3).
+ */
+function wasAdopted(element) {
+    return adopted.has(element);
+}
 /** Prepares the effect; without a host document there is nothing to materialize. */
 function preparePartMaterialization(state, { record, part, placement, cause, unit }) {
     if (state.document === null)
@@ -15479,6 +15509,15 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
                 element.setAttribute("data-bonsai-part", portion);
             }
             else {
+                // H1: a part rendered by the server under the same key, and not occupied yet, is adopted.
+                const occupied = new Set(Array.from(container.portions.values(), (each) => each.element));
+                const rendered = Array.from(host.children).find((child) => child.getAttribute("data-bonsai-part") === portion && !occupied.has(child));
+                if (rendered !== undefined) {
+                    adopted.add(rendered);
+                    part.element = rendered;
+                    registerHostSources(state, { record, element: rendered });
+                    return;
+                }
                 element = document.createElement("div");
                 element.setAttribute("data-bonsai-part", portion);
                 // Order is explicit: before the part named by `before`, otherwise at the end (Composer §1.3).
@@ -18477,6 +18516,14 @@ function projectBindings(parameters) {
         context.project(part, `templates.${binding.key}`, (root) => {
             const container = containerOf(root, binding.key, state.selectors);
             if (creation) {
+                // ADR-24 H1, H2, H4: on a part rendered by the server, the nodes are located,
+                // then projected with the same data — no visible change if they did not move.
+                if (wasAdopted(root)) {
+                    const located = template.setup(container);
+                    state.nodes.set(container, located);
+                    template.project(located, data);
+                    return;
+                }
                 container.replaceChildren(template.create(data));
                 state.nodes.set(container, template.setup(container));
                 return;
@@ -19081,6 +19128,9 @@ function describeView(parameters) {
                 const part = context.resolve(context.designation());
                 if (initial !== "") {
                     context.project(part, "template", (element) => {
+                        // ADR-24 H2: a part adopted from the server already holds its template.
+                        if (wasAdopted(element))
+                            return;
                         element.innerHTML = initial;
                     });
                 }
@@ -19446,11 +19496,29 @@ class Composer {
                     present.delete(entry.key);
                 });
             });
+            return keys;
+        };
+        // ADR-39: at the first composition, the parts the server rendered under a key
+        // that is not composed are removed from the slot; the composed ones are adopted (H1).
+        const pruneServerParts = (context, composed) => {
+            context.project(context.resolve(context.designation()), "prune server parts", (slot) => {
+                for (const child of Array.from(slot.children)) {
+                    const key = child.getAttribute("data-bonsai-part");
+                    if (key !== null && !composed.has(key))
+                        child.remove();
+                }
+            });
         };
         const listens = [];
         for (const [namespace, entry] of Object.entries(features)) {
             for (const event of entry.listens) {
-                listens.push({ namespace, event, handler: (_payload, context) => reconcile(context) });
+                listens.push({
+                    namespace,
+                    event,
+                    handler: (_payload, context) => {
+                        reconcile(context);
+                    }
+                });
             }
         }
         // C.3, D12: a View whose element was not created is destroyed logically, with its
@@ -19483,7 +19551,7 @@ class Composer {
                 .map(([namespace]) => namespace),
             listens,
             locals: { $effects: engaged },
-            init: (context) => reconcile(context)
+            init: (context) => pruneServerParts(context, reconcile(context))
         };
     }
 }
@@ -19632,7 +19700,7 @@ function checkFeatureAdapterReferences(feature, dependencies, adapters) {
     }
 }
 
-var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_release, _Application_started, _Application_root, _Application_featureInstances, _Application_startRoot, _Application_validateManifest;
+var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_release, _Application_started, _Application_root, _Application_featureInstances, _Application_serverState, _Application_startRoot, _Application_validateManifest;
 class Application {
     constructor(options) {
         _Application_instances.add(this);
@@ -19651,6 +19719,8 @@ class Application {
         _Application_started.set(this, false);
         _Application_root.set(this, null);
         _Application_featureInstances.set(this, []);
+        /** The state rendered by the server, by namespace (ADR-24 H5); only during start(). */
+        _Application_serverState.set(this, null);
         __classPrivateFieldSet(this, _Application_manifest, options?.features ?? {}, "f");
         __classPrivateFieldSet(this, _Application_components, options?.components ?? [], "f");
         __classPrivateFieldSet(this, _Application_causalBound, options?.causalBound ?? 50, "f");
@@ -19681,10 +19751,11 @@ class Application {
      * @throws `StartupError` when a Feature fails during startup: the model
      *   under construction is abandoned (§2.5).
      */
-    start() {
+    start(options = {}) {
         if (__classPrivateFieldGet(this, _Application_started, "f")) {
             throw new BonsaiError("ALREADY_STARTED", "Cannot start() — already started");
         }
+        __classPrivateFieldSet(this, _Application_serverState, options.serverState ?? null, "f");
         // ── Phase 0a — format + channel validation (ADR-08 — I70/I71/I73) ───
         __classPrivateFieldGet(this, _Application_instances, "m", _Application_validateManifest).call(this);
         __classPrivateFieldSet(this, _Application_started, true, "f");
@@ -19730,6 +19801,14 @@ class Application {
         }
         // The Feature of navigation is provided by the framework, outside the manifest (D15, I71).
         const framework = __classPrivateFieldGet(this, _Application_router, "f") ? [new RouterFeature("router")] : [];
+        // ADR-39: a state for a namespace that names no Feature is a mistake, not a silent no-op.
+        if (__classPrivateFieldGet(this, _Application_serverState, "f") !== null) {
+            const known = new Set([...__classPrivateFieldGet(this, _Application_featureInstances, "f"), ...framework].map((instance) => instance.namespace));
+            const unknown = Object.keys(__classPrivateFieldGet(this, _Application_serverState, "f")).filter((namespace) => !known.has(namespace));
+            if (unknown.length > 0) {
+                throw new BonsaiError("UNKNOWN_SERVER_STATE", `serverState names no Feature: ${unknown.map((name) => `"${name}"`).join(", ")} (ADR-24 H5)`);
+            }
+        }
         // B.2, B.3, ADR-37: the categories of one instance per host and the perimeters
         // are reserved against the other roots of the host, before any effect.
         if (__classPrivateFieldGet(this, _Application_document, "f") !== undefined && __classPrivateFieldGet(this, _Application_adapters, "f").length > 0) {
@@ -19760,7 +19839,7 @@ class Application {
         return __classPrivateFieldGet(this, _Application_started, "f");
     }
 }
-_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_stop = new WeakMap(), _Application_release = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_instances = new WeakSet(), _Application_startRoot = function _Application_startRoot(framework) {
+_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_stop = new WeakMap(), _Application_release = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_serverState = new WeakMap(), _Application_instances = new WeakSet(), _Application_startRoot = function _Application_startRoot(framework) {
     __classPrivateFieldSet(this, _Application_root, new Root({
         causalBound: __classPrivateFieldGet(this, _Application_causalBound, "f"),
         ...(__classPrivateFieldGet(this, _Application_onTrace, "f") === null ? {} : { onTrace: __classPrivateFieldGet(this, _Application_onTrace, "f") }),
@@ -19778,7 +19857,13 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
         ? []
         : [describeComponent(new (__classPrivateFieldGet(this, _Application_foundation, "f"))(), { anchor: __classPrivateFieldGet(this, _Application_anchor, "f") })];
     __classPrivateFieldGet(this, _Application_root, "f").startFromManifest([
-        ...[...__classPrivateFieldGet(this, _Application_featureInstances, "f"), ...framework].map((instance) => describeFeature(instance)),
+        ...[...__classPrivateFieldGet(this, _Application_featureInstances, "f"), ...framework].map((instance) => {
+            const serverState = __classPrivateFieldGet(this, _Application_serverState, "f");
+            return serverState !== null &&
+                Object.prototype.hasOwnProperty.call(serverState, instance.namespace)
+                ? describeFeature(instance, { state: serverState[instance.namespace] })
+                : describeFeature(instance);
+        }),
         ...adapters,
         ...foundation,
         ...__classPrivateFieldGet(this, _Application_components, "f")

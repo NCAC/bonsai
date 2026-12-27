@@ -101,7 +101,7 @@ describe("Foundation on the kernel", () => {
     expect(failedEffects(app).join()).toMatch(/matches 0 elements/);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]![0]).toBe(
-      `[Bonsai] effect "materialize body/main" of "Page" failed (C.3); not attempted because of it: "materialize body/main/l" (LeafComposer), "template" (Leaf)`
+      `[Bonsai] effect "materialize body/main" of "Page" failed (C.3); not attempted because of it: "materialize body/main/l" (LeafComposer), "template" (Leaf), "prune server parts" (LeafComposer)`
     );
   });
 

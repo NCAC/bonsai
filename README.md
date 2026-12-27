@@ -6,7 +6,7 @@
 
 # Framework Bonsai
 
-> ⚠️ **Work in Progress** — version `0.2.0` publiée (novembre 2026) ; sur `develop` : strates 0, 1, 2a et 2b livrées, strate 3 (adaptateurs de l'hôte) en cours, puis 2c. L'API est en `0.x` et peut encore changer avant la `1.0` (ADR-33).
+> ⚠️ **Work in Progress** — version `0.2.0` publiée (novembre 2026) ; sur `develop` : strates 0, 1, 2a, 2b, 3 et 2c-1 (hydratation) livrées ; reste 2c-2 (DevTools). L'API est en `0.x` et peut encore changer avant la `1.0` (ADR-33).
 
 Framework TypeScript pour applications frontend opinionées — architecture événementielle, flux de données strictement unidirectionnel, sécurité au compile-time, et une philosophie « le type EST le contrat ».
 
@@ -34,7 +34,7 @@ La plupart des frameworks frontend te _laissent_ structurer une app. Bonsai te *
 | `@bonsai/router` | Feature `router` (navigation) | 🟢 Livré |
 | `@bonsai/host` | Adaptateurs de l'hôte : socle déclaratif (`Adapter`, `ScopedAdapter`), historique, document, stockages local et de session, cycle de vie, viewport, défilement, connectivité, environnement ; `get adapters()` chez les consommateurs | 🟢 Strate 3 livrée |
 
-Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)) : strate 0 ✅ · 1a à 1d ✅ · 2a (état local) ✅ · 2b (Behavior) ✅ · 3a (socle des adaptateurs) ✅ · 3b (adaptateurs de premier jour) ✅ · 3c (catalogue synchrone) ✅ · 2c (hydratation SSR, DevTools) ⏳.
+Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)) : strate 0 ✅ · 1a à 1d ✅ · 2a (état local) ✅ · 2b (Behavior) ✅ · 3a (socle des adaptateurs) ✅ · 3b (adaptateurs de premier jour) ✅ · 3c (catalogue synchrone) ✅ · 2c-1 (hydratation SSR) ✅ · 2c-2 (DevTools) ⏳.
 
 **Gates E2E** verts, sans aucun mock, dans un vrai DOM (jsdom) :
 
@@ -43,6 +43,7 @@ Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)) : strate 0 ✅ · 1a
 - [`strate-1.catalog-cart-stock.test.ts`](tests/e2e/strate-1.catalog-cart-stock.test.ts) — trois Features chorégraphiées, Queries et templates ;
 - [`strate-2.local-state-behavior.test.ts`](tests/e2e/strate-2.local-state-behavior.test.ts) — état local de la View et Behavior ;
 - [`strate-3b.persisted-cart-title.test.ts`](tests/e2e/strate-3b.persisted-cart-title.test.ts) — panier persisté dans le stockage local et restauré après rechargement, titre projeté depuis le domaine, raccourci global relayé ;
+- [`strate-2c.hydration.test.ts`](tests/e2e/strate-2c.hydration.test.ts) — page rendue par le serveur adoptée sans être réécrite, `serverState`, SSR et SPA dans un même slot ;
 - [`strate-3c.synchronous-catalogue.test.ts`](tests/e2e/strate-3c.synchronous-catalogue.test.ts) — point de rupture affiché, retour en haut sur changement de route, passage hors ligne, langue de l'environnement.
 
 ## Aperçu rapide

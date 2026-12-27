@@ -25,6 +25,7 @@ export { InvariantError, ManifestError, StartupError, TransportError } from "./k
 export type { TManifestErrorCode, TTransportErrorCode } from "./kernel.errors";
 export { Root } from "./root/root.class";
 export type { TRootOptions } from "./root/root.options.types";
+export { wasAdopted } from "./root/structure/root.part-materialization";
 export type * from "./types/kernel.component.types";
 export type * from "./types/kernel.contexts.types";
 export type * from "./types/kernel.trace.types";

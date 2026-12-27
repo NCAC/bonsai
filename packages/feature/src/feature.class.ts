@@ -4,9 +4,7 @@ import {
   type Entity,
   type TAnyEntity,
   type TEntityEvent,
-  type TEntityRecipe,
-  type TJsonSerializable,
-  type TMutationParams
+  type TJsonSerializable
 } from "@bonsai/entity";
 import { BonsaiError, hardInvariant } from "@bonsai/error";
 import type {
@@ -22,6 +20,7 @@ import type {
   TValidFeatureDependencies
 } from "./feature.dependencies.types";
 import { DESCRIBE } from "./feature.description";
+import { entityMutation } from "./feature.mutation";
 import type {
   TFeatureContext,
   TFeatureQueryContext
@@ -153,7 +152,13 @@ export abstract class Feature<
 
   // ─── Framework description (internal) ──────────────────────────────────
 
-  [DESCRIBE](): TManifestEntry {
+  /**
+   * @param serverState — the state the server rendered for this namespace
+   *   (ADR-24 H5, ADR-39): it replaces `defineInitialState()` as the initial
+   *   state of the Entity, without any Event; the kernel freezes it and the
+   *   schema and invariants check it at the end of startup (A4.a, G7).
+   */
+  [DESCRIBE](serverState?: { readonly state: unknown }): TManifestEntry {
     const namespace = this.#namespace;
 
     // I22 — 1:1 Entity creation through the Entity getter (ADR-09)
@@ -231,7 +236,9 @@ export abstract class Feature<
             () => this.#dispatchEntityEvent(event as TEntityEvent, this.#featureContext(context))
           )
       },
-      entity: definition,
+      entity: serverState === undefined
+        ? definition
+        : { ...definition, initial: serverState.state as never },
       init: (context) => this.#run(context, () => this.onInit(this.#featureContext(context))),
       dependsOn: (dependencies.dependsOn ?? []).map((token) => token.namespace)
     };
@@ -289,31 +296,7 @@ export abstract class Feature<
   }
 
   #featureContext(context: TUnitContext): TFeatureContext<TChannel, TEntity, TDependencies> {
-    const mutate = (
-      intent: string,
-      paramsOrRecipe: TMutationParams | TEntityRecipe<any>,
-      maybeRecipe?: TEntityRecipe<any>
-    ): TEntityEvent<any> | null => {
-      const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
-      const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe!;
-      const change = context.mutate<any>(recipe);
-      if (change === null) return null; // no-op: no notification
-      const event: TEntityEvent<any> = {
-        intent,
-        payload: params?.payload,
-        context: context.cause,
-        // Keys derived from the first path segment of each patch (I97)
-        changedKeys: [...new Set(change.patches.map((patch) => String(patch.path[0])))],
-        patches: [...change.patches],
-        inversePatches: [...change.inversePatches],
-        previousState: change.previous,
-        nextState: change.next,
-        timestamp: Date.now()
-      };
-      // The notification is a deferred local message (G5, D8).
-      context.local(ENTITY_UPDATED, event);
-      return event;
-    };
+    const mutate = entityMutation(context, ENTITY_UPDATED);
     // The tokens are restricted by the type (ADR-36, D17); checked again here, a
     // Feature addressing a Command elsewhere than to a declared adapter of the domain.
     const triggered = new Set(

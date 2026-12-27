@@ -1,9 +1,9 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-25T19:16:15.329Z
+ * Date: 2026-12-26T10:20:47.158Z
  */
-import { capture, describeComponent, DESCRIBE } from '@bonsai/kernel';
+import { wasAdopted, capture, describeComponent, DESCRIBE } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';
 
 /******************************************************************************
@@ -52,8 +52,6 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
  * @internal
  */
 function mergeConsumedChannels(features, adapters, component) {
-    if (adapters === undefined)
-        return features;
     const merged = { ...features };
     for (const [namespace, entry] of Object.entries(adapters)) {
         if (Object.prototype.hasOwnProperty.call(features, namespace)) {
@@ -1262,6 +1260,14 @@ function projectBindings(parameters) {
         context.project(part, `templates.${binding.key}`, (root) => {
             const container = containerOf(root, binding.key, state.selectors);
             if (creation) {
+                // ADR-24 H1, H2, H4: on a part rendered by the server, the nodes are located,
+                // then projected with the same data — no visible change if they did not move.
+                if (wasAdopted(root)) {
+                    const located = template.setup(container);
+                    state.nodes.set(container, located);
+                    template.project(located, data);
+                    return;
+                }
                 container.replaceChildren(template.create(data));
                 state.nodes.set(container, template.setup(container));
                 return;
@@ -1866,6 +1872,9 @@ function describeView(parameters) {
                 const part = context.resolve(context.designation());
                 if (initial !== "") {
                     context.project(part, "template", (element) => {
+                        // ADR-24 H2: a part adopted from the server already holds its template.
+                        if (wasAdopted(element))
+                            return;
                         element.innerHTML = initial;
                     });
                 }
