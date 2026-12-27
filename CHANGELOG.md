@@ -12,6 +12,11 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Added
 
+- **Strate 2c-2 — DevTools** ([ADR-40](docs/adr/ADR-40-devtools.md)) :
+  - option `devTools` de l'Application : `app.devTools` (`TBonsaiDevTools`) — `onTrace` à plusieurs abonnés, `getChannelRegistry`, `getCausalChain`, `getErrors(code?)`, `getSnapshot`, `restoreSnapshot` ; `null` sans l'option ;
+  - restauration vérifiée en entier (namespaces, JSON, schéma, invariants) avant tout changement, puis admise Feature par Feature d'antécédent inconnu ; réécriture clé par clé, intention `devtools:restore` ;
+  - noyau : `root.inspect()` (`TRootInspection`, `TChannelRegistryEntry`)
+- Gate [`strate-2c.devtools`](tests/e2e/strate-2c.devtools.test.ts)
 - **Strate 2c-1 — hydratation** ([ADR-24](docs/adr/ADR-24-hydratation-ssr.md), [ADR-39](docs/adr/ADR-39-hydratation-mise-en-oeuvre.md)) :
   - le noyau adopte la part qu'un serveur a rendue sous `data-bonsai-part="<clé>"` au lieu de la créer (`wasAdopted`) ; SSR et SPA coexistent dans un slot ;
   - une part adoptée garde son template ; ses templates liés à une Query passent par `setup()` puis `project()` ;
@@ -44,6 +49,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Changed
 
+- La trace de la racine est bornée : 1 000 entrées par défaut (tampon circulaire), réglable par l'option `traceLimit` ; `onTrace` reçoit toujours toutes les entrées
 - Chaque Composer engage à son démarrage un effet `prune server parts` sur son slot (ADR-39) : il apparaît dans les rapports d'effets
 - **Cassant** — Une seconde Application qui active le document ou l'historique sur un document où une autre racine les a déjà activés est refusée à `start()` (`HOST_ALREADY_CLAIMED`, B.2) ; de même un périmètre de stockage qui prolonge celui d'une autre racine (`OVERLAPPING_PERIMETERS`). `stop()` libère ces réservations
 - **Cassant** — `HistoryAdapter` quitte `@bonsai/router` pour `@bonsai/host` (réexporté par `@bonsai/core`), réécrit sur le socle de l'ADR-36 : Channel typé `THistoryChannel` ; ses paramètres passent par `HistoryAdapter.with({ traversalTimeoutMs })`. Comportement inchangé

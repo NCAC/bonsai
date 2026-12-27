@@ -24430,6 +24430,43 @@ type TRootOptions = {
      * sink of an Application in development.
      */
     readonly onTrace?: (entry: TTraceEntry) => void;
+    /**
+     * Number of entries the trace keeps (ADR-40): a ring buffer, the oldest go
+     * first. `onTrace` still receives every entry. Default: 1 000.
+     */
+    readonly traceLimit?: number;
+};
+
+/**
+ * A reading of the state of a root, for the DevTools (ADR-40): outside the
+ * application transport (O2), it admits nothing and creates no message.
+ */
+/** A living Channel, with what it declares and who listens to it. */
+type TChannelRegistryEntry = {
+    readonly namespace: string;
+    /** The component that owns the Channel. */
+    readonly owner: string;
+    readonly commands: readonly string[];
+    readonly queries: readonly string[];
+    /** Each declared Event, with its subscribers in the order of delivery. */
+    readonly events: Readonly<Record<string, readonly string[]>>;
+};
+type TRootInspection = {
+    /** The living Channels, in the order of their creation. */
+    channels(): TChannelRegistryEntry[];
+    /** The current state of each living Entity, by namespace of its Channel (frozen). */
+    entities(): Record<string, unknown>;
+    /** The handle of the living component that owns a Channel, to admit an occurrence to it. */
+    ownerOf(namespace: string): TComponentHandle | null;
+    /**
+     * The invariants of the Entity of a Channel, checked on a candidate state,
+     * without changing anything (A4.a). `null`: the state is valid.
+     *
+     * @throws when the Channel has no Entity.
+     */
+    checkEntity(namespace: string, candidate: unknown): {
+        readonly error: unknown;
+    } | null;
 };
 
 /**
@@ -24495,6 +24532,12 @@ declare class Root {
         /** Qualification of the occurrence (C.4): independent, correlated or unknown. */
         readonly admission: TAdmission;
     }): void;
+    /**
+     * A reading of the living Channels, their subscribers and the state of the
+     * Entities, for the DevTools (ADR-40). Outside the application transport
+     * (O2): it admits nothing and creates no message.
+     */
+    inspect(): TRootInspection;
 }
 
 /**
@@ -24954,6 +24997,12 @@ declare abstract class Feature<TEntity extends Entity<TJsonSerializable, `${TSel
         readonly state: unknown;
     }): TManifestEntry;
 }
+
+/**
+ * The local message by which the DevTools restore the state of an Entity
+ * (ADR-40). Reserved: no component declares it.
+ */
+declare const RESTORE_ENTITY = "bonsai.restoreEntity";
 
 /**
  * Namespaces reserved by the framework — forbidden to application Features.
@@ -27628,6 +27677,42 @@ declare abstract class Foundation {
 type TApplicationAdapter = TAdapterClass | TAdapterInstance;
 
 /**
+ * The DevTools of an Application (ADR-40), enabled by its option `devTools`.
+ *
+ * Reading — trace, registry, causal chain, errors, snapshot — stays outside
+ * the application transport (O2): it admits nothing and creates no message.
+ * Restoring changes the model: it is an admission (A5.c), checked whole before
+ * anything changes, then admitted Feature by Feature with an unknown
+ * antecedent, which grants no right to command (D18).
+ */
+/** The state of the Entities, by namespace of their Feature. */
+type TApplicationSnapshot = {
+    readonly entities: Readonly<Record<string, unknown>>;
+};
+type TBonsaiDevTools = {
+    /** Observes the trace as it is written; returns the unsubscription. */
+    onTrace(listener: (entry: TTraceEntry) => void): () => void;
+    /** The living Channels: Commands, Queries, Events with their subscribers in order of delivery. */
+    getChannelRegistry(): TChannelRegistryEntry[];
+    /** The entries whose context is `contextId` or descends from it, in the order of the trace. */
+    getCausalChain(contextId: string): TTraceEntry[];
+    /** The failed units, filtered by `code` of `BonsaiError` if given. */
+    getErrors(code?: string): Extract<TTraceEntry, {
+        type: "unit-failed";
+    }>[];
+    /** The current state of every Entity (frozen). */
+    getSnapshot(): TApplicationSnapshot;
+    /**
+     * Restores the state of the Entities named by the snapshot; the others keep
+     * theirs. All is checked first — known namespaces, schema and invariants of
+     * each Entity —, so that a refusal changes nothing.
+     *
+     * @throws BonsaiError `INVALID_SNAPSHOT`.
+     */
+    restoreSnapshot(snapshot: TApplicationSnapshot): void;
+};
+
+/**
  * Application Features manifest — loose structural type accepted at runtime
  * by `Application`. Strict consistency (camelCase, reserved words,
  * `TSelfNamespace ↔ key` agreement) is enforced on the caller side by
@@ -27663,6 +27748,10 @@ type TFeaturesManifest = Readonly<Record<string, new (namespace: string) => Feat
  *   application transport. Default: `reportToConsole` in development
  *   (`__DEV__`), which reports the failures no component receives; nothing in
  *   production. `null` disables it.
+ * - `traceLimit`: entries the trace of the root keeps, a ring buffer
+ *   (ADR-40). Default 1 000. `onTrace` still receives every entry.
+ * - `devTools`: `true` makes `app.devTools` available once started (ADR-40);
+ *   `null` otherwise, in development as in production.
  */
 type TApplicationOptions<TManifest extends TFeaturesManifest = TFeaturesManifest> = {
     readonly features?: TManifest;
@@ -27674,6 +27763,8 @@ type TApplicationOptions<TManifest extends TFeaturesManifest = TFeaturesManifest
     readonly adapters?: readonly TApplicationAdapter[];
     readonly causalBound?: number;
     readonly onTrace?: ((entry: TTraceEntry) => void) | null;
+    readonly traceLimit?: number;
+    readonly devTools?: boolean;
 };
 /**
  * Options of `start()` (ADR-24, ADR-39).
@@ -27705,6 +27796,8 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
     start(options?: TStartOptions): void;
     /** The communication root (one per Application, G6); `null` before start(). */
     get root(): Root | null;
+    /** The DevTools (ADR-40): with the option `devTools`, `null` otherwise. */
+    get devTools(): TBonsaiDevTools | null;
     /**
      * Removes the observers that Bonsai registered on the host (B.2). The model
      * is not destroyed: this is the only part of a stop that exists yet.
@@ -27714,5 +27807,5 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
     get started(): boolean;
 }
 
-export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, scrollProjections, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterChannel, TAdapterChannelDefinition, TAdapterChannelOf, TAdapterClass, TAdapterContract, TAdapterDependencies, TAdapterDescribeOptions, TAdapterDescription, TAdapterEntries, TAdapterFailure, TAdapterHolds, TAdapterHost, TAdapterInstance, TAdapterParams, TAdapterParamsOf, TAdapterPartOf, TAdapterReaction, TAdapterReference, TAnyEntity, TApplicationAdapter, TApplicationOptions, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConnectivityChannel, TConnectivityObservation, TConnectivityReading, TConsumedChannel, TConsumedChannels, TContractChannels, TDOMEventFor, TDependencyToken, TDocumentChannel, TDocumentObservation, TDocumentOperation, TDocumentParams, TDocumentProjectionDependencies, TDocumentProjections, TDocumentProjector, TDocumentReading, TDocumentRelay, TDomainAdapterToken, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEnvironmentChannel, TEnvironmentReading, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureAdapterDependencies, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryChannel, THistoryObservation, THistoryOperation, THistoryParams, THostClaim, TIntentForm, TInvariantDetails, TJsonSerializable, TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TLifecycleSignal, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoAdapterDependencies, TNoFeatureDependencies, TNotificationClassification, TNotificationDescription, TOperationDescription, TOperationName, TOriginKind, TOwnEventName, TProjectionDependencies, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TProjections, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TQueryableAdapterContract, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TScrollChannel, TScrollPosition, TScrollProjections, TScrollProjector, TScrollReading, TScrollRequestResult, TScrollRestoration, TShortcutDeclaration, TSlotDeclaration, TStartOptions, TStaticBinding, TStorageChannel, TStorageEntries, TStorageEntryState, TStorageObservation, TStorageOperation, TStorageParams, TStorageRead, TStorageValue, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TTriggeredToken, TTriggeredTokens, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidAdapterDependencies, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, TViewportChannel, TViewportParams, TViewportPreference, TViewportReading, TViewportSize, UnionToIntersection, ValidatedManifest };
+export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RESTORE_ENTITY, RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, scrollProjections, serializeRoute, ui, warning };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterChannel, TAdapterChannelDefinition, TAdapterChannelOf, TAdapterClass, TAdapterContract, TAdapterDependencies, TAdapterDescribeOptions, TAdapterDescription, TAdapterEntries, TAdapterFailure, TAdapterHolds, TAdapterHost, TAdapterInstance, TAdapterParams, TAdapterParamsOf, TAdapterPartOf, TAdapterReaction, TAdapterReference, TAnyEntity, TApplicationAdapter, TApplicationOptions, TApplicationSnapshot, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiDevTools, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConnectivityChannel, TConnectivityObservation, TConnectivityReading, TConsumedChannel, TConsumedChannels, TContractChannels, TDOMEventFor, TDependencyToken, TDocumentChannel, TDocumentObservation, TDocumentOperation, TDocumentParams, TDocumentProjectionDependencies, TDocumentProjections, TDocumentProjector, TDocumentReading, TDocumentRelay, TDomainAdapterToken, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEnvironmentChannel, TEnvironmentReading, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureAdapterDependencies, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryChannel, THistoryObservation, THistoryOperation, THistoryParams, THostClaim, TIntentForm, TInvariantDetails, TJsonSerializable, TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TLifecycleSignal, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoAdapterDependencies, TNoFeatureDependencies, TNotificationClassification, TNotificationDescription, TOperationDescription, TOperationName, TOriginKind, TOwnEventName, TProjectionDependencies, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TProjections, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TQueryableAdapterContract, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TScrollChannel, TScrollPosition, TScrollProjections, TScrollProjector, TScrollReading, TScrollRequestResult, TScrollRestoration, TShortcutDeclaration, TSlotDeclaration, TStartOptions, TStaticBinding, TStorageChannel, TStorageEntries, TStorageEntryState, TStorageObservation, TStorageOperation, TStorageParams, TStorageRead, TStorageValue, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TTriggeredToken, TTriggeredTokens, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidAdapterDependencies, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, TViewportChannel, TViewportParams, TViewportPreference, TViewportReading, TViewportSize, UnionToIntersection, ValidatedManifest };

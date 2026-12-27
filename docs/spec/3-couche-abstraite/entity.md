@@ -158,7 +158,7 @@ Le noyau ne notifie personne directement. Chaque mutation effective envoie à la
 | Élément | Statut |
 | --- | --- |
 | État initial fourni par le serveur (`start({ serverState })`, [ADR-39](../../adr/ADR-39-hydratation-mise-en-oeuvre.md)) | Livré (strate 2c-1) |
-| `toJSON`, `fromJSON` (snapshot des DevTools) | Cible (strate 2c-2) |
+| Snapshot et restauration de l'état (`app.devTools`, [ADR-40](../../adr/ADR-40-devtools.md)) | Livré (strate 2c-2) |
 | Event Sourcing (`eventLog`, replay) : `TEntityEvent` porte déjà `patches` et `inversePatches` | Cible |
 
 ---

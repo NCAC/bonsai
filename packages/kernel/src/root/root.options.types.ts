@@ -16,4 +16,9 @@ export type TRootOptions = {
    * sink of an Application in development.
    */
   readonly onTrace?: (entry: TTraceEntry) => void;
+  /**
+   * Number of entries the trace keeps (ADR-40): a ring buffer, the oldest go
+   * first. `onTrace` still receives every entry. Default: 1 000.
+   */
+  readonly traceLimit?: number;
 };

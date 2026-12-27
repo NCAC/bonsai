@@ -20,7 +20,7 @@ import type {
   TValidFeatureDependencies
 } from "./feature.dependencies.types";
 import { DESCRIBE } from "./feature.description";
-import { entityMutation } from "./feature.mutation";
+import { entityMutation, RESTORE_ENTITY, restoreEntity } from "./feature.mutation";
 import type {
   TFeatureContext,
   TFeatureQueryContext
@@ -230,6 +230,13 @@ export abstract class Feature<
         .map((token) => token.namespace),
       listens,
       locals: {
+        // ADR-40: a restoration of the DevTools, admitted with an unknown antecedent.
+        [RESTORE_ENTITY]: (state, context) =>
+          restoreEntity(
+            context,
+            ENTITY_UPDATED,
+            state
+          ),
         [ENTITY_UPDATED]: (event, context) =>
           this.#run(
             context,

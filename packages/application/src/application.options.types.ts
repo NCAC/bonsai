@@ -42,6 +42,10 @@ export type TFeaturesManifest = Readonly<
  *   application transport. Default: `reportToConsole` in development
  *   (`__DEV__`), which reports the failures no component receives; nothing in
  *   production. `null` disables it.
+ * - `traceLimit`: entries the trace of the root keeps, a ring buffer
+ *   (ADR-40). Default 1 000. `onTrace` still receives every entry.
+ * - `devTools`: `true` makes `app.devTools` available once started (ADR-40);
+ *   `null` otherwise, in development as in production.
  */
 export type TApplicationOptions<
   TManifest extends TFeaturesManifest = TFeaturesManifest
@@ -55,6 +59,8 @@ export type TApplicationOptions<
   readonly adapters?: readonly TApplicationAdapter[];
   readonly causalBound?: number;
   readonly onTrace?: ((entry: TTraceEntry) => void) | null;
+  readonly traceLimit?: number;
+  readonly devTools?: boolean;
 };
 
 /**

@@ -14686,6 +14686,33 @@ function entityMutation(context, notification) {
         return event;
     };
 }
+/**
+ * The local message by which the DevTools restore the state of an Entity
+ * (ADR-40). Reserved: no component declares it.
+ */
+const RESTORE_ENTITY = "bonsai.restoreEntity";
+/**
+ * Restores the state of an Entity as a mutation (I96): rewritten key by key,
+ * only the keys that differ, so that `changedKeys` stays exact (I97) and the
+ * handlers by key run as after any change. The intent is `devtools:restore`;
+ * the schema and the invariants check the result at the end of the unit (A4.a).
+ *
+ * @internal
+ */
+function restoreEntity(context, notification, state) {
+    const next = state;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    entityMutation(context, notification)("devtools:restore", (draft) => {
+        for (const key of Object.keys(draft)) {
+            if (!Object.prototype.hasOwnProperty.call(next, key))
+                delete draft[key];
+        }
+        for (const [key, value] of Object.entries(next)) {
+            if (!same(draft[key], value))
+                draft[key] = JSON.parse(JSON.stringify(value));
+        }
+    });
+}
 
 /**
  * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
@@ -14882,6 +14909,8 @@ class Feature {
                 .map((token) => token.namespace),
             listens,
             locals: {
+                // ADR-40: a restoration of the DevTools, admitted with an unknown antecedent.
+                [RESTORE_ENTITY]: (state, context) => restoreEntity(context, ENTITY_UPDATED, state),
                 [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
             },
             entity: serverState === undefined
@@ -15265,6 +15294,7 @@ function createRootState(options) {
         now: options.now ?? (() => performance.now()),
         document: options.document ?? null,
         onTrace: options.onTrace,
+        traceLimit: Math.max(1, Math.floor(options.traceLimit ?? 1000)),
         rights: new Map(),
         simulating: null,
         registry: new Map(),
@@ -15301,6 +15331,8 @@ function nextId(state, prefix) {
 }
 function recordTrace(state, entry) {
     state.trace.push(entry);
+    if (state.trace.length > state.traceLimit)
+        state.trace.shift(); // ADR-40: a ring buffer
     if (state.onTrace === undefined)
         return;
     try {
@@ -15329,44 +15361,6 @@ function childContext(state, parent) {
         originKind: parent.originKind,
         depth: parent.depth + 1
     });
-}
-
-/**
- * Creation order of the children declared by a Manifest (16.9, D14, C.1).
- *
- * @internal
- */
-/**
- * Orders the entries so that each comes after its initial Query dependencies;
- * among entries without remaining dependency, declaration order decides. A
- * cycle or an unknown dependency is refused before startup (C.1).
- */
-function orderManifest(entries) {
-    const byNamespace = new Map();
-    for (const entry of entries) {
-        if (entry.channel !== undefined)
-            byNamespace.set(entry.channel.namespace, entry);
-    }
-    for (const entry of entries) {
-        for (const dependency of entry.dependsOn ?? []) {
-            if (!byNamespace.has(dependency)) {
-                throw new ManifestError("UNKNOWN_DEPENDENCY", `${entry.name} depends on unknown namespace "${dependency}" (C.1)`);
-            }
-        }
-    }
-    const ordered = [];
-    const placed = new Set();
-    while (ordered.length < entries.length) {
-        const next = entries.find((entry) => !placed.has(entry) &&
-            (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
-        if (next === undefined) {
-            const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
-            throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
-        }
-        ordered.push(next);
-        placed.add(next);
-    }
-    return ordered;
 }
 
 /**
@@ -15400,6 +15394,153 @@ function captureInUnit(unit, value) {
     catch (error) {
         return failUnit(unit, error);
     }
+}
+
+/**
+ * Deferred delivery (G5, D8): the queue is drained one unit at a time, never
+ * reentrantly, and only once the Root has started.
+ *
+ * @internal
+ */
+/** Delivers deferred messages one unit at a time, never reentrantly (G5). */
+function drain(state) {
+    if (state.draining || state.currentUnit !== null || state.lifecycle !== "started")
+        return;
+    state.draining = true;
+    // ADR-35: the queue is drained in one go, without yielding to the host.
+    const startedAt = state.now();
+    const context = state.queue[0]?.context;
+    let units = 0;
+    try {
+        while (state.queue.length > 0) {
+            const delivery = state.queue.shift();
+            deliver(state, delivery);
+            units++;
+        }
+    }
+    finally {
+        state.draining = false;
+        if (context !== undefined) {
+            reportLongRun(state, { type: "long-drain", startedAt, units, context });
+        }
+    }
+}
+function deliver(state, delivery) {
+    let owner;
+    let handler;
+    switch (delivery.kind) {
+        case "command":
+            if (!delivery.channel.alive) {
+                return abandon(state, { reason: "channel destroyed", delivery });
+            }
+            owner = delivery.channel.owner;
+            handler = owner.declaration.channel?.commands?.[delivery.name];
+            break;
+        case "event":
+            if (!delivery.subscription.alive) {
+                return abandon(state, { reason: "subscription destroyed", delivery });
+            }
+            owner = delivery.subscription.owner;
+            handler = delivery.subscription.handler;
+            break;
+        case "local":
+            owner = delivery.target;
+            handler = owner.declaration.locals?.[delivery.name];
+            break;
+    }
+    if (owner.status === "destroyed") {
+        return abandon(state, { reason: "recipient destroyed", delivery });
+    }
+    if (handler === undefined) {
+        return abandon(state, { reason: "no declared handler", delivery });
+    }
+    recordTrace(state, {
+        type: "delivered",
+        kind: delivery.kind,
+        to: owner.handle.name,
+        name: delivery.name,
+        context: delivery.context
+    });
+    const run = handler;
+    // D18: an Event never grants the right; a Command or a local message carries its producer's.
+    if (delivery.kind === "event")
+        state.rights.set(delivery.context.id, false);
+    const right = state.rights.get(delivery.context.id) ?? false;
+    runUnit(state, {
+        owner,
+        cause: delivery.context,
+        body: (context) => run(delivery.payload, context),
+        right
+    });
+}
+function abandon(state, { reason, delivery }) {
+    recordTrace(state, {
+        type: "delivery-abandoned",
+        reason,
+        name: delivery.name,
+        context: delivery.context
+    });
+}
+
+/**
+ * Admission of an occurrence of the host or of an external system (A5.c).
+ *
+ * @internal
+ */
+/**
+ * The preamble mutates nothing: it checks the occurrence of life, qualifies
+ * the context (C.4), captures the payload and queues a local message.
+ */
+function admit(state, { target, local, payload, admission }) {
+    if (state.lifecycle === "abandoned") {
+        recordTrace(state, { type: "admission-abandoned", reason: "root abandoned", name: local });
+        return;
+    }
+    const record = state.components.get(target.occurrence);
+    if (record === undefined || record.status === "destroyed") {
+        recordTrace(state, {
+            type: "admission-abandoned",
+            reason: "occurrence no longer alive",
+            name: local
+        });
+        return;
+    }
+    if (record.declaration.locals?.[local] === undefined) {
+        throw new TransportError("UNDECLARED_MESSAGE", `local "${local}" not declared by ${record.handle.name}`);
+    }
+    let context;
+    if (admission.kind === "correlated") {
+        if (admission.token.occurrence !== record.handle.occurrence) {
+            recordTrace(state, {
+                type: "admission-abandoned",
+                reason: "result routed to another occurrence",
+                name: local
+            });
+            return;
+        }
+        const child = childContext(state, admission.token.context);
+        if (child.depth > state.causalBound) {
+            // Refused at the preamble: no treatment starts, nothing is revoked (D9).
+            recordTrace(state, { type: "admission-abandoned", reason: "causal bound", name: local });
+            return;
+        }
+        context = child;
+        // A correlated result continues the reaction that armed it, with its right (D18).
+        state.rights.set(context.id, state.rights.get(admission.token.context.id) ?? false);
+    }
+    else {
+        context = originContext(state, admission.kind === "independent" ? "spontaneous" : "unknown");
+        // Only an established independent fact grants the right to command (D18, C.4).
+        state.rights.set(context.id, admission.kind === "independent");
+    }
+    state.queue.push({
+        kind: "local",
+        target: record,
+        name: local,
+        payload: capture(payload),
+        context
+    });
+    drain(state);
 }
 
 /**
@@ -16298,20 +16439,30 @@ function checkInvariants(unit) {
     for (const record of unit.touched) {
         if (record.status === "destroyed" || record.entity === null)
             continue;
-        for (const invariant of record.entity.definition.invariants ?? []) {
-            let result;
-            try {
-                result = invariant.check(record.entity.state);
-            }
-            catch (error) {
-                return { error };
-            }
-            const issues = typeof result === "boolean" ? [] : result;
-            if (result === false || issues.length > 0) {
-                return {
-                    error: new InvariantError(record.entity.definition.name, invariant.name, issues)
-                };
-            }
+        const failure = checkEntityState(record.entity.definition, record.entity.state);
+        if (failure !== null)
+            return failure;
+    }
+    return null;
+}
+/**
+ * A4.a: the invariants of an Entity, checked on a state — its own at the end
+ * of a unit, or a candidate before a restoration (ADR-40).
+ */
+function checkEntityState(definition, state) {
+    for (const invariant of definition.invariants ?? []) {
+        let result;
+        try {
+            result = invariant.check(state);
+        }
+        catch (error) {
+            return { error };
+        }
+        const issues = typeof result === "boolean" ? [] : result;
+        if (result === false || issues.length > 0) {
+            return {
+                error: new InvariantError(definition.name, invariant.name, issues)
+            };
         }
     }
     return null;
@@ -16339,151 +16490,86 @@ function reportLongRun(state, report) {
     }
 }
 
-/**
- * Deferred delivery (G5, D8): the queue is drained one unit at a time, never
- * reentrantly, and only once the Root has started.
- *
- * @internal
- */
-/** Delivers deferred messages one unit at a time, never reentrantly (G5). */
-function drain(state) {
-    if (state.draining || state.currentUnit !== null || state.lifecycle !== "started")
-        return;
-    state.draining = true;
-    // ADR-35: the queue is drained in one go, without yielding to the host.
-    const startedAt = state.now();
-    const context = state.queue[0]?.context;
-    let units = 0;
-    try {
-        while (state.queue.length > 0) {
-            const delivery = state.queue.shift();
-            deliver(state, delivery);
-            units++;
-        }
-    }
-    finally {
-        state.draining = false;
-        if (context !== undefined) {
-            reportLongRun(state, { type: "long-drain", startedAt, units, context });
-        }
-    }
-}
-function deliver(state, delivery) {
-    let owner;
-    let handler;
-    switch (delivery.kind) {
-        case "command":
-            if (!delivery.channel.alive) {
-                return abandon(state, { reason: "channel destroyed", delivery });
+function inspectRoot(state) {
+    const living = () => Array.from(state.registry.values()).filter((channel) => channel.alive);
+    const recordOf = (namespace) => {
+        const channel = state.registry.get(namespace);
+        return channel?.alive === true ? channel.owner : null;
+    };
+    return Object.freeze({
+        channels: () => living().map(({ namespace, owner }) => {
+            var _a;
+            const declaration = owner.declaration.channel;
+            const events = {};
+            for (const event of declaration?.events ?? [])
+                events[event] = [];
+            for (const subscription of state.subscriptions) {
+                if (!subscription.alive || subscription.namespace !== namespace)
+                    continue;
+                (events[_a = subscription.event] ?? (events[_a] = [])).push(subscription.owner.handle.name);
             }
-            owner = delivery.channel.owner;
-            handler = owner.declaration.channel?.commands?.[delivery.name];
-            break;
-        case "event":
-            if (!delivery.subscription.alive) {
-                return abandon(state, { reason: "subscription destroyed", delivery });
+            return Object.freeze({
+                namespace,
+                owner: owner.handle.name,
+                commands: Object.freeze(Object.keys(declaration?.commands ?? {})),
+                queries: Object.freeze(Object.keys(declaration?.queries ?? {})),
+                events: Object.freeze(events)
+            });
+        }),
+        entities: () => {
+            const entities = {};
+            for (const { namespace, owner } of living()) {
+                if (owner.entity !== null)
+                    entities[namespace] = owner.entity.state;
             }
-            owner = delivery.subscription.owner;
-            handler = delivery.subscription.handler;
-            break;
-        case "local":
-            owner = delivery.target;
-            handler = owner.declaration.locals?.[delivery.name];
-            break;
-    }
-    if (owner.status === "destroyed") {
-        return abandon(state, { reason: "recipient destroyed", delivery });
-    }
-    if (handler === undefined) {
-        return abandon(state, { reason: "no declared handler", delivery });
-    }
-    recordTrace(state, {
-        type: "delivered",
-        kind: delivery.kind,
-        to: owner.handle.name,
-        name: delivery.name,
-        context: delivery.context
-    });
-    const run = handler;
-    // D18: an Event never grants the right; a Command or a local message carries its producer's.
-    if (delivery.kind === "event")
-        state.rights.set(delivery.context.id, false);
-    const right = state.rights.get(delivery.context.id) ?? false;
-    runUnit(state, {
-        owner,
-        cause: delivery.context,
-        body: (context) => run(delivery.payload, context),
-        right
-    });
-}
-function abandon(state, { reason, delivery }) {
-    recordTrace(state, {
-        type: "delivery-abandoned",
-        reason,
-        name: delivery.name,
-        context: delivery.context
+            return entities;
+        },
+        ownerOf: (namespace) => recordOf(namespace)?.handle ?? null,
+        checkEntity: (namespace, candidate) => {
+            const entity = recordOf(namespace)?.entity ?? null;
+            if (entity === null)
+                throw new Error(`the Channel "${namespace}" has no Entity`);
+            return checkEntityState(entity.definition, candidate);
+        }
     });
 }
 
 /**
- * Admission of an occurrence of the host or of an external system (A5.c).
+ * Creation order of the children declared by a Manifest (16.9, D14, C.1).
  *
  * @internal
  */
 /**
- * The preamble mutates nothing: it checks the occurrence of life, qualifies
- * the context (C.4), captures the payload and queues a local message.
+ * Orders the entries so that each comes after its initial Query dependencies;
+ * among entries without remaining dependency, declaration order decides. A
+ * cycle or an unknown dependency is refused before startup (C.1).
  */
-function admit(state, { target, local, payload, admission }) {
-    if (state.lifecycle === "abandoned") {
-        recordTrace(state, { type: "admission-abandoned", reason: "root abandoned", name: local });
-        return;
+function orderManifest(entries) {
+    const byNamespace = new Map();
+    for (const entry of entries) {
+        if (entry.channel !== undefined)
+            byNamespace.set(entry.channel.namespace, entry);
     }
-    const record = state.components.get(target.occurrence);
-    if (record === undefined || record.status === "destroyed") {
-        recordTrace(state, {
-            type: "admission-abandoned",
-            reason: "occurrence no longer alive",
-            name: local
-        });
-        return;
-    }
-    if (record.declaration.locals?.[local] === undefined) {
-        throw new TransportError("UNDECLARED_MESSAGE", `local "${local}" not declared by ${record.handle.name}`);
-    }
-    let context;
-    if (admission.kind === "correlated") {
-        if (admission.token.occurrence !== record.handle.occurrence) {
-            recordTrace(state, {
-                type: "admission-abandoned",
-                reason: "result routed to another occurrence",
-                name: local
-            });
-            return;
+    for (const entry of entries) {
+        for (const dependency of entry.dependsOn ?? []) {
+            if (!byNamespace.has(dependency)) {
+                throw new ManifestError("UNKNOWN_DEPENDENCY", `${entry.name} depends on unknown namespace "${dependency}" (C.1)`);
+            }
         }
-        const child = childContext(state, admission.token.context);
-        if (child.depth > state.causalBound) {
-            // Refused at the preamble: no treatment starts, nothing is revoked (D9).
-            recordTrace(state, { type: "admission-abandoned", reason: "causal bound", name: local });
-            return;
+    }
+    const ordered = [];
+    const placed = new Set();
+    while (ordered.length < entries.length) {
+        const next = entries.find((entry) => !placed.has(entry) &&
+            (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
+        if (next === undefined) {
+            const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
+            throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
         }
-        context = child;
-        // A correlated result continues the reaction that armed it, with its right (D18).
-        state.rights.set(context.id, state.rights.get(admission.token.context.id) ?? false);
+        ordered.push(next);
+        placed.add(next);
     }
-    else {
-        context = originContext(state, admission.kind === "independent" ? "spontaneous" : "unknown");
-        // Only an established independent fact grants the right to command (D18, C.4).
-        state.rights.set(context.id, admission.kind === "independent");
-    }
-    state.queue.push({
-        kind: "local",
-        target: record,
-        name: local,
-        payload: capture(payload),
-        context
-    });
-    drain(state);
+    return ordered;
 }
 
 /**
@@ -16575,6 +16661,14 @@ class Root {
      */
     admit(target, { local, payload, admission }) {
         admit(__classPrivateFieldGet(this, _Root_state, "f"), { target, local, payload, admission });
+    }
+    /**
+     * A reading of the living Channels, their subscribers and the state of the
+     * Entities, for the DevTools (ADR-40). Outside the application transport
+     * (O2): it admits nothing and creates no message.
+     */
+    inspect() {
+        return inspectRoot(__classPrivateFieldGet(this, _Root_state, "f"));
     }
 }
 _Root_state = new WeakMap();
@@ -19700,7 +19794,94 @@ function checkFeatureAdapterReferences(feature, dependencies, adapters) {
     }
 }
 
-var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_release, _Application_started, _Application_root, _Application_featureInstances, _Application_serverState, _Application_startRoot, _Application_validateManifest;
+/** The DevTools, and the sink through which the Application feeds their listeners. */
+function createDevTools(rootOf) {
+    const listeners = new Set();
+    const started = () => {
+        const root = rootOf();
+        if (root === null) {
+            throw new BonsaiError("NOT_STARTED", "the DevTools need a started Application");
+        }
+        return root;
+    };
+    const refuse = (reason, cause) => {
+        throw new BonsaiError("INVALID_SNAPSHOT", `the snapshot cannot be restored: ${reason}`, cause);
+    };
+    const devTools = Object.freeze({
+        onTrace: (listener) => {
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+        getChannelRegistry: () => started().inspect().channels(),
+        getCausalChain: (contextId) => {
+            const chain = new Set([contextId]);
+            return started().trace.filter((entry) => {
+                if (!("context" in entry))
+                    return false;
+                const { id, parentId } = entry.context;
+                if (chain.has(id) || (parentId !== null && chain.has(parentId))) {
+                    chain.add(id);
+                    return true;
+                }
+                return false;
+            });
+        },
+        getErrors: (code) => started().trace.filter((entry) => entry.type === "unit-failed" &&
+            (code === undefined || entry.error?.code === code)),
+        getSnapshot: () => Object.freeze({ entities: Object.freeze(started().inspect().entities()) }),
+        restoreSnapshot: (snapshot) => {
+            const root = started();
+            const inspection = root.inspect();
+            const entities = snapshot?.entities;
+            if (entities === null || typeof entities !== "object")
+                refuse("it has no `entities`");
+            const living = inspection.entities();
+            const restorations = Object.entries(entities).map(([namespace, state]) => {
+                const owner = inspection.ownerOf(namespace);
+                if (owner === null || !(namespace in living)) {
+                    refuse(`"${namespace}" names no Entity of this root`);
+                }
+                let json;
+                try {
+                    json = JSON.stringify(state);
+                }
+                catch (error) {
+                    refuse(`the state of "${namespace}" is not JSON`, error);
+                }
+                if (json === undefined)
+                    refuse(`the state of "${namespace}" is not JSON`);
+                const failure = inspection.checkEntity(namespace, state);
+                if (failure !== null) {
+                    refuse(`the state of "${namespace}" breaks its Entity`, failure.error);
+                }
+                return { owner: owner, state: JSON.parse(json) };
+            });
+            // Checked whole: now admitted, each in the unit of its Feature (G7).
+            for (const { owner, state } of restorations) {
+                root.admit(owner, {
+                    local: RESTORE_ENTITY,
+                    payload: state,
+                    admission: { kind: "unknown" }
+                });
+            }
+        }
+    });
+    const sink = (entry) => {
+        for (const listener of listeners) {
+            try {
+                listener(entry);
+            }
+            catch {
+                // A listener is technical: its failure changes nothing in the model (O2).
+            }
+        }
+    };
+    return { devTools, sink };
+}
+
+var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_release, _Application_started, _Application_root, _Application_featureInstances, _Application_serverState, _Application_traceLimit, _Application_devTools, _Application_startRoot, _Application_traceSink, _Application_validateManifest;
 class Application {
     constructor(options) {
         _Application_instances.add(this);
@@ -19721,12 +19902,17 @@ class Application {
         _Application_featureInstances.set(this, []);
         /** The state rendered by the server, by namespace (ADR-24 H5); only during start(). */
         _Application_serverState.set(this, null);
+        _Application_traceLimit.set(this, void 0);
+        /** The DevTools and the sink of their listeners, if enabled (ADR-40). */
+        _Application_devTools.set(this, void 0);
         __classPrivateFieldSet(this, _Application_manifest, options?.features ?? {}, "f");
         __classPrivateFieldSet(this, _Application_components, options?.components ?? [], "f");
         __classPrivateFieldSet(this, _Application_causalBound, options?.causalBound ?? 50, "f");
         __classPrivateFieldSet(this, _Application_onTrace, options?.onTrace === undefined
             ? ((entry) => reportToConsole(entry) )
             : options.onTrace, "f");
+        __classPrivateFieldSet(this, _Application_traceLimit, options?.traceLimit, "f");
+        __classPrivateFieldSet(this, _Application_devTools, options?.devTools === true ? createDevTools(() => __classPrivateFieldGet(this, _Application_root, "f")) : null, "f");
         __classPrivateFieldSet(this, _Application_foundation, options?.foundation ?? null, "f");
         __classPrivateFieldSet(this, _Application_document, options?.document, "f");
         __classPrivateFieldSet(this, _Application_anchor, options?.anchor, "f");
@@ -19826,6 +20012,10 @@ class Application {
     get root() {
         return __classPrivateFieldGet(this, _Application_root, "f");
     }
+    /** The DevTools (ADR-40): with the option `devTools`, `null` otherwise. */
+    get devTools() {
+        return __classPrivateFieldGet(this, _Application_devTools, "f")?.devTools ?? null;
+    }
     /**
      * Removes the observers that Bonsai registered on the host (B.2). The model
      * is not destroyed: this is the only part of a stop that exists yet.
@@ -19839,10 +20029,11 @@ class Application {
         return __classPrivateFieldGet(this, _Application_started, "f");
     }
 }
-_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_stop = new WeakMap(), _Application_release = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_serverState = new WeakMap(), _Application_instances = new WeakSet(), _Application_startRoot = function _Application_startRoot(framework) {
+_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_stop = new WeakMap(), _Application_release = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_serverState = new WeakMap(), _Application_traceLimit = new WeakMap(), _Application_devTools = new WeakMap(), _Application_instances = new WeakSet(), _Application_startRoot = function _Application_startRoot(framework) {
     __classPrivateFieldSet(this, _Application_root, new Root({
         causalBound: __classPrivateFieldGet(this, _Application_causalBound, "f"),
-        ...(__classPrivateFieldGet(this, _Application_onTrace, "f") === null ? {} : { onTrace: __classPrivateFieldGet(this, _Application_onTrace, "f") }),
+        ...__classPrivateFieldGet(this, _Application_instances, "m", _Application_traceSink).call(this),
+        ...(__classPrivateFieldGet(this, _Application_traceLimit, "f") === undefined ? {} : { traceLimit: __classPrivateFieldGet(this, _Application_traceLimit, "f") }),
         ...(__classPrivateFieldGet(this, _Application_document, "f") === undefined ? {} : { document: __classPrivateFieldGet(this, _Application_document, "f") })
     }), "f");
     // Features first (I56), then the adapters of the host, then the Foundation, then the other components.
@@ -19868,6 +20059,21 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
         ...foundation,
         ...__classPrivateFieldGet(this, _Application_components, "f")
     ]);
+}, _Application_traceSink = function _Application_traceSink() {
+    const own = __classPrivateFieldGet(this, _Application_onTrace, "f");
+    const devTools = __classPrivateFieldGet(this, _Application_devTools, "f")?.sink ?? null;
+    if (devTools === null)
+        return own === null ? {} : { onTrace: own };
+    return {
+        onTrace: (entry) => {
+            try {
+                own?.(entry);
+            }
+            finally {
+                devTools(entry);
+            }
+        }
+    };
 }, _Application_validateManifest = function _Application_validateManifest() {
     const namespaces = Object.keys(__classPrivateFieldGet(this, _Application_manifest, "f"));
     // I21/I57/I71 — delegates to assertValidNamespace
@@ -19895,4 +20101,4 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
     }
 };
 
-export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, immer$1 as Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, index$1 as RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, index as Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, scrollProjections, serializeRoute, ui, warning };
+export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, immer$1 as Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RESTORE_ENTITY, index$1 as RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, index as Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, scrollProjections, serializeRoute, ui, warning };
