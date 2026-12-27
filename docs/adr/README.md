@@ -71,7 +71,7 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | [ADR-37](ADR-37-adaptateurs-premier-jour.md) | Adaptateurs de premier jour : document, stockages, cycle de vie ; `dependsOn` vers un adaptateur du domaine, JSON typé, raccourcis déclarés | 🟢 ✅ |
 | [ADR-38](ADR-38-catalogue-synchrone.md) | Catalogue synchrone : viewport, défilement, connectivité, environnement ; un Event par image, points de rupture en largeurs minimales, projection du défilement | 🟢 ✅ |
 | [ADR-39](ADR-39-hydratation-mise-en-oeuvre.md) | Mise en œuvre de l'hydratation : adoption par `data-bonsai-part`, parts orphelines retirées, `serverState` comme état initial | 🟢 ✅ |
-| [ADR-40](ADR-40-devtools.md) | DevTools : option `devTools`, trace bornée (`traceLimit`), inspection par la racine, restauration admise Feature par Feature après validation | 🟢 ⏳ |
+| [ADR-40](ADR-40-devtools.md) | DevTools : option `devTools`, trace bornée (`traceLimit`), inspection par la racine, restauration admise Feature par Feature après validation | 🟢 ✅ |
 
 ### Rendu
 

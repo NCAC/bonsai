@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🟢 Accepted |
 | **Invariants impactés** | — |
-| **Livré** | ⏳ strate 2c-2 (ADR-31) |
+| **Livré** | ✅ strate 2c-2 — gate `strate-2c.devtools` |
 | **Spec** | [devtools.md](../spec/devtools.md) |
 
 ## Contexte

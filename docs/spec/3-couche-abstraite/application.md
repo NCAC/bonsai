@@ -49,6 +49,8 @@ app.start();
 | `anchor` | Sélecteur de l'élément que la Foundation admet |
 | `components` | Autres enfants de la racine (description `TManifestEntry`) : sondes de test |
 | `causalBound` | Borne des chaînes causales (D9) |
+| `traceLimit` | Entrées gardées par la trace de la racine, tampon circulaire ; 1 000 par défaut ([ADR-40](../../adr/ADR-40-devtools.md)) |
+| `devTools` | `true` : `app.devTools` disponible après `start()` ; `null` sinon ([devtools.md](../devtools.md)) |
 
 ```typescript
 class Application<TManifest extends TFeaturesManifest> {
@@ -91,6 +93,7 @@ Les phases 0 n'ont **aucun effet de bord** : un Manifest invalide échoue avant 
 | Élément | Statut |
 | --- | --- |
 | Arrêt ordonné (`onDestroy`, destruction de la racine) | Cible |
+| `app.devTools`, trace bornée ([ADR-40](../../adr/ADR-40-devtools.md)) | Livré (strate 2c-2) |
 | `start({ serverState })` : pré-peuplement SSR silencieux ([ADR-24](../../adr/ADR-24-hydratation-ssr.md), [ADR-39](../../adr/ADR-39-hydratation-mise-en-oeuvre.md)) | Livré (strate 2c-1) |
 | Erreur de démarrage typée par phase | Cible |
 | Configuration globale (mode strict, niveau de log, DevTools) | Point d'entrée non tranché |
