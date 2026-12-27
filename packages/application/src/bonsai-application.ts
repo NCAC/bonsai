@@ -42,6 +42,7 @@
 
 export type { TApplicationAdapter } from "./application.adapters";
 export { Application } from "./application.class";
+export type { TApplicationSnapshot, TBonsaiDevTools } from "./application.devtools";
 export type {
   TApplicationOptions,
   TFeaturesManifest,

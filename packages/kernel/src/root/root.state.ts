@@ -27,6 +27,8 @@ export type TRootState = {
   readonly now: () => number;
   readonly document: Document | null;
   readonly onTrace: ((entry: TTraceEntry) => void) | undefined;
+  /** Entries the trace keeps (ADR-40). */
+  readonly traceLimit: number;
   /** D18: right to command, by message context (the trigger of a treatment). */
   readonly rights: Map<string, boolean>;
   /** C.4: instrumented simulation in progress, if any. */
@@ -56,6 +58,7 @@ export function createRootState(options: TRootOptions): TRootState {
     now: options.now ?? (() => performance.now()),
     document: options.document ?? null,
     onTrace: options.onTrace,
+    traceLimit: Math.max(1, Math.floor(options.traceLimit ?? 1000)),
     rights: new Map<string, boolean>(),
     simulating: null,
     registry: new Map<string, TChannelRecord>(),
@@ -94,6 +97,7 @@ export function nextId(state: Pick<TRootState, "id" | "counter">, prefix: string
 
 export function recordTrace(state: TRootState, entry: TTraceEntry): void {
   state.trace.push(entry);
+  if (state.trace.length > state.traceLimit) state.trace.shift(); // ADR-40: a ring buffer
   if (state.onTrace === undefined) return;
   try {
     state.onTrace(entry);

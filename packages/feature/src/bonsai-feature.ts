@@ -70,6 +70,7 @@ export type {
   TValidFeatureDependencies
 } from "./feature.dependencies.types";
 export { describeFeature } from "./feature.description";
+export { RESTORE_ENTITY } from "./feature.mutation";
 
 // ── Namespaces (ADR-08) ─────────────────────────────────────────────────────
 export type {

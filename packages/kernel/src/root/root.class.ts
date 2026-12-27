@@ -31,6 +31,7 @@ import type { TComponentHandle, TManifestEntry } from "../types/kernel.component
 import type { TAdmission, TUnitContext } from "../types/kernel.contexts.types";
 import type { TTraceEntry } from "../types/kernel.trace.types";
 import { originContext } from "./root.causal-contexts";
+import { inspectRoot, type TRootInspection } from "./root.inspection";
 import { orderManifest } from "./root.manifest-order";
 import type { TRootOptions } from "./root.options.types";
 import { createRootState, type TRootState } from "./root.state";
@@ -115,5 +116,14 @@ export class Root {
     }
   ): void {
     admit(this.#state, { target, local, payload, admission });
+  }
+
+  /**
+   * A reading of the living Channels, their subscribers and the state of the
+   * Entities, for the DevTools (ADR-40). Outside the application transport
+   * (O2): it admits nothing and creates no message.
+   */
+  inspect(): TRootInspection {
+    return inspectRoot(this.#state);
   }
 }

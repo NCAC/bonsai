@@ -8,7 +8,11 @@
 
 import { attachContext } from "../../kernel.error-context";
 import { InvariantError, TransportError } from "../../kernel.errors";
-import type { TCausalContext, TInvariantIssue } from "../../types/kernel.component.types";
+import type {
+  TCausalContext,
+  TEntityDefinition,
+  TInvariantIssue
+} from "../../types/kernel.component.types";
 import type { TUnitContext } from "../../types/kernel.contexts.types";
 import { createUnitContext } from "../contexts/root.unit-context";
 import type { TComponentRecord, TUnit } from "../root.records.types";
@@ -97,23 +101,36 @@ export function runUnit(
 function checkInvariants(unit: TUnit): { error: unknown } | null {
   for (const record of unit.touched) {
     if (record.status === "destroyed" || record.entity === null) continue;
-    for (const invariant of record.entity.definition.invariants ?? []) {
-      let result: boolean | ReadonlyArray<TInvariantIssue>;
-      try {
-        result = invariant.check(record.entity.state);
-      } catch (error) {
-        return { error };
-      }
-      const issues = typeof result === "boolean" ? [] : result;
-      if (result === false || issues.length > 0) {
-        return {
-          error: new InvariantError(
-            record.entity.definition.name,
-            invariant.name,
-            issues
-          )
-        };
-      }
+    const failure = checkEntityState(record.entity.definition, record.entity.state);
+    if (failure !== null) return failure;
+  }
+  return null;
+}
+
+/**
+ * A4.a: the invariants of an Entity, checked on a state — its own at the end
+ * of a unit, or a candidate before a restoration (ADR-40).
+ */
+export function checkEntityState(
+  definition: TEntityDefinition<unknown>,
+  state: unknown
+): { error: unknown } | null {
+  for (const invariant of definition.invariants ?? []) {
+    let result: boolean | ReadonlyArray<TInvariantIssue>;
+    try {
+      result = invariant.check(state);
+    } catch (error) {
+      return { error };
+    }
+    const issues = typeof result === "boolean" ? [] : result;
+    if (result === false || issues.length > 0) {
+      return {
+        error: new InvariantError(
+          definition.name,
+          invariant.name,
+          issues
+        )
+      };
     }
   }
   return null;

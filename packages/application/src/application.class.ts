@@ -25,6 +25,7 @@ import {
   resolveAdapters,
   type TResolvedAdapter
 } from "./application.adapters";
+import { createDevTools, type TBonsaiDevTools } from "./application.devtools";
 import type {
   TApplicationOptions,
   TFeaturesManifest,
@@ -49,6 +50,9 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
   #featureInstances: Feature<any, any, any, any>[] = [];
   /** The state rendered by the server, by namespace (ADR-24 H5); only during start(). */
   #serverState: Readonly<Record<string, unknown>> | null = null;
+  readonly #traceLimit: number | undefined;
+  /** The DevTools and the sink of their listeners, if enabled (ADR-40). */
+  readonly #devTools: ReturnType<typeof createDevTools> | null;
 
   constructor(options?: TApplicationOptions<TManifest>) {
     this.#manifest = options?.features ?? ({} as TManifest);
@@ -57,6 +61,8 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
     this.#onTrace = options?.onTrace === undefined
       ? (isDev() ? (entry) => reportToConsole(entry) : null)
       : options.onTrace;
+    this.#traceLimit = options?.traceLimit;
+    this.#devTools = options?.devTools === true ? createDevTools(() => this.#root) : null;
     this.#foundation = options?.foundation ?? null;
     this.#document = options?.document;
     this.#anchor = options?.anchor;
@@ -195,7 +201,8 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
   #startRoot(framework: readonly Feature<any, any, any, any>[]): void {
     this.#root = new Root({
       causalBound: this.#causalBound,
-      ...(this.#onTrace === null ? {} : { onTrace: this.#onTrace }),
+      ...this.#traceSink(),
+      ...(this.#traceLimit === undefined ? {} : { traceLimit: this.#traceLimit }),
       ...(this.#document === undefined ? {} : { document: this.#document })
     });
     // Features first (I56), then the adapters of the host, then the Foundation, then the other components.
@@ -228,6 +235,27 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
   /** The communication root (one per Application, G6); `null` before start(). */
   get root(): Root | null {
     return this.#root;
+  }
+
+  /** The DevTools (ADR-40): with the option `devTools`, `null` otherwise. */
+  get devTools(): TBonsaiDevTools | null {
+    return this.#devTools?.devTools ?? null;
+  }
+
+  /** The sink of the trace: the option `onTrace`, then the listeners of the DevTools. */
+  #traceSink(): { onTrace?: (entry: TTraceEntry) => void } {
+    const own = this.#onTrace;
+    const devTools = this.#devTools?.sink ?? null;
+    if (devTools === null) return own === null ? {} : { onTrace: own };
+    return {
+      onTrace: (entry) => {
+        try {
+          own?.(entry);
+        } finally {
+          devTools(entry);
+        }
+      }
+    };
   }
 
   /**
