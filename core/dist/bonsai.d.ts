@@ -24514,10 +24514,13 @@ declare class Root {
      */
     start(init: (context: TUnitContext) => void): void;
     /**
-     * Starts from a Manifest (16.9, D14): the root creates its declared children
-     * in an order that respects their initial Query dependencies; among children
+     * Starts from a Manifest (16.9, D14). C.1: the root first declares all its
+     * children and establishes their Channels, then initializes them in an
+     * order that respects their initial Query dependencies; among children
      * without remaining dependency, declaration order decides; a cycle or an
-     * unknown dependency is refused before startup (C.1).
+     * unknown dependency is refused before startup. A Channel established does
+     * not make its target consultable: a Query towards a child not yet
+     * initialized fails as not ready (D14).
      */
     startFromManifest(entries: readonly TManifestEntry[]): void;
     /**
@@ -25905,7 +25908,8 @@ type TProjections<TDependencies extends TProjectionDependencies, TProjector> = {
     /**
      * The initial projection, once the root has started (A5.c): the state of the
      * domain is read by its Queries — an Event emitted during startup reaches
-     * only the components already created (D8).
+     * only the subscribers present at its emission (D8), not the Composers and
+     * Views created afterwards.
      */
     readonly started?: (projector: TProjector) => void;
     readonly on: {
