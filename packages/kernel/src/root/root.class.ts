@@ -35,6 +35,7 @@ import { inspectRoot, type TRootInspection } from "./root.inspection";
 import { orderManifest } from "./root.manifest-order";
 import type { TRootOptions } from "./root.options.types";
 import { createRootState, type TRootState } from "./root.state";
+import { declareComponent, initializeComponent } from "./structure/root.component-creation";
 import { admit } from "./units/root.admission";
 import { drain } from "./units/root.delivery";
 import { runUnit } from "./units/root.unit-run";
@@ -88,15 +89,29 @@ export class Root {
   }
 
   /**
-   * Starts from a Manifest (16.9, D14): the root creates its declared children
-   * in an order that respects their initial Query dependencies; among children
+   * Starts from a Manifest (16.9, D14). C.1: the root first declares all its
+   * children and establishes their Channels, then initializes them in an
+   * order that respects their initial Query dependencies; among children
    * without remaining dependency, declaration order decides; a cycle or an
-   * unknown dependency is refused before startup (C.1).
+   * unknown dependency is refused before startup. A Channel established does
+   * not make its target consultable: a Query towards a child not yet
+   * initialized fails as not ready (D14).
    */
   startFromManifest(entries: readonly TManifestEntry[]): void {
     const ordered = orderManifest(entries);
+    const state = this.#state;
     this.start((context) => {
-      for (const entry of ordered) context.create(entry);
+      const scope = { cause: context.cause, unit: state.currentUnit! };
+      const declared = ordered.map((declaration) =>
+        declareComponent(state, { ...scope, parent: state.rootRecord, declaration })
+      );
+      for (const record of declared) {
+        initializeComponent(
+          state,
+          record,
+          scope
+        );
+      }
     });
   }
 

@@ -182,7 +182,9 @@ describe("A Feature and the adapters of the domain (ADR-36)", () => {
         );
       }
     }
-    expect(refusal(() => start({ cart: Hasty }))).toMatch(/no Channel "cartStore" in this root/);
+    expect(refusal(() => start({ cart: Hasty }))).toMatch(
+      /\[TARGET_NOT_READY\] — PrefixStoreAdapter is not ready \(C.1\)/
+    );
   });
 
   it("commanding an adapter it does not declare fails its unit", () => {

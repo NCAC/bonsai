@@ -25,12 +25,32 @@ import { preparePartMaterialization } from "./root.part-materialization";
 
 export function createComponent(
   state: TRootState,
-  { parent, declaration, options = {}, cause, unit }: TUnitScope & {
+  scope: TUnitScope & {
     readonly parent: TComponentRecord;
     readonly declaration: TComponentDeclaration;
     readonly options?: TCreateOptions;
   }
 ): TComponentHandle {
+  return initializeComponent(
+    state,
+    declareComponent(state, scope),
+    scope
+  );
+}
+
+/**
+ * Declares a component (C.1): its record, its Channel established, its
+ * subscriptions and its part — not yet ready to consult. A Query towards it
+ * fails as not ready (`TARGET_NOT_READY`) until its initialization succeeds.
+ */
+export function declareComponent(
+  state: TRootState,
+  { parent, declaration, options = {}, cause, unit }: TUnitScope & {
+    readonly parent: TComponentRecord;
+    readonly declaration: TComponentDeclaration;
+    readonly options?: TCreateOptions;
+  }
+): TComponentRecord {
   const record: TComponentRecord = {
     handle: Object.freeze({ occurrence: nextId(state, "c"), name: declaration.name }),
     declaration,
@@ -132,11 +152,24 @@ export function createComponent(
     if (index >= 0) parent.children.splice(index, 1);
     state.components.delete(record.handle.occurrence);
   });
-  if (declaration.init !== undefined) {
+  return record;
+}
+
+/**
+ * Initializes a declared component (C.1), in the unit of its creator (§2.5);
+ * on success, it is ready to consult.
+ */
+export function initializeComponent(
+  state: TRootState,
+  record: TComponentRecord,
+  { cause, unit }: TUnitScope
+): TComponentHandle {
+  const { init } = record.declaration;
+  if (init !== undefined) {
     // The child's initialisation belongs to its creator's unit (§2.5).
     state.activeComponents.push(record);
     try {
-      declaration.init(createUnitContext(state, { self: record, cause, unit }));
+      init(createUnitContext(state, { self: record, cause, unit }));
     } finally {
       state.activeComponents.pop();
     }
