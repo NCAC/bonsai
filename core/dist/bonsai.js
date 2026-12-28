@@ -15544,6 +15544,58 @@ function admit(state, { target, local, payload, admission }) {
 }
 
 /**
+ * Ownership of the elements of the host document between attributed parts
+ * (I40, I99, ADR-41). Every part carries `data-bonsai-part`: the element of a
+ * View, and the element of a slot, which is the part of its Composer. A slot
+ * element belongs to the View that holds it, its content to the Composer.
+ *
+ * @internal
+ */
+/** Attribute that marks the element of every attributed part. */
+const PART_MARKER = "data-bonsai-part";
+const PART_SELECTOR = `[${PART_MARKER}]`;
+/** Elements of declared slots, attributed to a Composer (Foundation §3, Composer §1.3). */
+const slots = new WeakSet();
+/** Records the element of a declared slot once attributed to its Composer. */
+function markSlot(element) {
+    slots.add(element);
+}
+/**
+ * Element of the part that owns `element` (I40): the innermost part, except
+ * for a slot element, which belongs to the part that holds it. `null` outside
+ * any part.
+ *
+ * @internal
+ */
+function ownerPartOf(element) {
+    const innermost = element.closest(PART_SELECTOR);
+    if (innermost === element && slots.has(element)) {
+        // A slot is a descendant of its holder's element: it always has a parent.
+        return element.parentElement.closest(PART_SELECTOR);
+    }
+    return innermost;
+}
+/**
+ * First element of the part `part` that matches `selector`, the content of
+ * its slots excluded (I40): an element of a child part is never designated.
+ *
+ * @internal
+ */
+function partElement(part, selector) {
+    return Array.from(part.querySelectorAll(selector)).find((element) => ownerPartOf(element) === part) ?? null;
+}
+/**
+ * Whether removing or rewriting the content of `element` would take away
+ * content attributed to a child part (I32): it is an attributed slot, or it
+ * contains the element of an attributed part.
+ *
+ * @internal
+ */
+function holdsAttributedContent(element) {
+    return slots.has(element) || element.querySelector(PART_SELECTOR) !== null;
+}
+
+/**
  * Host sources of a part (D10, B.4): registered by Bonsai on the part's
  * element, admitted by the part's owner only.
  *
@@ -15557,8 +15609,8 @@ function registerHostSources(state, { record, element }) {
         const captured = typeof declaration === "string" ? undefined : declaration.data;
         element.addEventListener(type, (event) => {
             const target = event.target;
-            if (target === null || target.closest("[data-bonsai-part]") !== element)
-                return; // innermost part only (A5.d)
+            if (target === null || ownerPartOf(target) !== element)
+                return; // owning part only (A5.d, I40)
             let ui = target.getAttribute("data-ui");
             // Every declared key designating the target, in declaration order: several
             // names may designate one element (D13); the occurrence is admitted once.
@@ -15648,6 +15700,8 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
                 }
                 element = matches[0];
                 element.setAttribute("data-bonsai-part", portion);
+                // The slot element stays the holder's; its content is the Composer's (I40).
+                markSlot(element);
             }
             else {
                 // H1: a part rendered by the server under the same key, and not occupied yet, is adopted.
@@ -16011,6 +16065,7 @@ function createReadContext(state, { self, cause, unit }) {
         resolve: forbidden("resolve"),
         attributed: forbidden("attributed"),
         project: forbidden("project"),
+        checkPart: forbidden("checkPart"),
         simulate: forbidden("simulate"),
         trigger: forbidden("trigger"),
         emit: forbidden("emit"),
@@ -16180,6 +16235,12 @@ function createUnitContext(state, { self, cause, unit }) {
                     write(record.element);
                 }
             });
+        },
+        checkPart: (resource, check) => {
+            guard();
+            const record = ownedResource(resource, " (A1.b)");
+            if (record.alive && record.element !== null)
+                check(record.element);
         },
         simulate: (resource, type) => {
             guard();
@@ -18536,6 +18597,44 @@ function checkTemplates(parameters) {
     });
 }
 
+/**
+ * Elements of a part as its View may reach them (I32, I40, ADR-41): the
+ * content of its slots is the Composers', never designated nor taken away.
+ *
+ * @internal
+ */
+/**
+ * Element of a UI key in the part, the content of its slots excluded (I40).
+ * Throws `UI_ELEMENT_NOT_FOUND` when no element of the part itself matches.
+ */
+function uiElementOf(parameters) {
+    const { part, key, selector, component } = parameters;
+    const element = partElement(part, selector);
+    if (element !== null)
+        return element;
+    const onlyInSlots = part.querySelector(selector) !== null;
+    throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`, {
+        component,
+        suggestion: onlyInSlots
+            ? "The selector matches only inside the content of a slot, which belongs to its Composer (I40): narrow it to the View's own elements."
+            : "Check the selector in uiElements against the template of the View."
+    });
+}
+/**
+ * I32 — refuses a write that would take away content attributed to a child
+ * part: `node` is an attributed slot, or contains the element of a part.
+ */
+function refuseAttributedContent(parameters) {
+    const { node, write, component } = parameters;
+    // By node type rather than `instanceof`: the host document may be another window's.
+    if (node.nodeType !== 1 || !holdsAttributedContent(node))
+        return;
+    throw new BonsaiError("ATTRIBUTED_CONTENT", `${write} would take away the content attributed to a Composer (I32, I40)`, {
+        component,
+        suggestion: "Project an element that does not contain the slot, or move the slot out of it."
+    });
+}
+
 /** Shallow equality of two projected outputs (5-rendu §7bis R4). */
 function shallowEqual(first, second) {
     if (Object.is(first, second))
@@ -18574,16 +18673,16 @@ function remember(context, projected, key, data) {
             projected.delete(key);
     });
 }
-/** Container of a binding at engagement: the part itself, or its UI key element. */
-function containerOf(root, key, selectors) {
+/** Container of a binding at engagement: the part itself, or its UI key element (I40). */
+function containerOf(root, key, state) {
     if (key === "root")
         return root;
-    const selector = selectors[key];
-    const element = root.querySelector(selector);
-    if (element === null) {
-        throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-    }
-    return element;
+    return uiElementOf({
+        part: root,
+        key,
+        selector: state.selectors[key],
+        component: state.component
+    });
 }
 /**
  * One pass on bindings (ADR-26): Query (once per Query and parameters),
@@ -18631,7 +18730,7 @@ function projectBindings(parameters) {
         remember(context, state.projected, binding.key, data);
         const { template } = binding;
         context.project(part, `templates.${binding.key}`, (root) => {
-            const container = containerOf(root, binding.key, state.selectors);
+            const container = containerOf(root, binding.key, state);
             if (creation) {
                 // ADR-24 H1, H2, H4: on a part rendered by the server, the nodes are located,
                 // then projected with the same data — no visible change if they did not move.
@@ -18737,19 +18836,25 @@ class PresentationPart {
             throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(__classPrivateFieldGet(this, _PresentationPart_selectors, "f")).join(", ")}`);
         }
         const part = context.resolve(context.designation());
+        const component = this.constructor.name;
         const write = (label, apply) => {
-            context.project(part, `${key}.${label}`, (root) => {
-                const element = root.querySelector(selector);
-                if (element === null) {
-                    throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`);
-                }
-                apply(element);
-            });
+            context.project(part, `${key}.${label}`, (root) => apply(uiElementOf({ part: root, key, selector, component })));
         };
         return {
-            text: (value) => write("text", (element) => {
-                element.textContent = value;
-            }),
+            text: (value) => {
+                const guarded = `ui.${key}.text()`;
+                // I32: refused in the handler when the part is materialized, so that the unit fails (G7).
+                context.checkPart(part, (root) => {
+                    const element = partElement(root, selector);
+                    if (element !== null) {
+                        refuseAttributedContent({ node: element, write: guarded, component });
+                    }
+                });
+                write("text", (element) => {
+                    refuseAttributedContent({ node: element, write: guarded, component });
+                    element.textContent = value;
+                });
+            },
             attribute: (name, value) => write(`attr:${name}`, (element) => {
                 element.setAttribute(name, value);
             }),
@@ -18808,6 +18913,7 @@ _PresentationPart_projectBindings = function _PresentationPart_projectBindings(c
             projected: __classPrivateFieldGet(this, _PresentationPart_projected, "f"),
             nodes: __classPrivateFieldGet(this, _PresentationPart_nodes, "f"),
             selectors: __classPrivateFieldGet(this, _PresentationPart_selectors, "f"),
+            component: this.constructor.name,
             local: () => __classPrivateFieldGet(this, _PresentationPart_local, "f").value,
             params: () => this[PART_PARAMS](context)
         },
@@ -18958,6 +19064,17 @@ class ProjectionList {
     reconcile(items) {
         const { keyAttribute: keyAttribute, key, create, setup, update } = __classPrivateFieldGet(this, _ProjectionList_options, "f");
         const container = __classPrivateFieldGet(this, _ProjectionList_container, "f");
+        // I32: an item leaving the list must not take away attributed content; checked before anything moves.
+        const wanted = new Set(items.map((item) => key(item)));
+        for (const [itemKey, entry] of __classPrivateFieldGet(this, _ProjectionList_entries, "f")) {
+            if (wanted.has(itemKey))
+                continue;
+            refuseAttributedContent({
+                node: entry.element,
+                write: `the removal of the item "${itemKey}" of a template "each"`,
+                component: "ProjectionList"
+            });
+        }
         const seen = new Set();
         let previous = null;
         items.forEach((item, index) => {
@@ -19066,6 +19183,14 @@ class ProjectionSwitch {
     project(branch, create, setup) {
         if (branch === __classPrivateFieldGet(this, _ProjectionSwitch_branch, "f"))
             return __classPrivateFieldGet(this, _ProjectionSwitch_nodes, "f");
+        // I32: checked before anything moves, so a refused switch leaves the zone intact.
+        for (let node = __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").nextSibling; node !== __classPrivateFieldGet(this, _ProjectionSwitch_end, "f"); node = node.nextSibling) {
+            refuseAttributedContent({
+                node: node,
+                write: `the branch switch of a template "if"`,
+                component: "ProjectionSwitch"
+            });
+        }
         let node = __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").nextSibling;
         while (node !== __classPrivateFieldGet(this, _ProjectionSwitch_end, "f")) {
             const next = node.nextSibling;

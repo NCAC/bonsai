@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-27T19:36:57.816Z
+ * Date: 2026-12-28T11:51:44.393Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -499,6 +499,58 @@ function admit(state, { target, local, payload, admission }) {
 }
 
 /**
+ * Ownership of the elements of the host document between attributed parts
+ * (I40, I99, ADR-41). Every part carries `data-bonsai-part`: the element of a
+ * View, and the element of a slot, which is the part of its Composer. A slot
+ * element belongs to the View that holds it, its content to the Composer.
+ *
+ * @internal
+ */
+/** Attribute that marks the element of every attributed part. */
+const PART_MARKER = "data-bonsai-part";
+const PART_SELECTOR = `[${PART_MARKER}]`;
+/** Elements of declared slots, attributed to a Composer (Foundation §3, Composer §1.3). */
+const slots = new WeakSet();
+/** Records the element of a declared slot once attributed to its Composer. */
+function markSlot(element) {
+    slots.add(element);
+}
+/**
+ * Element of the part that owns `element` (I40): the innermost part, except
+ * for a slot element, which belongs to the part that holds it. `null` outside
+ * any part.
+ *
+ * @internal
+ */
+function ownerPartOf(element) {
+    const innermost = element.closest(PART_SELECTOR);
+    if (innermost === element && slots.has(element)) {
+        // A slot is a descendant of its holder's element: it always has a parent.
+        return element.parentElement.closest(PART_SELECTOR);
+    }
+    return innermost;
+}
+/**
+ * First element of the part `part` that matches `selector`, the content of
+ * its slots excluded (I40): an element of a child part is never designated.
+ *
+ * @internal
+ */
+function partElement(part, selector) {
+    return Array.from(part.querySelectorAll(selector)).find((element) => ownerPartOf(element) === part) ?? null;
+}
+/**
+ * Whether removing or rewriting the content of `element` would take away
+ * content attributed to a child part (I32): it is an attributed slot, or it
+ * contains the element of an attributed part.
+ *
+ * @internal
+ */
+function holdsAttributedContent(element) {
+    return slots.has(element) || element.querySelector(PART_SELECTOR) !== null;
+}
+
+/**
  * Host sources of a part (D10, B.4): registered by Bonsai on the part's
  * element, admitted by the part's owner only.
  *
@@ -512,8 +564,8 @@ function registerHostSources(state, { record, element }) {
         const captured = typeof declaration === "string" ? undefined : declaration.data;
         element.addEventListener(type, (event) => {
             const target = event.target;
-            if (target === null || target.closest("[data-bonsai-part]") !== element)
-                return; // innermost part only (A5.d)
+            if (target === null || ownerPartOf(target) !== element)
+                return; // owning part only (A5.d, I40)
             let ui = target.getAttribute("data-ui");
             // Every declared key designating the target, in declaration order: several
             // names may designate one element (D13); the occurrence is admitted once.
@@ -603,6 +655,8 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
                 }
                 element = matches[0];
                 element.setAttribute("data-bonsai-part", portion);
+                // The slot element stays the holder's; its content is the Composer's (I40).
+                markSlot(element);
             }
             else {
                 // H1: a part rendered by the server under the same key, and not occupied yet, is adopted.
@@ -966,6 +1020,7 @@ function createReadContext(state, { self, cause, unit }) {
         resolve: forbidden("resolve"),
         attributed: forbidden("attributed"),
         project: forbidden("project"),
+        checkPart: forbidden("checkPart"),
         simulate: forbidden("simulate"),
         trigger: forbidden("trigger"),
         emit: forbidden("emit"),
@@ -1135,6 +1190,12 @@ function createUnitContext(state, { self, cause, unit }) {
                     write(record.element);
                 }
             });
+        },
+        checkPart: (resource, check) => {
+            guard();
+            const record = ownedResource(resource, " (A1.b)");
+            if (record.alive && record.element !== null)
+                check(record.element);
         },
         simulate: (resource, type) => {
             guard();
@@ -1651,4 +1712,4 @@ class Root {
 }
 _Root_state = new WeakMap();
 
-export { DESCRIBE, InvariantError, ManifestError, Root, StartupError, TransportError, capture, describeComponent, reportToConsole, wasAdopted };
+export { DESCRIBE, InvariantError, ManifestError, Root, StartupError, TransportError, capture, describeComponent, holdsAttributedContent, ownerPartOf, partElement, reportToConsole, wasAdopted };
