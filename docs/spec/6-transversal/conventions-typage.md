@@ -135,7 +135,7 @@ interface IMessageMetas {
 
 ## 4. Contraintes globales
 
-- TypeScript **strict mode** visé — ⚠️ **non tenu aujourd'hui** : aucun `tsconfig` du dépôt n'active `strict`, et `Feature<TEntity extends Entity<TJsonSerializable>, …>` ne compile pas sous `strictFunctionTypes` ([ADR-14](../../adr/ADR-14-contrats-types.md)). `strictNullChecks` est respecté
+- TypeScript **strict mode** tenu pour le code applicatif : les paquets et les tests compilent sous `strict` (`tsconfig.strict.json`, vérifié en CI, [ADR-14](../../adr/ADR-14-contrats-types.md)). Les traitements des contrats s'écrivent en méthodes, pour rester bivariants sous `strictFunctionTypes`.
 - Pas de `any` — `unknown` si nécessaire
 - Generiques **contraints** (`extends`) plutot que libres
 - **Inference maximale** — le developpeur déclare le minimum, le framework infere le reste

@@ -1,6 +1,7 @@
 import { BonsaiError } from "@bonsai/error";
 import type { TChannelDefinition, TChannelToken, TTokenChannel } from "@bonsai/kernel";
 import type { TDependencyToken } from "./adapter.dependencies.types";
+import type { TBivariantTreatment } from "./adapter.description.types";
 
 /**
  * Projections of the domain onto an adapter of the user interface (A4.d, B.5,
@@ -37,13 +38,17 @@ export type TProjections<TDependencies extends TProjectionDependencies, TProject
    * only the subscribers present at its emission (D8), not the Composers and
    * Views created afterwards.
    */
-  readonly started?: (projector: TProjector) => void;
+  started?(projector: TProjector): void;
   readonly on: {
     readonly [TNamespace in TDependencyToken<TDependencies, "listens">["namespace"]]?: {
-      readonly [TEvent in keyof TTokenChannel<TListened<TDependencies, TNamespace>>["events"]]?: (
-        payload: TTokenChannel<TListened<TDependencies, TNamespace>>["events"][TEvent],
-        projector: TProjector
-      ) => void;
+      readonly [TEvent in keyof TTokenChannel<TListened<TDependencies, TNamespace>>["events"]]?:
+        TBivariantTreatment<
+          [
+            payload: TTokenChannel<TListened<TDependencies, TNamespace>>["events"][TEvent],
+            projector: TProjector
+          ],
+          void
+        >;
     };
   };
 };

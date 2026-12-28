@@ -1,0 +1,20 @@
+{
+  // Code applicatif sous `strict` (ADR-14) : les paquets, publiés en source,
+  // et les tests, écrits comme une application. Le build (lib/) et les outils
+  // (tools/) n'en font pas partie : ils ne sont pas compilés chez l'utilisateur.
+  "extends": "./tsconfig.test.json",
+  "compilerOptions": {
+    "strict": true
+  },
+  "include": ["tests/**/*", "packages/*/src/**/*.ts"],
+  // Les tests du compilateur Pug chargent ses sources, qui ne sont pas du code applicatif.
+  "exclude": [
+    "node_modules",
+    "dist",
+    "coverage",
+    "tests/unit/tools",
+    "tests/unit/compiler",
+    "tests/helpers/pug.ts",
+    "tests/integration/compiled-template.test.ts"
+  ]
+}

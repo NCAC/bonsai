@@ -123,9 +123,9 @@ TypeScript, code auto-documenté via les types.
 Les contrats sont définis par les types (TChannelDefinition, TStructure),
 le compilateur vérifie les invariants à la compilation.
 
-> ⚠️ **Configuration livrée** : aucun `tsconfig` du dépôt n'active `strict`, et
-> le contrat `Feature<TEntity, …>` ne compile pas sous `strictFunctionTypes`
-> ([ADR-14](../adr/ADR-14-contrats-types.md), Conséquences).
+> **Configuration livrée** : le code applicatif compile sous `strict`, et la CI
+> le vérifie (`pnpm tsc:check:strict`, [ADR-14](../adr/ADR-14-contrats-types.md),
+> Conséquences).
 
 > **Prérequis fondamental** : Bonsai impose **TypeScript** comme langage de développement.
 > Ce n'est pas une recommandation, c'est un prérequis.

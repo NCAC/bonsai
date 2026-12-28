@@ -10,7 +10,10 @@ import type { TApplicationAdapter } from "./application.adapters";
  * `StrictManifest<TManifest>` through `satisfies` (see ADR-08 and `namespace/feature.manifest.types.ts` in `@bonsai/feature`).
  */
 export type TFeaturesManifest = Readonly<
-  Record<string, new (namespace: string) => Feature<any, any, any, any>>
+  // `never`: a Feature class takes its own namespace literal (`"cart"`), which a
+  // `string` parameter would refuse under `strictFunctionTypes`. The key it is
+  // given is checked by `StrictManifest` and at runtime (I72).
+  Record<string, new (namespace: never) => Feature<any, any, any, any>>
 >;
 
 /**

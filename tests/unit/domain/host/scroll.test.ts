@@ -46,7 +46,8 @@ class ShopScroll extends ScrollAdapter {
 
 let current: TDrive | null = null;
 const start = (
-  adapter: Parameters<typeof drive>[1]["adapters"][number] = ScrollAdapter,
+  adapter: NonNullable<NonNullable<Parameters<typeof drive>[1]>["adapters"]>[number] =
+    ScrollAdapter,
   router = false
 ): TDrive => {
   current = drive({}, { document, adapters: [adapter], router, listen: listened });

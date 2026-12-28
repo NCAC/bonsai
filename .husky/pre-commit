@@ -13,6 +13,12 @@ pnpm tsc:check:tests || {
   exit 1
 }
 
+echo "🔍 Type-checking strict du code applicatif (tsconfig.strict.json)..."
+pnpm tsc:check:strict || {
+  echo "❌ Le code applicatif ne compile pas sous strict (ADR-14). Commit annulé."
+  exit 1
+}
+
 # ── Registre des invariants ───────────────────────────────
 echo "🔍 Invariants registry (pnpm invariants:check)..."
 pnpm invariants:check || {

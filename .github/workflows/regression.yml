@@ -50,6 +50,9 @@ jobs:
       - name: Type-check (packages + tests)
         run: pnpm tsc:check:tests
 
+      - name: Type-check strict (code applicatif, ADR-14)
+        run: pnpm tsc:check:strict
+
       - name: Full test suite
         run: pnpm test:ci
 
