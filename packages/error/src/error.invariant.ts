@@ -8,6 +8,7 @@
  * @see ADR-06 — validation modes
  */
 
+import type { TBonsaiErrorCode } from "./error.catalogue";
 import { BonsaiError } from "./error.class";
 
 /**
@@ -33,8 +34,8 @@ export function isDev(): boolean {
 export type TInvariantDetails = {
   /** Descriptive error message, passed as is to `BonsaiError`. */
   readonly message: string;
-  /** Id of the violated invariant (e.g. "I10"), used as the error `code`. Defaults to "INVARIANT". */
-  readonly invariant?: string;
+  /** Id of the violated invariant (e.g. "UNKNOWN_ENTITY_KEY"), used as the error `code`. Defaults to "INVARIANT". */
+  readonly invariant?: TBonsaiErrorCode;
   /** Namespace or name of the component involved. */
   readonly component?: string;
 };
@@ -55,7 +56,7 @@ export type TInvariantDetails = {
  * ```typescript
  * invariant(handlers.size === 0, {
  *   message: "Duplicate command handler",
- *   invariant: "I10",
+ *   invariant: "DUPLICATE_NAMESPACE",
  *   component: "cart"
  * });
  * ```

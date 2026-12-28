@@ -3,30 +3,40 @@
  * and the validation helpers (ADR-06), through the package entry point.
  */
 
-import { BonsaiError, hardInvariant, invariant, isDev, warning } from "@bonsai/error";
+import {
+  BonsaiError,
+  ERROR_CATALOGUE,
+  hardInvariant,
+  invariant,
+  isDev,
+  warning
+} from "@bonsai/error";
 import { BonsaiNamespaceError } from "@bonsai/feature";
 import { InvariantError, ManifestError, StartupError, TransportError } from "@bonsai/kernel";
 import { describe, expect, it, jest } from "@jest/globals";
 
 describe("BonsaiError (ADR-05) — root of every framework error", () => {
-  it("formats the code, the component and the suggestion when given", () => {
+  it("formats the code, the component and the suggestion given where it is raised", () => {
     const full = new BonsaiError(
-      "I10",
-      "duplicate handler",
+      "DUPLICATE_KEY",
+      "duplicate key",
       { component: "cart", suggestion: "remove one of them" }
     );
-    expect(full.message).toBe("[I10] cart — duplicate handler\n  → remove one of them");
+    expect(full.message).toBe("[DUPLICATE_KEY] cart — duplicate key\n  → remove one of them");
     expect([full.code, full.component, full.suggestion]).toEqual([
-      "I10",
+      "DUPLICATE_KEY",
       "cart",
       "remove one of them"
     ]);
     expect(full.name).toBe("BonsaiError");
     expect(full.context).toBeUndefined(); // attached by the kernel only (ADR-04)
+  });
 
+  it("without a suggestion, carries the remedy of its code in the catalogue (ADR-42)", () => {
     const bare = new BonsaiError("NOT_STARTED", "no context");
-    expect(bare.message).toBe("[NOT_STARTED] — no context");
-    expect([bare.component, bare.suggestion]).toEqual(["", ""]);
+    const remedy = ERROR_CATALOGUE.NOT_STARTED.remedy;
+    expect(bare.message).toBe(`[NOT_STARTED] — no context\n  → ${remedy}`);
+    expect([bare.component, bare.suggestion]).toEqual(["", remedy]);
     expect("cause" in bare).toBe(false);
   });
 
@@ -34,7 +44,7 @@ describe("BonsaiError (ADR-05) — root of every framework error", () => {
     const original = new Error("boom");
     expect(
       new BonsaiError(
-        "X",
+        "INVALID_SNAPSHOT",
         "wrapped",
         { cause: original }
       ).cause
@@ -95,9 +105,10 @@ describe("Validation helpers (ADR-06)", () => {
   it("invariant and hardInvariant throw a BonsaiError only when the condition is false", () => {
     expect(() => invariant(true, { message: "never" })).not.toThrow();
     expect(() => hardInvariant(1, { message: "never" })).not.toThrow();
-    expect(() => invariant(false, { message: "dev check", invariant: "I10", component: "cart" }))
-      .toThrow("[I10] cart — dev check");
-    expect(() => hardInvariant(0, { message: "structural", invariant: "I21" }))
+    expect(() =>
+      invariant(false, { message: "dev check", invariant: "UNKNOWN_ENTITY_KEY", component: "cart" })
+    ).toThrow("[UNKNOWN_ENTITY_KEY] cart — dev check");
+    expect(() => hardInvariant(0, { message: "structural", invariant: "DUPLICATE_NAMESPACE" }))
       .toThrow(BonsaiError);
   });
 

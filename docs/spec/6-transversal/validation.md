@@ -12,7 +12,7 @@
 > (ADR-14, ADR-09), prouvées par `tests/types/` ; au démarrage,
 > `BonsaiNamespaceError` (phases 0a et 0c), `ManifestError` (cycle de
 > dépendances initiales), constructeur inerte (I94), filets I82/I84 quand la
-> View est décrite au noyau, `hardInvariant()` pour I96 ; pendant un
+> View est décrite au noyau, `hardInvariant()` pour I53 (`UNKNOWN_ENTITY_KEY`) ; pendant un
 > traitement, les refus du noyau (`TransportError`, code stable) qui font
 > échouer l'unité de l'auteur (G7) ; helpers `invariant()`, `hardInvariant()`
 > et `warning()` de `@bonsai/error`, et `__DEV__` remplacé par la pipeline
@@ -160,7 +160,7 @@ contexte causal de l'unité (G8), et signalé sur la console en développement
 >
 > Les assertions vivent dans **`@bonsai/error`** (`packages/error/src/error.invariant.ts`).
 > Signature : `(condition, { message, invariant?, component? })` ; `invariant`
-> (par défaut `"INVARIANT"`) devient le `code` de la `BonsaiError` ; le message est
+> (un code du [catalogue](../reference/erreurs.md), par défaut `"INVARIANT"`) devient le `code` de la `BonsaiError` ; le message est
 > passé tel quel, sans placeholder `%s`.
 
 ### 3.1 Constante globale `__DEV__`
@@ -247,7 +247,7 @@ function warning(condition: unknown, message: string): void {
 /**
  * Assertion NON-strippable — reste en production.
  * Reservee aux erreurs structurelles fatales detectees au bootstrap.
- * (Le seul appelant livré est la Feature, pour I96 : un namespace réservé
+ * (Le seul appelant livré est la Feature, pour I53 : un namespace réservé
  * lève BonsaiNamespaceError.)
  */
 function hardInvariant(
@@ -274,11 +274,11 @@ function hardInvariant(
 Les messages d'invariant doivent être **explicites**, **contextuels** et **actionnables** :
 
 ```typescript
-// Exemple reel, livre — Feature#checkEntityHandlers (I96),
+// Exemple reel, livre — Feature#checkEntityHandlers (I53),
 // packages/feature/src/feature.class.ts
 hardInvariant(stateKeys.has(key), {
   message: `Feature "${this.#namespace}" declares entity handler "${method}" for unknown key "${key}"`,
-  invariant: "I96",
+  invariant: "UNKNOWN_ENTITY_KEY",
   component: this.#namespace
 });
 ```

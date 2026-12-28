@@ -29,7 +29,7 @@ const surfaces: Record<string, { module: object; public: string[]; internal: str
   error: {
     module: error,
     public: ["BonsaiError", "hardInvariant", "invariant", "isDev", "warning"],
-    internal: ["reasonOf"]
+    internal: ["ERROR_CATALOGUE", "reasonOf"]
   },
   feature: {
     module: feature,

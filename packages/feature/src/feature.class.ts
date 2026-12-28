@@ -353,7 +353,7 @@ export abstract class Feature<
       hardInvariant(stateKeys.has(key), {
         message:
           `Feature "${this.#namespace}" declares entity handler "${method}" for unknown key "${key}"`,
-        invariant: "I96",
+        invariant: "UNKNOWN_ENTITY_KEY",
         component: this.#namespace
       });
     }

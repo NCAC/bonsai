@@ -78,8 +78,11 @@ export function projectionTreatments<TReaction, TProjector>(
     if (!listened.has(namespace)) {
       throw new BonsaiError(
         "UNDECLARED_DEPENDENCY",
-        `${adapter} projects Events of "${namespace}" without listening to it: ` +
-          `add its token to projections.dependencies.listens (D16).`
+        `${adapter} projects Events of "${namespace}" without listening to it (D16)`,
+        {
+          component: adapter,
+          suggestion: `Add the token of "${namespace}" to projections.dependencies.listens.`
+        }
       );
     }
     const treatments: Record<string, (payload: unknown, reaction: TReaction) => void> = {};

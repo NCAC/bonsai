@@ -48,14 +48,15 @@ export function resolveAdapters(adapters: readonly TApplicationAdapter[]): TReso
         "NOT_AN_ADAPTER",
         `${
           (adapter as { name?: string }).name ?? "this class"
-        } is not an adapter of the host: extend a class of @bonsai/host (ADR-36)`
+        } is not an adapter of the host (ADR-36)`
       );
     }
     const scoped = isScoped(adapter);
     if (scoped && !isInstance(declared)) {
       throw new BonsaiError(
         "SCOPE_REQUIRED",
-        `the adapters of the category "${adapter.category}" have several instances: declare each with \`${adapter.name}.scope(namespace, params)\``
+        `the adapters of the category "${adapter.category}" have several instances`,
+        { suggestion: `Declare each with \`${adapter.name}.scope(namespace, params)\`.` }
       );
     }
     return {
@@ -174,8 +175,8 @@ export function checkFeatureAdapterReferences(
     if (parts.has(token.namespace)) {
       throw new BonsaiError(
         "ADAPTER_OUTSIDE_ADAPTERS",
-        `Feature "${feature}" declares the adapter "${token.namespace}" outside \`adapters\`. ` +
-          `Declare it under \`adapters.listens\`, \`adapters.queries\` or \`adapters.triggers\`.`
+        `Feature "${feature}" declares the adapter "${token.namespace}" outside \`adapters\`.`,
+        { component: feature }
       );
     }
   }

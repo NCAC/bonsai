@@ -19,6 +19,13 @@ pnpm tsc:check:strict || {
   exit 1
 }
 
+# ── Catalogue des erreurs ─────────────────────────────────
+echo "🔍 Error catalogue (pnpm errors:check)..."
+pnpm errors:check || {
+  echo "❌ Catalogue des erreurs incohérent ou page générée périmée (lancer pnpm errors). Commit annulé."
+  exit 1
+}
+
 # ── Registre des invariants ───────────────────────────────
 echo "🔍 Invariants registry (pnpm invariants:check)..."
 pnpm invariants:check || {
