@@ -1,3 +1,4 @@
+import { reasonOf } from "@bonsai/error";
 import { ScopedAdapter, type TAdapterHost, type TAdapterInstance } from "../adapter/adapter.class";
 import type { TNoAdapterDependencies } from "../adapter/adapter.dependencies.types";
 import { notification, operation } from "../adapter/adapter.description";
@@ -40,8 +41,6 @@ type TStorageReaction = TAdapterReaction<
   TStorageObservation,
   TNoAdapterDependencies
 >;
-
-const reasonOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 /** What is known of a raw value of the host. */
 const parse = (raw: string): TStorageEntryState => {
@@ -138,7 +137,8 @@ export abstract class StorageAdapter extends ScopedAdapter<
       try {
         const entries: Record<string, TStorageEntryState> = {};
         for (const key of ownKeys()) {
-          entries[key.slice(prefix.length)] = parse(storage().getItem(key) ?? "");
+          // Listed just above, in the same synchronous read: the entry is present.
+          entries[key.slice(prefix.length)] = parse(storage().getItem(key)!);
         }
         return Object.freeze({ entries: Object.freeze(entries), unavailable: null });
       } catch (error) {

@@ -11,7 +11,11 @@
 import { BonsaiError } from "@bonsai/error";
 import type { TComponentDeclaration } from "./types/kernel.component.types";
 
-/** Registered symbol: the same in every package that holds a copy of this module. */
+/**
+ * Registered symbol: the same in every package that holds a copy of this module.
+ *
+ * @internal
+ */
 export const DESCRIBE: unique symbol = Symbol.for("bonsai.component.describe") as never;
 
 /** A class instance able to describe itself to the kernel. */

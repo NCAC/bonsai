@@ -132,6 +132,11 @@ describe("Document adapter (ADR-37)", () => {
       "rootAttribute",
       { name: "lang" }
     )).toBe("en");
+    expect(driver.ask(
+      "document",
+      "rootAttribute",
+      { name: "dir" }
+    )).toBeNull();
   });
 
   it("writes the title after validation, then announces what it wrote", () => {

@@ -20,6 +20,8 @@ const adopted = new WeakSet<Element>();
  * than created (ADR-24 H1): its View then locates its nodes with `setup()`
  * instead of writing its template. Meaningful once the part is materialized,
  * that is in an engaged projection (C.3).
+ *
+ * @internal
  */
 export function wasAdopted(element: Element): boolean {
   return adopted.has(element);
