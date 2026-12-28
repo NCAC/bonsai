@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-28T17:41:33.170Z
+ * Date: 2026-12-28T18:57:59.084Z
  */
 import { holdsAttributedContent, partElement, wasAdopted, capture, describeComponent, DESCRIBE } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';
@@ -52,6 +52,9 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
  * @internal
  */
 function mergeConsumedChannels(features, adapters, component) {
+    for (const [key, entry] of [...Object.entries(features), ...Object.entries(adapters)]) {
+        checkEntry(key, entry, component);
+    }
     const merged = { ...features };
     for (const [namespace, entry] of Object.entries(adapters)) {
         if (Object.prototype.hasOwnProperty.call(features, namespace)) {
@@ -61,6 +64,30 @@ function mergeConsumedChannels(features, adapters, component) {
         merged[namespace] = entry;
     }
     return merged;
+}
+/**
+ * I87 — the key of an entry is the namespace of the Channel it references,
+ * which the types check only where a message is used; and D16 — every listened
+ * Event is one the owner declares, so that a typo does not silently listen to
+ * nothing.
+ */
+function checkEntry(key, entry, component) {
+    // Every entry references a Feature or an adapter, whose class carries its token (I73, ADR-36).
+    const token = (entry.feature ?? entry.adapter).channel;
+    if (token.namespace !== key) {
+        throw new BonsaiError("CONTRACT_KEY_MISMATCH", `${component} declares under "${key}" the Channel "${token.namespace}" (I87)`, { component, suggestion: `Rename the key "${key}" to "${token.namespace}".` });
+    }
+    const declared = token.events;
+    if (declared === undefined)
+        return;
+    for (const event of entry.listens) {
+        if (!declared.includes(event)) {
+            throw new BonsaiError("UNDECLARED_MESSAGE", `${component} listens to "${key}:${event}", which "${key}" does not emit (D16)`, {
+                component,
+                suggestion: `Listen to one of the Events of "${key}": ${declared.join(", ")}.`
+            });
+        }
+    }
 }
 
 /** Splits a `"namespace:name"` key; a malformed key is an error (MALFORMED_KEY). */
@@ -1320,6 +1347,23 @@ function projectBindings(parameters) {
     }
 }
 
+/**
+ * I30, I42 — a View or a Behavior holds no field of its own: what it keeps
+ * between treatments is its local state (ADR-17). Refuses a declared field
+ * (`count = 0`), then makes the instance non-extensible, so that `this.count = 1`
+ * in a handler fails its unit. A `#private` field escapes both.
+ */
+function sealPart(part, component) {
+    const fields = Reflect.ownKeys(part).map(String);
+    if (fields.length > 0) {
+        throw new BonsaiError("AD_HOC_FIELD", `${component} declares the field${fields.length > 1 ? "s" : ""} ${fields.map((field) => `"${field}"`).join(", ")} (I30, I42)`, {
+            component,
+            suggestion: "Keep presentation state in localState, and domain state in an Entity."
+        });
+    }
+    Object.preventExtensions(part);
+}
+
 var _PresentationPart_instances, _PresentationPart_current, _PresentationPart_selectors, _PresentationPart_templated, _PresentationPart_hostRoot, _PresentationPart_projected, _PresentationPart_nodes, _PresentationPart_local, _PresentationPart_bindings, _PresentationPart_projectBindings, _PresentationPart_startLocal, _PresentationPart_notify, _PresentationPart_unit, _PresentationPart_run, _PresentationPart_eventContext, _PresentationPart_factContext;
 /** @internal Reads the declarations of a part and gives the description its runtime. */
 const DESCRIBE_PART = Symbol("bonsai.describePart");
@@ -1437,6 +1481,7 @@ class PresentationPart {
     }
     /** @internal Reads the declarations once (I81) and returns what the description drives. */
     [(_PresentationPart_current = new WeakMap(), _PresentationPart_selectors = new WeakMap(), _PresentationPart_templated = new WeakMap(), _PresentationPart_hostRoot = new WeakMap(), _PresentationPart_projected = new WeakMap(), _PresentationPart_nodes = new WeakMap(), _PresentationPart_local = new WeakMap(), _PresentationPart_bindings = new WeakMap(), _PresentationPart_instances = new WeakSet(), DESCRIBE_PART)](options, base) {
+        sealPart(this, this.constructor.name);
         const features = mergeConsumedChannels(this.features, this.adapters, this.constructor.name);
         const uiEvents = this.uiEvents;
         const selectors = this.uiElements;

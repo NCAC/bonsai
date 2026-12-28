@@ -14473,6 +14473,11 @@ const DOMAIN_ERRORS = {
         when: "An operation reserved to handlers is used outside one.",
         remedy: "Use it inside a handler; outside, observe through a Query or an Event."
     },
+    CONTRACT_KEY_MISMATCH: {
+        rule: "I87",
+        when: "The key of an entry of `features` or `adapters` is not the namespace of the Channel it references.",
+        remedy: "Key each entry by the namespace of its Feature or adapter."
+    },
     DUPLICATE_CHANNEL: {
         rule: "ADR-36",
         when: "A namespace is declared both in `features` and in `adapters`.",
@@ -14670,6 +14675,11 @@ const KERNEL_ERRORS = {
 
 /** Errors of the user interface: Views, Behaviors, templates. */
 const VIEW_ERRORS = {
+    AD_HOC_FIELD: {
+        rule: "I30, I42",
+        when: "A View or a Behavior declares a field of its own.",
+        remedy: "Keep presentation state in localState, and domain state in an Entity."
+    },
     INVALID_BEHAVIOR: {
         rule: "ADR-21",
         when: "`behaviors` lists something that is neither a Behavior class nor `Behavior.with(values)`.",
@@ -15065,6 +15075,9 @@ function describeEntity(entity) {
  * @internal
  */
 function mergeConsumedChannels(features, adapters, component) {
+    for (const [key, entry] of [...Object.entries(features), ...Object.entries(adapters)]) {
+        checkEntry(key, entry, component);
+    }
     const merged = { ...features };
     for (const [namespace, entry] of Object.entries(adapters)) {
         if (Object.prototype.hasOwnProperty.call(features, namespace)) {
@@ -15074,6 +15087,30 @@ function mergeConsumedChannels(features, adapters, component) {
         merged[namespace] = entry;
     }
     return merged;
+}
+/**
+ * I87 — the key of an entry is the namespace of the Channel it references,
+ * which the types check only where a message is used; and D16 — every listened
+ * Event is one the owner declares, so that a typo does not silently listen to
+ * nothing.
+ */
+function checkEntry(key, entry, component) {
+    // Every entry references a Feature or an adapter, whose class carries its token (I73, ADR-36).
+    const token = (entry.feature ?? entry.adapter).channel;
+    if (token.namespace !== key) {
+        throw new BonsaiError("CONTRACT_KEY_MISMATCH", `${component} declares under "${key}" the Channel "${token.namespace}" (I87)`, { component, suggestion: `Rename the key "${key}" to "${token.namespace}".` });
+    }
+    const declared = token.events;
+    if (declared === undefined)
+        return;
+    for (const event of entry.listens) {
+        if (!declared.includes(event)) {
+            throw new BonsaiError("UNDECLARED_MESSAGE", `${component} listens to "${key}:${event}", which "${key}" does not emit (D16)`, {
+                component,
+                suggestion: `Listen to one of the Events of "${key}": ${declared.join(", ")}.`
+            });
+        }
+    }
 }
 
 /** Key of the method through which a Feature describes itself to the kernel. */
@@ -19154,6 +19191,23 @@ function projectBindings(parameters) {
     }
 }
 
+/**
+ * I30, I42 — a View or a Behavior holds no field of its own: what it keeps
+ * between treatments is its local state (ADR-17). Refuses a declared field
+ * (`count = 0`), then makes the instance non-extensible, so that `this.count = 1`
+ * in a handler fails its unit. A `#private` field escapes both.
+ */
+function sealPart(part, component) {
+    const fields = Reflect.ownKeys(part).map(String);
+    if (fields.length > 0) {
+        throw new BonsaiError("AD_HOC_FIELD", `${component} declares the field${fields.length > 1 ? "s" : ""} ${fields.map((field) => `"${field}"`).join(", ")} (I30, I42)`, {
+            component,
+            suggestion: "Keep presentation state in localState, and domain state in an Entity."
+        });
+    }
+    Object.preventExtensions(part);
+}
+
 var _PresentationPart_instances, _PresentationPart_current, _PresentationPart_selectors, _PresentationPart_templated, _PresentationPart_hostRoot, _PresentationPart_projected, _PresentationPart_nodes, _PresentationPart_local, _PresentationPart_bindings, _PresentationPart_projectBindings, _PresentationPart_startLocal, _PresentationPart_notify, _PresentationPart_unit, _PresentationPart_run, _PresentationPart_eventContext, _PresentationPart_factContext;
 /** @internal Reads the declarations of a part and gives the description its runtime. */
 const DESCRIBE_PART = Symbol("bonsai.describePart");
@@ -19271,6 +19325,7 @@ class PresentationPart {
     }
     /** @internal Reads the declarations once (I81) and returns what the description drives. */
     [(_PresentationPart_current = new WeakMap(), _PresentationPart_selectors = new WeakMap(), _PresentationPart_templated = new WeakMap(), _PresentationPart_hostRoot = new WeakMap(), _PresentationPart_projected = new WeakMap(), _PresentationPart_nodes = new WeakMap(), _PresentationPart_local = new WeakMap(), _PresentationPart_bindings = new WeakMap(), _PresentationPart_instances = new WeakSet(), DESCRIBE_PART)](options, base) {
+        sealPart(this, this.constructor.name);
         const features = mergeConsumedChannels(this.features, this.adapters, this.constructor.name);
         const uiEvents = this.uiEvents;
         const selectors = this.uiElements;

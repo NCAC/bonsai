@@ -27,7 +27,7 @@ describe("Behavior — reactions (ADR-21)", () => {
     expect(driver.failures()).toEqual([]);
   });
 
-  it("16.7 — one admission, the View then the Behavior, each with its own key; N1 per part, then bindings", () => {
+  it("16.7, I45 — one admission, the View then the Behavior, each with its own key; N1 per part, then bindings", () => {
     const driver = mount();
     log.length = 0;
     click("next");
@@ -82,7 +82,7 @@ describe("Behavior — reactions (ADR-21)", () => {
     expect(log).toContain("tracking:N1:2");
   });
 
-  it("T3 — the Behavior's part ends with the View: a View created again starts from both localState", () => {
+  it("T3, I45 — the Behavior's part ends with the View: a View created again starts from both localState", () => {
     const views = { current: 1 };
     mount(undefined, views);
     click("next");

@@ -2,6 +2,11 @@ import type { TErrorEntry } from "../error.catalogue.types";
 
 /** Errors of the user interface: Views, Behaviors, templates. */
 export const VIEW_ERRORS = {
+  AD_HOC_FIELD: {
+    rule: "I30, I42",
+    when: "A View or a Behavior declares a field of its own.",
+    remedy: "Keep presentation state in localState, and domain state in an Entity."
+  },
   INVALID_BEHAVIOR: {
     rule: "ADR-21",
     when:

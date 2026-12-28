@@ -10,7 +10,7 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
 **L'état métier de référence est encapsulé dans l'Entity de sa Feature ; seule cette Feature y accède directement et le modifie. Les valeurs capturées, projections et brouillons de l'interface ne créent aucune autorité métier concurrente.**
 
 - `E` I6 = I5 — L'Entity n'est accessible qu'à sa Feature propriétaire : aucun autre composant (View, Behavior, autre Feature, Composer, Foundation) ne peut la lire ni la modifier. ⟨type · ✅ · R T⟩
-- `C` I30 — Une View et un Behavior ne portent aucun domain state — seul un state local de présentation borné (I42) est toléré. ↔ P5 ⟨type · ⚠️ · ·⟩
+- `C` I30 — Une View et un Behavior ne portent aucun domain state — seul un state local de présentation borné (I42) est toléré. ↔ P5 ⟨type+boot · ✅ · R⟩
 - `D` I22 — La relation namespace ↔ Feature ↔ Entity est 1:1:1 stricte ; l'Entity est obligatoire, même vide. ↔ P8 ↔ P10 ⟨type+boot · ✅ · R⟩
 - `D` I46 — `TStructure` (state d'une Entity) est contraint à `TJsonSerializable`. ⟨type · ✅ · R T⟩
 - `D` I97 — `context.mutate()` utilise `Immer.produceWithPatches`. ⟨run · ✅ · R⟩
@@ -29,7 +29,7 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
   - `V` I16 — Un accès à un Channel non déclaré est une erreur (compilation ou bootstrap). ⟨type+boot · ✅ · R T⟩
 - `C` I2 — Une Feature écoute (`listen`) uniquement les Events des Channels externes qu'elle a déclarés. ⟨boot · ✅ · R⟩
 - `C` I15 = I50 — La racine du noyau (`Root`) est une infrastructure interne, non exposée par `@bonsai/core` — un bus ambiant serait un canal non déclaré. ⟨type · ✅ · R T⟩
-- `D` I80 — Les composants consommateurs déclarent leurs dépendances via des classes Feature dans `TFeatureContract`, jamais via un `TChannelToken` direct. ⟨type · ⚠️ · R T⟩
+- `D` I80 — Les composants consommateurs déclarent leurs dépendances via des classes Feature dans `TFeatureContract`, jamais via un `TChannelToken` direct. ⟨type · ✅ · R T⟩
 - `V` I70 — Toute référence à un namespace externe (`listens`, `queries`, `dependsOn`, `adapters` d'une Feature ; dépendances déclarées d'un adaptateur) est validée contre le manifest et les adaptateurs déclarés au bootstrap. ↔ P8 ⟨boot · ✅ · R⟩
 
 *Rattachés en second parent :* I4, I17, I77, I79, I89
@@ -42,8 +42,8 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
 - `E` I11 — Un Event peut avoir N abonnés. ⟨run · ✅ · R⟩
 - `E` I27 — Un Command peut être refusé par la Feature qui le traite ; un Event est un fait accompli qui ne peut être refusé. ⟨run · ✅ · R⟩
 - `C` I1 = I12 = I26 — Une Feature n'émet (`emit`) que sur son propre Channel — aucune émission cross-domain, et seule la Feature propriétaire utilise `emit()`. ⟨type · ✅ · R T⟩
-- `C` I25 — Une Command vise un Channel déclaré dans les limites des parties ; une Feature n'en adresse pas à une autre Feature, mais peut en adresser à un adaptateur du domaine. Le domaine n'adresse rien à un adaptateur de l'interface et n'en reçoit rien. Les Commands de l'interface restent soumises à I13 ; le Behavior agit au nom de sa View, et le Composer n'adresse aucune Command. ↔ P5 ⟨run · ⚠️ · R T⟩
-- `C` I4 — Une View ou un Behavior commande (`context.trigger`), écoute et interroge (`context.query`) uniquement les Features déclarées dans son contrat — jamais il n'émet. ↔ P2 ⟨type · ⚠️ · R T⟩
+- `C` I25 — Une Command vise un Channel déclaré dans les limites des parties ; une Feature n'en adresse pas à une autre Feature, mais peut en adresser à un adaptateur du domaine. Le domaine n'adresse rien à un adaptateur de l'interface et n'en reçoit rien. Les Commands de l'interface restent soumises à I13 ; le Behavior agit au nom de sa View, et le Composer n'adresse aucune Command. ↔ P5 ⟨run · ✅ · R T⟩
+- `C` I4 — Une View ou un Behavior commande (`context.trigger`), écoute et interroge (`context.query`) uniquement les Features déclarées dans son contrat — jamais il n'émet. ↔ P2 ⟨type · ✅ · R T⟩
 - `C` I13 — Un composant de l'interface n'adresse une Command que pendant une réaction à un fait admis d'indépendance établie ou une continuation corrélée déjà autorisée à commander, sous réserve des interdictions de son rôle. Event, relais local d'Event, résultat d'effet corrélé à un Event et observation d'antécédent inconnu n'accordent aucune permission. Une Query préalable conserve la permission de son auteur sans l'accorder au traitement consulté, toujours en lecture seule ; sa réponse n'est pas un déclencheur autonome. ↔ P5 ⟨run · ✅ · R⟩
 - `C` I3 — Une Feature ne répond à une Query que sur son propre Channel. ⟨boot · ✅ · R⟩
 - `C` I17 — Une Feature n'interroge (`context.query`) que les Channels déclarés dans les `queries` de ses dépendances, en lecture seule — sans mutation ni side-effect. ↔ P2 ⟨type · ✅ · R T⟩
@@ -70,7 +70,7 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
 **L'interface utilisateur projette le domaine sans décider ni valider son état métier. Ses décisions restent de présentation ou de composition, et son état local ne crée aucune autorité métier. Une Command exige un déclencheur autorisé par D18 ; ni Event, ni relais ou résultat d'effet corrélé à un Event, ni observation d'antécédent inconnu ne l'autorise. Une Query préalable conserve la permission de son auteur sans l'accorder au traitement consulté ; Composer n'adresse aucune Command.**
 
 - `C` I56 — La couche abstraite (Features, Entities) est active avant la couche concrète (Views). ⟨boot · ✅ · R⟩
-- `D` I42 — Une View peut déclarer un state local de présentation — typé, réactif, encapsulé, non diffusable, défait avec son unité, détruit avec elle ; celui d'un Behavior en est une partie. ⟨type+boot · ⚠️ · R T⟩
+- `D` I42 — Une View peut déclarer un state local de présentation — typé, réactif, encapsulé, non diffusable, défait avec son unité, détruit avec elle ; celui d'un Behavior en est une partie. ⟨type+boot · ✅ · R T⟩
   - `D` I57 — Le namespace `local` est réservé au mécanisme de state local ; aucun Channel, Feature ou Entity ne peut le déclarer. ↔ P8 ⟨type+boot · ✅ · T⟩
 
 *Rattachés en second parent :* I30, I25, I13
@@ -92,7 +92,7 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
   - `C` I33 — Unique par racine, la Foundation admet l'élément configuré par le Manifest, `body` par défaut, et reste bornée à cet élément hors contenu attribué aux Composers. Elle n'admet ni l'en-tête ni les sources de niveau document, réservés à l'adaptateur correspondant ; ses résultats instrumentés propres restent régis par C.3. ⟨run · ✅ · R⟩
   - `C` I32 — La View ne détruit ni ne remplace son élément racine ; elle peut en modifier les attributs et dispose de son contenu hors contenu attribué aux Composers. Avant de retirer un élément de slot, elle détruit le Composer concerné pour en obtenir restitution. ⟨run · ✅ · R⟩
   - `D` I39 — La View accède au DOM exclusivement via `getUI(key)` ou ses templates, à l'engagement ; aucun `querySelector` ni accès DOM brut ne lui est exposé, et ce qu'elle sait d'un fait lui vient de valeurs capturées à son admission. ⟨type · ✅ · R T⟩
-  - `C` I45 — Un Behavior n'a ni existence, ni identité, ni part propres ; ses opérations et son état local appartiennent à sa View et restent hors contenu des slots de celle-ci. Il ne dispose ni d'une racine autonome ni d'une capacité de créer des Composers. ↔ P10 ⟨run · ⚠️ · T⟩
+  - `C` I45 — Un Behavior n'a ni existence, ni identité, ni part propres ; ses opérations et son état local appartiennent à sa View et restent hors contenu des slots de celle-ci. Il ne dispose ni d'une racine autonome ni d'une capacité de créer des Composers. ↔ P10 ⟨run · ✅ · R T⟩
 
 *Rattachés en second parent :* I78
 
@@ -118,7 +118,7 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
 - `E` I69 — Le manifest est l'unique source de vérité de l'identité d'une Feature. ⟨type · ✅ · R T⟩
   - `C` I68 — Aucune classe Feature ne déclare de `static namespace`. ⟨type · ✅ · R T⟩
   - `C` I72 — `TSelfNamespace` est la clé de la Feature dans le manifest. ⟨type · ✅ · R T⟩
-  - `C` I87 — La clé d'un `TFeatureContract` est le namespace de la Feature référencée. ⟨type · ⚠️ · T⟩
+  - `C` I87 — La clé d'un `TFeatureContract` est le namespace de la Feature référencée. ⟨type+boot · ✅ · R T⟩
   - `V` I95 — Chaque entrée du manifest est contrainte par `TStrictFeatureClass<TNamespace>`. ⟨type · ✅ · T⟩
 - `D` I21 = I24 — Toute Feature est enregistrée dans le manifest sous une clé `camelCase` sans chiffre. ⟨type+boot · ✅ · R T⟩
 - `D` I71 — Les namespaces `local` et `router` sont réservés (`RESERVED_NAMESPACES`). ⟨type+boot · ✅ · R T⟩
@@ -133,7 +133,7 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
 - `E` I102 — Une règle qui ne peut être vérifiée qu'à l'exécution l'est par une garde fail-fast : erreur explicite dès la première violation, avec son contexte, jamais de dégradation silencieuse. ⟨run · ✅ · R⟩
 - `C` I75 — Aucun `any` ni `unknown` dans les signatures publiques de `Channel`, `Feature` ou `View`. ⟨revue · ⚠️ · T⟩
 - `C` I76 — Les méthodes de `Channel` sont typées par `TChannel` — un nom de message est une clé de la voie, jamais une `string` libre. ↔ P3 ⟨type · ✅ · T⟩
-  - `D` I103 — Les clés de Commands, d'Events et de Queries d'un `TChannelDefinition` sont en `camelCase` plat, lettres uniquement. ↔ I21 ⟨type · ⏳ · ·⟩
+  - `D` I103 — Les clés de Commands, d'Events et de Queries d'un `TChannelDefinition` sont en `camelCase` plat, lettres uniquement. ↔ I21 ⟨type · ✅ · T⟩
   - `D` I104 — L'intent de `context.mutate()` appartient à la liste fermée que déclare l'Entity (`Entity<TStructure, TIntent>`), de forme `ns:verbe`, et son préfixe est le namespace de la Feature propriétaire. ↔ I6 ⟨type · ✅ · T⟩
 - `C` I77 — `View.trigger()` n'accepte qu'une clé `"ns:cmd"` validée contre le contrat de la View. ↔ P2 ⟨type · ✅ · T⟩
 - `C` I78 — `View.getUI(key)` n'accepte qu'une clé déclarée dans le `TUIContract` de la View. ↔ P6 ⟨type · ✅ · T⟩
@@ -150,9 +150,9 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
 - `D` I83 — Tous les composants consommateurs composent leur contrat selon le même pattern modulaire (`TFeatureContract`, `TUIContract`, `TUIElements`). ⟨revue · 📐 · R⟩
 - `D` I85 — `ui<TElement>()(events)` est le helper officiel pour construire une `TUIEntry`. ⟨revue · 📐 · R T⟩
   - `D` I86 — Le champ `events` d'une `TUIEntry` est toujours présent, tableau (éventuellement vide) sans doublons. ⟨type · ✅ · R T⟩
-  - `D` I89 — Tout événement déclaré dans `events` appartient à `TEventsFor<TElement>` ; les `CustomEvent` arbitraires sont exclus. ↔ P2 ⟨type · ⚠️ · T⟩
+  - `D` I89 — Tout événement déclaré dans `events` appartient à `TEventsFor<TElement>` ; les `CustomEvent` arbitraires sont exclus. ↔ P2 ⟨type · ✅ · T⟩
   - `C` I90 — Un nom d'événement apparaît au plus une fois dans `events`. ⟨type · ✅ · T⟩
-  - `D` I91 — `TEventsFor<TElement>` est la table officielle entre sous-types d'éléments HTML et événements DOM cohérents. ⟨type · ⚠️ · T⟩
+  - `D` I91 — `TEventsFor<TElement>` est la table officielle entre sous-types d'éléments HTML et événements DOM cohérents. ⟨type · ✅ · T⟩
 
 *Rattachés en second parent :* I94
 

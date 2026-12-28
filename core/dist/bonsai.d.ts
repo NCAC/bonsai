@@ -24323,6 +24323,11 @@ type TTraceEntry = {
  * `docs/spec/reference/erreurs.md` is generated from it (`pnpm errors`).
  */
 declare const ERROR_CATALOGUE: {
+    readonly AD_HOC_FIELD: {
+        readonly rule: "I30, I42";
+        readonly when: "A View or a Behavior declares a field of its own.";
+        readonly remedy: "Keep presentation state in localState, and domain state in an Entity.";
+    };
     readonly INVALID_BEHAVIOR: {
         readonly rule: "ADR-21";
         readonly when: "`behaviors` lists something that is neither a Behavior class nor `Behavior.with(values)`.";
@@ -24577,6 +24582,11 @@ declare const ERROR_CATALOGUE: {
         readonly rule: "C.3, G5";
         readonly when: "An operation reserved to handlers is used outside one.";
         readonly remedy: "Use it inside a handler; outside, observe through a Query or an Event.";
+    };
+    readonly CONTRACT_KEY_MISMATCH: {
+        readonly rule: "I87";
+        readonly when: "The key of an entry of `features` or `adapters` is not the namespace of the Channel it references.";
+        readonly remedy: "Key each entry by the namespace of its Feature or adapter.";
     };
     readonly DUPLICATE_CHANNEL: {
         readonly rule: "ADR-36";
@@ -25177,8 +25187,19 @@ type TEntityRecipe<TStructure extends TJsonSerializable> = (draft: Draft<TStruct
  */
 declare function bindEntityState(entity: TAnyEntity, source: () => unknown): () => void;
 
+/** The token a contract entry references: of its Feature, or of its adapter. */
+type TReferencedToken = {
+    readonly namespace: string;
+    readonly events?: readonly string[];
+};
 /** What a consumer declares for one Channel, Feature or adapter alike. */
 type TConsumedChannel = {
+    readonly feature?: {
+        readonly channel: TReferencedToken;
+    };
+    readonly adapter?: {
+        readonly channel: TReferencedToken;
+    };
     readonly listens: readonly string[];
     readonly triggers?: readonly string[];
     readonly queries: readonly string[];
@@ -25196,6 +25217,21 @@ type TConsumedChannels = Readonly<Record<string, TConsumedChannel>>;
  * @internal
  */
 declare function mergeConsumedChannels(features: TConsumedChannels, adapters: TConsumedChannels, component: string): TConsumedChannels;
+
+/**
+ * I103 — the keys of the Commands, Events and Queries of a Channel are flat
+ * camelCase, letters only, like a namespace (I21): a key is reused in the
+ * token `"namespace:key"` and in the name of its handler (`onAddItemCommand`).
+ *
+ * A Channel satisfies its own image: a valid key keeps its type, any other
+ * becomes `never`, which its payload does not satisfy. A `string` key (a
+ * generic Channel) passes.
+ */
+type TCamelCaseChannel<TChannel extends TChannelDefinition> = {
+    readonly [TKind in keyof TChannelDefinition]: {
+        readonly [TKey in keyof TChannel[TKind]]: string extends TKey ? TChannel[TKind][TKey] : TKey extends CamelCase<TKey & string> ? TChannel[TKind][TKey] : never;
+    };
+};
 
 /** Token of any Channel, whatever its contract and namespace. */
 type TAnyChannelToken$1 = TChannelToken<TChannelDefinition, string>;
@@ -25401,7 +25437,7 @@ type TFeatureContext<TChannel extends TChannelDefinition = TChannelDefinition, T
  * channel` token** (`events`, D16): the kernel refuses an emission that was
  * not declared.
  */
-declare abstract class Feature<TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity, TChannel extends TChannelDefinition = TChannelDefinition, TSelfNamespace extends string = string, TDependencies extends TValidFeatureDependencies<TDependencies> = TNoFeatureDependencies> {
+declare abstract class Feature<TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity, TChannel extends TChannelDefinition & TCamelCaseChannel<TChannel> = TChannelDefinition, TSelfNamespace extends string = string, TDependencies extends TValidFeatureDependencies<TDependencies> = TNoFeatureDependencies> {
     #private;
     /**
      * Dependencies of this Feature (P2, D16): the Channels it listens to
@@ -25517,7 +25553,7 @@ type ValidatedManifest<TManifest> = {
  * // ❌ channel.namespace ≠ "cart" → compile error
  * ```
  */
-type TStrictFeatureClass<TNamespace extends string, TChannel extends TChannelDefinition = TChannelDefinition> = (new (namespace: TNamespace) => Feature<TAnyEntity, TChannel, TNamespace>) & {
+type TStrictFeatureClass<TNamespace extends string, TChannel extends TChannelDefinition & TCamelCaseChannel<TChannel> = TChannelDefinition> = (new (namespace: TNamespace) => Feature<TAnyEntity, TChannel, TNamespace>) & {
     readonly channel: TChannelToken<TChannel, TNamespace>;
 };
 /**
@@ -25552,7 +25588,7 @@ type StrictManifest<TManifest> = {
  * `StrictManifest<TManifest>` check at compile time that the class matches its
  * registration key (I72).
  */
-type TFeatureClass<TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity, TChannel extends TChannelDefinition = TChannelDefinition, TSelfNamespace extends string = string> = new (namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;
+type TFeatureClass<TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity, TChannel extends TChannelDefinition & TCamelCaseChannel<TChannel> = TChannelDefinition, TSelfNamespace extends string = string> = new (namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;
 
 /** Runtime camelCase format check. */
 declare function isCamelCaseNamespace(namespace: string): boolean;
@@ -27314,18 +27350,16 @@ type TUIToggleEvents = "beforetoggle" | "cancel" | "close" | "toggle";
  * Semantic mapping: HTMLElement subtype → allowed DOM events. (ADR-15)
  *
  * - Known elements: positive list of semantically consistent events.
- * - Generic HTMLElement fallback: broad union (all categories).
- *
- * Known gap (ADR-15): the "scrollable containers" branch includes
- * `HTMLElement`, so every unlisted element (HTMLElement itself included)
- * gets base + scroll events and the broad fallback is never reached.
+ * - Scrollable containers (div, lists, tables): base and scroll events.
+ * - Generic HTMLElement and unlisted elements: broad union (all categories),
+ *   for an element whose role the type does not tell (contenteditable).
  *
  * Deliberately stricter than lib.dom.d.ts for known elements.
  * `TEventsFor<TElement>` is a subtype of `keyof HTMLElementEventMap` (I89).
  *
  * @see ADR-15
  */
-type TEventsFor<TElement extends HTMLElement> = TElement extends HTMLInputElement | HTMLTextAreaElement ? TUIBaseEvents | TUIFormValueEvents : TElement extends HTMLSelectElement ? TUIBaseEvents | "change" | "input" | "invalid" : TElement extends HTMLFormElement ? TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents : TElement extends HTMLButtonElement | HTMLAnchorElement ? TUIBaseEvents : TElement extends HTMLVideoElement ? TUIBaseEvents | TUIMediaEvents | TUIScrollEvents | "enterpictureinpicture" | "leavepictureinpicture" : TElement extends HTMLAudioElement ? TUIBaseEvents | TUIMediaEvents : TElement extends HTMLDetailsElement ? TUIBaseEvents | "toggle" | "beforetoggle" : TElement extends HTMLDialogElement ? TUIBaseEvents | TUIToggleEvents : TElement extends HTMLDivElement | HTMLElement | HTMLUListElement | HTMLOListElement | HTMLTableElement ? TUIBaseEvents | TUIScrollEvents : TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents | TUIScrollEvents | TUIMediaEvents | TUIToggleEvents;
+type TEventsFor<TElement extends HTMLElement> = TElement extends HTMLInputElement | HTMLTextAreaElement ? TUIBaseEvents | TUIFormValueEvents : TElement extends HTMLSelectElement ? TUIBaseEvents | "change" | "input" | "invalid" : TElement extends HTMLFormElement ? TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents : TElement extends HTMLButtonElement | HTMLAnchorElement ? TUIBaseEvents : TElement extends HTMLVideoElement ? TUIBaseEvents | TUIMediaEvents | TUIScrollEvents | "enterpictureinpicture" | "leavepictureinpicture" : TElement extends HTMLAudioElement ? TUIBaseEvents | TUIMediaEvents : TElement extends HTMLDetailsElement ? TUIBaseEvents | "toggle" | "beforetoggle" : TElement extends HTMLDialogElement ? TUIBaseEvents | TUIToggleEvents : TElement extends HTMLDivElement | HTMLUListElement | HTMLOListElement | HTMLTableElement ? TUIBaseEvents | TUIScrollEvents : TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents | TUIScrollEvents | TUIMediaEvents | TUIToggleEvents;
 
 /**
  * @bonsai/view — UI contract types (ADR-14)
@@ -27380,10 +27414,21 @@ type TUIEntryOptions<TEvent extends string, TData extends string = never> = {
     readonly data?: ReadonlyArray<TData>;
 };
 /**
+ * Any entry `ui<TElement>()` builds, whatever its element. Its events stay
+ * those of its element (I89): `ui()` and `TUIEntry` check them where the entry
+ * is built; the contract only gathers entries of different elements.
+ */
+type TAnyUIEntry = {
+    readonly events: ReadonlyArray<keyof HTMLElementEventMap>;
+    readonly cancelDefault?: ReadonlyArray<keyof HTMLElementEventMap>;
+    readonly data?: ReadonlyArray<string>;
+    readonly _element?: HTMLElement;
+};
+/**
  * UI contract module — keys → typed entries (ADR-14).
  * A View or Behavior composes it with a `TFeatureContract`.
  */
-type TUIContract = Readonly<Record<string, TUIEntry>>;
+type TUIContract = Readonly<Record<string, TAnyUIEntry>>;
 /**
  * CSS selector module — overridable by the Composer (ADR-21).
  *
@@ -27394,9 +27439,11 @@ type TUIElements<TUI extends TUIContract> = {
     readonly [Key in keyof TUI]: string;
 };
 /** Extracts the HTMLElement subtype of a TUIEntry through the phantom. */
-type ExtractElement<TEntry extends TUIEntry> = TEntry extends TUIEntry<infer ElementType, infer _Events, infer _Data> ? ElementType : HTMLElement;
+type ExtractElement<TEntry extends TAnyUIEntry> = TEntry extends {
+    readonly _element?: infer ElementType extends HTMLElement;
+} ? ElementType : HTMLElement;
 /** Names of the values a UI entry captures with its facts (ADR-23). */
-type ExtractData<TEntry extends TUIEntry> = TEntry extends {
+type ExtractData<TEntry extends TAnyUIEntry> = TEntry extends {
     readonly data?: ReadonlyArray<infer TData>;
 } ? (string extends TData ? never : TData & string) : never;
 
@@ -27647,8 +27694,10 @@ type TDOMEventFor<TEventName extends string> = TEventName extends keyof HTMLElem
  * DOM handlers REQUIRED for a UI entry: one per declared event.
  * I48 UI convention: `on{UIKey}{DomEvent}` (no suffix — ADR-15).
  */
-type TUIEntryHandlers<TKey extends string, TEntry extends TUIEntry, TContract extends TViewContract = TViewContract> = TEntry extends TUIEntry<infer _TElement, infer TEvents, infer _TData> ? {
-    [EventName in TEvents[number] as `on${Capitalize<TKey>}${Capitalize<EventName & string>}`]: (fact: TFact<ExtractData<TEntry>>, context: TFactContext<TContract>) => void;
+type TUIEntryHandlers<TKey extends string, TEntry extends TAnyUIEntry, TContract extends TViewContract = TViewContract> = TEntry extends {
+    readonly events: ReadonlyArray<infer TEvent>;
+} ? {
+    [EventName in TEvent as `on${Capitalize<TKey>}${Capitalize<EventName & string>}`]: (fact: TFact<ExtractData<TEntry>>, context: TFactContext<TContract>) => void;
 } : never;
 /**
  * Intersection of every DOM handler required by a `TUIContract`.
@@ -28287,4 +28336,4 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
 }
 
 export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, ERROR_CATALOGUE, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RESTORE_ENTITY, RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, reasonOf, scrollProjections, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterChannel, TAdapterChannelDefinition, TAdapterChannelOf, TAdapterClass, TAdapterContract, TAdapterDependencies, TAdapterDescribeOptions, TAdapterDescription, TAdapterEntries, TAdapterFailure, TAdapterHolds, TAdapterHost, TAdapterInstance, TAdapterParams, TAdapterParamsOf, TAdapterPartOf, TAdapterReaction, TAdapterReference, TAnyEntity, TApplicationAdapter, TApplicationOptions, TApplicationSnapshot, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiDevTools, TBonsaiErrorCode, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConnectivityChannel, TConnectivityObservation, TConnectivityReading, TConsumedChannel, TConsumedChannels, TContractChannels, TDOMEventFor, TDependencyToken, TDocumentChannel, TDocumentObservation, TDocumentOperation, TDocumentParams, TDocumentProjectionDependencies, TDocumentProjections, TDocumentProjector, TDocumentReading, TDocumentRelay, TDomainAdapterToken, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEnvironmentChannel, TEnvironmentReading, TErrorEntry, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureAdapterDependencies, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryChannel, THistoryObservation, THistoryOperation, THistoryParams, THostClaim, TIntentForm, TInvariantDetails, TJsonSerializable, TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TLifecycleSignal, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoAdapterDependencies, TNoFeatureDependencies, TNotificationClassification, TNotificationDescription, TOperationDescription, TOperationName, TOriginKind, TOwnEventName, TProjectionDependencies, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TProjections, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TQueryableAdapterContract, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TScrollChannel, TScrollPosition, TScrollProjections, TScrollProjector, TScrollReading, TScrollRequestResult, TScrollRestoration, TShortcutDeclaration, TSlotDeclaration, TStartOptions, TStaticBinding, TStorageChannel, TStorageEntries, TStorageEntryState, TStorageObservation, TStorageOperation, TStorageParams, TStorageRead, TStorageValue, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TTriggeredToken, TTriggeredTokens, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidAdapterDependencies, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, TViewportChannel, TViewportParams, TViewportPreference, TViewportReading, TViewportSize, UnionToIntersection, ValidatedManifest };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterChannel, TAdapterChannelDefinition, TAdapterChannelOf, TAdapterClass, TAdapterContract, TAdapterDependencies, TAdapterDescribeOptions, TAdapterDescription, TAdapterEntries, TAdapterFailure, TAdapterHolds, TAdapterHost, TAdapterInstance, TAdapterParams, TAdapterParamsOf, TAdapterPartOf, TAdapterReaction, TAdapterReference, TAnyEntity, TAnyUIEntry, TApplicationAdapter, TApplicationOptions, TApplicationSnapshot, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiDevTools, TBonsaiErrorCode, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConnectivityChannel, TConnectivityObservation, TConnectivityReading, TConsumedChannel, TConsumedChannels, TContractChannels, TDOMEventFor, TDependencyToken, TDocumentChannel, TDocumentObservation, TDocumentOperation, TDocumentParams, TDocumentProjectionDependencies, TDocumentProjections, TDocumentProjector, TDocumentReading, TDocumentRelay, TDomainAdapterToken, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEnvironmentChannel, TEnvironmentReading, TErrorEntry, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureAdapterDependencies, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryChannel, THistoryObservation, THistoryOperation, THistoryParams, THostClaim, TIntentForm, TInvariantDetails, TJsonSerializable, TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TLifecycleSignal, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoAdapterDependencies, TNoFeatureDependencies, TNotificationClassification, TNotificationDescription, TOperationDescription, TOperationName, TOriginKind, TOwnEventName, TProjectionDependencies, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TProjections, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TQueryableAdapterContract, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TScrollChannel, TScrollPosition, TScrollProjections, TScrollProjector, TScrollReading, TScrollRequestResult, TScrollRestoration, TShortcutDeclaration, TSlotDeclaration, TStartOptions, TStaticBinding, TStorageChannel, TStorageEntries, TStorageEntryState, TStorageObservation, TStorageOperation, TStorageParams, TStorageRead, TStorageValue, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TTriggeredToken, TTriggeredTokens, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidAdapterDependencies, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, TViewportChannel, TViewportParams, TViewportPreference, TViewportReading, TViewportSize, UnionToIntersection, ValidatedManifest };

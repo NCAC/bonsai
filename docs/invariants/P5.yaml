@@ -27,12 +27,11 @@
     un canal de communication ; dès qu'un autre composant en a besoin, il migre vers une Entity (ADR-17).
   mode: type+boot
   # Livré (strate 2a) : TViewContract["local"], context.local / context.updateLocal absents sans local,
-  # journalisé (G7), callbacks N1 et bindings `local` en fin de handler (view-local.*.test.ts,
-  # view-local-state.types.test.ts).
-  # Livré (strate 2b) : partie d'un Behavior, cloisonnée, N1 par partie puis une passe de bindings en fin
-  # de traitement (behavior.reactions.test.ts, gate strate-2.local-state-behavior).
-  # Non livré : aucun contrôle au démarrage des champs ad hoc `this.xxx`.
-  etat: partiel
+  # journalisé (G7), callbacks N1 et bindings `local` en fin de handler (view-local.*.test.ts, view-local-state.types.test.ts).
+  # Livré (strate 2b) : partie d'un Behavior, cloisonnée (behavior.reactions.test.ts, gate strate-2.local-state-behavior).
+  # ADR-43 : champs ad hoc `this.xxx` refusés à la description et instance scellée (view.declaration-checks.test.ts,
+  # behavior.declarations.test.ts) ; les champs `#privés` échappent au contrôle.
+  etat: livre
 
 - id: I57
   nature: D

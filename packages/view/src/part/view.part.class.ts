@@ -18,6 +18,7 @@ import { projectBindings } from "../render/view.template-project";
 import type { ExtractElement, TUIContract, TUIElements } from "../ui/view.ui-contract.types";
 import type { TViewContract } from "../view.contract.types";
 import { refuseAttributedContent, uiElementOf } from "./view.part-elements";
+import { sealPart } from "./view.part-seal";
 import type { TPartOptions, TPartRuntime } from "./view.part.types";
 
 /** @internal Reads the declarations of a part and gives the description its runtime. */
@@ -175,6 +176,7 @@ export abstract class PresentationPart<TContract extends TViewContract = TViewCo
 
   /** @internal Reads the declarations once (I81) and returns what the description drives. */
   [DESCRIBE_PART](options: TPartOptions, base: object): TPartRuntime {
+    sealPart(this, this.constructor.name);
     const features = mergeConsumedChannels(
       this.features as TConsumedChannels,
       this.adapters as TConsumedChannels,

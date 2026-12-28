@@ -144,11 +144,9 @@ export type TUIToggleEvents = "beforetoggle" | "cancel" | "close" | "toggle";
  * Semantic mapping: HTMLElement subtype → allowed DOM events. (ADR-15)
  *
  * - Known elements: positive list of semantically consistent events.
- * - Generic HTMLElement fallback: broad union (all categories).
- *
- * Known gap (ADR-15): the "scrollable containers" branch includes
- * `HTMLElement`, so every unlisted element (HTMLElement itself included)
- * gets base + scroll events and the broad fallback is never reached.
+ * - Scrollable containers (div, lists, tables): base and scroll events.
+ * - Generic HTMLElement and unlisted elements: broad union (all categories),
+ *   for an element whose role the type does not tell (contenteditable).
  *
  * Deliberately stricter than lib.dom.d.ts for known elements.
  * `TEventsFor<TElement>` is a subtype of `keyof HTMLElementEventMap` (I89).
@@ -177,11 +175,10 @@ export type TEventsFor<TElement extends HTMLElement> =
     // ── Known scrollable containers ───────────────────────────
     : TElement extends
       | HTMLDivElement
-      | HTMLElement // matches every element — makes the fallback below unreachable (ADR-15)
       | HTMLUListElement
       | HTMLOListElement
       | HTMLTableElement ? TUIBaseEvents | TUIScrollEvents
-    // ── Fallback: generic HTMLElement — broad union ────────────
+    // ── Fallback: generic HTMLElement (contenteditable…) and unlisted elements — broad union ──
     :
       | TUIBaseEvents
       | TUIFormValueEvents

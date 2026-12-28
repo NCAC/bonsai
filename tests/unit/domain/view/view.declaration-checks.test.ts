@@ -147,6 +147,91 @@ describe("View on the kernel", () => {
     ).toMatch(/Missing handler "onCounterCountChangedEvent"/);
   });
 
+  describe("I30, I42 — a View keeps no field of its own", () => {
+    /** Starts a page whose View is the given subclass of CounterView. */
+    const startWithView = (ViewClass: typeof CounterView) => {
+      class TestComposer extends HostComposer {
+        override get views() {
+          return { counter: ViewClass as never };
+        }
+      }
+      class TestFoundation extends Foundation {
+        get composers() {
+          return { main: { slot: "#main", composer: TestComposer } } as const;
+        }
+      }
+      return () => drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
+    };
+
+    it("a declared field is refused when the View is described, and named", () => {
+      class Counting extends CounterView {
+        clicks = 0;
+        label = "";
+      }
+      const cause = startupCause(startWithView(Counting));
+      expect(cause).toMatch(/AD_HOC_FIELD/);
+      expect(cause).toMatch(/declares the fields "clicks", "label"/);
+    });
+
+    it("a field added in a handler fails its unit: nothing it prepared is engaged (G7)", () => {
+      class Remembering extends CounterView {
+        override onButtonClick(fact: TFact, context: TFactContext<TContract>): void {
+          (this as unknown as { last: unknown }).last = fact;
+          super.onButtonClick(fact, context);
+        }
+      }
+      const driven = startWithView(Remembering)();
+      document.querySelector("button")!.click();
+      expect(String(driven.failures().at(-1)!.error)).toMatch(/not extensible/);
+      expect(driven.ask("counter", "count")).toBe(0);
+    });
+
+    it("a #private field is out of reach: the View still starts", () => {
+      class Hidden extends CounterView {
+        #seen = 0;
+        get seenCount(): number {
+          return this.#seen;
+        }
+      }
+      expect(() => startWithView(Hidden)()).not.toThrow();
+    });
+  });
+
+  describe("I87 — each entry of the contract is keyed by its Channel, and listens to its Events", () => {
+    /** Starts a page whose CounterView declares the given `features`. */
+    const startWith = (declared: object): string =>
+      startupCause(() => {
+        class Declared extends CounterView {
+          override get features() {
+            return declared as never;
+          }
+        }
+        class TestComposer extends HostComposer {
+          override get views() {
+            return { counter: Declared as never };
+          }
+        }
+        class TestFoundation extends Foundation {
+          get composers() {
+            return { main: { slot: "#main", composer: TestComposer } } as const;
+          }
+        }
+        drive({ counter: CounterFeature }, { foundation: TestFoundation, document });
+      });
+
+    it("a key that is not the namespace of the referenced Feature is refused, with the right name", () => {
+      const cause = startWith({ tally: features.counter });
+      expect(cause).toMatch(/CONTRACT_KEY_MISMATCH/);
+      expect(cause).toMatch(/Rename the key "tally" to "counter"/);
+    });
+
+    it("a listened Event the Feature does not emit is refused, with the Events it does", () => {
+      const cause = startWith({ counter: { ...features.counter, listens: ["countChange"] } });
+      expect(cause).toMatch(/UNDECLARED_MESSAGE/);
+      expect(cause).toMatch(/Listen to one of the Events of "counter": countChanged/);
+    });
+  });
+
   it("a UI key declared with events but absent from uiElements is refused", () => {
     class NoSelector extends CounterView {
       override get uiElements() {

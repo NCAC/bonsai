@@ -10,9 +10,9 @@ Vues générées depuis le registre (`docs/invariants/P*.yaml`, champ `roles`) �
 | [Application](application.md) | 11 | 11 | 0 | 0 | 0 |
 | [Feature](feature.md) | 26 | 23 | 1 | 0 | 2 |
 | [Entity](entity.md) | 12 | 10 | 0 | 0 | 2 |
-| [Channel](channel.md) | 10 | 8 | 1 | 1 | 0 |
-| [View](view.md) | 32 | 22 | 8 | 0 | 2 |
-| [Behavior](behavior.md) | 12 | 5 | 6 | 0 | 1 |
+| [Channel](channel.md) | 10 | 9 | 1 | 0 | 0 |
+| [View](view.md) | 32 | 29 | 1 | 0 | 2 |
+| [Behavior](behavior.md) | 12 | 11 | 0 | 0 | 1 |
 | [Composer](composer.md) | 8 | 8 | 0 | 0 | 0 |
 | [Foundation](foundation.md) | 5 | 5 | 0 | 0 | 0 |
 
