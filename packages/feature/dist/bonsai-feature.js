@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-27T17:41:19.739Z
+ * Date: 2026-12-28T16:57:15.423Z
  */
 import { BonsaiError, hardInvariant } from '@bonsai/error';
 import { describeEntity, bindEntityState } from '@bonsai/entity';
@@ -110,6 +110,8 @@ function entityMutation(context, notification) {
 /**
  * The local message by which the DevTools restore the state of an Entity
  * (ADR-40). Reserved: no component declares it.
+ *
+ * @internal
  */
 const RESTORE_ENTITY = "bonsai.restoreEntity";
 /**

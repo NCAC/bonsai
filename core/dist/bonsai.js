@@ -14410,6 +14410,16 @@ class BonsaiError extends Error {
 }
 
 /**
+ * The reason of a failure, as an Event or a report carries it: the message of
+ * an `Error`, or the text of any other thrown value.
+ *
+ * @internal
+ */
+function reasonOf(error) {
+    return error instanceof Error ? error.message : String(error);
+}
+
+/**
  * Validation functions of the Bonsai framework.
  *
  * - `invariant()`: runtime assertion, strippable in production via `__DEV__`
@@ -14689,6 +14699,8 @@ function entityMutation(context, notification) {
 /**
  * The local message by which the DevTools restore the state of an Entity
  * (ADR-40). Reserved: no component declares it.
+ *
+ * @internal
  */
 const RESTORE_ENTITY = "bonsai.restoreEntity";
 /**
@@ -15217,7 +15229,11 @@ function capture(value) {
  * the packages need not import one another at run time (a View declares
  * Composers, a Composer creates Views).
  */
-/** Registered symbol: the same in every package that holds a copy of this module. */
+/**
+ * Registered symbol: the same in every package that holds a copy of this module.
+ *
+ * @internal
+ */
 const DESCRIBE = Symbol.for("bonsai.component.describe");
 /**
  * @internal Framework use only.
@@ -15668,6 +15684,8 @@ const adopted = new WeakSet();
  * than created (ADR-24 H1): its View then locates its nodes with `setup()`
  * instead of writing its template. Meaningful once the part is materialized,
  * that is in an engaged projection (C.3).
+ *
+ * @internal
  */
 function wasAdopted(element) {
     return adopted.has(element);
@@ -16907,7 +16925,6 @@ function notificationListeners(host, closedWorld, admit) {
 }
 
 const TRUNK_EVENTS = ["refreshed", "failed"];
-const reasonOf$1 = (error) => error instanceof Error ? error.message : String(error);
 function declareAdapter(runtime) {
     const { description, dependencies, namespace, part, root, signal } = runtime;
     const host = runtime.window;
@@ -16972,7 +16989,7 @@ function declareAdapter(runtime) {
                     value = operation.effect(payload, heldResources);
                 }
                 catch (error) {
-                    fail(name, reasonOf$1(error), token);
+                    fail(name, reasonOf(error), token);
                     return;
                 }
                 admit("result", { operation: name, ok: true, value }, { kind: "correlated", token });
@@ -16985,7 +17002,7 @@ function declareAdapter(runtime) {
             }
             catch (error) {
                 withdraw();
-                fail(name, reasonOf$1(error), token);
+                fail(name, reasonOf(error), token);
             }
         });
     };
@@ -17026,7 +17043,7 @@ function declareAdapter(runtime) {
                     value = description.read();
                 }
                 catch (error) {
-                    fail("refresh", reasonOf$1(error), token);
+                    fail("refresh", reasonOf(error), token);
                     return;
                 }
                 admit("result", { operation: "refresh", ok: true, value }, {
@@ -17207,6 +17224,7 @@ const registry = new WeakMap();
  * @throws BonsaiError `HOST_ALREADY_CLAIMED` — a category of one instance per
  *   host is already active in another root; `OVERLAPPING_PERIMETERS` — a
  *   perimeter extends one of another root.
+ * @internal
  */
 function claimHost(host, owner, claims) {
     const existing = (registry.get(host) ?? []).filter((claim) => claim.owner !== owner);
@@ -18008,7 +18026,6 @@ function scrollProjections(projections) {
 }
 builtin(ScrollAdapter);
 
-const reasonOf = (error) => error instanceof Error ? error.message : String(error);
 /** What is known of a raw value of the host. */
 const parse = (raw) => {
     try {
@@ -18068,7 +18085,8 @@ class StorageAdapter extends ScopedAdapter {
             try {
                 const entries = {};
                 for (const key of ownKeys()) {
-                    entries[key.slice(prefix.length)] = parse(storage().getItem(key) ?? "");
+                    // Listed just above, in the same synchronous read: the entry is present.
+                    entries[key.slice(prefix.length)] = parse(storage().getItem(key));
                 }
                 return Object.freeze({ entries: Object.freeze(entries), unavailable: null });
             }
@@ -20249,4 +20267,4 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
     }
 };
 
-export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, immer$1 as Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RESTORE_ENTITY, index$1 as RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, index as Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, scrollProjections, serializeRoute, ui, warning };
+export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, immer$1 as Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RESTORE_ENTITY, index$1 as RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, index as Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, reasonOf, scrollProjections, serializeRoute, ui, warning };

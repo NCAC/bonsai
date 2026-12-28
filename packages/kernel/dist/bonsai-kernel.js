@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-28T11:51:44.393Z
+ * Date: 2026-12-28T16:57:10.502Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -137,7 +137,11 @@ function capture(value) {
  * the packages need not import one another at run time (a View declares
  * Composers, a Composer creates Views).
  */
-/** Registered symbol: the same in every package that holds a copy of this module. */
+/**
+ * Registered symbol: the same in every package that holds a copy of this module.
+ *
+ * @internal
+ */
 const DESCRIBE = Symbol.for("bonsai.component.describe");
 /**
  * @internal Framework use only.
@@ -623,6 +627,8 @@ const adopted = new WeakSet();
  * than created (ADR-24 H1): its View then locates its nodes with `setup()`
  * instead of writing its template. Meaningful once the part is materialized,
  * that is in an engaged projection (C.3).
+ *
+ * @internal
  */
 function wasAdopted(element) {
     return adopted.has(element);

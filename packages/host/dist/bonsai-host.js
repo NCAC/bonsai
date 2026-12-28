@@ -1,9 +1,9 @@
 /**
  * @bonsai/host - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-26T09:54:30.623Z
+ * Date: 2026-12-28T16:57:20.568Z
  */
-import { BonsaiError } from '@bonsai/error';
+import { BonsaiError, reasonOf } from '@bonsai/error';
 import { DESCRIBE } from '@bonsai/kernel';
 import { RouterFeature, serializeRoute, canonicalLocation } from '@bonsai/router';
 
@@ -192,7 +192,6 @@ function notificationListeners(host, closedWorld, admit) {
 }
 
 const TRUNK_EVENTS = ["refreshed", "failed"];
-const reasonOf$1 = (error) => error instanceof Error ? error.message : String(error);
 function declareAdapter(runtime) {
     const { description, dependencies, namespace, part, root, signal } = runtime;
     const host = runtime.window;
@@ -257,7 +256,7 @@ function declareAdapter(runtime) {
                     value = operation.effect(payload, heldResources);
                 }
                 catch (error) {
-                    fail(name, reasonOf$1(error), token);
+                    fail(name, reasonOf(error), token);
                     return;
                 }
                 admit("result", { operation: name, ok: true, value }, { kind: "correlated", token });
@@ -270,7 +269,7 @@ function declareAdapter(runtime) {
             }
             catch (error) {
                 withdraw();
-                fail(name, reasonOf$1(error), token);
+                fail(name, reasonOf(error), token);
             }
         });
     };
@@ -311,7 +310,7 @@ function declareAdapter(runtime) {
                     value = description.read();
                 }
                 catch (error) {
-                    fail("refresh", reasonOf$1(error), token);
+                    fail("refresh", reasonOf(error), token);
                     return;
                 }
                 admit("result", { operation: "refresh", ok: true, value }, {
@@ -492,6 +491,7 @@ const registry = new WeakMap();
  * @throws BonsaiError `HOST_ALREADY_CLAIMED` — a category of one instance per
  *   host is already active in another root; `OVERLAPPING_PERIMETERS` — a
  *   perimeter extends one of another root.
+ * @internal
  */
 function claimHost(host, owner, claims) {
     const existing = (registry.get(host) ?? []).filter((claim) => claim.owner !== owner);
@@ -1293,7 +1293,6 @@ function scrollProjections(projections) {
 }
 builtin(ScrollAdapter);
 
-const reasonOf = (error) => error instanceof Error ? error.message : String(error);
 /** What is known of a raw value of the host. */
 const parse = (raw) => {
     try {
@@ -1353,7 +1352,8 @@ class StorageAdapter extends ScopedAdapter {
             try {
                 const entries = {};
                 for (const key of ownKeys()) {
-                    entries[key.slice(prefix.length)] = parse(storage().getItem(key) ?? "");
+                    // Listed just above, in the same synchronous read: the entry is present.
+                    entries[key.slice(prefix.length)] = parse(storage().getItem(key));
                 }
                 return Object.freeze({ entries: Object.freeze(entries), unavailable: null });
             }

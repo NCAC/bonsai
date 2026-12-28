@@ -1,7 +1,7 @@
 /**
  * @bonsai/foundation - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-25T19:21:56.211Z
+ * Date: 2026-12-28T16:57:31.166Z
  */
 /**
  * BonsaiError — root of every error raised by the framework (ADR-05).
@@ -40,7 +40,11 @@ class BonsaiError extends Error {
  * the packages need not import one another at run time (a View declares
  * Composers, a Composer creates Views).
  */
-/** Registered symbol: the same in every package that holds a copy of this module. */
+/**
+ * Registered symbol: the same in every package that holds a copy of this module.
+ *
+ * @internal
+ */
 const DESCRIBE = Symbol.for("bonsai.component.describe");
 /**
  * @internal Framework use only.

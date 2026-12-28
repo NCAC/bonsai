@@ -1,7 +1,7 @@
 /**
  * @bonsai/composer - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-26T10:20:50.749Z
+ * Date: 2026-12-28T16:57:27.883Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { mergeConsumedChannels } from '@bonsai/feature';
@@ -15,7 +15,11 @@ import { mergeConsumedChannels } from '@bonsai/feature';
  * the packages need not import one another at run time (a View declares
  * Composers, a Composer creates Views).
  */
-/** Registered symbol: the same in every package that holds a copy of this module. */
+/**
+ * Registered symbol: the same in every package that holds a copy of this module.
+ *
+ * @internal
+ */
 const DESCRIBE = Symbol.for("bonsai.component.describe");
 /**
  * @internal Framework use only.
