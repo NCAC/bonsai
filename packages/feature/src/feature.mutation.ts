@@ -46,6 +46,8 @@ export function entityMutation(
 /**
  * The local message by which the DevTools restore the state of an Entity
  * (ADR-40). Reserved: no component declares it.
+ *
+ * @internal
  */
 export const RESTORE_ENTITY = "bonsai.restoreEntity";
 

@@ -334,4 +334,79 @@ describe("C.7 — a component created then destroyed in the same unit leaves not
     expect(parts()).toBe("<app><main>");
     expect(document.querySelector("[data-bonsai-part='transient']")).toBeNull();
   });
+
+  it("never engages a write prepared on its part: the part is gone before the effects run", () => {
+    const root = new Root({ causalBound: 10, document });
+    let composer!: TComponentHandle;
+    root.start((context) => {
+      context.create({
+        name: "foundation",
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          composer = foundationContext.create({
+            name: "composer",
+            locals: {
+              spawnAndDrop: (_payload, composerContext) => {
+                const slot = composerContext.resolve(composerContext.designation()!);
+                const transient = composerContext.create({
+                  name: "transient",
+                  init: (transientContext) => {
+                    transientContext.project(
+                      transientContext.resolve(transientContext.designation()!),
+                      "write",
+                      (element) => {
+                        element.textContent = "never";
+                      }
+                    );
+                  }
+                }, { part: { resource: slot, portion: "transient" } });
+                composerContext.destroy(transient);
+              }
+            }
+          }, { part: { resource: app, portion: "main" } });
+        }
+      });
+    });
+    root.admit(composer, { local: "spawnAndDrop", payload: {}, admission: click });
+    expect(outcomes(root).some((outcome) => outcome.endsWith(":failed"))).toBe(false);
+    expect(document.body.textContent).not.toContain("never");
+  });
+});
+
+describe("A5.d — a fact designated by its target's data-ui, the declaration giving no keys", () => {
+  it("a simulated non-click event is admitted with the ui its target carries, correlated", () => {
+    const root = new Root({ causalBound: 10, document });
+    const seen: unknown[] = [];
+    let field!: TComponentHandle;
+    root.start((context) => {
+      context.create({
+        name: "foundation",
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          field = foundationContext.create({
+            name: "field",
+            ui: true,
+            dom: { focus: "focused" },
+            init: (fieldContext) => {
+              fieldContext.project(
+                fieldContext.resolve(fieldContext.designation()!),
+                "label",
+                (element) => element.setAttribute("data-ui", "box")
+              );
+            },
+            locals: {
+              press: (_payload, fieldContext) => {
+                fieldContext.simulate(fieldContext.resolve(fieldContext.designation()!), "focus");
+              },
+              focused: (payload) => {
+                seen.push(payload);
+              }
+            }
+          }, { part: { resource: app, portion: "field" } });
+        }
+      });
+    });
+    root.admit(field, { local: "press", payload: {}, admission: click });
+    expect(seen).toEqual([{ type: "focus", ui: "box" }]);
+  });
 });

@@ -222,7 +222,7 @@ pnpm run build:no-watch         # build one-shot
 ### Quality gates
 
 - **TypeScript** : le code applicatif compile sous `strict`. `pnpm tsc:check:strict` vérifie les paquets, publiés en source, et les tests, écrits comme une application ([ADR-14](docs/adr/ADR-14-contrats-types.md)) ; `pnpm tsc:check:tests` vérifie les mêmes fichiers avec les outils, sans `strict`. Le build (`lib/`) et le compilateur Pug (`tools/`) restent hors `strict`.
-- **Seuils de couverture** verrouillés dans `jest.config.ts` au niveau mesuré — toute régression fait échouer la CI.
+- **Couverture à 100 %** (instructions, branches, fonctions, lignes) dans chaque paquet, verrouillée par fichier dans `jest.config.ts` : toute ligne, branche ou fonction non couverte fait échouer la CI. La surface exportée par chaque paquet est figée par `tests/integration/public-surface.test.ts`.
 - **Husky** ([ADR-33](docs/adr/ADR-33-workflow-git-ci.md)) : au commit, type-checks, invariants, gate de régression et format du message ; au push, suite complète. La **CI** GitHub Actions rejoue type-checks, couverture et invariants.
 - **Artefacts versionnés** : tout changement de source dans `packages/` ou `core/` s'accompagne d'un `pnpm run build:no-watch` ([ADR-30](docs/adr/ADR-30-artefacts-versionnes.md)).
 

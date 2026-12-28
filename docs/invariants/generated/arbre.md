@@ -29,7 +29,7 @@ tests : `R` runtime · `T` type · `·` aucun (détection automatique des citati
   - `V` I16 — Un accès à un Channel non déclaré est une erreur (compilation ou bootstrap). ⟨type+boot · ✅ · R T⟩
 - `C` I2 — Une Feature écoute (`listen`) uniquement les Events des Channels externes qu'elle a déclarés. ⟨boot · ✅ · R⟩
 - `C` I15 = I50 — La racine du noyau (`Root`) est une infrastructure interne, non exposée par `@bonsai/core` — un bus ambiant serait un canal non déclaré. ⟨type · ✅ · R T⟩
-- `D` I80 — Les composants consommateurs déclarent leurs dépendances via des classes Feature dans `TFeatureContract`, jamais via un `TChannelToken` direct. ⟨type · ⚠️ · T⟩
+- `D` I80 — Les composants consommateurs déclarent leurs dépendances via des classes Feature dans `TFeatureContract`, jamais via un `TChannelToken` direct. ⟨type · ⚠️ · R T⟩
 - `V` I70 — Toute référence à un namespace externe (`listens`, `queries`, `dependsOn`, `adapters` d'une Feature ; dépendances déclarées d'un adaptateur) est validée contre le manifest et les adaptateurs déclarés au bootstrap. ↔ P8 ⟨boot · ✅ · R⟩
 
 *Rattachés en second parent :* I4, I17, I77, I79, I89

@@ -133,7 +133,7 @@ pnpm test:unit                                     # tests/unit uniquement
 pnpm test:integration                              # tests/integration uniquement
 pnpm test:e2e                                      # gates E2E (panier, navigation)
 pnpm test:regression                               # tests/unit/strate-0/strate-0.regression.test.ts
-pnpm test:ci                                       # suite complète avec seuils de couverture (CI)
+pnpm test:ci                                       # suite complète, couverture exigée à 100 % par fichier (CI)
 npx jest tests/unit/domain/feature/feature.handlers.test.ts   # un fichier précis
 pnpm tsc:check:tests                               # type-check des tests (@ts-expect-error) — SÉPARÉ de `pnpm test`
 ```

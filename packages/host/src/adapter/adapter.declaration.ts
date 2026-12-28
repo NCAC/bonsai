@@ -1,3 +1,4 @@
+import { reasonOf } from "@bonsai/error";
 import type {
   Root,
   TAdapterPart,
@@ -58,8 +59,6 @@ type TResult =
   | { readonly operation: string; readonly ok: false; readonly reason: string };
 
 const TRUNK_EVENTS = ["refreshed", "failed"] as const;
-
-const reasonOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 export function declareAdapter(runtime: TAdapterRuntime): TComponentDeclaration {
   const { description, dependencies, namespace, part, root, signal } = runtime;

@@ -80,17 +80,16 @@ const config: Config = {
   coverageDirectory: "coverage",
   coverageReporters: ["text", "html", "lcov"],
 
-  // Coverage thresholds — raised on 2026-11-03 to the measured coverage,
-  // rounded down to the integer. Any regression below them fails the CI.
+  // Coverage thresholds — any regression below them fails the CI.
   // Cf. ADR-31 (strate 0 gate) and ADR-32 (tests are the proof).
   //
   // NB Jest: a path-specific threshold applies to each matched file, and a
   // matched file is EXCLUDED from the global computation. `global` therefore
   // only covers the files no pattern names (core, immer, rxjs, valibot).
   //
-  // At 100: a new uncovered line, branch or function in these files fails the
-  // CI. Below 100: the branches left aside on purpose (defensive fallbacks,
-  // edge cases the theory does not settle yet — cf. tests/unit/kernel/root/).
+  // Every package at 100 since the review before the v1 (2026-12-28): a new
+  // uncovered line, branch or function fails the CI. A branch that no test can
+  // reach is removed, not tolerated.
   coverageThreshold: {
     global: full,
     "packages/application/src/**/*.ts": full,
@@ -99,15 +98,10 @@ const config: Config = {
     "packages/error/src/**/*.ts": full,
     "packages/feature/src/**/*.ts": full,
     "packages/foundation/src/**/*.ts": full,
-    // root.ts: 98.78 / 96.77 / 98.43 / 100 on 2026-11-03, checked on each file
-    // of packages/kernel/src since Root was split into modules (2026-12-15).
-    "packages/kernel/src/**/*.ts": { statements: 98, branches: 96, functions: 98, lines: 100 },
-    // Measured per file on 2026-12-25 (strate 3a): adapter.declaration.ts 97.61 / 78.26 / 94.11 / 98.31
-    // (no adapter queries another Channel before 3b), bonsai-host.ts functions 83.33 (re-export getter).
-    "packages/host/src/**/*.ts": { statements: 97, branches: 78, functions: 83, lines: 98 },
-    "packages/router/src/**/*.ts": { statements: 100, branches: 100, functions: 100, lines: 100 },
-    // bonsai-view.ts: 100 / 97.05 / 100 / 100 on 2026-11-04.
-    "packages/view/src/**/*.ts": { statements: 100, branches: 97, functions: 100, lines: 100 }
+    "packages/host/src/**/*.ts": full,
+    "packages/kernel/src/**/*.ts": full,
+    "packages/router/src/**/*.ts": full,
+    "packages/view/src/**/*.ts": full
   },
 
   // Test configuration

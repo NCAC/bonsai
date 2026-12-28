@@ -219,6 +219,20 @@ describe("Scroll adapter (ADR-38)", () => {
     ]);
   });
 
+  it("a projection at start scrolls with the host's default behavior when none is given", () => {
+    class Restored extends ScrollAdapter {
+      protected override get projections() {
+        return scrollProjections({
+          dependencies: { listens: [RouterFeature.channel] },
+          on: {},
+          started: (scroll) => scroll.to({ y: 40 })
+        });
+      }
+    }
+    start(Restored, true);
+    expect(requests).toEqual([{ left: 0, top: 40, behavior: "auto" }]);
+  });
+
   it("refresh reads the host again", () => {
     const driver = start();
     Object.defineProperty(

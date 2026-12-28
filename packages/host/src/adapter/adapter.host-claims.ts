@@ -33,6 +33,7 @@ const registry = new WeakMap<object, TOwnedClaim[]>();
  * @throws BonsaiError `HOST_ALREADY_CLAIMED` — a category of one instance per
  *   host is already active in another root; `OVERLAPPING_PERIMETERS` — a
  *   perimeter extends one of another root.
+ * @internal
  */
 export function claimHost(
   host: object,

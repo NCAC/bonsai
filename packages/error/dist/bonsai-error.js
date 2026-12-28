@@ -1,7 +1,7 @@
 /**
  * @bonsai/error - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-16T15:14:39.521Z
+ * Date: 2026-12-28T16:57:09.248Z
  */
 /**
  * BonsaiError — root of every error raised by the framework (ADR-05).
@@ -29,6 +29,16 @@ class BonsaiError extends Error {
             Object.defineProperty(this, "cause", { value: options.cause, enumerable: false, writable: false, configurable: true });
         }
     }
+}
+
+/**
+ * The reason of a failure, as an Event or a report carries it: the message of
+ * an `Error`, or the text of any other thrown value.
+ *
+ * @internal
+ */
+function reasonOf(error) {
+    return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -111,4 +121,4 @@ function warning(condition, message) {
     }
 }
 
-export { BonsaiError, hardInvariant, invariant, isDev, warning };
+export { BonsaiError, hardInvariant, invariant, isDev, reasonOf, warning };

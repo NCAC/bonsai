@@ -28,7 +28,7 @@ tests : `R` runtime · `T` type · `·` aucun.
   > de la View, après elle, dans l'ordre du tuple ; sa partie d'état défaite et détruite avec la View.
   > Livré : behavior.reactions.test.ts, behavior.types.test.ts, gate strate-2.local-state-behavior.
   > Non livré : l'exclusion du contenu des slots attend I40, comme pour la View.
-- `D` I80 — Les composants consommateurs déclarent leurs dépendances via des classes Feature dans `TFeatureContract`, jamais via un `TChannelToken` direct. ⟨type · ⚠️ · T⟩
+- `D` I80 — Les composants consommateurs déclarent leurs dépendances via des classes Feature dans `TFeatureContract`, jamais via un `TChannelToken` direct. ⟨type · ⚠️ · R T⟩
   > Livré pour la View (`TFeatureContract`) ; le Behavior n'existe pas encore (strate 2b).
 - `C` I87 — La clé d'un `TFeatureContract` est le namespace de la Feature référencée. ⟨type · ⚠️ · T⟩
 
@@ -40,7 +40,7 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 ### P2 — Dépendances déclarées
 
-- `D` I80 — Les composants consommateurs déclarent leurs dépendances via des classes Feature dans `TFeatureContract`, jamais via un `TChannelToken` direct. ⟨type · ⚠️ · T⟩
+- `D` I80 — Les composants consommateurs déclarent leurs dépendances via des classes Feature dans `TFeatureContract`, jamais via un `TChannelToken` direct. ⟨type · ⚠️ · R T⟩
 
 ### P3 — Sémantique des trois voies
 

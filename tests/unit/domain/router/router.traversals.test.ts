@@ -161,6 +161,19 @@ describe("Navigation on the kernel", () => {
     driver.application.stop();
   });
 
+  it("a host that notifies a traversal, then throws a value: the failure keeps it as its reason", async () => {
+    const driver = start({ timeout: 15 });
+    jest.spyOn(window.history, "back").mockImplementation(() => {
+      window.dispatchEvent(new PopStateEvent("popstate")); // qualified before the effect returns
+      throw "refused late"; // not an Error: its text is the reason
+    });
+    driver.send("history", "back");
+    expect(events(driver, "failed")).toEqual([{ operation: "back", reason: "refused late" }]);
+    await tick(60); // the occurrence closed the operation: no late failure either
+    expect(events(driver, "failed")).toHaveLength(1);
+    driver.application.stop();
+  });
+
   it("a host that refuses a traversal fails it at once and leaves nothing engaged", async () => {
     const driver = start({ timeout: 15 });
     driver.send(

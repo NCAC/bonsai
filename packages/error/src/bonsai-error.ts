@@ -4,6 +4,7 @@
  * Exports:
  * - `BonsaiError`, root of every error raised by the framework (ADR-05)
  * - `invariant()`, `hardInvariant()`, `warning()`, `isDev()` (ADR-06 modes)
+ * - `reasonOf()`, the reason of a failure (internal)
  *
  * @packageDocumentation
  */
@@ -11,6 +12,7 @@
 // ── Error hierarchy ─────────────────────────────────────────────
 export { BonsaiError } from "./error.class";
 export type { TBonsaiErrorOptions } from "./error.options.types";
+export { reasonOf } from "./error.reason";
 
 // ── Validation functions ────────────────────────────────────────
 export {
