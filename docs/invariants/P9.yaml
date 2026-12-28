@@ -43,8 +43,10 @@
   parents: [P9]
   roles: [Channel, Feature, View]
   enonce: Aucun `any` ni `unknown` dans les signatures publiques de `Channel`, `Feature` ou `View`.
-  # Tests de type seulement ; aucune configuration ESLint dans le dépôt.
   mode: revue
+  # Mode revue : les tests de type couvrent la surface (view-contract.channels.types.test.ts) ; aucune règle de lint
+  # outillée. `unknown` reste légitime pour une donnée non typée par le contrat (paramètres de création génériques) :
+  # l'invariant vise `any` et `unknown` non justifiés. Écart connu de la v1.
   etat: partiel
 
 - id: I76
@@ -66,12 +68,11 @@
     (`onAddItemCommand`), où seul le `camelCase` plat donne un identifiant valide et lisible ; et
     elle appartient au vocabulaire du domaine — une action, un fait, une question —, fait de noms
     et de verbes où un chiffre n'a pas de sens métier.
-  # Écart relevé le 30/09 : `CamelCase<TName>` ne contraint que les clés du manifest ; une clé
-  # `addItem2` ou `add_item` dans un Channel compile aujourd'hui sans erreur. Mécanisme visé :
-  # appliquer `CamelCase<TName>` aux clés de `TChannelDefinition`. La grammaire des noms
-  # (verbNoun, nounVerbed, nominal) reste une convention de style, hors de cette ligne.
   mode: type
-  etat: cible
+  # ADR-43 : Feature<TEntity, TChannel extends TChannelDefinition & TCamelCaseChannel<TChannel>> — une clé de
+  # Command, d'Event ou de Query hors camelCase plat ne compile pas (channel-keys.types.test.ts). Les adaptateurs
+  # du catalogue suivent la règle par construction.
+  etat: livre
 
 - id: I104
   nature: D
@@ -262,7 +263,9 @@
     La communication entre composants passe par les Channels : autoriser des `CustomEvent` DOM
     ouvrirait un canal non déclaré (P2) (ADR-15).
   mode: type
-  etat: partiel
+  # ADR-15 : `ui<TElement>()` contraint les événements à TEventsFor<TElement> ; TUIContract réunit les entrées
+  # de tous les éléments (TAnyUIEntry) : input, change, submit, toggle, média (view-contract.ui-events.types.test.ts).
+  etat: livre
 
 - id: I90
   nature: C
@@ -281,4 +284,6 @@
     Une table maintenue par le framework rend les événements autorisés dépendants du type d'élément,
     plutôt que d'accepter tout `HTMLElementEventMap` (ADR-15).
   mode: type
-  etat: partiel
+  # ADR-15 : table par élément ; conteneurs (div, listes, tables) : base et défilement ; HTMLElement générique et
+  # éléments non listés : union large (view-contract.ui-events.types.test.ts).
+  etat: livre

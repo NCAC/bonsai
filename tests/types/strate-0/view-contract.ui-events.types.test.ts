@@ -13,7 +13,17 @@
  * @jest-environment node
  */
 
-import { type TUIContract, type TUIEntry, ui, View } from "@bonsai/view";
+import {
+  type ExtractElement,
+  type TFact,
+  type TFactContext,
+  type TUIContract,
+  type TUIEntry,
+  type TViewCallbacks,
+  type TViewContract,
+  ui,
+  View
+} from "@bonsai/view";
 import { describe, it } from "@jest/globals";
 
 // ─── ADR-15 — HasNoDuplicates : doublons dans events[] → never ────────────
@@ -64,12 +74,91 @@ const _cancel_contract = {
   go: ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] })
 } satisfies TUIContract;
 
+// ─── I89/I91 — un contrat de View réunit les entrées de tous les éléments ───
+
+// ✅ Un formulaire : valeur, soumission, bascule, média — chaque entrée garde les événements de son élément.
+const formEvents = {
+  field: ui<HTMLInputElement>()(["input", "change"]),
+  form: ui<HTMLFormElement>()(["submit"], { cancelDefault: ["submit"] }),
+  more: ui<HTMLDetailsElement>()(["toggle"]),
+  clip: ui<HTMLVideoElement>()(["ended"]),
+  editor: ui<HTMLElement>()(["input"]) // élément générique (contenteditable) : union large (I91)
+} satisfies TUIContract;
+type TFormContract = TViewContract<{}, typeof formEvents>;
+
+// ✅ Les handlers exigés suivent les événements de chaque entrée (I84).
+class FormView extends View<TFormContract> implements TViewCallbacks<TFormContract> {
+  get features() {
+    return {};
+  }
+  get uiEvents() {
+    return formEvents;
+  }
+  get uiElements() {
+    return {
+      field: "input",
+      form: "form",
+      more: "details",
+      clip: "video",
+      editor: "[contenteditable]"
+    };
+  }
+  onFieldInput(_fact: TFact, _context: TFactContext<TFormContract>): void {}
+  onFieldChange(_fact: TFact, _context: TFactContext<TFormContract>): void {}
+  onFormSubmit(_fact: TFact, _context: TFactContext<TFormContract>): void {}
+  onMoreToggle(_fact: TFact, _context: TFactContext<TFormContract>): void {}
+  onClipEnded(_fact: TFact, _context: TFactContext<TFormContract>): void {}
+  onEditorInput(_fact: TFact, _context: TFactContext<TFormContract>): void {}
+}
+
+// @ts-expect-error — onFormSubmit manque : le handler d'un événement déclaré est exigé (I84).
+class FormViewMissing extends View<TFormContract> implements TViewCallbacks<TFormContract> {
+  get features() {
+    return {};
+  }
+  get uiEvents() {
+    return formEvents;
+  }
+  get uiElements() {
+    return {
+      field: "input",
+      form: "form",
+      more: "details",
+      clip: "video",
+      editor: "[contenteditable]"
+    };
+  }
+  onFieldInput(): void {}
+  onFieldChange(): void {}
+  onMoreToggle(): void {}
+  onClipEnded(): void {}
+  onEditorInput(): void {}
+}
+
+// ✅ getUI garde l'élément de chaque entrée du contrat.
+type TEquals<TLeft, TRight> = [TLeft] extends [TRight] ? ([TRight] extends [TLeft] ? true : false)
+  : false;
+const _field_element: TEquals<ExtractElement<TFormContract["ui"]["field"]>, HTMLInputElement> =
+  true;
+const _form_element: TEquals<ExtractElement<TFormContract["ui"]["form"]>, HTMLFormElement> = true;
+
+// @ts-expect-error — un conteneur (div) n'a pas de valeur : "input" lui reste refusé (I91).
+const _container_ko = ui<HTMLDivElement>()(["input"]);
+
 // ─── Tests Jest factices — la vraie preuve est compile-time ─────────────────
 
 describe("View contract — compile-time enforcement (ADR-14)", () => {
   it("ADR-15 : HasNoDuplicates — doublons dans events[] → erreur compile (I90)", () => {
     void _duplicates_ko;
     void _duplicates_ok;
+  });
+
+  it("I89/I91 : un contrat de View réunit input, submit, toggle, média et l'élément générique", () => {
+    void FormView;
+    void FormViewMissing;
+    void _container_ko;
+    void _field_element;
+    void _form_element;
   });
 
   it("D20 : cancelDefault limité aux événements déclarés de la clé", () => {

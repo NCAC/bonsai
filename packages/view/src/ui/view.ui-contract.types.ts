@@ -66,10 +66,22 @@ export type TUIEntryOptions<TEvent extends string, TData extends string = never>
 };
 
 /**
+ * Any entry `ui<TElement>()` builds, whatever its element. Its events stay
+ * those of its element (I89): `ui()` and `TUIEntry` check them where the entry
+ * is built; the contract only gathers entries of different elements.
+ */
+export type TAnyUIEntry = {
+  readonly events: ReadonlyArray<keyof HTMLElementEventMap>;
+  readonly cancelDefault?: ReadonlyArray<keyof HTMLElementEventMap>;
+  readonly data?: ReadonlyArray<string>;
+  readonly _element?: HTMLElement;
+};
+
+/**
  * UI contract module — keys → typed entries (ADR-14).
  * A View or Behavior composes it with a `TFeatureContract`.
  */
-export type TUIContract = Readonly<Record<string, TUIEntry>>;
+export type TUIContract = Readonly<Record<string, TAnyUIEntry>>;
 
 /**
  * CSS selector module — overridable by the Composer (ADR-21).
@@ -82,10 +94,10 @@ export type TUIElements<TUI extends TUIContract> = {
 };
 
 /** Extracts the HTMLElement subtype of a TUIEntry through the phantom. */
-export type ExtractElement<TEntry extends TUIEntry> = TEntry extends
-  TUIEntry<infer ElementType, infer _Events, infer _Data> ? ElementType : HTMLElement;
+export type ExtractElement<TEntry extends TAnyUIEntry> = TEntry extends
+  { readonly _element?: infer ElementType extends HTMLElement } ? ElementType : HTMLElement;
 
 /** Names of the values a UI entry captures with its facts (ADR-23). */
-export type ExtractData<TEntry extends TUIEntry> = TEntry extends
+export type ExtractData<TEntry extends TAnyUIEntry> = TEntry extends
   { readonly data?: ReadonlyArray<infer TData> } ? (string extends TData ? never : TData & string)
   : never;

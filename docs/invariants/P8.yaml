@@ -43,8 +43,11 @@
   parents: [I69]
   roles: [View, Behavior]
   enonce: La clé d'un `TFeatureContract` est le namespace de la Feature référencée.
-  mode: type
-  etat: partiel
+  mode: type+boot
+  # Types : rejet au site d'usage (TFeatureReferenceForNamespace, view-contract.channels.types.test.ts).
+  # ADR-43 : clé ≠ namespace du Channel référencé refusée à la description (CONTRACT_KEY_MISMATCH), et un
+  # Event écouté que le Channel n'émet pas (UNDECLARED_MESSAGE) — view.declaration-checks.test.ts.
+  etat: livre
 
 # I24 fusionné ici : même garantie (unicité/format des clés, type+boot), aucune
 # distinction retenue. Alias conservé pour ne pas casser une citation existante.

@@ -213,7 +213,7 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 > **⚠️ Critère de migration** : si un localState doit être observé par un autre composant (autre View, Behavior, Feature), il **DOIT** être migré vers Feature + Entity. Le localState est strictement intra-View.
 
-**Détection** : `[Code review]` — `localState` est une cible strate 2a ([ADR-17](../../adr/ADR-17-local-state.md)) ; aucun garde-fou contre les propriétés `this.xxx` ad hoc n'existe. Une propriété mutable de View n'est pas journalisée : l'échec d'une unité ne la restaure pas (G7 ne la couvre pas).
+**Détection** : `[Runtime]` — à la description de la View ou du Behavior, un champ déclaré (`isOpen = false`) est refusé (`AD_HOC_FIELD`), puis l'instance est scellée : `this.isOpen = true` dans un handler fait échouer son unité ([ADR-43](../../adr/ADR-43-controles-de-declaration.md)). Un champ `#privé` échappe au contrôle : `[Code review]`.
 
 ---
 

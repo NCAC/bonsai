@@ -97,6 +97,12 @@ export const DOMAIN_ERRORS = {
     when: "An operation reserved to handlers is used outside one.",
     remedy: "Use it inside a handler; outside, observe through a Query or an Event."
   },
+  CONTRACT_KEY_MISMATCH: {
+    rule: "I87",
+    when:
+      "The key of an entry of `features` or `adapters` is not the namespace of the Channel it references.",
+    remedy: "Key each entry by the namespace of its Feature or adapter."
+  },
   DUPLICATE_CHANNEL: {
     rule: "ADR-36",
     when: "A namespace is declared both in `features` and in `adapters`.",

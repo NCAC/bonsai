@@ -100,6 +100,7 @@ export type {
   ExtractData,
   ExtractElement as ExtractElement,
   HasNoDuplicates,
+  TAnyUIEntry,
   TUIContract,
   TUIElements,
   TUIEntry,

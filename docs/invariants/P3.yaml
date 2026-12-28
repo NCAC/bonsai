@@ -50,9 +50,9 @@
   mode: run
   # A4.b, D17/D18, §16.7/§16.8 ; généralisation au-delà des seules View/Behavior.
   # Livré : trigger typé de View, garde D18 (I13), refus A4.b d'une Command du domaine vers un adaptateur de l'interface,
-  # absence de trigger sur Feature, Composer et Foundation.
-  # Non livré : Commands d'une Feature vers un adaptateur du domaine, imputation au nom de la View (Behavior, strate 2).
-  etat: partiel
+  # absence de trigger sur Feature, Composer et Foundation ; Commands d'une Feature vers un adaptateur du domaine
+  # (`adapters.triggers`, ADR-37) ; Behavior au nom de sa View (strate 2b, ADR-21).
+  etat: livre
 
 - id: I4
   nature: C
@@ -60,8 +60,9 @@
   roles: [View, Behavior]
   enonce: Une View ou un Behavior commande (`context.trigger`), écoute et interroge (`context.query`) uniquement les Features déclarées dans son contrat — jamais il n'émet.
   mode: type
-  # Livré pour la View (capabilities.types, view.declaration-checks.test.ts) ; le Behavior n'existe pas encore (strate 2b).
-  etat: partiel
+  # Livré pour la View et le Behavior, qui partagent les contextes de handler (capabilities.types,
+  # view.declaration-checks.test.ts, behavior.types.test.ts).
+  etat: livre
 
 - id: I13
   nature: C

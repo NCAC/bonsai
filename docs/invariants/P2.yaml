@@ -51,9 +51,10 @@
     Garder le Channel privé derrière sa Feature empêche un consommateur de contourner ses
     déclarations (`listens`/`queries`, `TFeatureContract`) pour parler directement à un Channel
     non déclaré (ADR-14).
-  # Livré pour la View (`TFeatureContract`) ; le Behavior n'existe pas encore (strate 2b).
   mode: type
-  etat: partiel
+  # Livré pour la View et le Behavior, qui partagent TFeatureContract (TBehaviorContract = TViewContract) :
+  # view-contract.channels.types.test.ts, encapsulation.types.test.ts.
+  etat: livre
 
 - id: I70
   nature: V

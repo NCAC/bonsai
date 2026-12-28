@@ -38,7 +38,7 @@ import type {
   TLocalUpdate,
   TLocalValue
 } from "../local/view.local.types";
-import type { ExtractData, TUIContract, TUIEntry } from "../ui/view.ui-contract.types";
+import type { ExtractData, TAnyUIEntry, TUIContract } from "../ui/view.ui-contract.types";
 import type { TViewContract } from "../view.contract.types";
 
 /** A fact of the host admitted in the View's part, as data (A3.d). */
@@ -124,10 +124,10 @@ export type TDOMEventFor<TEventName extends string> = TEventName extends keyof H
  */
 export type TUIEntryHandlers<
   TKey extends string,
-  TEntry extends TUIEntry,
+  TEntry extends TAnyUIEntry,
   TContract extends TViewContract = TViewContract
-> = TEntry extends TUIEntry<infer _TElement, infer TEvents, infer _TData> ? {
-    [EventName in TEvents[number] as `on${Capitalize<TKey>}${Capitalize<EventName & string>}`]: (
+> = TEntry extends { readonly events: ReadonlyArray<infer TEvent> } ? {
+    [EventName in TEvent as `on${Capitalize<TKey>}${Capitalize<EventName & string>}`]: (
       fact: TFact<ExtractData<TEntry>>,
       context: TFactContext<TContract>
     ) => void;

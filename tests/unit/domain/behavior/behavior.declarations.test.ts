@@ -99,6 +99,13 @@ describe("Behavior — declarations (ADR-21)", () => {
       .toBe("DUPLICATE_BEHAVIOR");
   });
 
+  it("I30, I42 — a Behavior with a field of its own is refused (AD_HOC_FIELD)", () => {
+    class Remembering extends HintBehavior {
+      shown = 0;
+    }
+    expect(code(() => mount(variant({ behaviors: [Remembering] })))).toBe("AD_HOC_FIELD");
+  });
+
   it("an entry that is neither a class nor with() is refused (INVALID_BEHAVIOR)", () => {
     expect(code(() => mount(variant({ behaviors: [{}] })))).toBe("INVALID_BEHAVIOR");
   });

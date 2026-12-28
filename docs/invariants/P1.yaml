@@ -22,8 +22,11 @@
   parents: [P1, P5]
   roles: [View, Behavior]
   enonce: Une View et un Behavior ne portent aucun domain state — seul un state local de présentation borné (I42) est toléré.
-  mode: type
-  etat: partiel
+  mode: type+boot
+  # ADR-43 : aucune propriété propre sur une View ou un Behavior, refusée à la description (AD_HOC_FIELD) ;
+  # instance rendue non extensible : `this.x = …` dans un handler fait échouer l'unité. Hors d'atteinte : les champs `#privés`.
+  # `entity` absente des types ; état de présentation par `localState` seul (I42). view.declaration-checks.test.ts.
+  etat: livre
 
 # I63 (schema sans transformation) et I52 (queries pures) : déclarés dans P10.yaml sous I101,
 # second parent P1.

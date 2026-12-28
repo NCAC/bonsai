@@ -14,6 +14,7 @@ import type {
   TReadContext,
   TUnitContext
 } from "@bonsai/kernel";
+import type { TCamelCaseChannel } from "./contract/feature.channel-keys.types";
 import type {
   TFeatureDependencies,
   TNoFeatureDependencies,
@@ -67,7 +68,8 @@ const lowerFirst = (text: string): string => text[0]!.toLowerCase() + text.slice
 export abstract class Feature<
   // ADR-12, I104: every intent of the Entity starts with the Feature's namespace.
   TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity,
-  TChannel extends TChannelDefinition = TChannelDefinition,
+  // I103: the keys of its messages are flat camelCase.
+  TChannel extends TChannelDefinition & TCamelCaseChannel<TChannel> = TChannelDefinition,
   TSelfNamespace extends string = string,
   TDependencies extends TValidFeatureDependencies<TDependencies> = TNoFeatureDependencies
 > {

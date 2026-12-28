@@ -3,7 +3,7 @@
 > Généré par `pnpm errors` depuis `packages/error/src/catalogue/` ([ADR-42](../../adr/ADR-42-catalogue-des-erreurs.md)).
 > Ne pas modifier à la main : `pnpm errors:check` le vérifie en CI et au commit.
 
-Toute erreur levée par le framework est un `BonsaiError` dont le `code` est l'un des 81 codes ci-dessous ;
+Toute erreur levée par le framework est un `BonsaiError` dont le `code` est l'un des 83 codes ci-dessous ;
 le compilateur refuse tout autre code. Chaque erreur porte :
 
 - `code` : identifiant stable, à tester plutôt que le message ;
@@ -18,7 +18,7 @@ Les textes du catalogue sont en anglais, comme les messages qu'ils complètent �
 | Code | Levée quand | Remède | Règle | Paquets |
 | --- | --- | --- | --- | --- |
 | `UNKNOWN_TARGET` | A message is addressed to a namespace that no Channel of the root bears. | Check the namespace, and declare the Feature or the adapter that owns it in the Application. | G6 | `@bonsai/kernel` |
-| `UNDECLARED_MESSAGE` | A Command, a Query or an Event is absent from the contract of its Channel. | Declare it in the Channel definition of its owner, or fix its name. | D16 | `@bonsai/kernel` |
+| `UNDECLARED_MESSAGE` | A Command, a Query or an Event is absent from the contract of its Channel. | Declare it in the Channel definition of its owner, or fix its name. | D16 | `@bonsai/feature`, `@bonsai/kernel` |
 | `UNDECLARED_DEPENDENCY` | A component addresses a Channel it does not declare among its dependencies. | Declare the Channel in the dependencies of the component (features, adapters or projections.dependencies), under the key of the operation. | D16, D17 | `@bonsai/feature`, `@bonsai/host`, `@bonsai/kernel` |
 | `TARGET_NOT_READY` | A Query reaches a component established but not initialized yet. | Declare the target in dependsOn so that it is initialized first, or query it later than at startup. | C.1 | `@bonsai/kernel` |
 | `TARGET_ACTIVE` | A Query reaches a component whose execution is in progress. | Do not query a Channel from inside its own execution: read the state in the handler instead. | G5 | `@bonsai/kernel` |
@@ -66,6 +66,7 @@ Les textes du catalogue sont en anglais, comme les messages qu'ils complètent �
 | `DUPLICATE_KEY` | Two entries of a composition, or two items of a list, have the same key. | Give each entry or item a unique key. | T3 | `@bonsai/composer`, `@bonsai/view` |
 | `UNKNOWN_VIEW` | A composition names a View absent from the catalogue of its Composer. | Add the View to the `views` of the Composer, or fix its name. | Composer §1 | `@bonsai/composer` |
 | `OUTSIDE_HANDLER` | An operation reserved to handlers is used outside one. | Use it inside a handler; outside, observe through a Query or an Event. | C.3, G5 | `@bonsai/entity`, `@bonsai/view` |
+| `CONTRACT_KEY_MISMATCH` | The key of an entry of `features` or `adapters` is not the namespace of the Channel it references. | Key each entry by the namespace of its Feature or adapter. | I87 | `@bonsai/feature` |
 | `DUPLICATE_CHANNEL` | A namespace is declared both in `features` and in `adapters`. | Keep a single declaration: a namespace names one Channel. | ADR-36 | `@bonsai/feature` |
 | `NAMESPACE_INVALID_FORMAT` | A namespace is empty, or not camelCase. | Use a camelCase namespace: lowercase first letter, letters only (`cart`, `userProfile`). | I21 | `@bonsai/feature` |
 | `NAMESPACE_RESERVED` | A namespace is reserved by the framework. | Choose another namespace. | I71 | `@bonsai/feature` |
@@ -87,6 +88,7 @@ Les textes du catalogue sont en anglais, comme les messages qu'ils complètent �
 
 | Code | Levée quand | Remède | Règle | Paquets |
 | --- | --- | --- | --- | --- |
+| `AD_HOC_FIELD` | A View or a Behavior declares a field of its own. | Keep presentation state in localState, and domain state in an Entity. | I30, I42 | `@bonsai/view` |
 | `INVALID_BEHAVIOR` | `behaviors` lists something that is neither a Behavior class nor `Behavior.with(values)`. | List Behavior classes, or their configurations made with `with()`. | ADR-21 | `@bonsai/view` |
 | `DUPLICATE_BEHAVIOR` | A View declares the same Behavior twice. | For two configurations, declare two subclasses of the Behavior. | ADR-21 | `@bonsai/view` |
 | `INVALID_LOCAL_STATE` | `localState` does not return an object of top-level keys. | Return a plain object from `localState`. | ADR-17 | `@bonsai/view` |

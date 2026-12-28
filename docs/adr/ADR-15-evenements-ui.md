@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🟢 Accepted |
 | **Invariants impactés** | I48, I84, I85, I86, I89, I90, I91 |
-| **Livré** | ⚠️ partiel — le fallback « union large » de `TEventsFor` est inatteignable et `TUIContract` refuse tout événement hors base/défilement (voir Conséquences) |
+| **Livré** | ✅ — `TUIContract` réunit les entrées de tous les éléments ; la branche de repli est atteinte (corrigé avant la v1, voir Conséquences) |
 | **Spec** | [view.md](../spec/4-couche-concrete/view.md) |
 
 ## Contexte
@@ -63,6 +63,6 @@ périmètre : la communication entre composants passe par les Channels.
 ## Conséquences
 
 - `TEventsFor` est plus strict que `lib.dom.d.ts` : toute évolution passe par cet ADR (I91).
-- **Écart livré** : la branche « conteneurs » du type conditionnel inclut `HTMLElement`, donc tout élément non listé (dont `HTMLElement` lui-même) reçoit `TUIBaseEvents | TUIScrollEvents`. La branche de repli prévue (union large) n'est jamais atteinte : `ui<HTMLElement>()(["input"])` (ex. `contenteditable`) ne compile pas.
-- **Écart livré** : `TUIContract` est `Record<string, TUIEntry>` avec `TElement = HTMLElement` par défaut, donc `events` y est contraint à `TUIBaseEvents | TUIScrollEvents`. `ui<HTMLInputElement>()(["input"])` compile seul (les tests de type s'arrêtent là), mais `{ … } satisfies TUIContract` et `TViewContract<TFeatures, TUI>` le rejettent (TS2322/TS2344) : `input`/`change`, `submit`, `toggle`, les événements média… ne sont utilisables dans aucun contrat de View. `click`, `keydown`, `focus`, `scroll` passent.
+- **Corrigé avant la v1** : la branche « conteneurs » n'inclut plus `HTMLElement` ; les conteneurs (div, listes, tables) reçoivent base et défilement, `HTMLElement` générique et les éléments non listés l'union large : `ui<HTMLElement>()(["input"])` (ex. `contenteditable`) compile.
+- **Corrigé avant la v1** : `TUIContract` est `Record<string, TAnyUIEntry>` : il réunit des entrées d'éléments différents, chacune gardant les événements de son élément, contrôlés là où `ui<TElement>()` la construit. `input`/`change`, `submit`, `toggle` et les événements média sont utilisables dans un contrat de View, et `getUI` garde l'élément de chaque entrée.
 - Un fait est admis par la seule View dont la part est la plus interne (A5.d) ; sa clé est la première, dans l'ordre de déclaration, dont le sélecteur correspond à la cible ou à un ancêtre.
