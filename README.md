@@ -208,6 +208,7 @@ bonsai/
 pnpm install                    # installe le workspace
 pnpm tsc:check                  # type-check de lib/ uniquement
 pnpm tsc:check:tests            # type-check de packages/ + tests/
+pnpm tsc:check:strict           # type-check strict du code applicatif
 pnpm test                       # suite de tests complète
 pnpm test:unit                  # tests unitaires
 pnpm test:e2e                   # gates E2E
@@ -220,7 +221,7 @@ pnpm run build:no-watch         # build one-shot
 
 ### Quality gates
 
-- **TypeScript** : aucun `tsconfig` n'active `strict` (le contrat `Feature` ne compile pas sous `strictFunctionTypes`, cf. ADR-14) ; `packages/` et `tests/` sont type-checkés par `pnpm tsc:check:tests`.
+- **TypeScript** : le code applicatif compile sous `strict`. `pnpm tsc:check:strict` vérifie les paquets, publiés en source, et les tests, écrits comme une application ([ADR-14](docs/adr/ADR-14-contrats-types.md)) ; `pnpm tsc:check:tests` vérifie les mêmes fichiers avec les outils, sans `strict`. Le build (`lib/`) et le compilateur Pug (`tools/`) restent hors `strict`.
 - **Seuils de couverture** verrouillés dans `jest.config.ts` au niveau mesuré — toute régression fait échouer la CI.
 - **Husky** ([ADR-33](docs/adr/ADR-33-workflow-git-ci.md)) : au commit, type-checks, invariants, gate de régression et format du message ; au push, suite complète. La **CI** GitHub Actions rejoue type-checks, couverture et invariants.
 - **Artefacts versionnés** : tout changement de source dans `packages/` ou `core/` s'accompagne d'un `pnpm run build:no-watch` ([ADR-30](docs/adr/ADR-30-artefacts-versionnes.md)).

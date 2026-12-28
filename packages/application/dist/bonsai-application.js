@@ -1,7 +1,7 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-27T17:41:35.888Z
+ * Date: 2026-12-28T12:10:44.646Z
  */
 import { BonsaiError, isDev } from '@bonsai/error';
 import { BonsaiNamespaceError, RESTORE_ENTITY, describeFeature, assertValidNamespace } from '@bonsai/feature';
@@ -179,7 +179,7 @@ function createDevTools(rootOf) {
         return root;
     };
     const refuse = (reason, cause) => {
-        throw new BonsaiError("INVALID_SNAPSHOT", `the snapshot cannot be restored: ${reason}`, cause);
+        throw new BonsaiError("INVALID_SNAPSHOT", `the snapshot cannot be restored: ${reason}`, { cause });
     };
     const devTools = Object.freeze({
         onTrace: (listener) => {

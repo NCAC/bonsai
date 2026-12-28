@@ -26,6 +26,7 @@
 # Test configuration
 !jest.config.ts
 !tsconfig.test.json
+!tsconfig.strict.json
 !tsconfig.framework.json
 
 

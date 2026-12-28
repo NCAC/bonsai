@@ -77,7 +77,7 @@ const listened = ["shortcut", "projectionResult", "refreshed", "failed"].map((ev
 
 let current: TDrive | null = null;
 const start = (
-  adapter: Parameters<typeof drive>[1]["adapters"] = [DocumentAdapter],
+  adapter: NonNullable<Parameters<typeof drive>[1]>["adapters"] = [DocumentAdapter],
   features: Record<string, unknown> = {}
 ): TDrive => {
   current = drive(features as never, { document, adapters: adapter, listen: listened });

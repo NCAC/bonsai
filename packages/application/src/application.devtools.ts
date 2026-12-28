@@ -55,7 +55,7 @@ export function createDevTools(rootOf: () => Root | null): {
     throw new BonsaiError(
       "INVALID_SNAPSHOT",
       `the snapshot cannot be restored: ${reason}`,
-      cause
+      { cause }
     );
   };
 

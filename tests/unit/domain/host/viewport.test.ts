@@ -56,7 +56,8 @@ const nextFrame = (): Promise<void> => new Promise((resolve) => setTimeout(resol
 
 let current: TDrive | null = null;
 const start = (
-  adapter: Parameters<typeof drive>[1]["adapters"][number] = ViewportAdapter
+  adapter: NonNullable<NonNullable<Parameters<typeof drive>[1]>["adapters"]>[number] =
+    ViewportAdapter
 ): TDrive => {
   current = drive({}, { document, adapters: [adapter], listen: listened });
   return current;

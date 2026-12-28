@@ -22,7 +22,7 @@ const listened = [
 ];
 
 let current: TDrive | null = null;
-const start = (adapters: Parameters<typeof drive>[1]["adapters"]): TDrive => {
+const start = (adapters: NonNullable<Parameters<typeof drive>[1]>["adapters"]): TDrive => {
   current = drive({}, { document, adapters, listen: listened });
   return current;
 };

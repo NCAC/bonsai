@@ -56,7 +56,8 @@ const uiEvents = {
   price: ui<HTMLElement>()([])
 } satisfies TUIContract;
 const uiElements = { list: "ul", price: "b" } satisfies TUIElements<typeof uiEvents>;
-type TSlotContract = TViewContract<typeof features, typeof uiEvents>;
+/** Created with an `id`: a `params` function of a binding reads it, typed. */
+type TSlotContract = TViewContract<typeof features, typeof uiEvents, { readonly id: string }>;
 
 /** A template typed by its data; never run here. */
 const template = <TData>(): TProjectionTemplate<TData> => ({
@@ -88,7 +89,7 @@ const _ok_identity = bind<TSlotContract>()({
 const _ok_params_function = bind<TSlotContract>()({
   template: PriceTemplate,
   query: "cart:price",
-  params: (viewParams) => ({ id: String(viewParams["id"]) }),
+  params: (viewParams) => ({ id: viewParams.id }),
   on: ["cart:itemAdded"]
 });
 

@@ -111,6 +111,19 @@ describe("app.devTools at the edges (ADR-40)", () => {
       );
   });
 
+  it("a refused snapshot keeps the error that caused the refusal (standard `cause`)", () => {
+    const app = create();
+    app.start();
+    let error: unknown;
+    try {
+      app.devTools!.restoreSnapshot({ entities: { notes: { draft: 1n } } });
+    } catch (caught) {
+      error = caught;
+    }
+    expect((error as { code: string }).code).toBe("INVALID_SNAPSHOT");
+    expect((error as { cause: unknown }).cause).toBeInstanceOf(TypeError);
+  });
+
   it("a restoration removes the keys the snapshot does not have, and keeps the equal ones", () => {
     const app = create();
     app.start();

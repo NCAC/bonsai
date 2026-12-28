@@ -24562,14 +24562,20 @@ type TJsonSerializable = string | number | boolean | null | TJsonSerializable[] 
  * @example
  *   type TCartState = TEntityState<CartEntity>;  // = { items: [...]; total: number }
  */
-type TEntityState<TEntity extends TAnyEntity> = TEntity extends Entity<infer State, any> ? State : never;
+type TEntityState<TEntity extends TAnyEntity> = TEntity extends {
+    readonly state: infer State extends TJsonSerializable;
+} ? State : never;
 /**
  * A business invariant: `check` returns `true` when the state satisfies it.
  * Verified at the end of every validation unit that touched the state (A4.a).
  */
 type TEntityInvariant<TStructure extends TJsonSerializable> = {
     readonly name: string;
-    readonly check: (state: TStructure) => boolean;
+    /**
+     * Method syntax on purpose: bivariant in `state`, so that a concrete Entity
+     * satisfies `Entity<TJsonSerializable, …>` under `strictFunctionTypes` too.
+     */
+    check(state: TStructure): boolean;
 };
 
 /**
@@ -25636,6 +25642,16 @@ type TAdapterHolds = {
     hold(key: string, dispose: () => void): void;
     release(key: string): void;
 };
+/**
+ * A treatment of a description, keyed in a mapped type, where method syntax
+ * is not available: the type of a method, extracted, keeps its bivariance, so
+ * that a concrete adapter satisfies its base under `strictFunctionTypes` (ADR-14).
+ *
+ * @internal
+ */
+type TBivariantTreatment<TArguments extends readonly unknown[], TResult> = {
+    treat(...arguments_: TArguments): TResult;
+}["treat"];
 /** A notification of the host, as an adapter describes it. */
 type TNotificationDescription<TReaction, TCaptured> = {
     /**
@@ -25659,7 +25675,7 @@ type TNotificationDescription<TReaction, TCaptured> = {
      * occurrence refused here is neither captured nor admitted. A pure function
      * of the event, which it does not modify. All are admitted by default.
      */
-    readonly admits?: (event: Event) => boolean;
+    admits?(event: Event): boolean;
     /**
      * Coalescing (D19, ADR-38): with `"frame"`, only the last occurrence of each
      * frame of display is admitted; the others are abandoned, and counted
@@ -25667,11 +25683,11 @@ type TNotificationDescription<TReaction, TCaptured> = {
      */
     readonly coalesce?: "frame";
     /** Captures the occurrence as detached values (A3.d): no reference of the host. */
-    readonly capture: (event: Event) => TCaptured;
+    capture(event: Event): TCaptured;
     /** Treatment of the admitted occurrence. */
-    readonly react: (captured: TCaptured, reaction: TReaction, classification: TNotificationClassification, 
+    react(captured: TCaptured, reaction: TReaction, classification: TNotificationClassification, 
     /** Occurrences abandoned in its frame before this one (0 without coalescing). */
-    coalesced: number) => void;
+    coalesced: number): void;
 };
 /** An operation on the host, as an adapter describes it. */
 type TOperationDescription<TReaction, TPayload, TResult, TNotification extends string> = {
@@ -25680,14 +25696,14 @@ type TOperationDescription<TReaction, TPayload, TResult, TNotification extends s
      * before anything is engaged: throwing fails that unit (G7), and nothing is
      * written to the host. A pure function of the payload.
      */
-    readonly prepare?: (payload: TPayload) => TPayload;
+    prepare?(payload: TPayload): TPayload;
     /**
      * The effect on the host, engaged after validation (C.3). Returns the result
      * captured as detached values; throws on failure (the base emits `failed`).
      */
-    readonly effect: (payload: TPayload, holds: TAdapterHolds) => TResult;
+    effect(payload: TPayload, holds: TAdapterHolds): TResult;
     /** Treatment of the result, in the unit of its correlated admission (G8). */
-    readonly react?: (result: TResult, reaction: TReaction) => void;
+    react?(result: TResult, reaction: TReaction): void;
     /**
      * The notification of the host this operation may produce (closed world,
      * C.4): the notification is its result, and the base waits for it at most
@@ -25707,15 +25723,15 @@ type TOperationDescription<TReaction, TPayload, TResult, TNotification extends s
  */
 type TAdapterDescription<TPart extends TAdapterPart, TChannel extends TAdapterChannelDefinition, TObservation, TDependencies extends TValidAdapterDependencies<TPart>, TReading, TNotifications extends string = string> = {
     /** Reads the host, as detached values: at creation and for `refresh`. */
-    readonly read: () => TReading;
+    read(): TReading;
     /** The observation integrated at creation, published only if startup validates. */
-    readonly initial: (reading: TReading) => TObservation;
+    initial(reading: TReading): TObservation;
     /** Treatment of the start of the adapter, admitted after startup as an independent fact (A5.c). */
-    readonly started?: (reaction: TAdapterReaction<TPart, TChannel, TObservation, TDependencies>) => void;
+    started?(reaction: TAdapterReaction<TPart, TChannel, TObservation, TDependencies>): void;
     /** Common trunk: what `refresh` integrates, then what `refreshed` announces. */
     readonly refresh: {
-        readonly react: (reading: TReading, reaction: TAdapterReaction<TPart, TChannel, TObservation, TDependencies>) => void;
-        readonly refreshed: (reading: TReading, observation: TObservation) => TChannel["events"]["refreshed"];
+        react(reading: TReading, reaction: TAdapterReaction<TPart, TChannel, TObservation, TDependencies>): void;
+        refreshed(reading: TReading, observation: TObservation): TChannel["events"]["refreshed"];
     };
     /** The Events of the adapter's own Channel (D16), each exactly once. */
     readonly events: {
@@ -25730,16 +25746,22 @@ type TAdapterDescription<TPart extends TAdapterPart, TChannel extends TAdapterCh
     };
     /** One answer per Query of the Channel, computed from the integrated observation only (C.5). */
     readonly queries: {
-        readonly [TQuery in keyof TChannel["queries"]]: (observation: TObservation, params: TChannel["queries"][TQuery]["params"]) => TChannel["queries"][TQuery]["result"];
+        readonly [TQuery in keyof TChannel["queries"]]: TBivariantTreatment<[
+            observation: TObservation,
+            params: TChannel["queries"][TQuery]["params"]
+        ], TChannel["queries"][TQuery]["result"]>;
     };
     /** Treatments of the Events listened to, one per declared `(Channel, Event)` it handles. */
     readonly listen?: {
         readonly [TNamespace in TDependencyToken<TDependencies, "listens">["namespace"]]?: {
             readonly [TEvent in keyof TTokenChannel<Extract<TDependencyToken<TDependencies, "listens">, {
                 readonly namespace: TNamespace;
-            }>>["events"]]?: (payload: TTokenChannel<Extract<TDependencyToken<TDependencies, "listens">, {
-                readonly namespace: TNamespace;
-            }>>["events"][TEvent], reaction: TAdapterReaction<TPart, TChannel, TObservation, TDependencies>) => void;
+            }>>["events"]]?: TBivariantTreatment<[
+                payload: TTokenChannel<Extract<TDependencyToken<TDependencies, "listens">, {
+                    readonly namespace: TNamespace;
+                }>>["events"][TEvent],
+                reaction: TAdapterReaction<TPart, TChannel, TObservation, TDependencies>
+            ], void>;
         };
     };
 };
@@ -25918,10 +25940,13 @@ type TProjections<TDependencies extends TProjectionDependencies, TProjector> = {
      * only the subscribers present at its emission (D8), not the Composers and
      * Views created afterwards.
      */
-    readonly started?: (projector: TProjector) => void;
+    started?(projector: TProjector): void;
     readonly on: {
         readonly [TNamespace in TDependencyToken<TDependencies, "listens">["namespace"]]?: {
-            readonly [TEvent in keyof TTokenChannel<TListened<TDependencies, TNamespace>>["events"]]?: (payload: TTokenChannel<TListened<TDependencies, TNamespace>>["events"][TEvent], projector: TProjector) => void;
+            readonly [TEvent in keyof TTokenChannel<TListened<TDependencies, TNamespace>>["events"]]?: TBivariantTreatment<[
+                payload: TTokenChannel<TListened<TDependencies, TNamespace>>["events"][TEvent],
+                projector: TProjector
+            ], void>;
         };
     };
 };
@@ -27729,7 +27754,7 @@ type TBonsaiDevTools = {
  * `TSelfNamespace ↔ key` agreement) is enforced on the caller side by
  * `StrictManifest<TManifest>` through `satisfies` (see ADR-08 and `namespace/feature.manifest.types.ts` in `@bonsai/feature`).
  */
-type TFeaturesManifest = Readonly<Record<string, new (namespace: string) => Feature<any, any, any, any>>>;
+type TFeaturesManifest = Readonly<Record<string, new (namespace: never) => Feature<any, any, any, any>>>;
 /**
  * Application constructor options.
  *

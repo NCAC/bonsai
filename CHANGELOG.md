@@ -49,6 +49,8 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Fixed
 
+- **ADR-14 — Code applicatif sous `strict`** : une Entity, une Feature ou un adaptateur concrets compilent désormais sous `strict`, défaut de `tsc --init` (ils échouaient sous `strictFunctionTypes`). Les traitements des contrats sont des méthodes, bivariantes ; le manifest accepte toute classe de Feature (`new (namespace: never)`) ; `TEntityState` infère l'état du getter `state`, ce qui type le brouillon d'une mutation sans union parasite. Nouveau `tsconfig.strict.json` (`pnpm tsc:check:strict`), vérifié en CI et au commit
+- **DevTools** — un snapshot refusé garde l'erreur qui l'a causé (`cause` standard) : elle était passée à la place des options de `BonsaiError` et perdue
 - **C.1, D14** — La racine déclare tous ses enfants et établit leurs Channels avant de les initialiser (`declareComponent`, puis `initializeComponent` dans l'ordre des dépendances). Une Query vers un enfant pas encore initialisé est refusée comme non prête (`TARGET_NOT_READY`) au lieu de `UNKNOWN_TARGET`, et un Event émis pendant le démarrage atteint aussi les enfants de la racine déclarés après son auteur (écart relevé dans l'ADR-37)
 - **I32, I38, I40, I99 — Exclusion du contenu des slots** ([ADR-41](docs/adr/ADR-41-exclusion-des-slots.md)) :
   - `getUI` et les templates désignent le premier élément de la part elle-même : un élément d'une View enfant n'est plus atteint, même s'il correspond au sélecteur ; un sélecteur qui ne correspond qu'au contenu d'un slot échoue en `UI_ELEMENT_NOT_FOUND`, avec une suggestion ;
