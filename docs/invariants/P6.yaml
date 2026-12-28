@@ -14,8 +14,9 @@
   mode: run
   # V0.9.4 : A2, §16.4–§16.7 ; l'admission Foundation n'est pas une attribution par un parent DOM.
   # Livré : élément admis de la Foundation, slots attribués aux Composers, parts des Views (noyau, M3–M6.2).
-  # Non livré : exclusion des portions des enfants pour les projections de la View (I40) ; Behavior (strate 2).
-  etat: partiel
+  # Livré : exclusion des portions des enfants pour les projections de la View (ADR-41, I40) ; Behavior sans part
+  # propre, dans la part de sa View (strate 2b, ADR-21).
+  etat: livre
 
 - id: I40
   nature: C
@@ -23,10 +24,10 @@
   roles: [View]
   enonce: La View conserve son élément racine et les éléments de ses slots, mais le contenu attribué à ses Composers est soustrait à sa part ; toute lecture, écriture ou admission respecte cette exclusion pendant l'attribution.
   mode: run
-  # Livré : un fait du DOM est admis par la View de la part la plus intérieure (permissions.admission-and-commands.test.ts, view.facts-and-projections.test.ts).
-  # Non livré : `getUI` résout son sélecteur dans toute la part, contenu des slots compris ; rien n'empêche une projection
-  # d'atteindre un élément d'une View enfant.
-  etat: partiel
+  # Livré : un fait du DOM est admis par la part qui possède sa cible, l'élément de slot par la View qui le porte
+  # (permissions.admission-and-commands.test.ts, view.facts-and-projections.test.ts) ; `getUI` et les templates
+  # résolvent dans la part, contenu des slots exclu (ADR-41, view.slot-exclusion.test.ts).
+  etat: livre
 
 - id: I34
   nature: C
@@ -116,9 +117,9 @@
     du Composer sans rendu supplémentaire. Les niveaux N1/N2/N3 restent des choix d'API
     subordonnés à ces frontières, jamais une extension de propriété ou un accès aux parts d'autrui.
   mode: run
-  # Livré : projections de la View dans sa part, composition structurelle du Composer, Foundation bornée à son élément admis.
-  # Non livré : exclusion du contenu des slots pour les projections (I40), imputation du Behavior (strate 2).
-  etat: partiel
+  # Livré : projections de la View dans sa part, contenu des slots exclu (ADR-41, I40) ; opérations du Behavior
+  # imputées à sa View, par les mêmes chemins (ADR-21) ; composition structurelle du Composer ; Foundation bornée à son élément admis.
+  etat: livre
 
 - id: I35
   nature: C
@@ -159,8 +160,10 @@
     les effets physiques suivent sa validation, sans atomicité de l'hôte.
   mode: run
   # Livré : aucun accès brut à l'élément racine (pas de `el`) ; la View ne peut ni le retirer ni le remplacer.
-  # Non livré : `text()` sur un élément qui contient un slot en efface le contenu, Composer vivant compris (même écart qu'I40).
-  etat: partiel
+  # ADR-41 : `text()` sur un élément de slot ou qui en contient un est refusé dans le handler (ATTRIBUTED_CONTENT, G7) ;
+  # un `if` ou un `each` de template qui retirerait un slot est refusé à l'engagement, zone intacte.
+  # Les Composers d'une View vivent autant qu'elle : aucun retrait de slot en v1 (view.slot-exclusion.test.ts).
+  etat: livre
 
 - id: I39
   nature: D

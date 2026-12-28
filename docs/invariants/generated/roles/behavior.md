@@ -9,16 +9,13 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 | Invariants | ✅ livré | ⚠️ partiel | ⏳ cible | 📐 convention |
 | --- | --- | --- | --- | --- |
-| 12 | 3 | 8 | 0 | 1 |
+| 12 | 5 | 6 | 0 | 1 |
 
 ## Écarts
 
 - `C` I4 — Une View ou un Behavior commande (`context.trigger`), écoute et interroge (`context.query`) uniquement les Features déclarées dans son contrat — jamais il n'émet. ⟨type · ⚠️ · R T⟩
   > Livré pour la View (capabilities.types, view.declaration-checks.test.ts) ; le Behavior n'existe pas encore (strate 2b).
 - `C` I30 — Une View et un Behavior ne portent aucun domain state — seul un state local de présentation borné (I42) est toléré. ⟨type · ⚠️ · ·⟩
-- `C` I38 — Les droits de modification de l'interface respectent les parts attribuées et les rôles ; la View projette dans sa part hors contenu des slots, les opérations du Behavior lui sont imputées, la Foundation reste bornée à son élément admis hors parts attribuées, et le Composer ne modifie son contenu que pour la composition définie par I35. ⟨run · ⚠️ · ·⟩
-  > Livré : projections de la View dans sa part, composition structurelle du Composer, Foundation bornée à son élément admis.
-  > Non livré : exclusion du contenu des slots pour les projections (I40), imputation du Behavior (strate 2).
 - `D` I42 — Une View peut déclarer un state local de présentation — typé, réactif, encapsulé, non diffusable, défait avec son unité, détruit avec elle ; celui d'un Behavior en est une partie. ⟨type+boot · ⚠️ · R T⟩
   > Livré (strate 2a) : TViewContract["local"], context.local / context.updateLocal absents sans local,
   > journalisé (G7), callbacks N1 et bindings `local` en fin de handler (view-local.*.test.ts,
@@ -34,10 +31,6 @@ tests : `R` runtime · `T` type · `·` aucun.
 - `D` I80 — Les composants consommateurs déclarent leurs dépendances via des classes Feature dans `TFeatureContract`, jamais via un `TChannelToken` direct. ⟨type · ⚠️ · T⟩
   > Livré pour la View (`TFeatureContract`) ; le Behavior n'existe pas encore (strate 2b).
 - `C` I87 — La clé d'un `TFeatureContract` est le namespace de la Feature référencée. ⟨type · ⚠️ · T⟩
-- `E` I99 — La Foundation opère dans son élément admis, le Composer dans le contenu du slot attribué et la View dans sa part attribuée ; chacun exclut les portions attribuées à ses enfants. Le Behavior agit dans la part de sa View, sans part autonome. ⟨run · ⚠️ · ·⟩
-  > V0.9.4 : A2, §16.4–§16.7 ; l'admission Foundation n'est pas une attribution par un parent DOM.
-  > Livré : élément admis de la Foundation, slots attribués aux Composers, parts des Views (noyau, M3–M6.2).
-  > Non livré : exclusion des portions des enfants pour les projections de la View (I40) ; Behavior (strate 2).
 
 ## Invariants par principe
 
@@ -59,10 +52,10 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 ### P6 — Propriété et parts de l'interface
 
-- `E` I99 — La Foundation opère dans son élément admis, le Composer dans le contenu du slot attribué et la View dans sa part attribuée ; chacun exclut les portions attribuées à ses enfants. Le Behavior agit dans la part de sa View, sans part autonome. ⟨run · ⚠️ · ·⟩
+- `E` I99 — La Foundation opère dans son élément admis, le Composer dans le contenu du slot attribué et la View dans sa part attribuée ; chacun exclut les portions attribuées à ses enfants. Le Behavior agit dans la part de sa View, sans part autonome. ⟨run · ✅ · R⟩
 - `C` I43 — Les noms des clés de la View et de chacun de ses Behaviors sont tous disjoints, y compris entre Behaviors ; des noms distincts peuvent désigner le même élément, sans multiplier l'admission du fait par la View. ⟨boot · ✅ · R⟩
 - `C` I44 — Le code d'un Behavior ne désigne ni la View qui le déclare ni les clés de celle-ci ; ses accès déclarés et ses messages sont imputés à cette View, jamais à un composant autonome. ⟨type · ✅ · R T⟩
-- `C` I38 — Les droits de modification de l'interface respectent les parts attribuées et les rôles ; la View projette dans sa part hors contenu des slots, les opérations du Behavior lui sont imputées, la Foundation reste bornée à son élément admis hors parts attribuées, et le Composer ne modifie son contenu que pour la composition définie par I35. ⟨run · ⚠️ · ·⟩
+- `C` I38 — Les droits de modification de l'interface respectent les parts attribuées et les rôles ; la View projette dans sa part hors contenu des slots, les opérations du Behavior lui sont imputées, la Foundation reste bornée à son élément admis hors parts attribuées, et le Composer ne modifie son contenu que pour la composition définie par I35. ⟨run · ✅ · R⟩
 - `C` I45 — Un Behavior n'a ni existence, ni identité, ni part propres ; ses opérations et son état local appartiennent à sa View et restent hors contenu des slots de celle-ci. Il ne dispose ni d'une racine autonome ni d'une capacité de créer des Composers. ⟨run · ⚠️ · T⟩
 
 ### P8 — Identités et déclarations par racine

@@ -15,6 +15,7 @@
  */
 
 import { BonsaiError } from "@bonsai/error";
+import { refuseAttributedContent } from "../part/view.part-elements";
 import type { TSwitchCreate, TSwitchSetup } from "./view.projection-switch.types";
 
 const START = /^bonsai-if:(-?\d+)$/;
@@ -78,6 +79,14 @@ export class ProjectionSwitch<TNodes = unknown> {
     setup: TSwitchSetup<TNodes>
   ): TNodes {
     if (branch === this.#branch) return this.#nodes;
+    // I32: checked before anything moves, so a refused switch leaves the zone intact.
+    for (let node = this.#start.nextSibling; node !== this.#end; node = node!.nextSibling) {
+      refuseAttributedContent({
+        node: node!,
+        write: `the branch switch of a template "if"`,
+        component: "ProjectionSwitch"
+      });
+    }
     let node = this.#start.nextSibling;
     while (node !== this.#end) {
       const next = node!.nextSibling;

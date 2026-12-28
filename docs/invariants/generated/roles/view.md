@@ -9,23 +9,13 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 | Invariants | ✅ livré | ⚠️ partiel | ⏳ cible | 📐 convention |
 | --- | --- | --- | --- | --- |
-| 32 | 18 | 12 | 0 | 2 |
+| 32 | 22 | 8 | 0 | 2 |
 
 ## Écarts
 
 - `C` I4 — Une View ou un Behavior commande (`context.trigger`), écoute et interroge (`context.query`) uniquement les Features déclarées dans son contrat — jamais il n'émet. ⟨type · ⚠️ · R T⟩
   > Livré pour la View (capabilities.types, view.declaration-checks.test.ts) ; le Behavior n'existe pas encore (strate 2b).
 - `C` I30 — Une View et un Behavior ne portent aucun domain state — seul un state local de présentation borné (I42) est toléré. ⟨type · ⚠️ · ·⟩
-- `C` I32 — La View ne détruit ni ne remplace son élément racine ; elle peut en modifier les attributs et dispose de son contenu hors contenu attribué aux Composers. Avant de retirer un élément de slot, elle détruit le Composer concerné pour en obtenir restitution. ⟨run · ⚠️ · ·⟩
-  > Livré : aucun accès brut à l'élément racine (pas de `el`) ; la View ne peut ni le retirer ni le remplacer.
-  > Non livré : `text()` sur un élément qui contient un slot en efface le contenu, Composer vivant compris (même écart qu'I40).
-- `C` I38 — Les droits de modification de l'interface respectent les parts attribuées et les rôles ; la View projette dans sa part hors contenu des slots, les opérations du Behavior lui sont imputées, la Foundation reste bornée à son élément admis hors parts attribuées, et le Composer ne modifie son contenu que pour la composition définie par I35. ⟨run · ⚠️ · ·⟩
-  > Livré : projections de la View dans sa part, composition structurelle du Composer, Foundation bornée à son élément admis.
-  > Non livré : exclusion du contenu des slots pour les projections (I40), imputation du Behavior (strate 2).
-- `C` I40 — La View conserve son élément racine et les éléments de ses slots, mais le contenu attribué à ses Composers est soustrait à sa part ; toute lecture, écriture ou admission respecte cette exclusion pendant l'attribution. ⟨run · ⚠️ · ·⟩
-  > Livré : un fait du DOM est admis par la View de la part la plus intérieure (permissions.admission-and-commands.test.ts, view.facts-and-projections.test.ts).
-  > Non livré : `getUI` résout son sélecteur dans toute la part, contenu des slots compris ; rien n'empêche une projection
-  > d'atteindre un élément d'une View enfant.
 - `D` I42 — Une View peut déclarer un state local de présentation — typé, réactif, encapsulé, non diffusable, défait avec son unité, détruit avec elle ; celui d'un Behavior en est une partie. ⟨type+boot · ⚠️ · R T⟩
   > Livré (strate 2a) : TViewContract["local"], context.local / context.updateLocal absents sans local,
   > journalisé (G7), callbacks N1 et bindings `local` en fin de handler (view-local.*.test.ts,
@@ -40,10 +30,6 @@ tests : `R` runtime · `T` type · `·` aucun.
 - `C` I87 — La clé d'un `TFeatureContract` est le namespace de la Feature référencée. ⟨type · ⚠️ · T⟩
 - `D` I89 — Tout événement déclaré dans `events` appartient à `TEventsFor<TElement>` ; les `CustomEvent` arbitraires sont exclus. ⟨type · ⚠️ · T⟩
 - `D` I91 — `TEventsFor<TElement>` est la table officielle entre sous-types d'éléments HTML et événements DOM cohérents. ⟨type · ⚠️ · T⟩
-- `E` I99 — La Foundation opère dans son élément admis, le Composer dans le contenu du slot attribué et la View dans sa part attribuée ; chacun exclut les portions attribuées à ses enfants. Le Behavior agit dans la part de sa View, sans part autonome. ⟨run · ⚠️ · ·⟩
-  > V0.9.4 : A2, §16.4–§16.7 ; l'admission Foundation n'est pas une attribution par un parent DOM.
-  > Livré : élément admis de la Foundation, slots attribués aux Composers, parts des Views (noyau, M3–M6.2).
-  > Non livré : exclusion des portions des enfants pour les projections de la View (I40) ; Behavior (strate 2).
 
 ## Invariants par principe
 
@@ -66,14 +52,14 @@ tests : `R` runtime · `T` type · `·` aucun.
 
 ### P6 — Propriété et parts de l'interface
 
-- `E` I99 — La Foundation opère dans son élément admis, le Composer dans le contenu du slot attribué et la View dans sa part attribuée ; chacun exclut les portions attribuées à ses enfants. Le Behavior agit dans la part de sa View, sans part autonome. ⟨run · ⚠️ · ·⟩
-- `C` I40 — La View conserve son élément racine et les éléments de ses slots, mais le contenu attribué à ses Composers est soustrait à sa part ; toute lecture, écriture ou admission respecte cette exclusion pendant l'attribution. ⟨run · ⚠️ · ·⟩
+- `E` I99 — La Foundation opère dans son élément admis, le Composer dans le contenu du slot attribué et la View dans sa part attribuée ; chacun exclut les portions attribuées à ses enfants. Le Behavior agit dans la part de sa View, sans part autonome. ⟨run · ✅ · R⟩
+- `C` I40 — La View conserve son élément racine et les éléments de ses slots, mais le contenu attribué à ses Composers est soustrait à sa part ; toute lecture, écriture ou admission respecte cette exclusion pendant l'attribution. ⟨run · ✅ · R⟩
 - `C` I34 — L'élément racine d'une View appartient à la part que son Composer lui attribue dans le contenu de son slot ; il ne se confond pas avec l'élément du slot. Aucune contrainte universelle de descendance de `body` ne remplace cette vérification de propriété. ⟨run · ✅ · R⟩
 - `D` I31 — Le Composer fournit à la création de la View une désignation de sa part, jamais un élément de l'hôte ; sa résolution contrôlée vérifie la propriété et sa validité pour cette seule attribution, sans réactivation par réattribution du même emplacement. ⟨run · ✅ · R⟩
 - `C` I41 — Chaque clé `@ui` a une source de mutation unique — son template ou `getUI()`, jamais les deux. ⟨run · ✅ · R⟩
 - `C` I43 — Les noms des clés de la View et de chacun de ses Behaviors sont tous disjoints, y compris entre Behaviors ; des noms distincts peuvent désigner le même élément, sans multiplier l'admission du fait par la View. ⟨boot · ✅ · R⟩
-- `C` I38 — Les droits de modification de l'interface respectent les parts attribuées et les rôles ; la View projette dans sa part hors contenu des slots, les opérations du Behavior lui sont imputées, la Foundation reste bornée à son élément admis hors parts attribuées, et le Composer ne modifie son contenu que pour la composition définie par I35. ⟨run · ⚠️ · ·⟩
-- `C` I32 — La View ne détruit ni ne remplace son élément racine ; elle peut en modifier les attributs et dispose de son contenu hors contenu attribué aux Composers. Avant de retirer un élément de slot, elle détruit le Composer concerné pour en obtenir restitution. ⟨run · ⚠️ · ·⟩
+- `C` I38 — Les droits de modification de l'interface respectent les parts attribuées et les rôles ; la View projette dans sa part hors contenu des slots, les opérations du Behavior lui sont imputées, la Foundation reste bornée à son élément admis hors parts attribuées, et le Composer ne modifie son contenu que pour la composition définie par I35. ⟨run · ✅ · R⟩
+- `C` I32 — La View ne détruit ni ne remplace son élément racine ; elle peut en modifier les attributs et dispose de son contenu hors contenu attribué aux Composers. Avant de retirer un élément de slot, elle détruit le Composer concerné pour en obtenir restitution. ⟨run · ✅ · R⟩
 - `D` I39 — La View accède au DOM exclusivement via `getUI(key)` ou ses templates, à l'engagement ; aucun `querySelector` ni accès DOM brut ne lui est exposé, et ce qu'elle sait d'un fait lui vient de valeurs capturées à son admission. ⟨type · ✅ · R T⟩
 
 ### P7 — Cycle de vie hétéronome

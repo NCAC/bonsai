@@ -119,6 +119,7 @@ function createReadContext(
     resolve: forbidden("resolve"),
     attributed: forbidden("attributed"),
     project: forbidden("project"),
+    checkPart: forbidden("checkPart"),
     simulate: forbidden("simulate"),
     trigger: forbidden("trigger"),
     emit: forbidden("emit"),

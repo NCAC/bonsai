@@ -10,6 +10,7 @@ import type { TCausalContext, TCreateOptions } from "../../types/kernel.componen
 import type { TComponentRecord, TResourceRecord, TUnit } from "../root.records.types";
 import type { TRootState } from "../root.state";
 import { registerHostSources } from "./root.host-sources";
+import { markSlot } from "./root.part-ownership";
 
 /** Elements of parts adopted from a server rendering (ADR-24 H1, ADR-39). */
 const adopted = new WeakSet<Element>();
@@ -68,6 +69,8 @@ export function preparePartMaterialization(
         }
         element = matches[0]!;
         element.setAttribute("data-bonsai-part", portion);
+        // The slot element stays the holder's; its content is the Composer's (I40).
+        markSlot(element);
       } else {
         // H1: a part rendered by the server under the same key, and not occupied yet, is adopted.
         const occupied = new Set(Array.from(container.portions.values(), (each) => each.element));

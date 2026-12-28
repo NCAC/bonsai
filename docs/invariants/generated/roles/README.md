@@ -11,9 +11,9 @@ Vues générées depuis le registre (`docs/invariants/P*.yaml`, champ `roles`) �
 | [Feature](feature.md) | 26 | 23 | 1 | 0 | 2 |
 | [Entity](entity.md) | 12 | 10 | 0 | 0 | 2 |
 | [Channel](channel.md) | 10 | 8 | 1 | 1 | 0 |
-| [View](view.md) | 32 | 18 | 12 | 0 | 2 |
-| [Behavior](behavior.md) | 12 | 3 | 8 | 0 | 1 |
-| [Composer](composer.md) | 8 | 6 | 2 | 0 | 0 |
-| [Foundation](foundation.md) | 5 | 3 | 2 | 0 | 0 |
+| [View](view.md) | 32 | 22 | 8 | 0 | 2 |
+| [Behavior](behavior.md) | 12 | 5 | 6 | 0 | 1 |
+| [Composer](composer.md) | 8 | 8 | 0 | 0 | 0 |
+| [Foundation](foundation.md) | 5 | 5 | 0 | 0 | 0 |
 
 Règles transversales (`*`, reprises dans chaque vue) : I14, I16, I25, I13, I7, I8, I9, I54, I102, I100.

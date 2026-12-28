@@ -11,6 +11,7 @@
  */
 
 import { BonsaiError } from "@bonsai/error";
+import { refuseAttributedContent } from "../part/view.part-elements";
 import type { TProjectionListOptions } from "./view.projection-list.types";
 
 type TEntry<TItemNodes> = { readonly element: HTMLElement; readonly nodes: TItemNodes };
@@ -45,6 +46,16 @@ export class ProjectionList<TItem, TItemNodes> {
   reconcile(items: readonly TItem[]): void {
     const { keyAttribute: keyAttribute, key, create, setup, update } = this.#options;
     const container = this.#container;
+    // I32: an item leaving the list must not take away attributed content; checked before anything moves.
+    const wanted = new Set(items.map((item) => key(item)));
+    for (const [itemKey, entry] of this.#entries) {
+      if (wanted.has(itemKey)) continue;
+      refuseAttributedContent({
+        node: entry.element,
+        write: `the removal of the item "${itemKey}" of a template "each"`,
+        component: "ProjectionList"
+      });
+    }
     const seen = new Set<string>();
     let previous: Element | null = null;
     items.forEach((item, index) => {

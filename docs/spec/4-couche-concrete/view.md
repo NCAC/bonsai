@@ -109,7 +109,7 @@ onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartV
 
 ```typescript
 this.getUI("itemCount").text("3");
-this.getUI("total").attr("data-state", "ready");
+this.getUI("total").attribute("data-state", "ready");
 this.getUI("emptyMessage").toggleClass("hidden", true);
 this.getUI("emptyMessage").visible(false);
 this.getUI("total").style("color", "red");
@@ -118,11 +118,12 @@ this.getUI("total").style("color", "red");
 - Chaque appel **prépare un effet** lié à l'unité du handler en cours ; il est **engagé après la validation de l'unité** (C.3). Si l'unité échoue, rien n'est écrit (G7). Une erreur synchrone d'engagement ferme la part de la View : ses écritures suivantes dans la même unité sont non tentées, celles des autres Views restent engagées.
 - `getUI` et `params` ne s'utilisent **que dans un handler** ; ailleurs ils lèvent.
 - Une clé inconnue ou un sélecteur sans élément dans la part est une erreur.
+- **Contenu des slots ([ADR-41](../../adr/ADR-41-exclusion-des-slots.md), I40, I32).** La part de la View ne comprend pas le contenu attribué à ses Composers : `getUI` et les templates désignent le premier élément de la part elle-même, jamais un élément d'une View enfant, même s'il correspond au sélecteur. Un sélecteur qui ne correspond qu'à du contenu attribué est une erreur (`UI_ELEMENT_NOT_FOUND`). L'élément de slot reste à la View : elle en modifie les attributs, les classes, le style et la visibilité. `text()` sur un élément de slot, ou sur un élément qui en contient un, est refusé dans le handler (`ATTRIBUTED_CONTENT`) : l'unité échoue, rien n'est écrit. Une branche de `if` ou un élément de `each` d'un template qui retirerait un slot est refusé à l'engagement, et la zone reste intacte.
 - Une View ne lit **jamais** le document : elle écrit des effets préparés. L'élément brut n'est pas exposé.
 
 ## 5. Faits de l'hôte
 
-La View déclare à la description chaque événement hôte de `uiEvents` avec les sélecteurs de ses clés. Le noyau pose l'observateur sur sa part, et **seule** la View dont la part est la plus interne admet un fait (A5.d). L'admission est une donnée `{ type, ui }`, où `ui` est la première clé, dans l'ordre de déclaration, dont le sélecteur correspond à la cible ou à un ancêtre dans la part.
+La View déclare à la description chaque événement hôte de `uiEvents` avec les sélecteurs de ses clés. Le noyau pose l'observateur sur sa part, et **seule** la View dont la part possède la cible admet un fait (A5.d) : la part la plus interne, sauf pour l'élément d'un slot, qui appartient à la View qui le porte (I40). L'admission est une donnée `{ type, ui }`, où `ui` est la première clé, dans l'ordre de déclaration, dont le sélecteur correspond à la cible ou à un ancêtre dans la part.
 
 - **Données capturées (ADR-23).** Une clé déclare des noms à capturer : `ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })`. À l'admission, le noyau lit pour chaque nom l'attribut `data-*` correspondant (`itemId` → `data-item-id`) sur l'ancêtre le plus proche de la cible qui le porte, dans la part ; à défaut, `null` (C.5). Le handler reçoit `fact.data.itemId` (`TFact<"itemId">`), une chaîne détachée : il ne relit jamais l'hôte. Une clé sans capture reçoit `data: {}`. Déclarer une capture sur une clé sans événement, ou un nom hors camelCase de lettres, est refusé à la description.
 
@@ -197,9 +198,8 @@ Une View dont l'élément n'a pas pu être créé (matérialisation de sa part e
 ## 9. Limites connues
 
 - Une View dont la part n'a pas été matérialisée n'a jamais d'élément : la matérialisation d'une part n'est préparée qu'une fois, à son attribution, et rien ne la reprend si l'élément apparaît plus tard dans le document.
-- **Projections et contenu des slots (I40, I32 partiels)** : `getUI` résout son sélecteur dans toute la part, contenu des slots compris. Une projection peut donc atteindre un élément d'une View enfant, et `text()` sur un ancêtre d'un slot en efface le contenu. Ne déclarer comme clé d'interface aucun élément qui contient un slot.
 - **Valeur d'une saisie** : un fait du DOM ne transporte que `{ type, ui }` ; la valeur d'un champ n'est pas capturée avec lui (théorie C.5, forme non fixée), et la View ne lit pas le DOM (I39). Les formulaires attendent cette capture ([FORMS-GUIDE](../../guides/FORMS-GUIDE.md)).
-- `template` est provisoire en attendant le rendu (annexe A) ; pas encore de Behaviors (strate 2b).
+- `template` est provisoire en attendant le rendu (annexe A).
 
 ---
 

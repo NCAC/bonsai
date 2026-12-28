@@ -49,7 +49,7 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
     expect(codes(root)).toEqual(["UNDECLARED_MESSAGE"]);
   });
 
-  it("projecting on, simulating on or reading the attributions of a resource one does not own (A1.b)", () => {
+  it("projecting on, simulating on, checking or reading the attributions of a resource one does not own (A1.b)", () => {
     const { root, handles } = boot((context) => {
       let child!: TComponentHandle;
       context.create({
@@ -71,6 +71,9 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
               },
               attributed: (_payload, context) => {
                 context.attributed(resource);
+              },
+              checkPart: (_payload, context) => {
+                context.checkPart(resource, () => undefined);
               }
             }
           });
@@ -78,10 +81,10 @@ describe("Refusals of the unit context: the author's unit fails (G7)", () => {
       });
       return () => child;
     });
-    for (const local of ["project", "simulate", "attributed"]) {
+    for (const local of ["project", "simulate", "attributed", "checkPart"]) {
       root.admit(handles(), { local, payload: {}, admission: click });
     }
-    expect(codes(root)).toEqual(["NOT_OWNER", "NOT_OWNER", "NOT_OWNER"]);
+    expect(codes(root)).toEqual(["NOT_OWNER", "NOT_OWNER", "NOT_OWNER", "NOT_OWNER"]);
   });
 
   it("a Query towards a Channel the author did not declare (P2, D16, I14, I16, I17)", () => {

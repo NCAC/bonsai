@@ -9,6 +9,7 @@ import type { TAdmission } from "../../types/kernel.contexts.types";
 import type { TComponentRecord } from "../root.records.types";
 import type { TRootState } from "../root.state";
 import { admit } from "../units/root.admission";
+import { ownerPartOf } from "./root.part-ownership";
 
 export function registerHostSources(
   state: TRootState,
@@ -21,7 +22,7 @@ export function registerHostSources(
     const captured = typeof declaration === "string" ? undefined : declaration.data;
     element.addEventListener(type, (event) => {
       const target = event.target as Element | null;
-      if (target === null || target.closest("[data-bonsai-part]") !== element) return; // innermost part only (A5.d)
+      if (target === null || ownerPartOf(target) !== element) return; // owning part only (A5.d, I40)
       let ui: string | null = target.getAttribute("data-ui");
       // Every declared key designating the target, in declaration order: several
       // names may designate one element (D13); the occurrence is admitted once.
