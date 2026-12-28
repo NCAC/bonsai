@@ -68,7 +68,7 @@ Les effets (projections, matérialisations, retraits) sont engagés après valid
 | --- | --- |
 | **Trace de la racine** (`app.root.trace`) | `delivered`, `unit-failed` {owner, context, error}, `delivery-abandoned`, `admission-abandoned`, `effects`, `restitution`, `long-unit`, `long-drain` : les entrées d'un traitement portent son contexte causal (G8) |
 | **Console en développement** (`reportToConsole`, O2) | Les échecs que personne ne reçoit ; c'est la sortie par défaut de l'option `onTrace` |
-| **Message d'erreur** | `[code] composant — message`, avec une référence à la théorie (`(A3.e)`, `(D18)`…) ; champs `code`, `component`, `suggestion`, `context` |
+| **Message d'erreur** | `[code] composant — message`, avec une référence à la théorie (`(A3.e)`, `(D18)`…), puis `→ suggestion` ; champs `code`, `component`, `suggestion`, `context` |
 
 L'option `onTrace` de l'Application remplace la sortie par défaut par un récepteur propre, ou la supprime. C'est le récepteur unique des échecs : il n'y a ni hook `onError()` ni `ErrorReporter` (un traitement réagissant à un échec serait un message sans parent, G8 ; [ADR-05](../../adr/ADR-05-propagation-erreurs.md)). Une réaction métier à un échec passe par un fait admis, comme le résultat d'un effet (C.3). Les [DevTools](../devtools.md) (strate 2) s'appuieront sur la même trace.
 
@@ -78,20 +78,22 @@ Toute erreur levée par Bonsai dérive de `BonsaiError` (`@bonsai/error`) ; une 
 
 | Champ | Contenu |
 | --- | --- |
-| `code` | Identifiant stable à comparer : code symbolique ou identifiant d'invariant (`I96`). Le renommer est un changement cassant. |
+| `code` | Identifiant stable à comparer : une clé du [catalogue des erreurs](../reference/erreurs.md) (`TBonsaiErrorCode`), le compilateur refuse tout autre code ([ADR-42](../../adr/ADR-42-catalogue-des-erreurs.md)). Le renommer est un changement cassant. |
 | `component` | Namespace ou nom du composant concerné, `""` sinon. |
-| `suggestion` | Indication pour corriger, `""` sinon. |
+| `suggestion` | Quoi faire : celle donnée au point de levée quand elle dépend du contexte (noms en cause), sinon le remède du code dans le catalogue. Jamais vide. |
 | `context` | Contexte causal de l'unité ou de la Query où l'erreur est née, posé par le noyau ([ADR-04](../../adr/ADR-04-metas-explicites.md)) ; l'erreur la plus interne garde le sien ; absent hors unité. |
 | `cause` | Propriété standard `Error.cause` : l'erreur rapportée (`UNRECOVERABLE`, `STARTUP_FAILED`). |
 
 | Classe | Codes |
 | --- | --- |
-| `TransportError` (`@bonsai/kernel`) | `TTransportErrorCode` : `UNKNOWN_TARGET`, `UNDECLARED_MESSAGE`, `UNDECLARED_DEPENDENCY`, `TARGET_NOT_READY`, `TARGET_ACTIVE`, `READ_ONLY`, `NOT_OWNER`, `CAUSAL_BOUND`, `NOT_CAPTURABLE`, `DUPLICATE_NAMESPACE`, `NO_UNIT`, `UNRECOVERABLE`, `PORTION_TAKEN`, `INVALID_DESIGNATION`, `HOST_NOT_FOUND`, `NOT_AUTHORIZED`, `ROOT_ABANDONED` |
-| `InvariantError` (`@bonsai/kernel`) | `INVARIANT_VIOLATED` (champs `entity`, `invariant`) |
+| `TransportError` (`@bonsai/kernel`) | `TTransportErrorCode` : les refus du noyau pendant un traitement |
+| `InvariantError` (`@bonsai/kernel`) | `INVARIANT_VIOLATED` (champs `entity`, `invariant`, `issues`) |
 | `StartupError` (`@bonsai/kernel`) | `STARTUP_FAILED` (`cause` : l'erreur de l'unité de démarrage) |
 | `ManifestError` (`@bonsai/kernel`) | `UNKNOWN_DEPENDENCY`, `CYCLIC_DEPENDENCIES` |
 | `BonsaiNamespaceError` (`@bonsai/feature`) | `TBonsaiNamespaceErrorCode` (phases 0a–0c) |
-| `BonsaiError` (composants) | `ALREADY_STARTED`, `MISSING_DOCUMENT`, `DUPLICATE_ADAPTER`, `MISSING_FEATURE` (Application) ; `NOT_STARTED` (Feature) ; `OUTSIDE_HANDLER` (Entity, View) ; `MALFORMED_KEY`, `UNKNOWN_UI_KEY`, `UI_ELEMENT_NOT_FOUND`, `MISSING_UI_ELEMENT`, `MISSING_HANDLER`, `UNDECLARED_DEFAULT_CANCEL`, `SLOT_KEY_COLLISION` (View) ; `DUPLICATE_KEY`, `UNKNOWN_VIEW` (Composer) ; `INVALID_LOCATION`, `HOST_UNAVAILABLE` (Router) ; `NOT_A_COMPONENT`, `NOT_MATERIALIZED`, `SLOT_NOT_UNIQUE` (noyau) ; identifiant d'invariant pour `invariant()`/`hardInvariant()` (`INVARIANT` par défaut) |
+| `BonsaiError` (composants) | les autres codes ; `invariant()`/`hardInvariant()` prennent aussi un code du catalogue (`INVARIANT` par défaut) |
+
+La liste complète des codes, avec ce qui les lève, leur remède, leur règle et les paquets qui les lèvent, est le [catalogue des erreurs](../reference/erreurs.md), généré depuis `@bonsai/error`.
 
 ---
 
@@ -111,7 +113,6 @@ La doctrine de rendu complète est dans [5-rendu.md](../5-rendu.md) (livrée en 
 
 ## 5. Écarts connus
 
-- `NAMESPACE_DUPLICATE` est déclaré dans `TBonsaiNamespaceErrorCode` mais n'est jamais levé (le manifest l'empêche à la compilation).
 - Une erreur levée hors de toute unité (par exemple pendant la validation du Manifest ou `admit` d'un local non déclaré) ne porte pas de `context`.
 
 ---

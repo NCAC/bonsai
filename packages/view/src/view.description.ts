@@ -222,9 +222,13 @@ function describeListens(
         if (handler === null && rerun.length === 0) {
           throw new BonsaiError(
             "MISSING_HANDLER",
-            `Missing handler "${handlerName}" in ${part.name} for declared listen "${key}". ` +
-              `Add the method, cite "${key}" in the \`on\` of a template binding, ` +
-              `or remove "${event}" from features.${namespace}.listens.`
+            `Missing handler "${handlerName}" in ${part.name} for declared listen "${key}".`,
+            {
+              component: part.name,
+              suggestion:
+                `Add the method ${handlerName}, cite "${key}" in the \`on\` of a template binding, ` +
+                `or remove "${event}" from features.${namespace}.listens.`
+            }
           );
         }
         if (!byEvent.has(key)) {

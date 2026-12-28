@@ -106,11 +106,11 @@ describe("Entity on the kernel — lot M6.1", () => {
       ).toBe(2);
     });
 
-    it("an unknown key in on<Key>EntityUpdated is refused before any unit runs (I53, I96)", () => {
+    it("an unknown key in on<Key>EntityUpdated is refused before any unit runs (I53)", () => {
       class Bad extends CounterFeature {
         onNothingEntityUpdated(): void {/* no such key */}
       }
-      expect(() => drive({ counter: Bad })).toThrow(/I96.*unknown key "nothing"/);
+      expect(() => drive({ counter: Bad })).toThrow(/UNKNOWN_ENTITY_KEY.*unknown key "nothing"/);
     });
   });
 

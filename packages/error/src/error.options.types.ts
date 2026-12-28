@@ -4,7 +4,7 @@
 export type TBonsaiErrorOptions = {
   /** Namespace or name of the component involved. */
   readonly component?: string;
-  /** Actionable hint for the developer. */
+  /** What to do, given where the error is raised; defaults to the remedy of the code (ADR-42). */
   readonly suggestion?: string;
   /** Original error this one reports (standard `Error.cause`). */
   readonly cause?: unknown;

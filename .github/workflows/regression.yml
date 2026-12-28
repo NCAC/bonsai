@@ -59,6 +59,9 @@ jobs:
       - name: Invariants registry
         run: pnpm invariants:check
 
+      - name: Catalogue des erreurs (ADR-42)
+        run: pnpm errors:check
+
       - name: Compiled Pug templates
         run: pnpm pug:check
 

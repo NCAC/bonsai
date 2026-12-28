@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-28T11:51:57.714Z
+ * Date: 2026-12-28T17:41:33.170Z
  */
 import { holdsAttributedContent, partElement, wasAdopted, capture, describeComponent, DESCRIBE } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';
@@ -1859,8 +1859,9 @@ function admitDomEvents(parameters) {
         for (const domEvent of entry.events) {
             const handlerName = uiHandlerName(uiKey, domEvent);
             if (!methods.includes(handlerName)) {
-                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. ` +
-                    `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`);
+                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}.`, {
+                    suggestion: `Add the method ${handlerName}, or remove "${domEvent}" from uiEvents.${uiKey}.events.`
+                });
             }
             const keys = domTypes.get(domEvent) ?? {};
             keys[uiKey] = selector;
@@ -2032,9 +2033,11 @@ function describeListens(parts) {
                 const candidate = part.receiver[handlerName];
                 const handler = typeof candidate === "function" ? candidate : null;
                 if (handler === null && rerun.length === 0) {
-                    throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" in ${part.name} for declared listen "${key}". ` +
-                        `Add the method, cite "${key}" in the \`on\` of a template binding, ` +
-                        `or remove "${event}" from features.${namespace}.listens.`);
+                    throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" in ${part.name} for declared listen "${key}".`, {
+                        component: part.name,
+                        suggestion: `Add the method ${handlerName}, cite "${key}" in the \`on\` of a template binding, ` +
+                            `or remove "${event}" from features.${namespace}.listens.`
+                    });
                 }
                 if (!byEvent.has(key)) {
                     byEvent.set(key, []);

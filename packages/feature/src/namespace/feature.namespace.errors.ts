@@ -1,16 +1,13 @@
-import { BonsaiError } from "@bonsai/error";
+import { BonsaiError, type TBonsaiErrorOptions } from "@bonsai/error";
 
 /**
- * Stable error codes for namespace invariant violations.
- *
- * `NAMESPACE_DUPLICATE` is theoretically impossible with a manifest (TS1117
- * catches it), but the runtime safety net still raises it in case the
- * manifest is built dynamically.
+ * Stable error codes for namespace invariant violations. A duplicate
+ * namespace is impossible in a manifest (an object key, TS1117), and two
+ * Channels of one namespace are refused by the kernel (`DUPLICATE_NAMESPACE`).
  */
 export type TBonsaiNamespaceErrorCode =
   | "NAMESPACE_INVALID_FORMAT"
   | "NAMESPACE_RESERVED"
-  | "NAMESPACE_DUPLICATE"
   | "NAMESPACE_UNKNOWN_REFERENCE"
   | "FEATURE_MISSING_CHANNEL"
   | "FEATURE_CHANNEL_NAMESPACE_MISMATCH"
@@ -25,7 +22,15 @@ export class BonsaiNamespaceError extends BonsaiError {
   override readonly name: string = "BonsaiNamespaceError";
   declare readonly code: TBonsaiNamespaceErrorCode;
 
-  constructor(code: TBonsaiNamespaceErrorCode, message: string) {
-    super(code, message);
+  constructor(
+    code: TBonsaiNamespaceErrorCode,
+    message: string,
+    options: TBonsaiErrorOptions = {}
+  ) {
+    super(
+      code,
+      message,
+      options
+    );
   }
 }

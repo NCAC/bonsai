@@ -24318,12 +24318,439 @@ type TTraceEntry = {
 };
 
 /**
+ * Catalogue of the errors of the framework (ADR-42): every code a
+ * `BonsaiError` may carry, with its rule and its remedy. The reference page
+ * `docs/spec/reference/erreurs.md` is generated from it (`pnpm errors`).
+ */
+declare const ERROR_CATALOGUE: {
+    readonly INVALID_BEHAVIOR: {
+        readonly rule: "ADR-21";
+        readonly when: "`behaviors` lists something that is neither a Behavior class nor `Behavior.with(values)`.";
+        readonly remedy: "List Behavior classes, or their configurations made with `with()`.";
+    };
+    readonly DUPLICATE_BEHAVIOR: {
+        readonly rule: "ADR-21";
+        readonly when: "A View declares the same Behavior twice.";
+        readonly remedy: "For two configurations, declare two subclasses of the Behavior.";
+    };
+    readonly INVALID_LOCAL_STATE: {
+        readonly rule: "ADR-17";
+        readonly when: "`localState` does not return an object of top-level keys.";
+        readonly remedy: "Return a plain object from `localState`.";
+    };
+    readonly LOCAL_UPDATE_IN_CALLBACK: {
+        readonly rule: "ADR-17";
+        readonly when: "updateLocal is called in a callback onLocal…Updated.";
+        readonly remedy: "Change the local state in the handler of the fact or of the Event.";
+    };
+    readonly UI_ELEMENT_NOT_FOUND: {
+        readonly rule: "I40";
+        readonly when: "No element of the part matches the selector of a UI key.";
+        readonly remedy: "Check the selector in uiElements against the template of the View.";
+    };
+    readonly ATTRIBUTED_CONTENT: {
+        readonly rule: "I32, I40";
+        readonly when: "A write would take away the content attributed to a Composer.";
+        readonly remedy: "Project an element that does not contain the slot, or move the slot out of it.";
+    };
+    readonly TEMPLATE_OWNED_KEY: {
+        readonly rule: "I41";
+        readonly when: "getUI() writes a UI key that a template binding covers.";
+        readonly remedy: "Project this zone through its template, or remove the binding.";
+    };
+    readonly UNKNOWN_UI_KEY: {
+        readonly rule: "D13";
+        readonly when: "getUI() is given a key that the View does not declare.";
+        readonly remedy: "Declare the key in uiElements, or fix its name.";
+    };
+    readonly UNDECLARED_LOCAL_KEY: {
+        readonly rule: "ADR-17";
+        readonly when: "A template binding is re-run by local keys that localState does not declare.";
+        readonly remedy: "Declare these keys in localState, or remove them from the `local` of the binding.";
+    };
+    readonly TEMPLATE_MISMATCH: {
+        readonly rule: "ADR-24";
+        readonly when: "The DOM of a zone does not match its template.";
+        readonly remedy: "The zone must come from create() of the same template, or from a server rendering of it.";
+    };
+    readonly UNKNOWN_TEMPLATE_KEY: {
+        readonly rule: "ADR-22";
+        readonly when: "`templates` names a key that is neither a UI key nor \"root\".";
+        readonly remedy: "Bind templates on declared UI keys, or on \"root\" for a View.";
+    };
+    readonly ROOT_TEMPLATE_EXCLUSIVE: {
+        readonly rule: "I41";
+        readonly when: "`templates.root` is combined with other bindings, a `template`, or templates of a Behavior.";
+        readonly remedy: "With `templates.root`, keep it as the only template of the part.";
+    };
+    readonly MISSING_TEMPLATE: {
+        readonly rule: "ADR-22";
+        readonly when: "A template binding has no compiled template.";
+        readonly remedy: "Pass a template compiled from Pug (create, setup and project).";
+    };
+    readonly INVALID_LOCAL_KEYS: {
+        readonly rule: "ADR-17";
+        readonly when: "The `local` of a template binding is not a list.";
+        readonly remedy: "List in `local` the keys of the local state that the binding reads.";
+    };
+    readonly MISSING_QUERY: {
+        readonly rule: "ADR-22";
+        readonly when: "A template binding declares on, select or params without a Query nor local keys.";
+        readonly remedy: "Add the Query that feeds it, list in `local` the local keys it reads, or make it static.";
+    };
+    readonly UNDECLARED_QUERY: {
+        readonly rule: "D16";
+        readonly when: "A template binding reads a Query that the View does not declare.";
+        readonly remedy: "Declare the Query in the `queries` of its Feature in the View.";
+    };
+    readonly MISSING_ON: {
+        readonly rule: "ADR-22";
+        readonly when: "A template binding reads a Query, but no Event nor local key re-runs it.";
+        readonly remedy: "List in `on` the Events that change its result, or in `local` the local keys it depends on.";
+    };
+    readonly UNDECLARED_LISTEN: {
+        readonly rule: "D16";
+        readonly when: "A template binding is re-run by an Event that the View does not listen to.";
+        readonly remedy: "Declare the Event in the `listens` of its Feature in the View.";
+    };
+    readonly SLOT_KEY_COLLISION: {
+        readonly rule: "D13";
+        readonly when: "A slot key is also a UI key.";
+        readonly remedy: "Rename the slot or the UI key; two names may designate the same element.";
+    };
+    readonly BEHAVIOR_KEY_COLLISION: {
+        readonly rule: "D13, I43";
+        readonly when: "A Behavior declares a UI key that its View, or another of its Behaviors, already declares.";
+        readonly remedy: "Rename one of the keys; two names may designate the same element.";
+    };
+    readonly MISSING_HANDLER: {
+        readonly rule: "I48, I82, I84";
+        readonly when: "A listened Event or a declared DOM event has no handler method.";
+        readonly remedy: "Add the handler method, or remove the declaration.";
+    };
+    readonly MALFORMED_DATA_NAME: {
+        readonly rule: "ADR-23, C.5";
+        readonly when: "A captured data name is not camelCase letters.";
+        readonly remedy: "Name captured data in camelCase letters (itemId reads data-item-id).";
+    };
+    readonly DATA_WITHOUT_EVENT: {
+        readonly rule: "ADR-23, C.5";
+        readonly when: "A UI key captures data but declares no event.";
+        readonly remedy: "Declare the events that carry the data, or remove the capture.";
+    };
+    readonly MISSING_UI_ELEMENT: {
+        readonly rule: "D13";
+        readonly when: "A UI key is declared in uiEvents but not in uiElements.";
+        readonly remedy: "Give the key its selector in uiElements.";
+    };
+    readonly UNDECLARED_DEFAULT_CANCEL: {
+        readonly rule: "D20";
+        readonly when: "A UI key cancels the default action of an event it does not declare.";
+        readonly remedy: "Declare the event in the events of the key, or remove it from cancelDefault.";
+    };
+    readonly MALFORMED_KEY: {
+        readonly rule: "D16";
+        readonly when: "A namespaced key is not of the form \"namespace:name\".";
+        readonly remedy: "Write the key as \"namespace:name\".";
+    };
+    readonly RESERVED_OPERATION: {
+        readonly rule: "B.4";
+        readonly when: "A specialization of an adapter of the catalogue redefines a reserved member.";
+        readonly remedy: "Override only the extension points of the adapter (its projections, its parameters).";
+    };
+    readonly HOST_UNAVAILABLE: {
+        readonly rule: "B.2";
+        readonly when: "The document has no window: the adapter cannot reach its source.";
+        readonly remedy: "Run the Application with a document attached to a window.";
+    };
+    readonly MISSING_PERIMETER: {
+        readonly rule: "B.3";
+        readonly when: "A category of several instances does not declare the perimeter of its instances.";
+        readonly remedy: "Implement `static perimeter(params)` on the adapter class.";
+    };
+    readonly HOST_ALREADY_CLAIMED: {
+        readonly rule: "B.2";
+        readonly when: "An adapter of one instance per host is already active in another root of the host.";
+        readonly remedy: "Declare this adapter in one Application of the page only, or stop the other first.";
+    };
+    readonly UNDECLARED_SHORTCUT: {
+        readonly rule: "D10";
+        readonly when: "The document relays a shortcut that its parameters do not declare.";
+        readonly remedy: "Declare the shortcut in the parameters of the DocumentAdapter.";
+    };
+    readonly INVALID_SHORTCUT: {
+        readonly rule: "D10";
+        readonly when: "A shortcut has no key, an unknown modifier, or the keys of another.";
+        readonly remedy: "Write each shortcut as modifiers and one key (`Mod+K`), with Mod, Ctrl, Meta, Alt or Shift, once each.";
+    };
+    readonly INVALID_BREAKPOINTS: {
+        readonly rule: "ADR-38";
+        readonly when: "A breakpoint has a negative width, or the width of another.";
+        readonly remedy: "Give each breakpoint its own minimal width, of at least 0.";
+    };
+    readonly NOT_AN_ADAPTER: {
+        readonly rule: "ADR-36";
+        readonly when: "`adapters` lists a class that is not an adapter of the host.";
+        readonly remedy: "List classes that extend an adapter of @bonsai/host, or instances made with scope().";
+    };
+    readonly SCOPE_REQUIRED: {
+        readonly rule: "B.3";
+        readonly when: "An adapter of a category of several instances is listed without its scope.";
+        readonly remedy: "Declare each instance with `Adapter.scope(namespace, params)`.";
+    };
+    readonly DUPLICATE_ADAPTER: {
+        readonly rule: "A5.d, D7";
+        readonly when: "Two adapters of the same category of one instance are declared.";
+        readonly remedy: "Keep one adapter per category: a source of the host is admitted by one instance only.";
+    };
+    readonly OVERLAPPING_PERIMETERS: {
+        readonly rule: "A1, B.3";
+        readonly when: "Two instances of one category have perimeters where one extends the other.";
+        readonly remedy: "Choose perimeters (prefixes) of which none extends another, in this root and the others of the host.";
+    };
+    readonly NAMESPACE_UNKNOWN_REFERENCE: {
+        readonly rule: "I70";
+        readonly when: "A Feature or an adapter declares a Channel that the Application does not have.";
+        readonly remedy: "Fix the namespace, or add the Feature or the adapter it names to the Application.";
+    };
+    readonly ADAPTER_OUTSIDE_ADAPTERS: {
+        readonly rule: "ADR-36";
+        readonly when: "A Feature declares the token of an adapter outside its `adapters` key.";
+        readonly remedy: "Declare it under `adapters.listens`, `adapters.queries` or `adapters.triggers`.";
+    };
+    readonly NOT_A_DOMAIN_ADAPTER: {
+        readonly rule: "A4.b";
+        readonly when: "A Feature declares an adapter of the user interface, or one the Application does not have.";
+        readonly remedy: "A Feature reaches only the adapters of the domain declared in the Application: declare the adapter there, or remove it.";
+    };
+    readonly MISSING_DOCUMENT: {
+        readonly rule: "D3";
+        readonly when: "A Foundation or adapters are given without the host document.";
+        readonly remedy: "Pass `document` to the Application.";
+    };
+    readonly ALREADY_STARTED: {
+        readonly rule: "§2.5";
+        readonly when: "start() is called on an Application already started.";
+        readonly remedy: "Start an Application once.";
+    };
+    readonly FEATURE_DEPENDENCY_NOT_QUERIED: {
+        readonly rule: "C.1";
+        readonly when: "A Feature depends on a Channel for its startup without declaring it among its Queries.";
+        readonly remedy: "Declare the dependency in `queries` or in `adapters.queries`.";
+    };
+    readonly UNKNOWN_SERVER_STATE: {
+        readonly rule: "ADR-24 H5";
+        readonly when: "`serverState` names a Feature that the Application does not have.";
+        readonly remedy: "Key `serverState` by the namespaces of the Features of the Application.";
+    };
+    readonly FEATURE_MISSING_CHANNEL: {
+        readonly rule: "I73";
+        readonly when: "A Feature class has no static `channel` token.";
+        readonly remedy: "Add `static readonly channel = { namespace: \"…\" }` to the class, with its namespace.";
+    };
+    readonly FEATURE_CHANNEL_NAMESPACE_MISMATCH: {
+        readonly rule: "I22, I73";
+        readonly when: "The namespace of the channel token of a Feature differs from its key in the Application.";
+        readonly remedy: "Make the key of the Feature in the Application and its channel.namespace the same.";
+    };
+    readonly NOT_STARTED: {
+        readonly rule: "I94";
+        readonly when: "Something that exists only once the Application is started is used before.";
+        readonly remedy: "Call start() on the Application first.";
+    };
+    readonly INVALID_SNAPSHOT: {
+        readonly rule: "ADR-40";
+        readonly when: "A snapshot given to the DevTools cannot be restored.";
+        readonly remedy: "Restore a snapshot taken by getSnapshot() of an Application with the same Features; read `cause` for the detail.";
+    };
+    readonly DUPLICATE_KEY: {
+        readonly rule: "T3";
+        readonly when: "Two entries of a composition, or two items of a list, have the same key.";
+        readonly remedy: "Give each entry or item a unique key.";
+    };
+    readonly UNKNOWN_VIEW: {
+        readonly rule: "Composer §1";
+        readonly when: "A composition names a View absent from the catalogue of its Composer.";
+        readonly remedy: "Add the View to the `views` of the Composer, or fix its name.";
+    };
+    readonly OUTSIDE_HANDLER: {
+        readonly rule: "C.3, G5";
+        readonly when: "An operation reserved to handlers is used outside one.";
+        readonly remedy: "Use it inside a handler; outside, observe through a Query or an Event.";
+    };
+    readonly DUPLICATE_CHANNEL: {
+        readonly rule: "ADR-36";
+        readonly when: "A namespace is declared both in `features` and in `adapters`.";
+        readonly remedy: "Keep a single declaration: a namespace names one Channel.";
+    };
+    readonly NAMESPACE_INVALID_FORMAT: {
+        readonly rule: "I21";
+        readonly when: "A namespace is empty, or not camelCase.";
+        readonly remedy: "Use a camelCase namespace: lowercase first letter, letters only (`cart`, `userProfile`).";
+    };
+    readonly NAMESPACE_RESERVED: {
+        readonly rule: "I71";
+        readonly when: "A namespace is reserved by the framework.";
+        readonly remedy: "Choose another namespace.";
+    };
+    readonly INVALID_LOCATION: {
+        readonly rule: "ADR-13";
+        readonly when: "A location is not a path of the application.";
+        readonly remedy: "Pass a location of the form \"/path?query#hash\", starting with a slash.";
+    };
+    readonly UNKNOWN_TARGET: {
+        readonly rule: "G6";
+        readonly when: "A message is addressed to a namespace that no Channel of the root bears.";
+        readonly remedy: "Check the namespace, and declare the Feature or the adapter that owns it in the Application.";
+    };
+    readonly UNDECLARED_MESSAGE: {
+        readonly rule: "D16";
+        readonly when: "A Command, a Query or an Event is absent from the contract of its Channel.";
+        readonly remedy: "Declare it in the Channel definition of its owner, or fix its name.";
+    };
+    readonly UNDECLARED_DEPENDENCY: {
+        readonly rule: "D16, D17";
+        readonly when: "A component addresses a Channel it does not declare among its dependencies.";
+        readonly remedy: "Declare the Channel in the dependencies of the component (features, adapters or projections.dependencies), under the key of the operation.";
+    };
+    readonly TARGET_NOT_READY: {
+        readonly rule: "C.1";
+        readonly when: "A Query reaches a component established but not initialized yet.";
+        readonly remedy: "Declare the target in dependsOn so that it is initialized first, or query it later than at startup.";
+    };
+    readonly TARGET_ACTIVE: {
+        readonly rule: "G5";
+        readonly when: "A Query reaches a component whose execution is in progress.";
+        readonly remedy: "Do not query a Channel from inside its own execution: read the state in the handler instead.";
+    };
+    readonly READ_ONLY: {
+        readonly rule: "A3.g";
+        readonly when: "An operation that changes something is used while answering a Query.";
+        readonly remedy: "Answer a Query by reading only: move the change to the handler of a Command.";
+    };
+    readonly NOT_OWNER: {
+        readonly rule: "A1.b, A3.e";
+        readonly when: "A component acts on a resource, a Channel or a child it does not own.";
+        readonly remedy: "Act only on your own resources and children; ask their owner through a Command otherwise.";
+    };
+    readonly CAUSAL_BOUND: {
+        readonly rule: "D9";
+        readonly when: "A causal chain of Commands and Events goes deeper than the bound of the root.";
+        readonly remedy: "Look for a cycle of Commands and Events; raise causalBound only if this depth is intended.";
+    };
+    readonly NOT_CAPTURABLE: {
+        readonly rule: "A3.d, G2";
+        readonly when: "A payload or a state cannot be captured by copy.";
+        readonly remedy: "Send plain data: no functions, class instances, DOM nodes, symbols or cycles.";
+    };
+    readonly DUPLICATE_NAMESPACE: {
+        readonly rule: "I22";
+        readonly when: "Two Channels, or two adapters, share a namespace in one root.";
+        readonly remedy: "Give each Feature and each adapter its own namespace.";
+    };
+    readonly NO_UNIT: {
+        readonly rule: "A5.a";
+        readonly when: "A context is used outside the validation unit it was given for.";
+        readonly remedy: "Use a context synchronously, in the handler that received it; never keep it for later.";
+    };
+    readonly UNRECOVERABLE: {
+        readonly rule: "G7";
+        readonly when: "The failure of a Query was caught by its author, and the unit went on.";
+        readonly remedy: "Do not catch the error of a Query: let the unit fail, and fix the error reported as `cause`.";
+    };
+    readonly PORTION_TAKEN: {
+        readonly rule: "T7";
+        readonly when: "A portion of a part is attributed twice.";
+        readonly remedy: "Give each child part its own portion key.";
+    };
+    readonly INVALID_DESIGNATION: {
+        readonly rule: "8.5, 9.10";
+        readonly when: "A designation resolves to no living part owned by the resolver.";
+        readonly remedy: "Resolve only the designation of your own part, while it lives.";
+    };
+    readonly HOST_NOT_FOUND: {
+        readonly rule: "D3";
+        readonly when: "No element of the host document matches the selector to admit.";
+        readonly remedy: "Check the selector against the host document, which must hold the element before start().";
+    };
+    readonly NOT_AUTHORIZED: {
+        readonly rule: "A4.b, D18";
+        readonly when: "A component addresses a Channel it has no right to address.";
+        readonly remedy: "Command only in reaction to a fact of the user; the domain reaches the user interface only through its Events.";
+    };
+    readonly ROOT_ABANDONED: {
+        readonly rule: "§2.5";
+        readonly when: "A root is started from a state other than its initial one.";
+        readonly remedy: "Start an Application once; create a new one after a failed start.";
+    };
+    readonly NOT_MATERIALIZED: {
+        readonly rule: "9.10";
+        readonly when: "A write or a simulation aims at a part that has no element in the host document.";
+        readonly remedy: "Check that the container of the part exists and is itself materialized.";
+    };
+    readonly SLOT_NOT_UNIQUE: {
+        readonly rule: "Foundation §3";
+        readonly when: "The selector of a slot does not match exactly one element of its holder.";
+        readonly remedy: "Make the slot selector match exactly one element of the template of its holder.";
+    };
+    readonly NOT_A_COMPONENT: {
+        readonly rule: "ADR-14";
+        readonly when: "The framework is given a class that is not a Bonsai component.";
+        readonly remedy: "Pass a class that extends a component of Bonsai (Feature, View, Composer, Behavior, Foundation).";
+    };
+    readonly UNKNOWN_DEPENDENCY: {
+        readonly rule: "C.1";
+        readonly when: "An initial dependency names no namespace of the Application.";
+        readonly remedy: "Fix the namespace in dependsOn, or add the missing Feature to the Application.";
+    };
+    readonly CYCLIC_DEPENDENCIES: {
+        readonly rule: "C.1";
+        readonly when: "The initial dependencies of the Features form a cycle.";
+        readonly remedy: "Break the cycle: one of these Features must not need the others at startup.";
+    };
+    readonly STARTUP_FAILED: {
+        readonly rule: "§2.5";
+        readonly when: "The startup unit failed: the model under construction is abandoned.";
+        readonly remedy: "Read `cause`: it holds the error that made the startup fail.";
+    };
+    readonly INVARIANT_VIOLATED: {
+        readonly rule: "A4.a";
+        readonly when: "A business invariant of an Entity is false at the end of a validation unit.";
+        readonly remedy: "Fix the mutation that breaks the invariant, or the invariant itself; the unit was rolled back.";
+    };
+    readonly INVARIANT: {
+        readonly rule: "ADR-06";
+        readonly when: "An assertion of the framework failed.";
+        readonly remedy: "Read the message: it states the condition that does not hold.";
+    };
+    readonly UNKNOWN_ENTITY_KEY: {
+        readonly rule: "I53";
+        readonly when: "A Feature declares onXxxEntityUpdated for a key its Entity does not have.";
+        readonly remedy: "Name the handler after a key of the initial state of the Entity, or add that key.";
+    };
+};
+/** A code of the catalogue: a `BonsaiError` carries no other. */
+type TBonsaiErrorCode = keyof typeof ERROR_CATALOGUE;
+
+/**
+ * An entry of the catalogue of errors (ADR-42).
+ */
+type TErrorEntry = {
+    /** Rule of the theory, invariant or ADR that the error enforces. */
+    readonly rule: string;
+    /** When the error is raised. */
+    readonly when: string;
+    /** What to do: the default `suggestion` of the error. */
+    readonly remedy: string;
+};
+
+/**
  * Options of a `BonsaiError`, after its code and message.
  */
 type TBonsaiErrorOptions = {
     /** Namespace or name of the component involved. */
     readonly component?: string;
-    /** Actionable hint for the developer. */
+    /** What to do, given where the error is raised; defaults to the remedy of the code (ADR-42). */
     readonly suggestion?: string;
     /** Original error this one reports (standard `Error.cause`). */
     readonly cause?: unknown;
@@ -24336,22 +24763,24 @@ type TBonsaiErrorOptions = {
  * error of application code, which the framework never wraps nor modifies.
  *
  * - `code`: stable identifier to match on — a symbolic code (`NOT_AUTHORIZED`)
- *   or the id of the violated invariant (`I96`). Renaming one is a breaking change.
+ *   or the id of the violated invariant (`I96`), always a key of the catalogue
+ *   (ADR-42). Renaming one is a breaking change.
  * - `component`: namespace or name of the component involved, `""` if none.
- * - `suggestion`: actionable hint, `""` if none.
+ * - `suggestion`: what to do — the one given where the error is raised, or the
+ *   remedy of its code in the catalogue.
  * - `context`: causal context of the validation unit or Query where the error
  *   was born, attached by the kernel (ADR-04); absent outside any unit.
  */
 declare class BonsaiError extends Error {
     readonly name: string;
-    readonly code: string;
+    readonly code: TBonsaiErrorCode;
     readonly component: string;
     readonly suggestion: string;
     /** Original error, when this one reports it. */
     readonly cause?: unknown;
     /** Causal context where the error was born; set once by the kernel (ADR-04). */
     readonly context?: TCausalContext;
-    constructor(code: string, message: string, options?: TBonsaiErrorOptions);
+    constructor(code: TBonsaiErrorCode, message: string, options?: TBonsaiErrorOptions);
 }
 
 /**
@@ -24371,6 +24800,7 @@ declare function reasonOf(error: unknown): string;
  *
  * @see ADR-06 — validation modes
  */
+
 /**
  * Returns `true` in development mode.
  * Fallback: `true` when `__DEV__` is not defined (safe default — better to
@@ -24383,8 +24813,8 @@ declare function isDev(): boolean;
 type TInvariantDetails = {
     /** Descriptive error message, passed as is to `BonsaiError`. */
     readonly message: string;
-    /** Id of the violated invariant (e.g. "I10"), used as the error `code`. Defaults to "INVARIANT". */
-    readonly invariant?: string;
+    /** Id of the violated invariant (e.g. "UNKNOWN_ENTITY_KEY"), used as the error `code`. Defaults to "INVARIANT". */
+    readonly invariant?: TBonsaiErrorCode;
     /** Namespace or name of the component involved. */
     readonly component?: string;
 };
@@ -24404,7 +24834,7 @@ type TInvariantDetails = {
  * ```typescript
  * invariant(handlers.size === 0, {
  *   message: "Duplicate command handler",
- *   invariant: "I10",
+ *   invariant: "DUPLICATE_NAMESPACE",
  *   component: "cart"
  * });
  * ```
@@ -25140,13 +25570,11 @@ declare function assertValidNamespace(namespace: string, options?: {
 }): void;
 
 /**
- * Stable error codes for namespace invariant violations.
- *
- * `NAMESPACE_DUPLICATE` is theoretically impossible with a manifest (TS1117
- * catches it), but the runtime safety net still raises it in case the
- * manifest is built dynamically.
+ * Stable error codes for namespace invariant violations. A duplicate
+ * namespace is impossible in a manifest (an object key, TS1117), and two
+ * Channels of one namespace are refused by the kernel (`DUPLICATE_NAMESPACE`).
  */
-type TBonsaiNamespaceErrorCode = "NAMESPACE_INVALID_FORMAT" | "NAMESPACE_RESERVED" | "NAMESPACE_DUPLICATE" | "NAMESPACE_UNKNOWN_REFERENCE" | "FEATURE_MISSING_CHANNEL" | "FEATURE_CHANNEL_NAMESPACE_MISMATCH" | "FEATURE_DEPENDENCY_NOT_QUERIED";
+type TBonsaiNamespaceErrorCode = "NAMESPACE_INVALID_FORMAT" | "NAMESPACE_RESERVED" | "NAMESPACE_UNKNOWN_REFERENCE" | "FEATURE_MISSING_CHANNEL" | "FEATURE_CHANNEL_NAMESPACE_MISMATCH" | "FEATURE_DEPENDENCY_NOT_QUERIED";
 /**
  * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
  *
@@ -25155,7 +25583,7 @@ type TBonsaiNamespaceErrorCode = "NAMESPACE_INVALID_FORMAT" | "NAMESPACE_RESERVE
 declare class BonsaiNamespaceError extends BonsaiError {
     readonly name: string;
     readonly code: TBonsaiNamespaceErrorCode;
-    constructor(code: TBonsaiNamespaceErrorCode, message: string);
+    constructor(code: TBonsaiNamespaceErrorCode, message: string, options?: TBonsaiErrorOptions);
 }
 
 /**
@@ -27858,5 +28286,5 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
     get started(): boolean;
 }
 
-export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RESTORE_ENTITY, RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, reasonOf, scrollProjections, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterChannel, TAdapterChannelDefinition, TAdapterChannelOf, TAdapterClass, TAdapterContract, TAdapterDependencies, TAdapterDescribeOptions, TAdapterDescription, TAdapterEntries, TAdapterFailure, TAdapterHolds, TAdapterHost, TAdapterInstance, TAdapterParams, TAdapterParamsOf, TAdapterPartOf, TAdapterReaction, TAdapterReference, TAnyEntity, TApplicationAdapter, TApplicationOptions, TApplicationSnapshot, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiDevTools, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConnectivityChannel, TConnectivityObservation, TConnectivityReading, TConsumedChannel, TConsumedChannels, TContractChannels, TDOMEventFor, TDependencyToken, TDocumentChannel, TDocumentObservation, TDocumentOperation, TDocumentParams, TDocumentProjectionDependencies, TDocumentProjections, TDocumentProjector, TDocumentReading, TDocumentRelay, TDomainAdapterToken, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEnvironmentChannel, TEnvironmentReading, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureAdapterDependencies, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryChannel, THistoryObservation, THistoryOperation, THistoryParams, THostClaim, TIntentForm, TInvariantDetails, TJsonSerializable, TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TLifecycleSignal, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoAdapterDependencies, TNoFeatureDependencies, TNotificationClassification, TNotificationDescription, TOperationDescription, TOperationName, TOriginKind, TOwnEventName, TProjectionDependencies, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TProjections, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TQueryableAdapterContract, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TScrollChannel, TScrollPosition, TScrollProjections, TScrollProjector, TScrollReading, TScrollRequestResult, TScrollRestoration, TShortcutDeclaration, TSlotDeclaration, TStartOptions, TStaticBinding, TStorageChannel, TStorageEntries, TStorageEntryState, TStorageObservation, TStorageOperation, TStorageParams, TStorageRead, TStorageValue, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TTriggeredToken, TTriggeredTokens, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidAdapterDependencies, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, TViewportChannel, TViewportParams, TViewportPreference, TViewportReading, TViewportSize, UnionToIntersection, ValidatedManifest };
+export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, ERROR_CATALOGUE, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RESTORE_ENTITY, RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, reasonOf, scrollProjections, serializeRoute, ui, warning };
+export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterChannel, TAdapterChannelDefinition, TAdapterChannelOf, TAdapterClass, TAdapterContract, TAdapterDependencies, TAdapterDescribeOptions, TAdapterDescription, TAdapterEntries, TAdapterFailure, TAdapterHolds, TAdapterHost, TAdapterInstance, TAdapterParams, TAdapterParamsOf, TAdapterPartOf, TAdapterReaction, TAdapterReference, TAnyEntity, TApplicationAdapter, TApplicationOptions, TApplicationSnapshot, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiDevTools, TBonsaiErrorCode, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConnectivityChannel, TConnectivityObservation, TConnectivityReading, TConsumedChannel, TConsumedChannels, TContractChannels, TDOMEventFor, TDependencyToken, TDocumentChannel, TDocumentObservation, TDocumentOperation, TDocumentParams, TDocumentProjectionDependencies, TDocumentProjections, TDocumentProjector, TDocumentReading, TDocumentRelay, TDomainAdapterToken, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEnvironmentChannel, TEnvironmentReading, TErrorEntry, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureAdapterDependencies, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryChannel, THistoryObservation, THistoryOperation, THistoryParams, THostClaim, TIntentForm, TInvariantDetails, TJsonSerializable, TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TLifecycleSignal, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoAdapterDependencies, TNoFeatureDependencies, TNotificationClassification, TNotificationDescription, TOperationDescription, TOperationName, TOriginKind, TOwnEventName, TProjectionDependencies, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TProjections, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TQueryableAdapterContract, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TScrollChannel, TScrollPosition, TScrollProjections, TScrollProjector, TScrollReading, TScrollRequestResult, TScrollRestoration, TShortcutDeclaration, TSlotDeclaration, TStartOptions, TStaticBinding, TStorageChannel, TStorageEntries, TStorageEntryState, TStorageObservation, TStorageOperation, TStorageParams, TStorageRead, TStorageValue, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TTriggeredToken, TTriggeredTokens, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidAdapterDependencies, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, TViewportChannel, TViewportParams, TViewportPreference, TViewportReading, TViewportSize, UnionToIntersection, ValidatedManifest };

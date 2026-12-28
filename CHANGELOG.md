@@ -12,6 +12,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Added
 
+- **ADR-42 — Catalogue des erreurs** : `ERROR_CATALOGUE` dans `@bonsai/error` donne, pour chacun des 81 codes, sa règle, quand il est levé et son remède. Le `code` d'une `BonsaiError` est typé par le catalogue (`TBonsaiErrorCode`) : un code inconnu ne compile pas. La `suggestion` n'est plus jamais vide (remède du code, ou suggestion contextuelle au point de levée) et tout message se termine par `→ suggestion`. Page de référence générée [`docs/spec/reference/erreurs.md`](docs/spec/reference/erreurs.md) (`pnpm errors`), vérifiée par `pnpm errors:check` en CI et au commit
 - **Strate 2c-2 — DevTools** ([ADR-40](docs/adr/ADR-40-devtools.md)) :
   - option `devTools` de l'Application : `app.devTools` (`TBonsaiDevTools`) — `onTrace` à plusieurs abonnés, `getChannelRegistry`, `getCausalChain`, `getErrors(code?)`, `getSnapshot`, `restoreSnapshot` ; `null` sans l'option ;
   - restauration vérifiée en entier (namespaces, JSON, schéma, invariants) avant tout changement, puis admise Feature par Feature d'antécédent inconnu ; réécriture clé par clé, intention `devtools:restore` ;
@@ -62,6 +63,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Changed
 
+- **Codes d'erreur** : `I96` (clé inconnue dans `on<Key>EntityUpdated`) devient `UNKNOWN_ENTITY_KEY`, l'invariant concerné étant I53 ; `NAMESPACE_DUPLICATE`, jamais levé, est retiré de `TBonsaiNamespaceErrorCode`. Les remèdes écrits dans les messages en sortent pour la `suggestion`
 - La trace de la racine est bornée : 1 000 entrées par défaut (tampon circulaire), réglable par l'option `traceLimit` ; `onTrace` reçoit toujours toutes les entrées
 - Chaque Composer engage à son démarrage un effet `prune server parts` sur son slot (ADR-39) : il apparaît dans les rapports d'effets
 - **Cassant** — Une seconde Application qui active le document ou l'historique sur un document où une autre racine les a déjà activés est refusée à `start()` (`HOST_ALREADY_CLAIMED`, B.2) ; de même un périmètre de stockage qui prolonge celui d'une autre racine (`OVERLAPPING_PERIMETERS`). `stop()` libère ces réservations

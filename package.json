@@ -35,6 +35,8 @@
     "tsc:check:strict": "tsc --noEmit -p tsconfig.strict.json",
     "invariants": "tsx tools/invariants/invariants.cli.ts",
     "invariants:check": "tsx tools/invariants/invariants.cli.ts --check",
+    "errors": "tsx tools/errors/errors.cli.ts",
+    "errors:check": "tsx tools/errors/errors.cli.ts --check",
     "pug": "tsx tools/pug-compiler/pug-compiler.cli.ts",
     "pug:check": "tsx tools/pug-compiler/pug-compiler.cli.ts --check",
     "format": "tsx tools/argument-layout/argument-layout.cli.ts && dprint fmt",

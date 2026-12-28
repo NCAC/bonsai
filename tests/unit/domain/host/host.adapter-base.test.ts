@@ -110,7 +110,7 @@ describe("The base of the adapters (ADR-36)", () => {
         /two adapters are declared under the namespace "cartStore"/
       );
       expect(() => new Application({ document, adapters: [PrefixStoreAdapter as never] })).toThrow(
-        /declare each with `PrefixStoreAdapter.scope\(namespace, params\)`/
+        /Declare each with `PrefixStoreAdapter.scope\(namespace, params\)`/
       );
       expect(() => new Application({ document, adapters: [class Plain {} as never] })).toThrow(
         /Plain is not an adapter of the host/

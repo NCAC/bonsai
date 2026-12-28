@@ -1,7 +1,7 @@
 /**
  * @bonsai/host - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-28T16:57:20.568Z
+ * Date: 2026-12-28T17:41:28.876Z
  */
 import { BonsaiError, reasonOf } from '@bonsai/error';
 import { DESCRIBE } from '@bonsai/kernel';
@@ -579,8 +579,10 @@ function projectionTreatments(adapter, projections, projectorOf) {
     const listen = {};
     for (const [namespace, events] of Object.entries(on)) {
         if (!listened.has(namespace)) {
-            throw new BonsaiError("UNDECLARED_DEPENDENCY", `${adapter} projects Events of "${namespace}" without listening to it: ` +
-                `add its token to projections.dependencies.listens (D16).`);
+            throw new BonsaiError("UNDECLARED_DEPENDENCY", `${adapter} projects Events of "${namespace}" without listening to it (D16)`, {
+                component: adapter,
+                suggestion: `Add the token of "${namespace}" to projections.dependencies.listens.`
+            });
         }
         const treatments = {};
         for (const [event, project] of Object.entries(events)) {

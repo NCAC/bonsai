@@ -1,4 +1,4 @@
-import { BonsaiError } from "@bonsai/error";
+import { BonsaiError, type TBonsaiErrorCode } from "@bonsai/error";
 import type { TFeatureContract } from "@bonsai/feature";
 import type { TViewContract } from "../view.contract.types";
 import { parseNamespacedKey } from "../view.namespaced-key";
@@ -33,7 +33,7 @@ export function checkTemplates(parameters: {
   const { declared, features, selectors, initial, allowRoot, component } = parameters;
   if (declared === null) return [];
   const fail = (
-    code: string,
+    code: TBonsaiErrorCode,
     message: string,
     suggestion?: string
   ): never => {

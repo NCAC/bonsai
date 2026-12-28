@@ -54,6 +54,7 @@ spec/
 | [6-transversal/validation](6-transversal/validation.md) | Compile-time, démarrage, refus du noyau | [06](../adr/ADR-06-modes-validation.md), [11](../adr/ADR-11-entity-schema-valibot.md) | 🟢 |
 | [devtools](devtools.md) | Trace de la racine (livrée), instrumentation cible | [31](../adr/ADR-31-strates-perimetre-v1.md) (strate 2c) | 🟡 |
 | [reference/invariants](reference/invariants.md) | Règles non négociables et leur vérification | — | 🟢 |
+| [reference/erreurs](reference/erreurs.md) | Catalogue des codes d'erreur : cause, remède, règle (généré) | — | 🟢 |
 | [reference/anti-patterns](reference/anti-patterns.md) | Patterns interdits | — | 🟢 |
 | [reference/glossaire](reference/glossaire.md) | Vocabulaire officiel | — | 🟢 |
 | [reference/types-index](reference/types-index.md) | Index des types TypeScript | — | 🟢 |

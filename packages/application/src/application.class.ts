@@ -314,9 +314,11 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
         throw new BonsaiNamespaceError(
           "FEATURE_MISSING_CHANNEL",
           `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
-            `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
-            `\`static readonly channel = { namespace: "${ownNamespace}" }\` ` +
-            `to the class.`
+            `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14)`,
+          {
+            suggestion:
+              `Add \`static readonly channel = { namespace: "${ownNamespace}" }\` to the class.`
+          }
         );
       }
       if (token.namespace !== ownNamespace) {

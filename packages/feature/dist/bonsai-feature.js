@@ -1,7 +1,7 @@
 /**
  * @bonsai/feature - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-28T16:57:15.423Z
+ * Date: 2026-12-28T17:41:24.078Z
  */
 import { BonsaiError, hardInvariant } from '@bonsai/error';
 import { describeEntity, bindEntityState } from '@bonsai/entity';
@@ -143,8 +143,8 @@ function restoreEntity(context, notification, state) {
  * A `BonsaiError` (ADR-05): codes are stable and meant to be matched by consumers.
  */
 class BonsaiNamespaceError extends BonsaiError {
-    constructor(code, message) {
-        super(code, message);
+    constructor(code, message, options = {}) {
+        super(code, message, options);
         this.name = "BonsaiNamespaceError";
     }
 }
@@ -397,7 +397,7 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
         const key = lowerFirst(match[1]);
         hardInvariant(stateKeys.has(key), {
             message: `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`,
-            invariant: "I96",
+            invariant: "UNKNOWN_ENTITY_KEY",
             component: __classPrivateFieldGet(this, _Feature_namespace, "f")
         });
     }
