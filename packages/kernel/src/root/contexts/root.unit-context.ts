@@ -246,6 +246,11 @@ export function createUnitContext(
         }
       });
     },
+    checkPart: (resource, check) => {
+      guard();
+      const record = ownedResource(resource, " (A1.b)");
+      if (record.alive && record.element !== null) check(record.element);
+    },
     simulate: (resource, type) => {
       guard();
       const record = ownedResource(resource, " (A1.b)");

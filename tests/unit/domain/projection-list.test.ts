@@ -149,4 +149,19 @@ describe("ProjectionList (ADR-23)", () => {
     list.reconcile(rows("a"));
     expect(log).toEqual(["update:a@0"]);
   });
+
+  it("I32 — removing an item that holds a part's element is refused before anything moves", () => {
+    const list = new ProjectionList(listValue, options);
+    list.reconcile(rows("a", "b"));
+    listValue.children[0]!.append(document.createElement("div"));
+    listValue.querySelector("li > div")!.setAttribute("data-bonsai-part", "child");
+    let error: unknown;
+    try {
+      list.reconcile(rows("b", "c"));
+    } catch (caught) {
+      error = caught;
+    }
+    expect((error as BonsaiError).code).toBe("ATTRIBUTED_CONTENT");
+    expect(keys(listValue)).toEqual(["a", "b"]);
+  });
 });

@@ -27,6 +27,11 @@ export { Root } from "./root/root.class";
 export type { TChannelRegistryEntry, TRootInspection } from "./root/root.inspection";
 export type { TRootOptions } from "./root/root.options.types";
 export { wasAdopted } from "./root/structure/root.part-materialization";
+export {
+  holdsAttributedContent,
+  ownerPartOf,
+  partElement
+} from "./root/structure/root.part-ownership";
 export type * from "./types/kernel.component.types";
 export type * from "./types/kernel.contexts.types";
 export type * from "./types/kernel.trace.types";

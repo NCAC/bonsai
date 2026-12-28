@@ -50,6 +50,11 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 ### Fixed
 
 - **C.1, D14** — La racine déclare tous ses enfants et établit leurs Channels avant de les initialiser (`declareComponent`, puis `initializeComponent` dans l'ordre des dépendances). Une Query vers un enfant pas encore initialisé est refusée comme non prête (`TARGET_NOT_READY`) au lieu de `UNKNOWN_TARGET`, et un Event émis pendant le démarrage atteint aussi les enfants de la racine déclarés après son auteur (écart relevé dans l'ADR-37)
+- **I32, I38, I40, I99 — Exclusion du contenu des slots** ([ADR-41](docs/adr/ADR-41-exclusion-des-slots.md)) :
+  - `getUI` et les templates désignent le premier élément de la part elle-même : un élément d'une View enfant n'est plus atteint, même s'il correspond au sélecteur ; un sélecteur qui ne correspond qu'au contenu d'un slot échoue en `UI_ELEMENT_NOT_FOUND`, avec une suggestion ;
+  - `text()` sur un élément de slot ou qui en contient un est refusé dans le handler (`ATTRIBUTED_CONTENT`, l'unité échoue) ; un `if` ou un `each` de template qui retirerait un slot est refusé à l'engagement, zone intacte ;
+  - un fait dont la cible est l'élément de slot lui-même est admis par la View qui le porte (il n'était admis par personne) ;
+  - noyau : `ownerPartOf`, `partElement`, `holdsAttributedContent` (internes) et `checkPart` dans le contexte d'unité
 
 ### Changed
 

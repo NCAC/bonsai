@@ -72,6 +72,13 @@ export type TUnitContext = TReadContext & {
     write: (element: Element) => void
   ): void;
   /**
+   * Runs a check of the framework on the element of a resource owned by self,
+   * synchronously, when it is already materialized (I32, ADR-41): an error it
+   * throws fails the treatment, before anything is engaged (G7). Nothing is
+   * run on a part not materialized yet: the engaged write checks again.
+   */
+  checkPart(resource: TResourceHandle, check: (element: Element) => void): void;
+  /**
    * Instrumented simulation of a host event on a resource owned by self (C.4):
    * engaged after validation; the occurrence it produces is correlated with
    * the current treatment, never qualified as independent.

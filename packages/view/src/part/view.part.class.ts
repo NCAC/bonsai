@@ -4,7 +4,7 @@ import {
   type TConsumedChannels,
   type TFeatureContract
 } from "@bonsai/feature";
-import type { TResourceHandle, TUnitContext } from "@bonsai/kernel";
+import { partElement, type TResourceHandle, type TUnitContext } from "@bonsai/kernel";
 import { eventContextOf, factContextOf, localContextOf } from "../handlers/view.handler-contexts";
 import { declaredMethodNames, localHandlerName } from "../handlers/view.handler-names";
 import type { TEventContext, TFactContext } from "../handlers/view.handlers.types";
@@ -17,6 +17,7 @@ import type { TCheckedBinding } from "../render/view.template-check.types";
 import { projectBindings } from "../render/view.template-project";
 import type { ExtractElement, TUIContract, TUIElements } from "../ui/view.ui-contract.types";
 import type { TViewContract } from "../view.contract.types";
+import { refuseAttributedContent, uiElementOf } from "./view.part-elements";
 import type { TPartOptions, TPartRuntime } from "./view.part.types";
 
 /** @internal Reads the declarations of a part and gives the description its runtime. */
@@ -125,27 +126,29 @@ export abstract class PresentationPart<TContract extends TViewContract = TViewCo
       );
     }
     const part = context.resolve(context.designation()!);
+    const component = this.constructor.name;
     const write = (label: string, apply: (element: HTMLElement) => void): void => {
       context.project(
         part,
         `${key}.${label}`,
-        (root) => {
-          const element = root.querySelector(selector) as HTMLElement | null;
-          if (element === null) {
-            throw new BonsaiError(
-              "UI_ELEMENT_NOT_FOUND",
-              `UI element "${key}" not found with selector "${selector}" in the part`
-            );
-          }
-          apply(element);
-        }
+        (root) => apply(uiElementOf({ part: root, key, selector, component }))
       );
     };
     return {
-      text: (value) =>
+      text: (value) => {
+        const guarded = `ui.${key}.text()`;
+        // I32: refused in the handler when the part is materialized, so that the unit fails (G7).
+        context.checkPart(part, (root) => {
+          const element = partElement(root, selector);
+          if (element !== null) {
+            refuseAttributedContent({ node: element, write: guarded, component });
+          }
+        });
         write("text", (element) => {
+          refuseAttributedContent({ node: element, write: guarded, component });
           element.textContent = value;
-        }),
+        });
+      },
       attribute: (name, value) =>
         write(`attr:${name}`, (element) => {
           element.setAttribute(name, value);
@@ -237,6 +240,7 @@ export abstract class PresentationPart<TContract extends TViewContract = TViewCo
         projected: this.#projected,
         nodes: this.#nodes,
         selectors: this.#selectors,
+        component: this.constructor.name,
         local: () => this.#local.value,
         params: () => this[PART_PARAMS](context)
       },

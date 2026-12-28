@@ -72,6 +72,7 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | [ADR-38](ADR-38-catalogue-synchrone.md) | Catalogue synchrone : viewport, défilement, connectivité, environnement ; un Event par image, points de rupture en largeurs minimales, projection du défilement | 🟢 ✅ |
 | [ADR-39](ADR-39-hydratation-mise-en-oeuvre.md) | Mise en œuvre de l'hydratation : adoption par `data-bonsai-part`, parts orphelines retirées, `serverState` comme état initial | 🟢 ✅ |
 | [ADR-40](ADR-40-devtools.md) | DevTools : option `devTools`, trace bornée (`traceLimit`), inspection par la racine, restauration admise Feature par Feature après validation | 🟢 ✅ |
+| [ADR-41](ADR-41-exclusion-des-slots.md) | Exclusion du contenu des slots : résolution dans la part, écriture destructrice refusée dans le handler, élément de slot à la View | 🟢 ✅ |
 
 ### Rendu
 

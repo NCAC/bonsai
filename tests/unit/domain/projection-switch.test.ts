@@ -121,4 +121,25 @@ describe("ProjectionSwitch (ADR-22)", () => {
     expect(error).toBeInstanceOf(BonsaiError);
     expect((error as BonsaiError).code).toBe("TEMPLATE_MISMATCH");
   });
+
+  it("I32 — a branch switch that would take away a part's element is refused, and the zone stays intact", () => {
+    const projectionSwitch = zone(1);
+    // The active branch holds the element of an attributed part (a child View in a slot).
+    host.querySelector("b")!.append(document.createElement("div"));
+    host.querySelector("b > div")!.setAttribute("data-bonsai-part", "child");
+    const before = host.innerHTML;
+    let error: unknown;
+    try {
+      projectionSwitch.project(
+        2,
+        create,
+        setup
+      );
+    } catch (caught) {
+      error = caught;
+    }
+    expect((error as BonsaiError).code).toBe("ATTRIBUTED_CONTENT");
+    expect(host.innerHTML).toBe(before);
+    expect(projectionSwitch.branch).toBe(1);
+  });
 });

@@ -1,5 +1,5 @@
-import { BonsaiError } from "@bonsai/error";
 import { type TResourceHandle, type TUnitContext, wasAdopted } from "@bonsai/kernel";
+import { uiElementOf } from "../part/view.part-elements";
 import type { TCheckedBinding } from "./view.template-check.types";
 
 /** Confined local state of a View used by its projections (16.5); journaled, so a failed unit restores it (G7). */
@@ -10,6 +10,8 @@ export type TProjectionState = {
   readonly nodes: WeakMap<Element, unknown>;
   /** CSS selector of each UI key. */
   readonly selectors: Readonly<Record<string, string>>;
+  /** Name of the View or Behavior, for the errors. */
+  readonly component: string;
   /** Current local state of the part, frozen (ADR-17). */
   readonly local: () => unknown;
   /** Creation parameters of the part: the View's, or a Behavior's (`with()`). */
@@ -59,22 +61,19 @@ function remember(
   });
 }
 
-/** Container of a binding at engagement: the part itself, or its UI key element. */
+/** Container of a binding at engagement: the part itself, or its UI key element (I40). */
 function containerOf(
   root: Element,
   key: string,
-  selectors: Readonly<Record<string, string>>
+  state: TProjectionState
 ): HTMLElement {
   if (key === "root") return root as HTMLElement;
-  const selector = selectors[key]!;
-  const element = root.querySelector(selector) as HTMLElement | null;
-  if (element === null) {
-    throw new BonsaiError(
-      "UI_ELEMENT_NOT_FOUND",
-      `UI element "${key}" not found with selector "${selector}" in the part`
-    );
-  }
-  return element;
+  return uiElementOf({
+    part: root,
+    key,
+    selector: state.selectors[key]!,
+    component: state.component
+  });
 }
 
 /**
@@ -141,7 +140,7 @@ export function projectBindings(parameters: {
         const container = containerOf(
           root,
           binding.key,
-          state.selectors
+          state
         );
         if (creation) {
           // ADR-24 H1, H2, H4: on a part rendered by the server, the nodes are located,
