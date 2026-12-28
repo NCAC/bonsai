@@ -1,7 +1,7 @@
 /**
  * @bonsai/application - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-28T12:10:44.646Z
+ * Date: 2026-12-28T17:41:44.903Z
  */
 import { BonsaiError, isDev } from '@bonsai/error';
 import { BonsaiNamespaceError, RESTORE_ENTITY, describeFeature, assertValidNamespace } from '@bonsai/feature';
@@ -59,11 +59,11 @@ function resolveAdapters(adapters) {
     const resolved = adapters.map((declared) => {
         const adapter = isInstance(declared) ? declared.adapter : declared;
         if (!(adapter.prototype instanceof AdapterBase)) {
-            throw new BonsaiError("NOT_AN_ADAPTER", `${adapter.name ?? "this class"} is not an adapter of the host: extend a class of @bonsai/host (ADR-36)`);
+            throw new BonsaiError("NOT_AN_ADAPTER", `${adapter.name ?? "this class"} is not an adapter of the host (ADR-36)`);
         }
         const scoped = isScoped(adapter);
         if (scoped && !isInstance(declared)) {
-            throw new BonsaiError("SCOPE_REQUIRED", `the adapters of the category "${adapter.category}" have several instances: declare each with \`${adapter.name}.scope(namespace, params)\``);
+            throw new BonsaiError("SCOPE_REQUIRED", `the adapters of the category "${adapter.category}" have several instances`, { suggestion: `Declare each with \`${adapter.name}.scope(namespace, params)\`.` });
         }
         return {
             instance: new adapter(),
@@ -151,8 +151,7 @@ function checkFeatureAdapterReferences(feature, dependencies, adapters) {
     const { listens = [], queries = [], adapters: declared = {} } = dependencies;
     for (const token of [...listens, ...queries]) {
         if (parts.has(token.namespace)) {
-            throw new BonsaiError("ADAPTER_OUTSIDE_ADAPTERS", `Feature "${feature}" declares the adapter "${token.namespace}" outside \`adapters\`. ` +
-                `Declare it under \`adapters.listens\`, \`adapters.queries\` or \`adapters.triggers\`.`);
+            throw new BonsaiError("ADAPTER_OUTSIDE_ADAPTERS", `Feature "${feature}" declares the adapter "${token.namespace}" outside \`adapters\`.`, { component: feature });
         }
     }
     const { listens: heard = [], queries: asked = [], triggers = [] } = declared;
@@ -462,9 +461,9 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
             typeof token !== "object" ||
             typeof token.namespace !== "string") {
             throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
-                `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14). Add ` +
-                `\`static readonly channel = { namespace: "${ownNamespace}" }\` ` +
-                `to the class.`);
+                `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14)`, {
+                suggestion: `Add \`static readonly channel = { namespace: "${ownNamespace}" }\` to the class.`
+            });
         }
         if (token.namespace !== ownNamespace) {
             throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares ` +
