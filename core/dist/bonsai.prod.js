@@ -19899,7 +19899,7 @@ function createDevTools(rootOf) {
         return root;
     };
     const refuse = (reason, cause) => {
-        throw new BonsaiError("INVALID_SNAPSHOT", `the snapshot cannot be restored: ${reason}`, cause);
+        throw new BonsaiError("INVALID_SNAPSHOT", `the snapshot cannot be restored: ${reason}`, { cause });
     };
     const devTools = Object.freeze({
         onTrace: (listener) => {
