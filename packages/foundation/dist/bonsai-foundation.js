@@ -1,7 +1,7 @@
 /**
  * @bonsai/foundation - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-28T17:41:41.058Z
+ * Date: 2026-12-28T18:58:05.724Z
  */
 /** Errors of the Application, its Features, Entities, Composers and router. */
 const DOMAIN_ERRORS = {
@@ -94,6 +94,11 @@ const DOMAIN_ERRORS = {
         rule: "C.3, G5",
         when: "An operation reserved to handlers is used outside one.",
         remedy: "Use it inside a handler; outside, observe through a Query or an Event."
+    },
+    CONTRACT_KEY_MISMATCH: {
+        rule: "I87",
+        when: "The key of an entry of `features` or `adapters` is not the namespace of the Channel it references.",
+        remedy: "Key each entry by the namespace of its Feature or adapter."
     },
     DUPLICATE_CHANNEL: {
         rule: "ADR-36",
@@ -292,6 +297,11 @@ const KERNEL_ERRORS = {
 
 /** Errors of the user interface: Views, Behaviors, templates. */
 const VIEW_ERRORS = {
+    AD_HOC_FIELD: {
+        rule: "I30, I42",
+        when: "A View or a Behavior declares a field of its own.",
+        remedy: "Keep presentation state in localState, and domain state in an Entity."
+    },
     INVALID_BEHAVIOR: {
         rule: "ADR-21",
         when: "`behaviors` lists something that is neither a Behavior class nor `Behavior.with(values)`.",
