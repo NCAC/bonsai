@@ -48,7 +48,7 @@ export async function open(page: Page, path: string): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-bonsai", "started");
 }
 
-export const cartCount = (page: Page) => page.locator("[data-ui='cartCount']");
+export const cartCount = (page: Page) => page.locator(".ShopNavigation-cartCount");
 
 export const test = base.extend<{ errors: string[] }>({
   // Chaque parcours échoue si la page journalise une erreur.

@@ -48,7 +48,7 @@ function $c0($data: TData): DocumentFragment {
   const $f = document.createDocumentFragment();
   $f.append(ProjectionSwitch.create($v.s0, $v.s0 === 0 ? $c1($data) : null));
   const $n0 = document.createElement("ul");
-  $n0.setAttribute("class", "orders");
+  $n0.setAttribute("class", "OrderHistory");
   $n0.append(...$v.s1.map(($it, $i) => $c2($data, $it, $i)));
   $f.append($n0);
   return $f;
@@ -58,7 +58,7 @@ function $c1($data: TData): DocumentFragment {
   const $v = $e1($data);
   const $f = document.createDocumentFragment();
   const $n0 = document.createElement("p");
-  $n0.setAttribute("class", "empty");
+  $n0.setAttribute("class", "AccountPage-noOrders");
   $n0.textContent = "Aucune commande pour l'instant.";
   $f.append($n0);
   return $f;
@@ -67,18 +67,18 @@ function $c1($data: TData): DocumentFragment {
 function $c2($data: TData, order$1: $Item<ReturnType<typeof $e0>["s1"]>, index$2: number): HTMLElement {
   const $v = $e2($data, order$1, index$2);
   const $n0 = document.createElement("li");
-  $n0.setAttribute("class", "order");
+  $n0.setAttribute("class", "OrderHistoryEntry");
   $attr($n0, "data-item-id", $v.s2);
   const $n1 = document.createElement("strong");
-  $n1.setAttribute("class", "order-id");
+  $n1.setAttribute("class", "OrderHistoryEntry-id");
   $n1.textContent = $v.s3;
   $n0.append($n1);
   const $n2 = document.createElement("span");
-  $n2.setAttribute("class", "order-summary");
+  $n2.setAttribute("class", "OrderHistoryEntry-summary");
   $n2.textContent = $v.s4;
   $n0.append($n2);
   const $n3 = document.createElement("span");
-  $n3.setAttribute("class", "order-total");
+  $n3.setAttribute("class", "OrderHistoryEntry-total");
   $n3.textContent = $v.s5;
   $n0.append($n3);
   return $n0;

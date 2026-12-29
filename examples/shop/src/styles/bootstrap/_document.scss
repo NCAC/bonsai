@@ -1,0 +1,9 @@
+// Le document : couleurs et police de la page entière.
+@use "../tokens";
+
+body {
+  margin: 0;
+  background: tokens.$color_paper;
+  color: tokens.$color_ink;
+  font-family: tokens.$font_family;
+}

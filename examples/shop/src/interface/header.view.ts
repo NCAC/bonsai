@@ -58,11 +58,12 @@ const headerUi = {
   accountLabel: ui<HTMLElement>()([])
 } satisfies TUIContract;
 
+// Les éléments sont désignés par leur classe ROCS : le rôle sert aussi de prise au JavaScript.
 const headerElements = {
-  menu: "[data-ui='menu']",
-  menuToggle: ".menu-toggle",
-  cartCount: "[data-ui='cartCount']",
-  accountLabel: "[data-ui='accountLabel']"
+  menu: ".ShopNavigation-categories",
+  menuToggle: ".CategoryMenu-toggle",
+  cartCount: ".ShopNavigation-cartCount",
+  accountLabel: ".ShopNavigation-accountLink"
 } satisfies TUIElements<typeof headerUi>;
 
 type THeaderLocal = { menuOpen: boolean };
@@ -89,11 +90,14 @@ const headerTemplates = {
     on: ["viewport:breakpointChanged"],
     select: (breakpoint, local) => {
       const compact = breakpoint === "sm";
+      const listVisible = !compact || local.menuOpen;
       return {
-        compact: String(compact),
-        open: String(!compact || local.menuOpen),
+        layout: compact ? "compact" : "wide",
+        expanded: listVisible ? "true" : "false",
+        toggleHidden: !compact,
+        listHidden: !listVisible,
         items: MENU
-      };
+      } as const;
     }
   }),
   cartCount: bind<THeaderContract>()({
@@ -126,10 +130,13 @@ export class HeaderView extends View<THeaderContract>
     return headerElements;
   }
   override get template() {
-    return `<a class="brand" href="${href.home}" data-link="${href.home}">Boutique Bonsai</a>` +
-      `<nav data-ui="menu" aria-label="Catégories"></nav>` +
-      `<a class="cart-link" href="${href.cart}" data-link="${href.cart}">Panier (<span data-ui="cartCount"></span>)</a>` +
-      `<a class="account-link" href="${href.account}" data-link="${href.account}" data-ui="accountLabel"></a>`;
+    return `<div class="ShopNavigation">` +
+      `<a class="ShopNavigation-brand" href="${href.home}" data-link="${href.home}">Boutique Bonsai</a>` +
+      `<div class="ShopNavigation-categories"></div>` +
+      `<a class="ShopNavigation-cartLink" href="${href.cart}" data-link="${href.cart}">` +
+      `Panier (<span class="ShopNavigation-cartCount"></span>)</a>` +
+      `<a class="ShopNavigation-accountLink" href="${href.account}" data-link="${href.account}"></a>` +
+      `</div>`;
   }
   override get templates(): TViewTemplates<THeaderContract> {
     return headerTemplates;

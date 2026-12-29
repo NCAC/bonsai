@@ -1,0 +1,32 @@
+// La page d'un produit et sa fiche.
+@use "../behaviors/text";
+@use "../components/action";
+@use "../components/stack";
+
+.ProductPage-backLink {
+  @include text.text_link;
+}
+
+.ProductPage-missing {
+  @include text.text_alert;
+}
+
+.ProductSheet {
+  @include stack.form_stack;
+}
+
+.ProductSheet-title {
+  @include text.heading_page;
+}
+
+.ProductSheet-description {
+  @include text.margin_reset_text;
+}
+
+.ProductSheet-price {
+  @include text.text_strong;
+}
+
+.ProductSheet-add {
+  @include action.primary_action;
+}

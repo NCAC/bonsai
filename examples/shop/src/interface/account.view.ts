@@ -49,14 +49,16 @@ export class SignInView extends View<TSignInContract> implements TViewCallbacks<
     return signInUi;
   }
   get uiElements() {
-    return { field: "input[data-field]", form: "form", error: "[data-ui='error']" };
+    return { field: ".SignInForm-input", form: ".SignInForm", error: ".SignInForm-error" };
   }
   override get template() {
-    return `<h1 class="page-title">Connexion</h1><form class="sign-in" novalidate>` +
-      `<label>Nom <input type="text" name="name" data-field="name"></label>` +
-      `<label>Email <input type="email" name="email" data-field="email"></label>` +
-      `<p class="errors" data-ui="error" role="alert"></p>` +
-      `<button type="submit">Se connecter</button></form>`;
+    return `<section class="SignInPage"><h1 class="SignInPage-title">Connexion</h1>` +
+      `<form class="SignInForm" novalidate>` +
+      `<label class="SignInForm-field">Nom <input class="SignInForm-input" type="text" name="name" data-field="name"></label>` +
+      `<label class="SignInForm-field">Email ` +
+      `<input class="SignInForm-input" type="email" name="email" data-field="email"></label>` +
+      `<p class="SignInForm-error" role="alert"></p>` +
+      `<button class="SignInForm-submit" type="submit">Se connecter</button></form></section>`;
   }
   override get localState(): TSignInLocal {
     return { name: "", email: "", error: "" };
@@ -135,15 +137,16 @@ export class ProfileView extends View<TProfileContract>
   }
   get uiElements() {
     return {
-      greeting: "[data-ui='greeting']",
-      orders: "[data-ui='orders']",
-      signOut: "button.sign-out"
+      greeting: ".AccountPage-greeting",
+      orders: ".AccountPage-orders",
+      signOut: ".AccountPage-signOut"
     };
   }
   override get template() {
-    return `<h1 class="page-title">Mon compte</h1><p data-ui="greeting"></p>` +
-      `<h2>Mes commandes</h2><div data-ui="orders"></div>` +
-      `<button type="button" class="sign-out">Se déconnecter</button>`;
+    return `<section class="AccountPage"><h1 class="AccountPage-title">Mon compte</h1>` +
+      `<p class="AccountPage-greeting"></p>` +
+      `<h2 class="AccountPage-ordersTitle">Mes commandes</h2><div class="AccountPage-orders"></div>` +
+      `<button class="AccountPage-signOut" type="button">Se déconnecter</button></section>`;
   }
   override get templates(): TViewTemplates<TProfileContract> {
     return profileTemplates;

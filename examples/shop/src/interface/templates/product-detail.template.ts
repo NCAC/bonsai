@@ -49,23 +49,23 @@ function $c0($data: TData): DocumentFragment {
 function $c1($data: TData): DocumentFragment {
   const $v = $e1($data);
   const $f = document.createDocumentFragment();
-  const $n0 = document.createElement("article");
-  $n0.setAttribute("class", "product-detail");
+  const $n0 = document.createElement("div");
+  $n0.setAttribute("class", "ProductSheet");
   $attr($n0, "data-item-id", $v.s0);
   const $n1 = document.createElement("h1");
-  $n1.setAttribute("class", "page-title");
+  $n1.setAttribute("class", "ProductSheet-title");
   $n1.textContent = $v.s1;
   $n0.append($n1);
   const $n2 = document.createElement("p");
-  $n2.setAttribute("class", "description");
+  $n2.setAttribute("class", "ProductSheet-description");
   $n2.textContent = $v.s2;
   $n0.append($n2);
   const $n3 = document.createElement("p");
-  $n3.setAttribute("class", "product-price");
+  $n3.setAttribute("class", "ProductSheet-price");
   $n3.textContent = $v.s3;
   $n0.append($n3);
   const $n4 = document.createElement("button");
-  $n4.setAttribute("class", "add");
+  $n4.setAttribute("class", "ProductSheet-add");
   $n4.setAttribute("type", "button");
   $n4.textContent = "Ajouter au panier";
   $n0.append($n4);
@@ -77,7 +77,7 @@ function $c2($data: TData): DocumentFragment {
   const $v = $e2($data);
   const $f = document.createDocumentFragment();
   const $n0 = document.createElement("p");
-  $n0.setAttribute("class", "not-found");
+  $n0.setAttribute("class", "ProductPage-missing");
   $n0.textContent = "Ce produit n'existe pas.";
   $f.append($n0);
   return $f;

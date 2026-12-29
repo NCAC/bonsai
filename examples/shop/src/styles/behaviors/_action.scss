@@ -1,0 +1,30 @@
+// Garanties d'action : l'apparence d'un déclencheur, sans état.
+@use "../tokens";
+
+@mixin action_filled {
+  display: inline-block;
+  padding: 0.4rem 0.9rem;
+  border: tokens.$border_width solid tokens.$color_leaf;
+  border-radius: tokens.$radius;
+  background: tokens.$color_leaf;
+  color: tokens.$color_surface;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+@mixin action_outlined {
+  display: inline-block;
+  padding: 0.4rem 0.9rem;
+  border: tokens.$border_width solid tokens.$color_leaf;
+  border-radius: tokens.$radius;
+  background: tokens.$color_surface;
+  color: tokens.$color_leaf;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+@mixin action_dimmed {
+  opacity: 0.85;
+}

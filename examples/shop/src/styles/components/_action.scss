@@ -1,0 +1,19 @@
+// Déclencheurs : une apparence et son survol.
+@use "../behaviors/action";
+@use "../combinators/state";
+
+@mixin primary_action {
+  @include action.action_filled;
+
+  @include state.when_hovered {
+    @include action.action_dimmed;
+  }
+}
+
+@mixin secondary_action {
+  @include action.action_outlined;
+
+  @include state.when_hovered {
+    @include action.action_dimmed;
+  }
+}

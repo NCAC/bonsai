@@ -13,9 +13,9 @@ pnpm tsc:check:tests || {
   exit 1
 }
 
-echo "🔍 Type-checking de l'application d'exemple (examples/shop, strict)..."
+echo "🔍 Application d'exemple : typage strict et styles ROCS (examples/shop)..."
 pnpm example:check || {
-  echo "❌ L'application d'exemple ne compile plus contre @bonsai/core. Commit annulé."
+  echo "❌ L'application d'exemple ne compile plus contre @bonsai/core, ou ses styles ne respectent plus ROCS. Commit annulé."
   exit 1
 }
 

@@ -1,0 +1,36 @@
+// La connexion et le compte, avec l'historique des commandes.
+@use "../behaviors/text";
+@use "../components/action";
+@use "../components/stack";
+
+.SignInPage-title {
+  @include text.heading_page;
+}
+
+.AccountPage-title {
+  @include text.heading_page;
+}
+
+.AccountPage-ordersTitle {
+  @include text.heading_section;
+}
+
+.AccountPage-noOrders {
+  @include text.margin_reset_text;
+}
+
+.AccountPage-signOut {
+  @include action.secondary_action;
+}
+
+.OrderHistory {
+  @include stack.entry_stack;
+}
+
+.OrderHistoryEntry {
+  @include stack.entry_row;
+}
+
+.OrderHistoryEntry-total {
+  @include text.text_strong;
+}

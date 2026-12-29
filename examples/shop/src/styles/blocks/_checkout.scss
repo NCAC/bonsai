@@ -1,0 +1,82 @@
+// La commande : son cadre, ses formulaires, sa confirmation.
+@use "../behaviors/text";
+@use "../components/action";
+@use "../components/stack";
+
+.CheckoutPage-title {
+  @include text.heading_page;
+}
+
+.CheckoutPage-progress {
+  @include text.text_strong;
+}
+
+// Les formulaires partagent leur forme par les components, une règle par classe :
+// les combinators exigent un `&` composé unique (architecture Sass §1.2).
+.ShippingForm {
+  @include stack.form_stack;
+}
+
+.PaymentForm {
+  @include stack.form_stack;
+}
+
+.SignInForm {
+  @include stack.form_stack;
+}
+
+.ShippingForm-field {
+  @include stack.field_stack;
+}
+
+.PaymentForm-field {
+  @include stack.field_stack;
+}
+
+.SignInForm-field {
+  @include stack.field_stack;
+}
+
+.ShippingForm-errors {
+  @include text.text_alert;
+}
+
+.PaymentForm-errors {
+  @include text.text_alert;
+}
+
+.SignInForm-error {
+  @include text.text_alert;
+}
+
+.ShippingForm-submit {
+  @include action.primary_action;
+}
+
+.PaymentForm-submit {
+  @include action.primary_action;
+}
+
+.SignInForm-submit {
+  @include action.primary_action;
+}
+
+.PaymentForm-back {
+  @include action.secondary_action;
+}
+
+.OrderConfirmation {
+  @include stack.form_stack;
+}
+
+.OrderConfirmation-summary {
+  @include text.text_strong;
+}
+
+.OrderConfirmation-restart {
+  @include action.secondary_action;
+}
+
+.EmptyCartNotice-catalogLink {
+  @include text.text_link;
+}

@@ -43,7 +43,7 @@ function $c0($data: TData): DocumentFragment {
   const $v = $e0($data);
   const $f = document.createDocumentFragment();
   const $n0 = document.createElement("ul");
-  $n0.setAttribute("class", "products");
+  $n0.setAttribute("class", "CatalogPage-productList");
   $n0.append(...$v.s0.map(($it, $i) => $c1($data, $it, $i)));
   $f.append($n0);
   return $f;
@@ -52,20 +52,20 @@ function $c0($data: TData): DocumentFragment {
 function $c1($data: TData, product$1: $Item<ReturnType<typeof $e0>["s0"]>, index$2: number): HTMLElement {
   const $v = $e1($data, product$1, index$2);
   const $n0 = document.createElement("li");
-  $n0.setAttribute("class", "product");
+  $n0.setAttribute("class", "CatalogProduct");
   $attr($n0, "data-item-id", $v.s1);
   const $n1 = document.createElement("a");
-  $n1.setAttribute("class", "product-name");
+  $n1.setAttribute("class", "CatalogProduct-name");
   $attr($n1, "href", $v.s2);
   $attr($n1, "data-link", $v.s3);
   $n1.textContent = $v.s4;
   $n0.append($n1);
   const $n2 = document.createElement("span");
-  $n2.setAttribute("class", "product-price");
+  $n2.setAttribute("class", "CatalogProduct-price");
   $n2.textContent = $v.s5;
   $n0.append($n2);
   const $n3 = document.createElement("button");
-  $n3.setAttribute("class", "add");
+  $n3.setAttribute("class", "CatalogProduct-add");
   $n3.setAttribute("type", "button");
   $n3.textContent = "Ajouter au panier";
   $n0.append($n3);

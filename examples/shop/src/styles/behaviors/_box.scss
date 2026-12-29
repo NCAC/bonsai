@@ -1,0 +1,21 @@
+// Garanties de boîte : surfaces, bordures, espacements internes.
+@use "../tokens";
+
+@mixin surface_panel {
+  border: tokens.$border_width solid tokens.$color_line;
+  border-radius: tokens.$radius;
+  background: tokens.$color_surface;
+}
+
+@mixin surface_band {
+  border-bottom: tokens.$border_width solid tokens.$color_line;
+  background: tokens.$color_surface;
+}
+
+@mixin padding_panel {
+  padding: tokens.$space_md tokens.$space_lg;
+}
+
+@mixin padding_page {
+  padding: tokens.$space_xl;
+}

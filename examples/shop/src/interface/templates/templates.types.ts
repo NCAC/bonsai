@@ -33,8 +33,13 @@ export type TOrderListData = { readonly empty: boolean; readonly orders: readonl
 
 export type TMenuItem = { readonly href: string; readonly label: string };
 export type THeaderMenuData = {
-  /** `"true"` sous le premier point de rupture : le menu se replie derrière son bouton. */
-  readonly compact: string;
-  readonly open: string;
+  /** État dynamique du menu : `"compact"` sous le premier point de rupture, sinon `"wide"`. */
+  readonly layout: "compact" | "wide";
+  /** `aria-expanded` du bouton : `"true"` quand la liste est visible. */
+  readonly expanded: "true" | "false";
+  /** Le bouton n'existe qu'en disposition compacte. */
+  readonly toggleHidden: boolean;
+  /** La liste se replie en disposition compacte, tant que le bouton ne l'a pas ouverte. */
+  readonly listHidden: boolean;
   readonly items: readonly TMenuItem[];
 };

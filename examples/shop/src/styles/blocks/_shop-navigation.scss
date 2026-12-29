@@ -1,0 +1,26 @@
+// La barre de navigation : la marque, les catégories, le panier, le compte.
+@use "../behaviors/layout";
+@use "../behaviors/text";
+@use "../components/frame";
+
+.ShopNavigation {
+  @include frame.inline_cluster;
+}
+
+.ShopNavigation-brand {
+  @include text.text_plain_link;
+  @include text.text_strong;
+  @include layout.push_after;
+}
+
+.ShopNavigation-cartLink {
+  @include text.text_link;
+}
+
+.ShopNavigation-accountLink {
+  @include text.text_link;
+}
+
+.ShopNavigation-cartCount {
+  @include text.text_strong;
+}

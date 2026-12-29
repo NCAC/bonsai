@@ -1,0 +1,27 @@
+// Empilements : formulaires, champs, listes d'entrées.
+@use "../behaviors/box";
+@use "../behaviors/layout";
+
+@mixin form_stack {
+  @include layout.grid_flow;
+  @include layout.gap_medium;
+  @include layout.form_column;
+}
+
+@mixin field_stack {
+  @include layout.grid_flow;
+  @include layout.gap_small;
+}
+
+@mixin entry_stack {
+  @include layout.bare_list;
+  @include layout.grid_flow;
+  @include layout.gap_medium;
+}
+
+@mixin entry_row {
+  @include box.surface_panel;
+  @include box.padding_panel;
+  @include layout.row_cluster;
+  @include layout.gap_large;
+}

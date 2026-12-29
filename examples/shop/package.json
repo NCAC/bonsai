@@ -9,16 +9,23 @@
     "templates": "pnpm -w pug examples/shop",
     "templates:check": "pnpm -w pug:check examples/shop",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "styles:check": "stylelint \"src/styles/**/*.scss\" --max-warnings 0 && rocs --dir src/styles --strict && sass-architecture check src/styles --strict --compile",
+    "check": "pnpm typecheck && pnpm styles:check",
     "test": "playwright test"
   },
   "dependencies": {
     "@bonsai/core": "workspace:*"
   },
   "devDependencies": {
-    "@happy-dom/global-registrator": "^21.0.4",
     "@playwright/test": "^1.66.1",
+    "@rocss/rocs": "^1.1.2",
+    "@rocss/sass": "^1.1.2",
+    "@rocss/sass-architecture": "^1.1.2",
     "@types/node": "^22.15.31",
     "happy-dom": "^21.0.4",
+    "sass": "^2.3.0",
+    "stylelint": "^16.26.1",
+    "stylelint-config-standard-scss": "^13.1.0",
     "tsx": "^4.20.6",
     "typescript": "5.8.3",
     "vite": "^8.4.6"

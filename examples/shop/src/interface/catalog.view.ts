@@ -26,11 +26,13 @@ const productUi = {
   page: ui<HTMLElement>()([]),
   add: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })
 } satisfies TUIContract;
-const productElements = { page: "[data-ui='page']", add: "button.add" } satisfies TUIElements<
-  typeof productUi
->;
 
 const catalogUi = { ...productUi, title: ui<HTMLElement>()([]) } satisfies TUIContract;
+const catalogElements = {
+  page: ".CatalogPage-products",
+  add: ".CatalogProduct-add",
+  title: ".CatalogPage-title"
+} satisfies TUIElements<typeof catalogUi>;
 
 const catalogFeatures = {
   catalog: {
@@ -89,10 +91,11 @@ export class CatalogView extends View<TCatalogContract>
     return catalogUi;
   }
   get uiElements() {
-    return { ...productElements, title: "[data-ui='title']" };
+    return catalogElements;
   }
   override get template() {
-    return `<h1 class="page-title" data-ui="title"></h1><section data-ui="page"></section>`;
+    return `<section class="CatalogPage"><h1 class="CatalogPage-title"></h1>` +
+      `<div class="CatalogPage-products"></div></section>`;
   }
   override get templates(): TViewTemplates<TCatalogContract> {
     return catalogTemplates;
@@ -128,6 +131,11 @@ type TProductContract = TViewContract<
   { readonly id: string }
 >;
 
+const productElements = {
+  page: ".ProductPage-details",
+  add: ".ProductSheet-add"
+} satisfies TUIElements<typeof productUi>;
+
 const productTemplates = {
   page: bind<TProductContract>()({
     template: ProductDetailTemplate,
@@ -160,7 +168,9 @@ export class ProductView extends View<TProductContract>
     return productElements;
   }
   override get template() {
-    return `<a class="back" href="${href.home}" data-link="${href.home}">← Catalogue</a><section data-ui="page"></section>`;
+    return `<article class="ProductPage">` +
+      `<a class="ProductPage-backLink" href="${href.home}" data-link="${href.home}">← Catalogue</a>` +
+      `<div class="ProductPage-details"></div></article>`;
   }
   override get templates(): TViewTemplates<TProductContract> {
     return productTemplates;

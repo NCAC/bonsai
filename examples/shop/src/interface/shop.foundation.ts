@@ -40,8 +40,9 @@ export class NotFoundView extends View<TNotFoundContract>
     return {};
   }
   override get template() {
-    return `<h1 class="page-title">Page introuvable</h1>` +
-      `<a href="${href.home}" data-link="${href.home}">Retour au catalogue</a>`;
+    return `<section class="NotFoundPage"><h1 class="NotFoundPage-title">Page introuvable</h1>` +
+      `<a class="NotFoundPage-homeLink" href="${href.home}" data-link="${href.home}">Retour au catalogue</a>` +
+      `</section>`;
   }
   override get behaviors() {
     return [LinksBehavior] as const;

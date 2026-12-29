@@ -15,8 +15,12 @@ export type TRendered = {
   readonly state: Record<string, unknown>;
 };
 
-/** Le squelette des slots de la Foundation, identique côté client (index.html). */
-export const SHELL = `<header id="header"></header><main id="main"></main>`;
+/**
+ * Le squelette des slots de la Foundation. Les `id` sont les prises du JavaScript
+ * (les slots de la Foundation) ; le style passe par les classes ROCS (§5).
+ */
+export const SHELL =
+  `<header id="header" class="ShopHeader"></header><main id="main" class="ShopMain"></main>`;
 
 /**
  * Les globaux du navigateur que Bonsai lit sans passer par le `document` de

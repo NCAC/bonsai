@@ -2,10 +2,10 @@
 //- @runtime @bonsai/core
 
 if found
-  article.product-detail(data-item-id=id)
-    h1.page-title= name
-    p.description= description
-    p.product-price= price
-    button.add(type="button") Ajouter au panier
+  div.ProductSheet(data-item-id=id)
+    h1.ProductSheet-title= name
+    p.ProductSheet-description= description
+    p.ProductSheet-price= price
+    button.ProductSheet-add(type="button") Ajouter au panier
 else
-  p.not-found Ce produit n'existe pas.
+  p.ProductPage-missing Ce produit n'existe pas.

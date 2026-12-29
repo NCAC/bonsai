@@ -1,0 +1,45 @@
+// Le panier et ses lignes.
+@use "../behaviors/layout";
+@use "../behaviors/text";
+@use "../components/action";
+@use "../components/stack";
+
+.CartPage-title {
+  @include text.heading_page;
+}
+
+.CartPage-empty {
+  @include text.margin_reset_text;
+}
+
+.CartPage-lineList {
+  @include stack.entry_stack;
+}
+
+.CartPage-total {
+  @include text.text_strong;
+}
+
+.CartPage-checkoutLink {
+  @include action.primary_action;
+}
+
+.CartLine {
+  @include stack.entry_row;
+}
+
+.CartLine-name {
+  @include layout.fill_row;
+}
+
+.CartLine-quantity {
+  @include layout.narrow_field;
+}
+
+.CartLine-total {
+  @include text.text_strong;
+}
+
+.CartLine-remove {
+  @include action.secondary_action;
+}

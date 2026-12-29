@@ -2,7 +2,7 @@
 
 > **Contexte.** Pour éprouver l'API de la `1.0.0-rc.1` avant de la figer (ADR-33), une application complète a été écrite **en consommateur strict** : `examples/shop/`, qui n'importe que `@bonsai/core`, sous `tsconfig` `strict`. Elle est rendue par le serveur (la même Application dans happy-dom) puis hydratée, et vérifiée par 26 parcours Playwright dans Chromium, à une taille de bureau et de téléphone.
 >
-> **Statut : à arbitrer.** Chaque entrée dit ce qui a gêné, où, et ce qui a été fait dans l'exemple. Seule F13 est corrigée dans le framework par la même PR.
+> **Statut : à arbitrer.** Chaque entrée dit ce qui a gêné, où, et ce qui a été fait dans l'exemple. Seule F13 est corrigée dans le framework par la même PR. F18 à F22 viennent du passage de la boutique en ROCS strict.
 
 ## Ce qui a tenu
 
@@ -45,6 +45,18 @@
 | **F16** | Les types de Composer ne supportent pas `exactOptionalPropertyTypes` (`params?: undefined` contre `params?: Record`). L'option n'est pas dans `strict`. | Option retirée du `tsconfig` de l'exemple. |
 | **F17** | `QUICK-START.md` décrivait encore l'état `0.2.0`. | Corrigé dans cette PR. |
 
+## ROCS dans une application Bonsai
+
+Le HTML et le CSS de la boutique suivent ensuite strictement ROCS et l'architecture Sass ROCS. Ce que cela a montré :
+
+| ID | Constat | Côté | Traitement |
+| --- | --- | --- | --- |
+| **F18** | Un template lié se rend **dans** un conteneur, jamais à sa place : chaque liste a deux nœuds (`CatalogPage-products` qui contient `CatalogPage-productList`). | Bonsai | Le conteneur porte une classe de rôle, sans règle CSS. Proposition : permettre au template de remplacer le contenu de l'élément lié par sa propre racine. |
+| **F19** | Le noyau enveloppe chaque part dans un `<div data-bonsai-part>` sans classe : un slot ne peut pas disposer les éléments d'une View (`display: flex` sur `ShopHeader` ne vise que l'enveloppe). | Bonsai | Chaque View enveloppe son contenu dans l'élément de son Bloc (`ShopNavigation`, `CatalogPage`…). Conforme ROCS (0 classe sur l'enveloppe), mais un nœud de plus par View. |
+| **F20** | Les `uiElements` désignent les éléments par leur **classe ROCS** : le rôle sert aussi de prise au JavaScript (ROCS §1.1), et l'attribut `data-ui` des guides devient inutile. | Bonsai | Motif à recommander dans le guide des Views pour les projets en ROCS. |
+| **F21** | Les combinators de `@rocss/sass` refusent une liste de sélecteurs (`&` doit être composé unique) : on ne peut pas factoriser `.ShippingForm-submit, .PaymentForm-submit` dès que le component a un état (`:hover`). | ROCS | Une règle par classe, la composition restant dans les components. À discuter dans le dépôt ROCS : la spécification autorise les listes de sélecteurs (§6.2.1), l'architecture Sass exige un `&` composé unique (§1.2), et l'implémentation la suit : les listes ne servent donc qu'aux règles sans combinator. |
+| **F22** | Le validateur `rocs` avertit (R02) dès qu'un Élément atteint 3 segments, alors que la spécification déclare 3 segments conformes (§3.4, et son propre exemple `ProductFooter-addToBasket`). En `--strict`, un nom conforme fait échouer. | ROCS | `CatalogProduct-add` au lieu de `-addToCart`. À signaler au dépôt ROCS. |
+
 ## Observations (sans défaut)
 
 - **Le serveur ne connaît pas l'écran** : il rend à 1 024 px ; sur un téléphone, le client replie le menu à l'adoption (trois attributs). C'est attendu ; le test le dit explicitement.
@@ -54,4 +66,6 @@
 
 - **rc.2** : F1 à F5, corrections et ajouts non cassants ; F6 (ajout).
 - **À trancher, peut-être cassant** : F7, F8, F9, F11, à instruire avec la piste X4 de la ROADMAP (cérémonie de déclaration).
-- **Documentation** : F10, F12.
+- **Documentation** : F10, F12, F20.
+- **Rendu** : F18 et F19, à instruire ensemble (le nombre de nœuds qu'impose une View).
+- **Dépôt ROCS** : F21, F22.

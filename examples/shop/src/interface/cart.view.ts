@@ -36,10 +36,10 @@ const cartUi = {
 } satisfies TUIContract;
 
 const cartElements = {
-  lines: "[data-ui='lines']",
-  total: "[data-ui='total']",
-  quantity: "input.quantity",
-  remove: "button.remove"
+  lines: ".CartPage-lines",
+  total: ".CartPage-total",
+  quantity: ".CartLine-quantity",
+  remove: ".CartLine-remove"
 } satisfies TUIElements<typeof cartUi>;
 
 type TCartContract = TViewContract<typeof cartFeatures, typeof cartUi>;
@@ -81,9 +81,11 @@ export class CartView extends View<TCartContract>
     return cartElements;
   }
   override get template() {
-    return `<h1 class="page-title">Panier</h1><div data-ui="lines"></div>` +
-      `<p class="cart-total">Total : <strong data-ui="total"></strong></p>` +
-      `<a class="button" href="${href.checkout}" data-link="${href.checkout}">Passer la commande</a>`;
+    return `<section class="CartPage"><h1 class="CartPage-title">Panier</h1>` +
+      `<div class="CartPage-lines"></div>` +
+      `<p class="CartPage-summary">Total : <strong class="CartPage-total"></strong></p>` +
+      `<a class="CartPage-checkoutLink" href="${href.checkout}" data-link="${href.checkout}">Passer la commande</a>` +
+      `</section>`;
   }
   override get templates(): TViewTemplates<TCartContract> {
     return cartTemplates;

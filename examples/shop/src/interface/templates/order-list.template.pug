@@ -2,10 +2,10 @@
 //- @runtime @bonsai/core
 
 if empty
-  p.empty Aucune commande pour l'instant.
-ul.orders
+  p.AccountPage-noOrders Aucune commande pour l'instant.
+ul.OrderHistory
   each order in orders
-    li.order(data-item-id=order.id)
-      strong.order-id= order.id
-      span.order-summary= order.summary
-      span.order-total= order.total
+    li.OrderHistoryEntry(data-item-id=order.id)
+      strong.OrderHistoryEntry-id= order.id
+      span.OrderHistoryEntry-summary= order.summary
+      span.OrderHistoryEntry-total= order.total

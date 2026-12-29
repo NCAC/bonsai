@@ -10,9 +10,9 @@ pnpm --filter @bonsai-examples/shop dev    # http://localhost:5173
 ```
 
 ```bash
-pnpm example:check                    # typage, en consommateur strict de @bonsai/core
+pnpm example:check                    # typage strict, puis styles : stylelint, validateur ROCS, architecture Sass
 pnpm --filter @bonsai-examples/shop exec playwright install chromium   # une fois
-pnpm example:test                     # 26 parcours, bureau et mobile
+pnpm example:test                     # 30 parcours, bureau et mobile, dont la conformité ROCS
 pnpm --filter @bonsai-examples/shop templates   # recompile les templates Pug
 ```
 
@@ -29,6 +29,28 @@ pnpm --filter @bonsai-examples/shop templates   # recompile les templates Pug
 | Formulaires : capture, état local, validation | `checkout.view.ts`, `account.view.ts` | ADR-17, ADR-44, guide des formulaires |
 | Titre du document, retour en haut de page, menu selon le viewport | `src/host/shop.adapters.ts`, `header.view.ts` | ADR-37, ADR-38 |
 | Rendu serveur et hydratation | `server.ts`, `src/server/prerender.ts`, `src/client.ts` | ADR-24, ADR-39 |
+| HTML et CSS en ROCS strict, styles en architecture Sass ROCS | `src/interface/`, `src/styles/` | [ROCS](https://github.com/NCAC/ROCS-CSS) |
+
+## ROCS
+
+Le HTML et le CSS suivent strictement la spécification [ROCS](https://github.com/NCAC/ROCS-CSS) (1.1), et les styles l'[architecture Sass ROCS](https://github.com/NCAC/ROCS-CSS/tree/main/packages/sass-architecture).
+
+- **Une classe au plus par élément** (§3.1), qui dit son rôle : Blocs en PascalCase, Éléments en `Bloc-camelCase` (§3.2). Les éléments riches sont promus en Blocs (§7) : `CatalogProduct`, `ProductSheet`, `CartLine`, `OrderHistoryEntry`, `CategoryMenu`.
+- **Pages nommées** (régime `XxxPage`, §3.2) : `CatalogPage`, `ProductPage`, `CartPage`, `CheckoutPage`, `SignInPage`, `AccountPage`, `NotFoundPage`.
+- **États sur l'élément qu'ils concernent** (§6.2.2 (3)) : `data-state="compact"` sur le menu, `hidden` sur son bouton et sa liste, `aria-expanded` sur le bouton. Aucune classe d'état.
+- **La classe est aussi la prise du JavaScript** : les `uiElements` des Views désignent les éléments par leur classe ROCS (§1.1). Les `data-*` restants sont des prises non stylées : `data-item-id` (clé des listes, capture), `data-link`, `data-field`, `data-bonsai-part`.
+- **Les `id` des slots** (`#header`, `#main`) servent la Foundation, jamais le CSS (§5).
+- **Styles** : `tokens` → `behaviors` (déclarations atomiques) et `combinators` (spécialisations de [`@rocss/sass`](https://www.npmjs.com/package/@rocss/sass)) → `components` (assemblages) ; `bootstrap` émet les tokens, le document et le reset ; `blocks/` est la couche de consommation, un fichier par Bloc, où chaque règle ne fait qu'inclure.
+
+Vérifications (`pnpm example:check` et `tests/rocs.spec.ts`) :
+
+| Outil | Sur quoi | Exigence |
+| --- | --- | --- |
+| stylelint, configuration `@rocss/rocs/stylelint` | sources SCSS | 0 erreur, 0 avertissement |
+| validateur `rocs --strict` (R01 à R09) | sources SCSS | 0 erreur, 0 avertissement |
+| `sass-architecture check --strict --compile` | couches `src/styles/` | 0 erreur, 0 avertissement |
+| validateur `analyzeHtml` | HTML vivant de chaque page et de chaque état, dans Chromium | aucun constat |
+| contrôles propres | idem, et la feuille chargée | une classe par élément, aucun style en ligne ; sélecteurs d'une seule classe, sans combinateur ni `id`, attributs limités à `data-state` et `hidden` |
 
 ## Rendu serveur
 
@@ -49,4 +71,5 @@ Une unité ou un effet en échec pendant le rendu fait échouer la requête : un
 - commande en trois étapes avec erreurs de saisie, retour, confirmation ; le panier se vide et le compte garde la commande ;
 - compte : connexion refusée puis acceptée, session conservée au rechargement, déconnexion ;
 - navigation sans rechargement, retour arrière, retour en haut de page ;
-- menu des catégories replié sous le point de rupture, y compris quand la fenêtre rétrécit.
+- menu des catégories replié sous le point de rupture, y compris quand la fenêtre rétrécit ;
+- conformité ROCS du HTML de chaque page et de chaque état, et de la feuille chargée.

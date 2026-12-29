@@ -7,9 +7,9 @@ test("les liens naviguent sans recharger ; le retour arrière revient à la page
   await page.evaluate(() => {
     document.documentElement.dataset["visit"] = "même document";
   });
-  await page.click("a.product-name[href='/produit/genevrier']");
+  await page.click(".CatalogProduct-name[href='/produit/genevrier']");
   await expect(page.locator("#main h1")).toHaveText("Genévrier de Chine");
-  await page.click("a.back");
+  await page.click(".ProductPage-backLink");
   await expect(page.locator("#main h1")).toHaveText("Tout le catalogue");
   await page.goBack();
   await expect(page).toHaveURL(/\/produit\/genevrier$/);
@@ -22,31 +22,31 @@ test("une nouvelle page commence en haut", async ({ page }) => {
   await open(page, "/");
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  await page.click("a.product-name[href='/produit/pince']");
+  await page.click(".CatalogProduct-name[href='/produit/pince']");
   await expect(page.locator("#main h1")).toHaveText("Pince concave");
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test("le menu des catégories suit le point de rupture du viewport", async ({ page }, testInfo) => {
   await open(page, "/");
-  const frame = page.locator(".menu-frame");
-  const menu = page.locator(".menu");
-  const toggle = page.locator(".menu-toggle");
+  const frame = page.locator(".CategoryMenu");
+  const menu = page.locator(".CategoryMenu-list");
+  const toggle = page.locator(".CategoryMenu-toggle");
 
   if (testInfo.project.name === "mobile") {
-    await expect(frame).toHaveAttribute("data-compact", "true");
+    await expect(frame).toHaveAttribute("data-state", "compact");
     await expect(menu).toBeHidden();
     await toggle.click();
     await expect(menu).toBeVisible();
-    await page.click(".menu a[href='/categorie/outils']");
+    await page.click(".CategoryMenu-link[href='/categorie/outils']");
     await expect(page.locator("#main h1")).toHaveText("Outils");
   } else {
-    await expect(frame).toHaveAttribute("data-compact", "false");
+    await expect(frame).toHaveAttribute("data-state", "wide");
     await expect(toggle).toBeHidden();
     await expect(menu).toBeVisible();
     // Le viewport rétréci passe sous le point de rupture : le menu se replie, sans rechargement.
     await page.setViewportSize({ width: 500, height: 800 });
-    await expect(frame).toHaveAttribute("data-compact", "true");
+    await expect(frame).toHaveAttribute("data-state", "compact");
     await expect(menu).toBeHidden();
     await expect(toggle).toBeVisible();
   }

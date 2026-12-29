@@ -1,0 +1,20 @@
+// Couleurs : nom de la custom property, alias, valeur d'émission (I4).
+
+$color_ink_name: --color-ink;
+$color_ink: var(--color-ink);
+$color_ink_value: #1f2a1f;
+$color_leaf_name: --color-leaf;
+$color_leaf: var(--color-leaf);
+$color_leaf_value: #3d6b35;
+$color_paper_name: --color-paper;
+$color_paper: var(--color-paper);
+$color_paper_value: #faf8f3;
+$color_surface_name: --color-surface;
+$color_surface: var(--color-surface);
+$color_surface_value: #fff;
+$color_line_name: --color-line;
+$color_line: var(--color-line);
+$color_line_value: #d9d4c7;
+$color_alert_name: --color-alert;
+$color_alert: var(--color-alert);
+$color_alert_value: #a3261c;

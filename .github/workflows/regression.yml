@@ -89,7 +89,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Type-check (consommateur strict de @bonsai/core)
+      - name: Typage strict et styles ROCS (stylelint, validateur, architecture Sass)
         run: pnpm example:check
 
       - name: Install Chromium

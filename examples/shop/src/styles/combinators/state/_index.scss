@@ -1,0 +1,24 @@
+// Spécialisations de la famille state : chacune fixe l'argument d'un canonique
+// de @rocss/sass et lui délègue directement (I13).
+@use "pkg:@rocss/sass/state";
+
+/// Élément masqué par l'attribut natif `hidden` (sans pseudo-classe équivalente).
+@mixin when_hidden {
+  @include state.attribute("hidden") {
+    @content;
+  }
+}
+
+/// Survol par le pointeur.
+@mixin when_hovered {
+  @include state.pseudo-class("hover") {
+    @content;
+  }
+}
+
+/// État dynamique `data-state="compact"`, posé par le JavaScript sur l'élément lui-même.
+@mixin when_compact {
+  @include state.attribute("data-state", "compact") {
+    @content;
+  }
+}

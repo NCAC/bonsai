@@ -1,9 +1,9 @@
 //- @data import("./templates.types").TProductListData
 //- @runtime @bonsai/core
 
-ul.products
+ul.CatalogPage-productList
   each product in products
-    li.product(data-item-id=product.id)
-      a.product-name(href=product.href data-link=product.href)= product.name
-      span.product-price= product.price
-      button.add(type="button") Ajouter au panier
+    li.CatalogProduct(data-item-id=product.id)
+      a.CatalogProduct-name(href=product.href data-link=product.href)= product.name
+      span.CatalogProduct-price= product.price
+      button.CatalogProduct-add(type="button") Ajouter au panier

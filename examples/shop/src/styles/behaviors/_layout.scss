@@ -1,0 +1,61 @@
+// Garanties de disposition : des déclarations, rien d'autre (I9).
+@use "../tokens";
+
+@mixin row_cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@mixin column_flow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+@mixin grid_flow {
+  display: grid;
+}
+
+@mixin gap_small {
+  gap: tokens.$space_sm;
+}
+
+@mixin gap_medium {
+  gap: tokens.$space_md;
+}
+
+@mixin gap_large {
+  gap: tokens.$space_lg;
+}
+
+@mixin bare_list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@mixin content_column {
+  max-width: tokens.$content_width;
+  margin-inline: auto;
+}
+
+@mixin form_column {
+  max-width: tokens.$form_width;
+}
+
+@mixin push_after {
+  margin-right: auto;
+}
+
+@mixin fill_row {
+  flex: 1;
+}
+
+@mixin display_none {
+  display: none;
+}
+
+@mixin narrow_field {
+  width: tokens.$quantity_width;
+}

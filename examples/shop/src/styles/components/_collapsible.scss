@@ -1,0 +1,10 @@
+// Repliable : un élément qui disparaît quand l'attribut natif `hidden` est posé.
+// Nécessaire dès que l'élément fixe son propre `display`, qui l'emporterait sur `hidden`.
+@use "../behaviors/layout";
+@use "../combinators/state";
+
+@mixin collapsible {
+  @include state.when_hidden {
+    @include layout.display_none;
+  }
+}

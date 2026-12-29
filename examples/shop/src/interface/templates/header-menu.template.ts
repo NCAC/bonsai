@@ -20,57 +20,60 @@ const $attr = (el: Element, name: string, v: unknown): void => {
 };
 
 const $e0 = ($data: TData) => {
-  const { compact, items, open } = $data;
+  const { expanded, items, layout, listHidden, toggleHidden } = $data;
   return {
-    s0: compact,
-    s1: open,
-    s2: open,
-    s3: items
+    s0: layout,
+    s1: expanded,
+    s2: toggleHidden,
+    s3: listHidden,
+    s4: items
   };
 };
 
-const $e1 = ($data: TData, item$1: $Item<ReturnType<typeof $e0>["s3"]>, index$2: number) => {
+const $e1 = ($data: TData, item$1: $Item<ReturnType<typeof $e0>["s4"]>, index$2: number) => {
   return {
-    s4: item$1.href,
     s5: item$1.href,
     s6: item$1.href,
-    s7: $text(item$1.label)
+    s7: item$1.href,
+    s8: $text(item$1.label)
   };
 };
-const $k1 = ($data: TData, item$1: $Item<ReturnType<typeof $e0>["s3"]>): string => {
+const $k1 = ($data: TData, item$1: $Item<ReturnType<typeof $e0>["s4"]>): string => {
   return $text(item$1.href);
 };
 
 function $c0($data: TData): DocumentFragment {
   const $v = $e0($data);
   const $f = document.createDocumentFragment();
-  const $n0 = document.createElement("div");
-  $n0.setAttribute("class", "menu-frame");
-  $attr($n0, "data-compact", $v.s0);
-  $attr($n0, "data-open", $v.s1);
+  const $n0 = document.createElement("nav");
+  $n0.setAttribute("class", "CategoryMenu");
+  $n0.setAttribute("aria-label", "Catégories");
+  $attr($n0, "data-state", $v.s0);
   const $n1 = document.createElement("button");
-  $n1.setAttribute("class", "menu-toggle");
+  $n1.setAttribute("class", "CategoryMenu-toggle");
   $n1.setAttribute("type", "button");
-  $attr($n1, "aria-expanded", $v.s2);
+  $attr($n1, "aria-expanded", $v.s1);
+  $attr($n1, "hidden", $v.s2);
   $n1.textContent = "Catégories";
   $n0.append($n1);
   const $n2 = document.createElement("ul");
-  $n2.setAttribute("class", "menu");
-  $n2.append(...$v.s3.map(($it, $i) => $c1($data, $it, $i)));
+  $n2.setAttribute("class", "CategoryMenu-list");
+  $attr($n2, "hidden", $v.s3);
+  $n2.append(...$v.s4.map(($it, $i) => $c1($data, $it, $i)));
   $n0.append($n2);
   $f.append($n0);
   return $f;
 }
 
-function $c1($data: TData, item$1: $Item<ReturnType<typeof $e0>["s3"]>, index$2: number): HTMLElement {
+function $c1($data: TData, item$1: $Item<ReturnType<typeof $e0>["s4"]>, index$2: number): HTMLElement {
   const $v = $e1($data, item$1, index$2);
   const $n0 = document.createElement("li");
-  $n0.setAttribute("class", "menu-item");
-  $attr($n0, "data-item-id", $v.s4);
+  $attr($n0, "data-item-id", $v.s5);
   const $n1 = document.createElement("a");
-  $attr($n1, "href", $v.s5);
-  $attr($n1, "data-link", $v.s6);
-  $n1.textContent = $v.s7;
+  $n1.setAttribute("class", "CategoryMenu-link");
+  $attr($n1, "href", $v.s6);
+  $attr($n1, "data-link", $v.s7);
+  $n1.textContent = $v.s8;
   $n0.append($n1);
   return $n0;
 }
@@ -82,15 +85,15 @@ function $s0($container: HTMLElement) {
   const $n3 = $c2 as HTMLElement;
   $c2 = $c2!.nextSibling;
   const $n4 = $c2 as HTMLElement;
-  const $l3 = { $: undefined as unknown as [TData], list: undefined as unknown as ProjectionList<$Item<ReturnType<typeof $e0>["s3"]>, ReturnType<typeof $s1>> };
-  $l3.list = new ProjectionList<$Item<ReturnType<typeof $e0>["s3"]>, ReturnType<typeof $s1>>($n4, {
+  const $l4 = { $: undefined as unknown as [TData], list: undefined as unknown as ProjectionList<$Item<ReturnType<typeof $e0>["s4"]>, ReturnType<typeof $s1>> };
+  $l4.list = new ProjectionList<$Item<ReturnType<typeof $e0>["s4"]>, ReturnType<typeof $s1>>($n4, {
     keyAttribute: "data-item-id",
-    key: ($it) => $k1(...$l3.$, $it),
-    create: ($it, $i) => $c1(...$l3.$, $it, $i),
+    key: ($it) => $k1(...$l4.$, $it),
+    create: ($it, $i) => $c1(...$l4.$, $it, $i),
     setup: $s1,
-    update: ($n, $it, $i) => $p1($n, ...$l3.$, $it, $i)
+    update: ($n, $it, $i) => $p1($n, ...$l4.$, $it, $i)
   });
-  return { n1: $n1, n3: $n3, l3: $l3 };
+  return { n1: $n1, n3: $n3, n4: $n4, l4: $l4 };
 }
 
 function $s1($el: HTMLElement) {
@@ -101,18 +104,19 @@ function $s1($el: HTMLElement) {
 
 function $p0($n: ReturnType<typeof $s0>, $data: TData): void {
   const $v = $e0($data);
-  $attr($n.n1, "data-compact", $v.s0);
-  $attr($n.n1, "data-open", $v.s1);
-  $attr($n.n3, "aria-expanded", $v.s2);
-  $n.l3.$ = [$data];
-  $n.l3.list.reconcile($v.s3);
+  $attr($n.n1, "data-state", $v.s0);
+  $attr($n.n3, "aria-expanded", $v.s1);
+  $attr($n.n3, "hidden", $v.s2);
+  $attr($n.n4, "hidden", $v.s3);
+  $n.l4.$ = [$data];
+  $n.l4.list.reconcile($v.s4);
 }
 
-function $p1($n: ReturnType<typeof $s1>, $data: TData, item$1: $Item<ReturnType<typeof $e0>["s3"]>, index$2: number): void {
+function $p1($n: ReturnType<typeof $s1>, $data: TData, item$1: $Item<ReturnType<typeof $e0>["s4"]>, index$2: number): void {
   const $v = $e1($data, item$1, index$2);
-  $attr($n.n1, "href", $v.s5);
-  $attr($n.n1, "data-link", $v.s6);
-  if ($n.n1.textContent !== $v.s7) $n.n1.textContent = $v.s7;
+  $attr($n.n1, "href", $v.s6);
+  $attr($n.n1, "data-link", $v.s7);
+  if ($n.n1.textContent !== $v.s8) $n.n1.textContent = $v.s8;
 }
 
 export const HeaderMenuTemplate: TProjectionTemplate<TData, ReturnType<typeof $s0>> = {

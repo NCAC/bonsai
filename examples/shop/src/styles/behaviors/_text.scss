@@ -1,0 +1,35 @@
+// Garanties typographiques.
+@use "../tokens";
+
+@mixin heading_page {
+  margin: 0 0 tokens.$space_lg;
+  font-size: tokens.$font_size_title;
+}
+
+@mixin heading_section {
+  margin: tokens.$space_xl 0 tokens.$space_md;
+  font-size: tokens.$font_size_subtitle;
+}
+
+@mixin text_strong {
+  font-weight: tokens.$font_weight_strong;
+}
+
+@mixin text_alert {
+  min-height: 1.2em;
+  margin: 0;
+  color: tokens.$color_alert;
+}
+
+@mixin text_link {
+  color: tokens.$color_leaf;
+}
+
+@mixin text_plain_link {
+  color: tokens.$color_leaf;
+  text-decoration: none;
+}
+
+@mixin margin_reset_text {
+  margin: 0;
+}

@@ -35,13 +35,21 @@ const formUi = {
   form: ui<HTMLFormElement>()(["submit"], { cancelDefault: ["submit"] }),
   errors: ui<HTMLElement>()([])
 } satisfies TUIContract;
-const formElements = { field: "input[data-field]", form: "form", errors: "[data-ui='errors']" };
+/** Les éléments d'un formulaire, désignés par les classes ROCS de son Bloc. */
+const formElements = (block: string) => ({
+  field: `.${block}-input`,
+  form: `.${block}`,
+  errors: `.${block}-errors`
+});
 
+/** Un champ : son libellé (`Bloc-field`) et sa saisie (`Bloc-input`) ; `data-field` est une prise JavaScript. */
 const input = (
+  block: string,
   field: string,
-  label: string,
-  type = "text"
-): string => `<label>${label} <input type="${type}" name="${field}" data-field="${field}"></label>`;
+  label: string
+): string =>
+  `<label class="${block}-field">${label} ` +
+  `<input class="${block}-input" type="text" name="${field}" data-field="${field}"></label>`;
 
 // ─── Livraison ──────────────────────────────────────────────────────────────
 
@@ -76,13 +84,27 @@ export class ShippingStepView extends View<TShippingContract>
     return formUi;
   }
   get uiElements() {
-    return formElements;
+    return formElements("ShippingForm");
   }
   override get template() {
-    return `<form class="step-form" data-step="shipping" novalidate>` +
-      input("name", "Nom") + input("address", "Adresse") + input("city", "Ville") +
-      `<p class="errors" data-ui="errors" role="alert"></p>` +
-      `<button type="submit">Continuer vers le paiement</button></form>`;
+    return `<form class="ShippingForm" novalidate>` +
+      input(
+        "ShippingForm",
+        "name",
+        "Nom"
+      ) +
+      input(
+        "ShippingForm",
+        "address",
+        "Adresse"
+      ) +
+      input(
+        "ShippingForm",
+        "city",
+        "Ville"
+      ) +
+      `<p class="ShippingForm-errors" role="alert"></p>` +
+      `<button class="ShippingForm-submit" type="submit">Continuer vers le paiement</button></form>`;
   }
   override get localState(): TShippingLocal {
     return { values: { name: "", address: "", city: "" }, errors: "" };
@@ -139,14 +161,23 @@ export class PaymentStepView extends View<TPaymentContract>
     return paymentUi;
   }
   get uiElements() {
-    return { ...formElements, back: "button.back" };
+    return { ...formElements("PaymentForm"), back: ".PaymentForm-back" };
   }
   override get template() {
-    return `<form class="step-form" data-step="payment" novalidate>` +
-      input("cardholder", "Titulaire de la carte") + input("card", "Numéro de carte") +
-      `<p class="errors" data-ui="errors" role="alert"></p>` +
-      `<button type="button" class="back">Retour</button>` +
-      `<button type="submit">Payer</button></form>`;
+    return `<form class="PaymentForm" novalidate>` +
+      input(
+        "PaymentForm",
+        "cardholder",
+        "Titulaire de la carte"
+      ) +
+      input(
+        "PaymentForm",
+        "card",
+        "Numéro de carte"
+      ) +
+      `<p class="PaymentForm-errors" role="alert"></p>` +
+      `<button class="PaymentForm-back" type="button">Retour</button>` +
+      `<button class="PaymentForm-submit" type="submit">Payer</button></form>`;
   }
   override get localState(): TPaymentLocal {
     return { values: { cardholder: "", card: "" }, errors: "" };
@@ -222,11 +253,11 @@ export class ConfirmationView extends View<TConfirmationContract>
     return confirmationUi;
   }
   get uiElements() {
-    return { summary: "[data-ui='summary']", restart: "button.restart" };
+    return { summary: ".OrderConfirmation-summary", restart: ".OrderConfirmation-restart" };
   }
   override get template() {
-    return `<p class="confirmation" data-ui="summary" role="status"></p>` +
-      `<button type="button" class="restart">Nouvelle commande</button>`;
+    return `<div class="OrderConfirmation"><p class="OrderConfirmation-summary" role="status"></p>` +
+      `<button class="OrderConfirmation-restart" type="button">Nouvelle commande</button></div>`;
   }
   override get templates(): TViewTemplates<TConfirmationContract> {
     return confirmationTemplates;
@@ -250,8 +281,8 @@ export class EmptyCartView extends View<TEmptyContract> implements TViewCallback
     return {};
   }
   override get template() {
-    return `<p class="empty">Votre panier est vide.</p>` +
-      `<a href="${href.home}" data-link="${href.home}">Voir le catalogue</a>`;
+    return `<div class="EmptyCartNotice"><p class="EmptyCartNotice-message">Votre panier est vide.</p>` +
+      `<a class="EmptyCartNotice-catalogLink" href="${href.home}" data-link="${href.home}">Voir le catalogue</a></div>`;
   }
   override get behaviors() {
     return [LinksBehavior] as const;
@@ -326,16 +357,16 @@ export class CheckoutView extends View<TFrameContract>
     return frameUi;
   }
   get uiElements() {
-    return { progress: "[data-ui='progress']" };
+    return { progress: ".CheckoutPage-progress" };
   }
   override get template() {
-    return `<h1 class="page-title">Commande</h1><p class="progress" data-ui="progress"></p>` +
-      `<div class="checkout-step"></div>`;
+    return `<section class="CheckoutPage"><h1 class="CheckoutPage-title">Commande</h1>` +
+      `<p class="CheckoutPage-progress"></p><div class="CheckoutPage-step"></div></section>`;
   }
   override get templates(): TViewTemplates<TFrameContract> {
     return frameTemplates;
   }
   override get composers() {
-    return { step: { slot: ".checkout-step", composer: CheckoutStepsComposer } } as const;
+    return { step: { slot: ".CheckoutPage-step", composer: CheckoutStepsComposer } } as const;
   }
 }

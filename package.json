@@ -39,7 +39,7 @@
     "errors:check": "tsx tools/errors/errors.cli.ts --check",
     "pug": "tsx tools/pug-compiler/pug-compiler.cli.ts",
     "pug:check": "tsx tools/pug-compiler/pug-compiler.cli.ts --check",
-    "example:check": "pnpm --filter @bonsai-examples/shop typecheck",
+    "example:check": "pnpm --filter @bonsai-examples/shop check",
     "example:test": "pnpm --filter @bonsai-examples/shop test",
     "format": "tsx tools/argument-layout/argument-layout.cli.ts && dprint fmt",
     "format:check": "dprint check && tsx tools/argument-layout/argument-layout.cli.ts --check"

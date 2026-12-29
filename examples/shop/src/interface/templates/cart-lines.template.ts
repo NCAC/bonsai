@@ -48,7 +48,7 @@ function $c0($data: TData): DocumentFragment {
   const $f = document.createDocumentFragment();
   $f.append(ProjectionSwitch.create($v.s0, $v.s0 === 0 ? $c1($data) : null));
   const $n0 = document.createElement("ul");
-  $n0.setAttribute("class", "cart-lines");
+  $n0.setAttribute("class", "CartPage-lineList");
   $n0.append(...$v.s1.map(($it, $i) => $c2($data, $it, $i)));
   $f.append($n0);
   return $f;
@@ -58,7 +58,7 @@ function $c1($data: TData): DocumentFragment {
   const $v = $e1($data);
   const $f = document.createDocumentFragment();
   const $n0 = document.createElement("p");
-  $n0.setAttribute("class", "empty");
+  $n0.setAttribute("class", "CartPage-empty");
   $n0.textContent = "Votre panier est vide.";
   $f.append($n0);
   return $f;
@@ -67,25 +67,25 @@ function $c1($data: TData): DocumentFragment {
 function $c2($data: TData, line$1: $Item<ReturnType<typeof $e0>["s1"]>, index$2: number): HTMLElement {
   const $v = $e2($data, line$1, index$2);
   const $n0 = document.createElement("li");
-  $n0.setAttribute("class", "cart-line");
+  $n0.setAttribute("class", "CartLine");
   $attr($n0, "data-item-id", $v.s2);
   const $n1 = document.createElement("span");
-  $n1.setAttribute("class", "line-name");
+  $n1.setAttribute("class", "CartLine-name");
   $n1.textContent = $v.s3;
   $n0.append($n1);
   const $n2 = document.createElement("input");
-  $n2.setAttribute("class", "quantity");
+  $n2.setAttribute("class", "CartLine-quantity");
   $n2.setAttribute("type", "number");
   $n2.setAttribute("min", "0");
   $n2.setAttribute("aria-label", "Quantité");
   $attr($n2, "value", $v.s4);
   $n0.append($n2);
   const $n3 = document.createElement("span");
-  $n3.setAttribute("class", "line-total");
+  $n3.setAttribute("class", "CartLine-total");
   $n3.textContent = $v.s5;
   $n0.append($n3);
   const $n4 = document.createElement("button");
-  $n4.setAttribute("class", "remove");
+  $n4.setAttribute("class", "CartLine-remove");
   $n4.setAttribute("type", "button");
   $n4.textContent = "Retirer";
   $n0.append($n4);

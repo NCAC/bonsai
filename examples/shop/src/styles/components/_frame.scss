@@ -1,0 +1,24 @@
+// Cadres : bandeau de page, colonne de contenu, rangée d'actions.
+@use "../behaviors/box";
+@use "../behaviors/layout";
+
+@mixin page_band {
+  @include box.surface_band;
+  @include box.padding_panel;
+}
+
+@mixin content_frame {
+  @include layout.content_column;
+  @include box.padding_page;
+}
+
+@mixin inline_cluster {
+  @include layout.row_cluster;
+  @include layout.gap_large;
+}
+
+@mixin inline_list {
+  @include layout.bare_list;
+  @include layout.row_cluster;
+  @include layout.gap_large;
+}

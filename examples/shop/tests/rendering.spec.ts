@@ -8,14 +8,14 @@ test.describe("rendu serveur", () => {
     await page.goto("/categorie/pots");
     await expect(page).toHaveTitle("Pots — Boutique Bonsai");
     await expect(page.locator("#main h1")).toHaveText("Pots");
-    await expect(page.locator(".product-name")).toHaveText([
+    await expect(page.locator(".CatalogProduct-name")).toHaveText([
       "Pot émaillé bleu",
       "Pot en grès brut"
     ]);
-    await page.click("a.product-name[href='/produit/pot-brut']");
+    await page.click(".CatalogProduct-name[href='/produit/pot-brut']");
     await expect(page).toHaveURL(/\/produit\/pot-brut$/);
     await expect(page.locator("#main h1")).toHaveText("Pot en grès brut");
-    await expect(page.locator(".product-price")).toHaveText("19,00 €");
+    await expect(page.locator(".ProductSheet-price")).toHaveText("19,00 €");
     await context.close();
   });
 
@@ -35,24 +35,26 @@ test.describe("hydratation", () => {
     async ({ page }, testInfo) => {
       await open(page, "/categorie/arbres");
       // Le serveur rend à 1 024 px : sur un téléphone, seul le menu change, replié par le viewport.
-      expect(await page.evaluate(() => window.__mutations)).toEqual(
+      // Chaque état est porté par l'élément qu'il concerne (ROCS §6.2.2 (3)).
+      expect((await page.evaluate(() => window.__mutations))?.sort()).toEqual(
         testInfo.project.name === "mobile"
           ? [
-            "attributes DIV data-compact",
-            "attributes DIV data-open",
-            "attributes BUTTON aria-expanded"
+            "attributes BUTTON aria-expanded",
+            "attributes BUTTON hidden",
+            "attributes NAV data-state",
+            "attributes UL hidden"
           ]
           : []
       );
       // Les parts adoptées sont vivantes : un clic sur une carte rendue par le serveur est traité.
-      await page.click("li[data-item-id='genevrier'] button.add");
+      await page.click(".CatalogProduct[data-item-id='genevrier'] .CatalogProduct-add");
       await expect(cartCount(page)).toHaveText("1");
     }
   );
 
   test("une fiche inconnue et une adresse inconnue ont leur page", async ({ page }) => {
     await open(page, "/produit/baobab");
-    await expect(page.locator(".not-found")).toHaveText("Ce produit n'existe pas.");
+    await expect(page.locator(".ProductPage-missing")).toHaveText("Ce produit n'existe pas.");
     await expect(page).toHaveTitle("Produit introuvable — Boutique Bonsai");
     await open(page, "/jardinerie/arrosoirs");
     await expect(page.locator("#main h1")).toHaveText("Page introuvable");
