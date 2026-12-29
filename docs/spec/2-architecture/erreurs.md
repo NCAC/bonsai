@@ -1,6 +1,6 @@
 # Modèle d'erreurs et sémantiques opérationnelles
 
-> 🟢 **Aligné sur la théorie V0.9.5 et sur le code livré (noyau M1 à M5, lot M6, 4 novembre 2026).** Les écarts restants sont listés au §5. En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
+> 🟢 **Aligné sur la théorie V0.9.5 et sur le code livré (noyau M1 à M6, strate 1b — ADR-04 et ADR-05, 4 novembre 2026).** Les écarts restants sont listés au §5. En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
 
 > **Catégories d'erreurs, frontière de l'unité de validation, diagnostics, position SSR v1**
 
@@ -16,10 +16,10 @@
 
 | Catégorie | Détection | Erreur | Exemples |
 | --- | --- | --- | --- |
-| **Erreur de contrat** | Compile-time | TypeScript | Command sans handler (`implements TFeatureCallbacks`), payload mal typé, `emit` d'une clé absente de `events`, `ctx.trigger` d'une clé non déclarée dans `features` |
+| **Erreur de contrat** | Compile-time | TypeScript | Command sans handler (`implements TFeatureCallbacks`), payload mal typé, `emit` d'une clé absente de `events`, `context.trigger` d'une clé non déclarée dans `features` |
 | **Erreur de Manifest** | `app.start()`, avant toute création | `BonsaiNamespaceError` (avec `code`), `ManifestError` | Namespace invalide ou réservé, `static channel` absent ou incohérent (phase 0a), `listens`/`queries` vers un namespace inconnu (phase 0c), cycle de dépendances initiales (C.1) |
 | **Échec au démarrage** | Unité de démarrage | `StartupError` | `onInit` qui lève, Query initiale vers une cible encore en initialisation |
-| **Échec d'une unité** | Pendant un traitement | l'erreur levée, `TransportError` (code stable), `InvariantError` | Handler ou recette qui lève, refus du noyau (`UNKNOWN_TARGET`, `NOT_AUTHORIZED`, `CAUSAL_BOUND`, `READ_ONLY`…), invariant d'Entity violé en fin d'unité |
+| **Échec d'une unité** | Pendant un traitement | l'erreur levée par le code applicatif (non modifiée), ou une `BonsaiError` : `TransportError`, `InvariantError`, erreur d'un composant | Handler ou recette qui lève, refus du noyau (`UNKNOWN_TARGET`, `NOT_AUTHORIZED`, `CAUSAL_BOUND`, `READ_ONLY`…), invariant d'Entity violé en fin d'unité |
 | **Échec d'un effet** | Après validation, sur l'hôte | consigné dans la trace | Slot introuvable, élément d'interface absent de la part |
 
 ---
@@ -47,7 +47,7 @@ Un échec n'est pas une réponse : une Command dont le handler lève est refusé
 
 ### Principe 4 — Une Query en échec n'est pas récupérable
 
-Une Query est synchrone (G5) et retourne la valeur du handler, jamais un `null` de substitution. Si elle est refusée (cible inconnue, active ou non prête, borne causale) ou si son handler lève, l'erreur interrompt l'auteur et fait échouer son unité. Un `try/catch` autour de `ctx.query` ne sauve rien : l'unité échoue quand même (`UNRECOVERABLE`). L'échec est écrit dans la trace avec le contexte causal de l'auteur (I65).
+Une Query est synchrone (G5) et retourne la valeur du handler, jamais un `null` de substitution. Si elle est refusée (cible inconnue, active ou non prête, borne causale) ou si son handler lève, l'erreur interrompt l'auteur et fait échouer son unité. Un `try/catch` autour de `context.query` ne sauve rien : l'unité échoue quand même (`UNRECOVERABLE`). L'échec est écrit dans la trace avec le contexte causal de l'auteur (I65).
 
 ### Principe 5 — Borne causale : refus explicite (D9)
 
@@ -68,9 +68,32 @@ Les effets (projections, matérialisations, retraits) sont engagés après valid
 | --- | --- |
 | **Trace de la racine** (`app.root.trace`) | `delivered`, `unit-failed` {owner, context, error}, `delivery-abandoned`, `admission-abandoned`, `effects`, `restitution`, `long-unit`, `long-drain` : les entrées d'un traitement portent son contexte causal (G8) |
 | **Console en développement** (`reportToConsole`, O2) | Les échecs que personne ne reçoit ; c'est la sortie par défaut de l'option `onTrace` |
-| **Message d'erreur** | Code stable (`TransportError.code`), composant concerné, référence à la théorie (`(A3.e)`, `(D18)`…) |
+| **Message d'erreur** | `[code] composant — message`, avec une référence à la théorie (`(A3.e)`, `(D18)`…), puis `→ suggestion` ; champs `code`, `component`, `suggestion`, `context` |
 
-L'option `onTrace` de l'Application remplace la sortie par défaut par un récepteur propre, ou la supprime. Les [DevTools](../devtools.md) (strate 2) s'appuieront sur la même trace.
+L'option `onTrace` de l'Application remplace la sortie par défaut par un récepteur propre, ou la supprime. C'est le récepteur unique des échecs : il n'y a ni hook `onError()` ni `ErrorReporter` (un traitement réagissant à un échec serait un message sans parent, G8 ; [ADR-05](../../adr/ADR-05-propagation-erreurs.md)). Une réaction métier à un échec passe par un fait admis, comme le résultat d'un effet (C.3). Les [DevTools](../devtools.md) (strate 2) s'appuieront sur la même trace.
+
+### 3.1 `BonsaiError`, racine des erreurs du framework
+
+Toute erreur levée par Bonsai dérive de `BonsaiError` (`@bonsai/error`) ; une erreur du code applicatif n'est jamais enveloppée ni modifiée. `instanceof BonsaiError` les distingue donc dans un récepteur `onTrace`.
+
+| Champ | Contenu |
+| --- | --- |
+| `code` | Identifiant stable à comparer : une clé du [catalogue des erreurs](../reference/erreurs.md) (`TBonsaiErrorCode`), le compilateur refuse tout autre code ([ADR-42](../../adr/ADR-42-catalogue-des-erreurs.md)). Le renommer est un changement cassant. |
+| `component` | Namespace ou nom du composant concerné, `""` sinon. |
+| `suggestion` | Quoi faire : celle donnée au point de levée quand elle dépend du contexte (noms en cause), sinon le remède du code dans le catalogue. Jamais vide. |
+| `context` | Contexte causal de l'unité ou de la Query où l'erreur est née, posé par le noyau ([ADR-04](../../adr/ADR-04-metas-explicites.md)) ; l'erreur la plus interne garde le sien ; absent hors unité. |
+| `cause` | Propriété standard `Error.cause` : l'erreur rapportée (`UNRECOVERABLE`, `STARTUP_FAILED`). |
+
+| Classe | Codes |
+| --- | --- |
+| `TransportError` (`@bonsai/kernel`) | `TTransportErrorCode` : les refus du noyau pendant un traitement |
+| `InvariantError` (`@bonsai/kernel`) | `INVARIANT_VIOLATED` (champs `entity`, `invariant`, `issues`) |
+| `StartupError` (`@bonsai/kernel`) | `STARTUP_FAILED` (`cause` : l'erreur de l'unité de démarrage) |
+| `ManifestError` (`@bonsai/kernel`) | `UNKNOWN_DEPENDENCY`, `CYCLIC_DEPENDENCIES` |
+| `BonsaiNamespaceError` (`@bonsai/feature`) | `TBonsaiNamespaceErrorCode` (phases 0a–0c) |
+| `BonsaiError` (composants) | les autres codes ; `invariant()`/`hardInvariant()` prennent aussi un code du catalogue (`INVARIANT` par défaut) |
+
+La liste complète des codes, avec ce qui les lève, leur remède, leur règle et les paquets qui les lèvent, est le [catalogue des erreurs](../reference/erreurs.md), généré depuis `@bonsai/error`.
 
 ---
 
@@ -79,20 +102,18 @@ L'option `onTrace` de l'Application remplace la sortie par défaut par un récep
 | Aspect | Position v1 |
 | --- | --- |
 | **Slots** | Un slot désigne un élément existant de l'ancre ou du template de la View : il est réutilisé, jamais recréé |
-| **Part d'une View** | Toujours un élément créé par le noyau (`<div data-bonsai-part>`) et rempli par le `template` ; un DOM pré-rendu n'est pas adopté (⏳ strate 1c, [ADR-24](../../adr/ADR-24-hydratation-ssr.md)) |
-| **Rendu serveur** | Hors scope v1 |
+| **Part d'une View** | Un élément créé par le noyau (`<div data-bonsai-part>`) et rempli par le `template`, ou un élément pré-rendu par le serveur et adopté sans être réécrit ([ADR-39](../../adr/ADR-39-hydratation-mise-en-oeuvre.md)) |
+| **Rendu serveur** | Le serveur rend le HTML ; Bonsai l'adopte (`data-bonsai-part`) et pré-peuple les Features par `start({ serverState })` (ADR-24, ADR-39) |
 | **DOM modifié hors framework** | Non garanti : un élément d'interface absent fait échouer sa projection (effet), pas l'unité |
 | **Streaming** | Hors scope v1 |
 
-La doctrine de rendu complète est dans [5-rendu.md](../5-rendu.md) (cible strate 1c).
+La doctrine de rendu complète est dans [5-rendu.md](../5-rendu.md) (livrée en strate 1c ; l’hydratation d’un rendu serveur reste cible de la strate 2c).
 
 ---
 
 ## 5. Écarts connus
 
-- La hiérarchie `BonsaiError` (`@bonsai/error`) n'est levée que par `hardInvariant` ; ses autres classes (`CommandError`, `RequestError`, `ListenerError`…) sont déclarées mais jamais levées, et les erreurs du noyau (`TransportError`, `StartupError`, `InvariantError`, `ManifestError`) n'en dérivent pas ([ADR-05](../../adr/ADR-05-propagation-erreurs.md), à décider).
-- Pas d'`ErrorReporter` injectable ni de hook `onError()` : la trace et `onTrace` en tiennent lieu ([ADR-03](../../adr/ADR-03-channel-runtime.md)).
-- Le contexte causal n'est pas joint à l'erreur elle-même, seulement à l'entrée de trace ; `ctx.metas` est strate 1b ([ADR-04](../../adr/ADR-04-metas-explicites.md)).
+- Une erreur levée hors de toute unité (par exemple pendant la validation du Manifest ou `admit` d'un local non déclaré) ne porte pas de `context`.
 
 ---
 

@@ -1,0 +1,33 @@
+{
+  "lineWidth": 100,
+  "indentWidth": 2,
+  "useTabs": false,
+  "newLineKind": "lf",
+  "typescript": {
+    "quoteStyle": "alwaysDouble",
+    "semiColons": "prefer",
+    "trailingCommas": "never",
+    "arrowFunction.useParentheses": "force",
+    "parameters.preferHanging": "never",
+    "arguments.preferHanging": "never",
+    "parameters.preferSingleLine": false,
+    "arguments.preferSingleLine": false,
+    "binaryExpression.operatorPosition": "sameLine",
+    "constructorType.spaceAfterNewKeyword": true,
+    "constructSignature.spaceAfterNewKeyword": true
+  },
+  "includes": [
+    "packages/*/src/**/*.ts",
+    "core/src/**/*.ts",
+    "tools/**/*.ts",
+    "lib/**/*.ts",
+    "tests/**/*.ts"
+  ],
+  "excludes": [
+    "**/node_modules",
+    "**/dist",
+    "**/*.template.ts",
+    "tools/pug-compiler/src/pug/**"
+  ],
+  "plugins": ["https://plugins.dprint.dev/typescript-0.95.4.wasm"]
+}

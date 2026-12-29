@@ -2,6 +2,8 @@
 
 *V0.9.4 — 30 octobre 2026. Fiche non normative ; la [théorie](../theorie.md), notamment l’annexe C et A5, fait autorité. Les [contrats communs](README.md) s'appliquent aux 30 rubriques : disponibilité/publication, valeurs capturées sans alias mutable, effets post-validation, occurrences de vie et causalité observable. « Disponible » désigne le catalogue, non une implémentation vérifiée.*
 
+> **Implémentation (strate 3b, décembre 2026).** `LifecycleAdapter` de `@bonsai/host` ([ADR-37](../adr/ADR-37-adaptateurs-premier-jour.md)) : Commands `guardExit`, `releaseExit` (garde tenue sur l'hôte, libérée à l'arrêt), `refresh` ; Queries `visibility`, `hasFocus` ; Events `hidden`, `visible`, `focused`, `blurred` (focus de la fenêtre seulement), `frozen`, `resumed`, `restored` (page reprise du cache), `closing`, `guardResult`, `refreshed`, `failed`. Tous les signaux sont d'antécédent inconnu.
+
 | # | Rubrique | Contenu |
 | --- | --- | --- |
 | 1 | Nom canonique | Adaptateur du cycle de vie. |

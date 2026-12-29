@@ -1,8 +1,10 @@
 /**
- * @bonsai/entity - Version 0.2.0
+ * @bonsai/entity - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
- * Date: 2026-11-04T12:43:05.323Z
+ * Date: 2026-12-28T17:41:21.912Z
  */
+import { BonsaiError } from '@bonsai/error';
+
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
 
@@ -38,32 +40,7 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
     return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
 };
 
-/**
- * @bonsai/entity — Entity base class
- *
- * The Entity describes the domain state of a Feature (theory 11.3, A4.a):
- *   - its initial state (`defineInitialState`)
- *   - its business invariants (`invariants`), verified by the kernel at the
- *     successful end of every validation unit that touched the state
- *   - its read methods (`query`-style getters), which read the current state
- *
- * The state itself is **owned by the kernel** (migration lot M6.1): it lives in
- * the root, is mutated only through the handler context (`ctx.mutate`), and is
- * journaled so that a failed unit leaves it intact (G7). The Entity holds no
- * mutable state and no `mutate` method: a mutation outside a unit is not
- * expressible (A5.a).
- *
- * `state` is readable only while a handler of the owning Feature is running
- * (the Feature binds the Entity to the kernel's current state for the duration
- * of the handler). Anywhere else it throws: the current state is observed
- * through a Query (G5), never by holding the Entity.
- *
- * Notifications `on<Key>EntityUpdated` / `onAnyEntityUpdated` are not sent by
- * the Entity any more: after a mutation the Feature delivers them to itself as
- * a deferred local message (G5, D8). An Entity never knows its Feature (I6).
- */
-var _Entity_initialState;
-// ─── Internal binding to the kernel state ────────────────────────────────────
+/** Source of the current state of each bound Entity. */
 const stateSources = new WeakMap();
 /**
  * @internal Framework use only (`@bonsai/feature`).
@@ -82,26 +59,21 @@ function bindEntityState(entity, source) {
             stateSources.set(entity, previous);
     };
 }
-/**
- * @internal Framework use only (`@bonsai/feature`).
- *
- * What the kernel needs to own the state of an Entity: its name, its initial
- * state and its invariants.
- */
-function describeEntity(entity) {
-    return {
-        name: entity.constructor.name,
-        initial: entity.initialState,
-        invariants: entity.invariants
-    };
+/** Source of the current state of an Entity, when a handler of its Feature is running. */
+function boundStateSource(entity) {
+    return stateSources.get(entity);
 }
-// ─── Abstract Entity class ───────────────────────────────────────────────────
+
+var _Entity_initialState;
 /**
  * Entity — description of the domain state of a Feature (I6, I22, I46).
  *
  * Abstract class: subclasses must implement `defineInitialState()`.
  *
  * @template TStructure - The state type, constrained to TJsonSerializable.
+ * @template TIntent - The closed list of intents of `context.mutate`, of the
+ *   form `namespace:verbNoun` (ADR-12, I104). Required: an Entity that declares
+ *   no intents does not compile.
  */
 class Entity {
     constructor() {
@@ -120,6 +92,14 @@ class Entity {
     get invariants() {
         return [];
     }
+    /**
+     * Schema of the state (ADR-11): a shape invariant, named `"schema"`, verified
+     * with the other invariants. Optional: `null` by default. It validates and
+     * never transforms (I63): its input and output types are `TStructure`.
+     */
+    get schema() {
+        return null;
+    }
     // ─── Public API ──────────────────────────────────────────────────────
     /**
      * Current state, frozen, while a handler of the owning Feature is running.
@@ -127,10 +107,9 @@ class Entity {
      * @throws outside a handler: the current state is observed through a Query.
      */
     get state() {
-        const source = stateSources.get(this);
+        const source = boundStateSource(this);
         if (source === undefined) {
-            throw new Error(`[Bonsai Entity] "${this.constructor.name}".state is readable only inside a handler of its Feature. ` +
-                "Observe the current state through a Query (G5, I6).");
+            throw new BonsaiError("OUTSIDE_HANDLER", `"${this.constructor.name}".state is readable only inside a handler of its Feature (G5, I6)`, { suggestion: "Observe the current state through a Query of its Feature." });
         }
         return source();
     }
@@ -142,5 +121,53 @@ class Entity {
     }
 }
 _Entity_initialState = new WeakMap();
+
+/** Name of the invariant a schema becomes (ADR-11). */
+const SCHEMA_INVARIANT = "schema";
+/**
+ * Turns the schema of an Entity into a shape invariant (ADR-11): verified with
+ * the other invariants, at the end of every unit that touched the state and at
+ * the end of startup (A4.a). An asynchronous schema violates it: a validation
+ * unit is synchronous.
+ */
+function schemaInvariant(schema) {
+    return {
+        name: SCHEMA_INVARIANT,
+        check: (state) => {
+            const result = schema["~standard"].validate(state);
+            if (result instanceof Promise) {
+                return [{
+                        path: "",
+                        message: "asynchronous schema: an Entity schema validates synchronously (ADR-11)"
+                    }];
+            }
+            return (result.issues ?? []).map(toInvariantIssue);
+        }
+    };
+}
+/** `{ message, path: [{ key: "items" }, 0] }` → `{ path: "items.0", message }`. */
+function toInvariantIssue(issue) {
+    const path = (issue.path ?? [])
+        .map((segment) => String(typeof segment === "object" ? segment.key : segment))
+        .join(".");
+    return { path, message: issue.message };
+}
+
+/**
+ * @internal Framework use only (`@bonsai/feature`).
+ *
+ * What the kernel needs to own the state of an Entity: its name, its initial
+ * state and its invariants. The schema, when there is one, becomes the first
+ * invariant (ADR-11): the shape is checked before the rules that rely on it.
+ */
+function describeEntity(entity) {
+    return {
+        name: entity.constructor.name,
+        initial: entity.initialState,
+        invariants: entity.schema === null
+            ? entity.invariants
+            : [schemaInvariant(entity.schema), ...entity.invariants]
+    };
+}
 
 export { Entity, bindEntityState, describeEntity };

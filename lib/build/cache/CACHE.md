@@ -10,20 +10,20 @@ Le système de cache du build Bonsai repose sur deux mécanismes principaux : 
 
   - Contient le cache des packages internes Bonsai.
   - Structure : une map `{ cheminPackage: hash }`.
-  - Géré par la classe `PackageCache` (lib/build/cache/package-cache.class.ts).
+  - Géré par la classe `PackageCache` (lib/build/cache/build.package-cache.class.ts).
   - Mis à jour à chaque build de package : si le hash des sources n’a pas changé, le build est court-circuité.
 
 - **.bonsai-cache/library-cache.json**
   - Contient le cache des bibliothèques externes (wrappers Bonsai).
   - Structure : une map `{ nomLibrairie: version }`.
-  - Géré par la classe `LibraryCache` (lib/build/cache/library-cache.class.ts).
+  - Géré par la classe `LibraryCache` (lib/build/cache/build.library-cache.class.ts).
   - Mis à jour à chaque build de wrapper : si la version de la dépendance n’a pas changé, le build est court-circuité.
 
 ### 2. Orchestration et ordre d’exécution
 
 1. **Initialisation**
 
-   - Le build orchestrator (`build-orchestrator.class.ts`) initialise le cache en appelant `waitReady()` sur les singletons `BuildCache`, `PackageCache` et `LibraryCache`.
+   - Le build orchestrator (`build.orchestrator.class.ts`) initialise le cache en appelant `waitReady()` sur les singletons `BuildCache`, `PackageCache` et `LibraryCache`.
    - Les fichiers `.bonsai-cache/cache-index.json` et `.bonsai-cache/library-cache.json` sont lus (créés si absents).
 
 2. **Build des bibliothèques externes**
@@ -44,10 +44,10 @@ Le système de cache du build Bonsai repose sur deux mécanismes principaux : 
 
 ### 3. Récapitulatif des fichiers et rôles
 
-- `/bonsai/lib/build/cache/build-cache.class.ts` : Orchestrateur général du cache, expose les méthodes utilitaires et le singleton global.
-- `/bonsai/lib/build/cache/package-cache.class.ts` : Gestion du cache des packages internes, persistance dans `cache-index.json`.
-- `/bonsai/lib/build/cache/library-cache.class.ts` : Gestion du cache des bibliothèques externes, persistance dans `library-cache.json`.
-- `/bonsai/lib/build/building/build-orchestrator.class.ts` : Orchestration du build, initialisation et utilisation des caches.
+- `/bonsai/lib/build/cache/build.cache.class.ts` : Orchestrateur général du cache, expose les méthodes utilitaires et le singleton global.
+- `/bonsai/lib/build/cache/build.package-cache.class.ts` : Gestion du cache des packages internes, persistance dans `cache-index.json`.
+- `/bonsai/lib/build/cache/build.library-cache.class.ts` : Gestion du cache des bibliothèques externes, persistance dans `library-cache.json`.
+- `/bonsai/lib/build/building/build.orchestrator.class.ts` : Orchestration du build, initialisation et utilisation des caches.
 - `.bonsai-cache/cache-index.json` : Cache persistant des packages internes.
 - `.bonsai-cache/library-cache.json` : Cache persistant des bibliothèques externes.
 

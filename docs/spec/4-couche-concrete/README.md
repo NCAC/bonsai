@@ -1,5 +1,7 @@
 # Couche concrète — Ancrage, composition et projection
 
+> 🟢 **Statuts relus contre la théorie V0.9.5 et le registre pour la release (29 décembre 2026).** En cas d'écart, la [théorie](../../theorie.md) prévaut.
+
 > **Foundation, Composer et View sont des composants ; Behavior est du code imputé à la View**
 
 [← Retour à l'index](../README.md) · [← Couche abstraite](../3-couche-abstraite/README.md)
@@ -27,7 +29,7 @@ L'ordre suit la composition logique ; le Behavior n'ajoute pas un enfant à l'ar
 | --- | --- | --- | --- | --- |
 | 1 | **Foundation** | Une par racine, élément admis configurable (`body` par défaut) | Périmètre admis hors contenu attribué ; configuration non livrée | [foundation.md](foundation.md) |
 | 2 | **Composer** | Décideur de composition, parent des Views | Structure des parts et éléments correspondants seulement ; protocole complet non livré | [composer.md](composer.md) |
-| 3 | **View** | Rendu et interaction UI | N1 livré ; N2, N3 via templates ⏳ | [view.md](view.md) |
+| 3 | **View** | Rendu et interaction UI | N1, N2, N3 livrés (templates, ADR-22) | [view.md](view.md) |
 | 4 | **Behavior** | Code réutilisable aveugle, pas un composant ; non livré | Opérations imputées à la View, hors contenu de ses slots | [behavior.md](behavior.md) |
 
 > **Parenté réservée** : Foundation et View ne sont parents que de Composers ; une View n'est enfant que d'un Composer. Un Behavior n'a ni existence, ni identité, ni part propres.

@@ -2,30 +2,26 @@
  * @bonsai/error — Error and validation infrastructure of the Bonsai framework.
  *
  * Exports:
- * - `BonsaiError` and subclasses (ADR-05 taxonomy)
+ * - `BonsaiError`, root of every error raised by the framework (ADR-05)
  * - `invariant()`, `hardInvariant()`, `warning()`, `isDev()` (ADR-06 modes)
+ * - `reasonOf()`, the reason of a failure (internal)
+ * - `ERROR_CATALOGUE` and `TBonsaiErrorCode`: every code, its rule and its remedy (ADR-42)
  *
  * @packageDocumentation
  */
 
 // ── Error hierarchy ─────────────────────────────────────────────
-export {
-  BonsaiError,
-  // Entity Layer
-  MutationError,
-  EntityReentrancyError,
-  // Feature Layer
-  CommandError,
-  RequestError,
-  BroadcastError,
-  // Channel Layer
-  ListenerError,
-  NoHandlerError,
-  DuplicateHandlerError,
-  // View Layer
-  RenderError,
-  BehaviorError
-} from "./bonsai-error.class";
+export { ERROR_CATALOGUE, type TBonsaiErrorCode } from "./error.catalogue";
+export type { TErrorEntry } from "./error.catalogue.types";
+export { BonsaiError } from "./error.class";
+export type { TBonsaiErrorOptions } from "./error.options.types";
+export { reasonOf } from "./error.reason";
 
 // ── Validation functions ────────────────────────────────────────
-export { invariant, hardInvariant, warning, isDev } from "./invariant";
+export {
+  hardInvariant,
+  invariant,
+  isDev,
+  type TInvariantDetails,
+  warning
+} from "./error.invariant";

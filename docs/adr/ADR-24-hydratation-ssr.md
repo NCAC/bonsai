@@ -3,7 +3,7 @@
 | Champ | Valeur |
 | --- | --- |
 | **Statut** | 🟢 Accepted |
-| **Livré** | ⏳ strate 1c — `setup()`, adoption par `keyAttr` et `serverState` absents ; seule la réutilisation d'un élément existant est livrée (ADR-19) |
+| **Livré** | ✅ strate 2c-1 — adoption par `data-bonsai-part`, `setup()` sur part adoptée, `serverState` ; mise en œuvre dans l'[ADR-39](ADR-39-hydratation-mise-en-oeuvre.md) |
 | **Spec** | [5-rendu.md](../spec/5-rendu.md) · [application.md](../spec/3-couche-abstraite/application.md) |
 
 ## Contexte
@@ -39,4 +39,4 @@ app.start({
 
 - Le même code de View sert en SSR et en SPA.
 - Sans `serverState`, les Features rechargent leurs données au démarrage ; H4 évite le clignotement.
-- `populateFromServer()` sur l'Entity et `TBootstrapOptions` restent à créer.
+- `populateFromServer()` sur l'Entity et `TBootstrapOptions` restent à créer. L'état reçu passe par le schéma de chaque Entity, comme tout état entré de l'extérieur (ADR-11).

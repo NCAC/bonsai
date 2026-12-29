@@ -3,7 +3,7 @@
 | Champ | Valeur |
 | --- | --- |
 | **Statut** | 🟢 Accepted |
-| **Livré** | ⏳ strate 2 — dépend de `localState` (ADR-17) et de Behavior (ADR-21) |
+| **Livré** | ✅ — `localState` (ADR-17), Behavior (ADR-21), capture des saisies (ADR-44) ; exemples exécutés par `tests/e2e/guide.forms.test.ts` |
 | **Spec** | [FORMS-GUIDE.md](../guides/FORMS-GUIDE.md) |
 
 ## Contexte
@@ -26,10 +26,10 @@ réutilisation ni les parcours en plusieurs étapes.
 | Parcours multi-étapes | **D** | `localState` par étape ; chaque étape validée est une Command qui persiste dans l'Entity (retour arrière, DevTools) |
 
 ```ts
-onSubmitBtnClick(_fact: TFact, ctx: TFactContext<TVC>) {
+onSubmitBtnClick(_fact: TFact, context: TFactContext<TContract>) {
   const { values, errors } = this.local;          // localState : cible (ADR-17)
   if (Object.keys(errors).length === 0)
-    ctx.trigger("user:updateProfile", values);    // le domaine ne voit que le résultat validé
+    context.trigger("user:updateProfile", values);    // le domaine ne voit que le résultat validé
 }
 ```
 

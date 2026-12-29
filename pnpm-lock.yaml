@@ -29,6 +29,9 @@ importers:
       '@bonsai/foundation':
         specifier: workspace:^
         version: link:packages/foundation
+      '@bonsai/host':
+        specifier: workspace:^
+        version: link:packages/host
       '@bonsai/immer':
         specifier: workspace:^
         version: link:packages/immer
@@ -156,9 +159,18 @@ importers:
       '@jest/globals':
         specifier: ^29.7.0
         version: 29.7.0
+      '@rollup/plugin-terser':
+        specifier: ^1.1.0
+        version: 1.1.0(rollup@4.52.5)
       '@types/jest':
         specifier: ^29.5.14
         version: 29.5.14
+      character-parser:
+        specifier: 4.0.0
+        version: 4.0.0
+      dprint:
+        specifier: 0.67.1
+        version: 0.67.1
       husky:
         specifier: ^9.1.7
         version: 9.1.7
@@ -207,6 +219,9 @@ importers:
       '@bonsai/foundation':
         specifier: workspace:^
         version: link:../foundation
+      '@bonsai/host':
+        specifier: workspace:^
+        version: link:../host
       '@bonsai/kernel':
         specifier: workspace:^
         version: link:../kernel
@@ -216,6 +231,12 @@ importers:
 
   packages/composer:
     dependencies:
+      '@bonsai/error':
+        specifier: workspace:^
+        version: link:../error
+      '@bonsai/feature':
+        specifier: workspace:^
+        version: link:../feature
       '@bonsai/view':
         specifier: workspace:^
         version: link:../view
@@ -228,6 +249,9 @@ importers:
       '@bonsai/immer':
         specifier: workspace:^
         version: link:../immer
+      '@bonsai/kernel':
+        specifier: workspace:^
+        version: link:../kernel
 
   packages/error:
     dependencies:
@@ -256,6 +280,18 @@ importers:
         specifier: workspace:^
         version: link:../composer
 
+  packages/host:
+    dependencies:
+      '@bonsai/error':
+        specifier: workspace:^
+        version: link:../error
+      '@bonsai/kernel':
+        specifier: workspace:^
+        version: link:../kernel
+      '@bonsai/router':
+        specifier: workspace:^
+        version: link:../router
+
   packages/immer:
     dependencies:
       immer:
@@ -264,6 +300,9 @@ importers:
 
   packages/kernel:
     dependencies:
+      '@bonsai/error':
+        specifier: workspace:^
+        version: link:../error
       '@bonsai/immer':
         specifier: workspace:^
         version: link:../immer
@@ -276,6 +315,9 @@ importers:
       '@bonsai/entity':
         specifier: workspace:^
         version: link:../entity
+      '@bonsai/error':
+        specifier: workspace:^
+        version: link:../error
       '@bonsai/feature':
         specifier: workspace:^
         version: link:../feature
@@ -291,6 +333,9 @@ importers:
 
   packages/view:
     dependencies:
+      '@bonsai/error':
+        specifier: workspace:^
+        version: link:../error
       '@bonsai/kernel':
         specifier: workspace:^
         version: link:../kernel
@@ -496,6 +541,107 @@ packages:
   '@csstools/css-tokenizer@3.0.4':
     resolution: {integrity: sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==}
     engines: {node: '>=18'}
+
+  '@dprint/android-arm64@0.67.1':
+    resolution: {integrity: sha512-T+Fc1lDec3JqA97p/xt50MZ4PlZXMHxF3nX+UPMhUqQavmR7R3CJcRcKnVr3FzbQTSqbkHkNkMQhZKnYqVOsbA==}
+    cpu: [arm64]
+    os: [android]
+
+  '@dprint/android-x64@0.67.1':
+    resolution: {integrity: sha512-345pH5LZlenGdoU8X/4ug4LOJs6zGKw59konmYJ91+/xqogGP5vtWh4e5RcMmfoKFUL12iU1lNBzGImsH3wxUQ==}
+    cpu: [x64]
+    os: [android]
+
+  '@dprint/darwin-arm64@0.67.1':
+    resolution: {integrity: sha512-DAYcmqf10q6xjdJst9g0uO+hYTDQ9Q1GREg5kr+/CrXBd6Ur3A7oxt+1iqxttGNKPlntRPQow3V1vPLKeF4Phg==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@dprint/freebsd-arm64@0.67.1':
+    resolution: {integrity: sha512-T5C6HeyukNS/jc+hA1je99/NfWpXDI6aw94kmBQt57lrIb1kKq3i+smY/stffGTtQQJWn5/dZwyQH6ga5Ce2BQ==}
+    cpu: [arm64]
+    os: [freebsd]
+
+  '@dprint/freebsd-x64@0.67.1':
+    resolution: {integrity: sha512-Nh3lww/X52lnlwDCebL/DFPlmtpLeTASZGPz6du+2qZBhxofpK5GLjLw+q0H76CjqoPjsbUSa3iBnPRCebR8wQ==}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@dprint/linux-arm64-glibc@0.67.1':
+    resolution: {integrity: sha512-EEGumMnIuUV4V5oZEOKzeos3E7viI6j85HZRC7IcM1mzhZa8WX5euuIXeUqCanf4S54cxOx0XoJg5u9gUQqLdA==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@dprint/linux-arm64-musl@0.67.1':
+    resolution: {integrity: sha512-CCw4QdGOFLmYUJd8FnAc4gMz8xn3SBNB4W06icI+Jhf0cotEZPp9Eu1ZUV73wqjQYvZlbPPvxjWLUOjPaPRRJw==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@dprint/linux-loong64-glibc@0.67.1':
+    resolution: {integrity: sha512-/7qj3rkKpH8Zc85fLA9SNI8YcMz4dnNRJ8xa6N6Yfu5qrafiEUSmAqqgOkgft+b6sFWYtpvWAJAxb3YSa88/PA==}
+    cpu: [loong64]
+    os: [linux]
+    libc: [glibc]
+
+  '@dprint/linux-loong64-musl@0.67.1':
+    resolution: {integrity: sha512-KGIBjmJUMCMye3UsXa3mV/Kbkuzji51iLNx55XM9Moz+ZWY0e3008QnwpoQEjVx8DVwqYfrVXmXr5tKHQqGg3Q==}
+    cpu: [loong64]
+    os: [linux]
+    libc: [musl]
+
+  '@dprint/linux-ppc64-glibc@0.67.1':
+    resolution: {integrity: sha512-js/uY13nJJ2NQlK200C7ib83cAxlkrRGoBy0M6XUzStYtVafxwuMRKes3Y6IAhHL8MtqDVkATGwsCMB9x0DrYQ==}
+    cpu: [ppc64]
+    os: [linux]
+    libc: [glibc]
+
+  '@dprint/linux-ppc64-musl@0.67.1':
+    resolution: {integrity: sha512-1XfhPWxfGfWm6bACQB89V0VdOfisc/ZOnMh8pUWy6UwslCr0JM+H5Qq6VPggR/RkYw5Z3Ma8qA+8DCvHi/UJGQ==}
+    cpu: [ppc64]
+    os: [linux]
+    libc: [musl]
+
+  '@dprint/linux-riscv64-glibc@0.67.1':
+    resolution: {integrity: sha512-nVq25T9KQr7ldFmWbcAgYKqJ8Zh2mkhAx3Mx34v5CF7iZ4U5vljDou9+Cs+qHxHFbQJc10lnudLY74A2OCzDyA==}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
+  '@dprint/linux-riscv64-musl@0.67.1':
+    resolution: {integrity: sha512-ccitzejzb1bNbbR0fWm3DI+gF9zBmV1G7DFwqs1jH3aGpHS6UEAY5bhIRDHDOXZIl73yl6omuVyhrGftP3Bx7Q==}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [musl]
+
+  '@dprint/linux-s390x-glibc@0.67.1':
+    resolution: {integrity: sha512-u/n5VW70k35Yr6+j4B2XfS7c0mUINXJuugdIyaxM4x5BKR2CP8BAAUQ81tLon7Vi2u10ouqVxEaF1GtZhLUAYw==}
+    cpu: [s390x]
+    os: [linux]
+    libc: [glibc]
+
+  '@dprint/linux-x64-glibc@0.67.1':
+    resolution: {integrity: sha512-AV5k87oj+ntrRvPkJlAhjuUq25j7C9/0KKz//eoH/uG6HQHMK2th+XD6lkfbBeOY11Xx8+ZDKblEJmhNOZ7qSg==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@dprint/linux-x64-musl@0.67.1':
+    resolution: {integrity: sha512-O4PBHH22p36z69tOhWgBtI+xZIGI/yczTprbYXYWlXN0+pbTET+lJ4j5wTFzoddfzXPnYCH7lMNYR6osc3kAmg==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@dprint/win32-arm64@0.67.1':
+    resolution: {integrity: sha512-qkKuSvEo+G4fLmxdbLveseM47VACqeXOkXu/qXFZCQeyW7HU71SAbmxYbJJR3PVzug2t4rYuZFYKbFXXvYuZUA==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@dprint/win32-x64@0.67.1':
+    resolution: {integrity: sha512-SwFstyrQc+m6UCr+jzv+noaBksdSaEVfv1eRzdpa1tGgsgFgbLo0i/ITBMMai/cIkQ3M8X56LjiNoknjFzQrFQ==}
+    cpu: [x64]
+    os: [win32]
 
   '@esbuild/aix-ppc64@0.25.5':
     resolution: {integrity: sha512-9o3TMmpmftaCMepOdA5k/yDw8SfInyzWWTjYTFCX3kPSDJMROQTb8jg+h9Cnwnmm1vOzvxN7gIfB5V2ewpjtGA==}
@@ -767,6 +913,9 @@ packages:
     resolution: {integrity: sha512-R8gLRTZeyp03ymzP/6Lil/28tGeGEzhx1q2k703KGWRAI1VdvPIXdG70VJc2pAMw3NA6JKL5hhFu1sJX0Mnn/A==}
     engines: {node: '>=6.0.0'}
 
+  '@jridgewell/source-map@0.3.11':
+    resolution: {integrity: sha512-ZMp1V8ZFcPG5dIWnQLr3NSI1MiCU7UETdS/A0G8V/XWHvJv3ZsFqutJn1Y5RPmAPX6F3BiE397OqveU/9NCuIA==}
+
   '@jridgewell/sourcemap-codec@1.5.0':
     resolution: {integrity: sha512-gv3ZRaISU3fjPAgNsriBRqGWQL6quFx04YMPW/zD8XMLsU32mhCCbfbO6KZFLjvYpCZ8zyDEgqsgf+PwPaM7GQ==}
 
@@ -808,6 +957,15 @@ packages:
     engines: {node: '>=14.0.0'}
     peerDependencies:
       rollup: ^2.78.0||^3.0.0||^4.0.0
+    peerDependenciesMeta:
+      rollup:
+        optional: true
+
+  '@rollup/plugin-terser@1.1.0':
+    resolution: {integrity: sha512-b6C6M5XyeKyMe+gmoquyRmrKEmaBfgHO1A/Z5NHDV060ECJEfmi4XV/7UuPm2UcT9IHmB65l0Hmi7ZZYSPRAtA==}
+    engines: {node: '>=20.0.0'}
+    peerDependencies:
+      rollup: ^2.0.0||^3.0.0||^4.0.0||^5.0.0
     peerDependenciesMeta:
       rollup:
         optional: true
@@ -1220,6 +1378,9 @@ packages:
     resolution: {integrity: sha512-kWWXztvZ5SBQV+eRgKFeh8q5sLuZY2+8WUIzlxWVTg+oGwY14qylx1KbKzHd8P6ZYkAg0xyIDU9JMHhyJMZ1jw==}
     engines: {node: '>=10'}
 
+  character-parser@4.0.0:
+    resolution: {integrity: sha512-jWburCrDpd+aPopB7esjh/gLyZoHZS4C2xwwJlkTPyhhJdXG+FCG0P4qCOInvOd9yhiuAEJYlZsUMQ0JSK4ykw==}
+
   chokidar@4.0.3:
     resolution: {integrity: sha512-Qgzu8kfBvo+cA4962jnP1KkS6Dop5NS6g7R5LFYJr4b8Ub94PPQXUksCw9PvXoeXPRRddRNC5C1JQUR2SMGtnA==}
     engines: {node: '>= 14.16.0'}
@@ -1264,6 +1425,9 @@ packages:
 
   color-name@1.1.4:
     resolution: {integrity: sha512-dOy+3AuW3a2wNbZHIuMZpTcgjGuLU/uBL/ubcZF9OXbDo8ff4O8yVp5Bf0efS8uEoYo5q4Fx7dY9OgQGXgAsQA==}
+
+  commander@2.20.3:
+    resolution: {integrity: sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ==}
 
   commondir@1.0.1:
     resolution: {integrity: sha512-W9pAhw0ja1Edb5GVdIF1mjZw/ASI0AlShXM83UUGe2DVr5TdAPEA1OA8m/g8zWp9x6On7gqufY+FatDbC3MDQg==}
@@ -1329,6 +1493,10 @@ packages:
   diff@4.0.2:
     resolution: {integrity: sha512-58lmxKSA4BNyLz+HHMUzlOEpg09FV+ev6ZMe3vJihgdxzgcwZ8VoEEPmALCZG9LmqfVoNMMKpttIYTVG6uDY7A==}
     engines: {node: '>=0.3.1'}
+
+  dprint@0.67.1:
+    resolution: {integrity: sha512-xs37SMr5fUg7SUyma6O6s3IvGRJFPh77hWwXnDqNUPhxi3mfXzB3AhriEWeagHDagzhwPmutWUlk9L1hZYIlgg==}
+    hasBin: true
 
   ejs@3.1.10:
     resolution: {integrity: sha512-UeJmFfOrAQS8OJWPZ4qtgHyWExa088/MtK5UEyoJGFH67cDEXkZSviOiKRCZ4Xij0zxI3JECgYs3oKx+AizQBA==}
@@ -2184,6 +2352,10 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
+  serialize-javascript@7.1.7:
+    resolution: {integrity: sha512-1UgUFZEUwMlyfcBUsxdfjTLgmoOP0WRIdmcMUbolVmy/SuL85kt1KUaz2TepFLrG+May/bOCEae8Cm8zq4RtAQ==}
+    engines: {node: '>=20.0.0'}
+
   shebang-command@2.0.0:
     resolution: {integrity: sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==}
     engines: {node: '>=8'}
@@ -2210,8 +2382,15 @@ packages:
     resolution: {integrity: sha512-ZA6oR3T/pEyuqwMgAKT0/hAv8oAXckzbkmR0UkUosQ+Mc4RxGoJkRmwHgHufaenlyAgE1Mxgpdcrf75y6XcnDg==}
     engines: {node: '>=14.16'}
 
+  smob@1.6.2:
+    resolution: {integrity: sha512-RQsvleCbF8cVHEv+xuDGaA4pOizFqJ0GgjtMSRo6oP8pnN7WsigHgVGey6aILRBKv4W2YOMHLqbKdnB6hpB9fw==}
+    engines: {node: '>=20.0.0'}
+
   source-map-support@0.5.13:
     resolution: {integrity: sha512-SHSKFHadjVA5oR4PPqhtAVdcBWwRYVd6g6cAXnIbRiIwc2EhPrTuKUBdSLvlEKyIP3GCf89fltvcZiP9MMFA1w==}
+
+  source-map-support@0.5.21:
+    resolution: {integrity: sha512-uBHU3L3czsIyYXKX88fdrGovxdSCoTGDRZ6SYXtSRxLZUzHg5P/66Ht6uoUlHu9EZod+inXhKo3qQgwXUT/y1w==}
 
   source-map@0.6.1:
     resolution: {integrity: sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g==}
@@ -2290,6 +2469,11 @@ packages:
 
   teex@1.0.1:
     resolution: {integrity: sha512-eYE6iEI62Ni1H8oIa7KlDU6uQBtqr4Eajni3wX7rpfXD8ysFx8z0+dri+KWEPWpBsxXfxu58x/0jvTVT1ekOSg==}
+
+  terser@5.51.4:
+    resolution: {integrity: sha512-VPi1CkDvCWLGUVIToctNBG+NdHbSXwOPjHJnQ3pdB0XknaldnI76wSkAFOGxV2ZdkzOP5d6gpQ5c58XvDghRvw==}
+    engines: {node: '>=10'}
+    hasBin: true
 
   test-exclude@6.0.0:
     resolution: {integrity: sha512-cAGWPIyOHU6zlmg88jwm7VRyXnMN7iV68OGAbYDk/Mh/xC/pzVPlQtY6ngoIH/5/tciuhGfvESU8GrHrcxD56w==}
@@ -2757,6 +2941,60 @@ snapshots:
 
   '@csstools/css-tokenizer@3.0.4': {}
 
+  '@dprint/android-arm64@0.67.1':
+    optional: true
+
+  '@dprint/android-x64@0.67.1':
+    optional: true
+
+  '@dprint/darwin-arm64@0.67.1':
+    optional: true
+
+  '@dprint/freebsd-arm64@0.67.1':
+    optional: true
+
+  '@dprint/freebsd-x64@0.67.1':
+    optional: true
+
+  '@dprint/linux-arm64-glibc@0.67.1':
+    optional: true
+
+  '@dprint/linux-arm64-musl@0.67.1':
+    optional: true
+
+  '@dprint/linux-loong64-glibc@0.67.1':
+    optional: true
+
+  '@dprint/linux-loong64-musl@0.67.1':
+    optional: true
+
+  '@dprint/linux-ppc64-glibc@0.67.1':
+    optional: true
+
+  '@dprint/linux-ppc64-musl@0.67.1':
+    optional: true
+
+  '@dprint/linux-riscv64-glibc@0.67.1':
+    optional: true
+
+  '@dprint/linux-riscv64-musl@0.67.1':
+    optional: true
+
+  '@dprint/linux-s390x-glibc@0.67.1':
+    optional: true
+
+  '@dprint/linux-x64-glibc@0.67.1':
+    optional: true
+
+  '@dprint/linux-x64-musl@0.67.1':
+    optional: true
+
+  '@dprint/win32-arm64@0.67.1':
+    optional: true
+
+  '@dprint/win32-x64@0.67.1':
+    optional: true
+
   '@esbuild/aix-ppc64@0.25.5':
     optional: true
 
@@ -3064,6 +3302,11 @@ snapshots:
 
   '@jridgewell/set-array@1.2.1': {}
 
+  '@jridgewell/source-map@0.3.11':
+    dependencies:
+      '@jridgewell/gen-mapping': 0.3.8
+      '@jridgewell/trace-mapping': 0.3.25
+
   '@jridgewell/sourcemap-codec@1.5.0': {}
 
   '@jridgewell/trace-mapping@0.3.25':
@@ -3105,6 +3348,14 @@ snapshots:
       deepmerge: 4.3.1
       is-module: 1.0.0
       resolve: 1.22.10
+    optionalDependencies:
+      rollup: 4.52.5
+
+  '@rollup/plugin-terser@1.1.0(rollup@4.52.5)':
+    dependencies:
+      serialize-javascript: 7.1.7
+      smob: 1.6.2
+      terser: 5.51.4
     optionalDependencies:
       rollup: 4.52.5
 
@@ -3486,6 +3737,8 @@ snapshots:
 
   char-regex@1.0.2: {}
 
+  character-parser@4.0.0: {}
+
   chokidar@4.0.3:
     dependencies:
       readdirp: 4.1.2
@@ -3519,6 +3772,8 @@ snapshots:
       color-name: 1.1.4
 
   color-name@1.1.4: {}
+
+  commander@2.20.3: {}
 
   commondir@1.0.1: {}
 
@@ -3574,6 +3829,27 @@ snapshots:
   diff-sequences@29.6.3: {}
 
   diff@4.0.2: {}
+
+  dprint@0.67.1:
+    optionalDependencies:
+      '@dprint/android-arm64': 0.67.1
+      '@dprint/android-x64': 0.67.1
+      '@dprint/darwin-arm64': 0.67.1
+      '@dprint/freebsd-arm64': 0.67.1
+      '@dprint/freebsd-x64': 0.67.1
+      '@dprint/linux-arm64-glibc': 0.67.1
+      '@dprint/linux-arm64-musl': 0.67.1
+      '@dprint/linux-loong64-glibc': 0.67.1
+      '@dprint/linux-loong64-musl': 0.67.1
+      '@dprint/linux-ppc64-glibc': 0.67.1
+      '@dprint/linux-ppc64-musl': 0.67.1
+      '@dprint/linux-riscv64-glibc': 0.67.1
+      '@dprint/linux-riscv64-musl': 0.67.1
+      '@dprint/linux-s390x-glibc': 0.67.1
+      '@dprint/linux-x64-glibc': 0.67.1
+      '@dprint/linux-x64-musl': 0.67.1
+      '@dprint/win32-arm64': 0.67.1
+      '@dprint/win32-x64': 0.67.1
 
   ejs@3.1.10:
     dependencies:
@@ -4635,6 +4911,8 @@ snapshots:
 
   semver@7.7.2: {}
 
+  serialize-javascript@7.1.7: {}
+
   shebang-command@2.0.0:
     dependencies:
       shebang-regex: 3.0.0
@@ -4651,7 +4929,14 @@ snapshots:
 
   slash@5.1.0: {}
 
+  smob@1.6.2: {}
+
   source-map-support@0.5.13:
+    dependencies:
+      buffer-from: 1.1.2
+      source-map: 0.6.1
+
+  source-map-support@0.5.21:
     dependencies:
       buffer-from: 1.1.2
       source-map: 0.6.1
@@ -4729,6 +5014,13 @@ snapshots:
   teex@1.0.1:
     dependencies:
       streamx: 2.22.1
+
+  terser@5.51.4:
+    dependencies:
+      '@jridgewell/source-map': 0.3.11
+      acorn: 8.15.0
+      commander: 2.20.3
+      source-map-support: 0.5.21
 
   test-exclude@6.0.0:
     dependencies:

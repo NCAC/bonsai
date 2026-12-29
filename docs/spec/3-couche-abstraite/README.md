@@ -27,7 +27,7 @@ La couche abstraite contient les composants qui **survivent aux changements d'in
 | --- | --- | --- | --- |
 | **Application** | Manifest, bootstrap, arrêt — dormante au runtime | 1 par racine (G6) | [application.md](application.md) |
 | **Feature** | Unité métier autonome, chorégraphe | N instances | [feature.md](feature.md) |
-| **Entity** | Décrit l'état (initial, invariants, lecture) ; le noyau le détient, `ctx.mutate` l'écrit | 1 par Feature | [entity.md](entity.md) |
+| **Entity** | Décrit l'état (initial, invariants, lecture) ; le noyau le détient, `context.mutate` l'écrit | 1 par Feature | [entity.md](entity.md) |
 | **Router** | Navigation, Feature fournie par le framework (`router: true`) | 0–1 | [router.md](router.md) |
 
 > **Note** : Channel n'a pas de fichier dédié. C'est un **contrat déclaré** dans une Feature (voir [feature.md](feature.md) §7), pas une classe à instancier. L'acheminement des messages appartient à la racine du noyau (`Root`), infrastructure interne (voir [communication.md](../2-architecture/communication.md)).

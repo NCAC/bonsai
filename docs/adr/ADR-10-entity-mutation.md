@@ -25,7 +25,7 @@ méthodes de lecture) mais ne le contient pas et n'a pas de `mutate`.
 **Une seule API d'écriture**, le contexte d'un handler de la Feature propriétaire :
 
 ```ts
-ctx.mutate("addItem", { payload }, (draft) => {
+context.mutate("cart:addItem", { payload }, (draft) => {
   draft.items.push(payload.item);
 });
 ```
@@ -53,5 +53,5 @@ méthodes de lecture pures pour les Queries de sa Feature (I52).
 ## Conséquences
 
 - Dépendance Immer (inlinée dans le bundle, `@bonsai/immer`), acceptée pour la valeur des patches.
-- Intent porteur de sens : c'est la clé de l'audit, des DevTools et de l'undo (`inversePatches`). Typage de l'intent : question ouverte (ADR-12).
+- Intent porteur de sens : c'est la clé de l'audit, des DevTools et de l'undo (`inversePatches`). Chaque Entity déclare la liste fermée de ses intents, préfixés par le namespace de sa Feature (ADR-12, I104).
 - Seule la Feature propriétaire mute son Entity (I6) : `entity` est `protected` côté Feature, absent des Views et Behaviors.

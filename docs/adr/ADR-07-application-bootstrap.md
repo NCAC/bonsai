@@ -30,7 +30,7 @@ new Application({ foundation: AppFoundation, features, document }).start();
 | --- | --- | --- |
 | 0a | Validation du manifest : format camelCase, noms réservés, cohérence `static channel` (ADR-08) | aucun |
 | 0b | Instanciation pure des Features (ctor inerte — ADR-09) | aucun |
-| 0c | Lecture `instance.listens` / `instance.queries`, validation des références croisées (I70) | aucun |
+| 0c | Lecture `instance.dependencies` (`listens`, `queries`, `dependsOn`), validation des références croisées (I70) | aucun |
 | 1 | Création de la racine du noyau (`Root`, une par Application, G6) ; les Features y démarrent dans l'ordre de leurs `dependsOn` (C.1) : Entity, auto-discovery des handlers, `onInit()`, dans l'unité de démarrage | oui |
 | 2 | Foundation (si présente) → Composers → Views, dans la même unité de démarrage | DOM |
 

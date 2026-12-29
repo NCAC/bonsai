@@ -1,59 +1,86 @@
 /**
- * Test — public surface of @bonsai/error: the BonsaiError taxonomy (ADR-05)
+ * Test — public surface of @bonsai/error: BonsaiError, root of every framework error (ADR-05)
  * and the validation helpers (ADR-06), through the package entry point.
  */
 
-import { describe, expect, it, jest } from "@jest/globals";
 import {
   BonsaiError,
-  MutationError,
-  EntityReentrancyError,
-  CommandError,
-  RequestError,
-  BroadcastError,
-  ListenerError,
-  NoHandlerError,
-  DuplicateHandlerError,
-  RenderError,
-  BehaviorError,
-  invariant,
+  ERROR_CATALOGUE,
   hardInvariant,
-  warning,
-  isDev
+  invariant,
+  isDev,
+  warning
 } from "@bonsai/error";
+import { BonsaiNamespaceError } from "@bonsai/feature";
+import { InvariantError, ManifestError, StartupError, TransportError } from "@bonsai/kernel";
+import { describe, expect, it, jest } from "@jest/globals";
 
-describe("BonsaiError (ADR-05)", () => {
-  it("formats the invariant id, the component and the suggestion when given", () => {
-    const full = new BonsaiError("duplicate handler", "I10", "cart", "remove one of them");
-    expect(full.message).toBe("[I10] cart — duplicate handler\n  → remove one of them");
-    expect([full.invariantId, full.component, full.suggestion]).toEqual(["I10", "cart", "remove one of them"]);
+describe("BonsaiError (ADR-05) — root of every framework error", () => {
+  it("formats the code, the component and the suggestion given where it is raised", () => {
+    const full = new BonsaiError(
+      "DUPLICATE_KEY",
+      "duplicate key",
+      { component: "cart", suggestion: "remove one of them" }
+    );
+    expect(full.message).toBe("[DUPLICATE_KEY] cart — duplicate key\n  → remove one of them");
+    expect([full.code, full.component, full.suggestion]).toEqual([
+      "DUPLICATE_KEY",
+      "cart",
+      "remove one of them"
+    ]);
     expect(full.name).toBe("BonsaiError");
-
-    const bare = new BonsaiError("no context", "ADR-05");
-    expect(bare.message).toBe("[ADR-05] — no context");
-    expect([bare.component, bare.suggestion]).toEqual(["", ""]);
+    expect(full.context).toBeUndefined(); // attached by the kernel only (ADR-04)
   });
 
-  it("names each error of the taxonomy and keeps it a BonsaiError", () => {
-    const classes = [
-      MutationError,
-      EntityReentrancyError,
-      CommandError,
-      RequestError,
-      BroadcastError,
-      ListenerError,
-      NoHandlerError,
-      DuplicateHandlerError,
-      RenderError,
-      BehaviorError
+  it("without a suggestion, carries the remedy of its code in the catalogue (ADR-42)", () => {
+    const bare = new BonsaiError("NOT_STARTED", "no context");
+    const remedy = ERROR_CATALOGUE.NOT_STARTED.remedy;
+    expect(bare.message).toBe(`[NOT_STARTED] — no context\n  → ${remedy}`);
+    expect([bare.component, bare.suggestion]).toEqual(["", remedy]);
+    expect("cause" in bare).toBe(false);
+  });
+
+  it("keeps the reported error as the standard Error.cause", () => {
+    const original = new Error("boom");
+    expect(
+      new BonsaiError(
+        "INVALID_SNAPSHOT",
+        "wrapped",
+        { cause: original }
+      ).cause
+    ).toBe(original);
+  });
+
+  it("every error class of the framework is a BonsaiError with a stable code", () => {
+    const errors = [
+      new TransportError("NOT_AUTHORIZED", "refused"),
+      new InvariantError("cart", "total ≥ 0"),
+      new StartupError(new Error("init failed")),
+      new ManifestError("CYCLIC_DEPENDENCIES", "a ↔ b"),
+      new BonsaiNamespaceError("NAMESPACE_RESERVED", "router")
     ];
-    for (const ErrorClass of classes) {
-      const error = new ErrorClass("failed", "I1", "cart");
-      expect(error).toBeInstanceOf(BonsaiError);
-      expect(error).toBeInstanceOf(Error);
-      expect(error.name).toBe(ErrorClass.name);
-      expect(error.message).toBe("[I1] cart — failed");
-    }
+    expect(errors.map((error) => error instanceof BonsaiError)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true
+    ]);
+    expect(errors.map((error) => error.code)).toEqual([
+      "NOT_AUTHORIZED",
+      "INVARIANT_VIOLATED",
+      "STARTUP_FAILED",
+      "CYCLIC_DEPENDENCIES",
+      "NAMESPACE_RESERVED"
+    ]);
+    expect(errors.map((error) => error.name)).toEqual([
+      "TransportError",
+      "InvariantError",
+      "StartupError",
+      "ManifestError",
+      "BonsaiNamespaceError"
+    ]);
+    expect(errors[1]!.component).toBe("cart");
   });
 });
 
@@ -67,8 +94,8 @@ describe("Validation helpers (ADR-06)", () => {
     scope.__DEV__ = false;
     try {
       expect(isDev()).toBe(false);
-      expect(() => invariant(false, "dev only")).not.toThrow();
-      expect(() => hardInvariant(false, "structural")).toThrow(BonsaiError);
+      expect(() => invariant(false, { message: "dev only" })).not.toThrow();
+      expect(() => hardInvariant(false, { message: "structural" })).toThrow(BonsaiError);
     } finally {
       delete scope.__DEV__;
     }
@@ -76,10 +103,13 @@ describe("Validation helpers (ADR-06)", () => {
   });
 
   it("invariant and hardInvariant throw a BonsaiError only when the condition is false", () => {
-    expect(() => invariant(true, "never")).not.toThrow();
-    expect(() => hardInvariant(1, "never")).not.toThrow();
-    expect(() => invariant(false, "dev check", "I10", "cart")).toThrow("[I10] cart — dev check");
-    expect(() => hardInvariant(0, "structural", "I21")).toThrow(BonsaiError);
+    expect(() => invariant(true, { message: "never" })).not.toThrow();
+    expect(() => hardInvariant(1, { message: "never" })).not.toThrow();
+    expect(() =>
+      invariant(false, { message: "dev check", invariant: "UNKNOWN_ENTITY_KEY", component: "cart" })
+    ).toThrow("[UNKNOWN_ENTITY_KEY] cart — dev check");
+    expect(() => hardInvariant(0, { message: "structural", invariant: "DUPLICATE_NAMESPACE" }))
+      .toThrow(BonsaiError);
   });
 
   it("warning logs in development and never throws", () => {

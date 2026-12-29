@@ -1,6 +1,6 @@
 # Distribution : mode IIFE et mode ESM modulaire
 
-> 🟢 **Aligné sur le code livré (4 novembre 2026)** pour les bundles et la topologie (§2, §4) ; le mode ESM modulaire (§3) est une cible strate 2+. En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
+> 🟢 **Aligné sur le code livré, statuts relus contre la théorie V0.9.5 (29 décembre 2026)** pour les bundles et la topologie (§2, §4) ; le mode ESM modulaire (§3) est une cible strate 2+. En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
 
 > **Deux modes de distribution, `BonsaiRegistry`, topologie des packages**
 
@@ -14,8 +14,11 @@
 > ## ⏳ Périmètre d'implémentation
 >
 > **Livré** : un runtime `core/dist/bonsai.js` (développement), `bonsai.prod.js`
-> (production, `__DEV__` à `false`, ADR-06) et `bonsai.d.ts`, format ES,
-> consommés comme une application monolithique (§2). **Non livré** (strate 2+, hors v1) :
+> (production, `__DEV__` à `false`, ADR-06, minifié avec les noms de classes
+> et de fonctions conservés) et `bonsai.d.ts`, format ES, autonomes : aucun
+> import à l'exécution (ADR-29), budget gzip du bundle de production contrôlé par
+> `tests/integration/bundles-dev-prod.test.ts` ; consommés comme une application
+> monolithique (§2). **Non livré** (strate 2+, hors v1) :
 > `BonsaiRegistry`, modules `*.esm.js` par composant, bundle IIFE, CLI `bonsai build`.
 
 ## 1. Deux modes de distribution
@@ -96,19 +99,20 @@ dans les `package.json` :
 @bonsai/entity     → error, immer
 @bonsai/feature    → entity, error, kernel, types
 @bonsai/view       → kernel
-@bonsai/composer   → view
+@bonsai/composer   → error, feature, view
 @bonsai/foundation → composer
 @bonsai/router     → entity, kernel, feature
-@bonsai/application→ error, kernel, feature, foundation, router
+@bonsai/host       → error, kernel, router   (adaptateurs de l'hôte, ADR-36)
+@bonsai/application→ error, kernel, feature, foundation, router, host
 @bonsai/core       → barrel : ré-exporte les packages de composant
 ```
 
-Le graphe est un DAG. `@bonsai/behavior` n'existe pas encore (strate 2).
+Le graphe est un DAG. Le Behavior vit dans `@bonsai/view` (ADR-21). `@bonsai/host` dépend de `@bonsai/router` : l'adaptateur historique écoute et commande la Feature de navigation.
 
 > ⚠️ **Frontières non imposées** : TypeScript et Jest résolvent `@bonsai/*` par
 > alias de chemins, sans consulter les `dependencies`. `view` importe
 > `@bonsai/feature`, `@bonsai/composer` et `@bonsai/types` sans les déclarer ;
-> `composer` importe `@bonsai/feature` et `@bonsai/kernel`, `foundation`
+> `composer` importe `@bonsai/kernel`, `foundation`
 > importe `@bonsai/kernel`, sans les déclarer non plus (des imports de types
 > pour la plupart), et cela compile. Voir
 > ADR-28 (références de projet ou règle de lint à mettre en place).
@@ -152,8 +156,8 @@ packages/{name}/
   package.json          → "@bonsai/{name}", dépendances @bonsai/* nécessaires uniquement
   tsconfig.json         → extends tsconfig.base.json (présent sur error, immer, kernel, rxjs, types, valibot seulement)
   src/
-    bonsai-{name}.ts    ← point d'entrée : classe principale et exports publics
-    *.class.ts, types.ts ← découpage optionnel (ex. kernel/kernel/root.ts, feature/types.ts)
+    bonsai-{name}.ts    ← point d'entrée : ré-exports de la surface publique seulement (S5)
+    {name}.{responsabilité}[.catégorie].ts ← un fichier par responsabilité (S3, S4 du guide de style)
   dist/                 → artefact versionné (ADR-30)
 ```
 

@@ -24,10 +24,10 @@ Une part, une identité ou un abonnement sont des ressources, pas des existences
 | **Feature** | Enfant déclaré de la racine, dans le Manifest (D14) ; vit jusqu'à la fin de la racine |
 | **Entity** | Ressource de la Feature, **pas un composant** ; son état est détenu par le noyau (D2 : jamais détruite pour être réinitialisée) |
 | **Channel d'une Feature** | Ressource liée à sa vie, enregistrée par le noyau sous son namespace |
-| **Adaptateur de l'hôte** | Enfant déclaré de la racine ; seul admetteur de ses sources (D7). Livré : l'adaptateur d'historique (`@bonsai/router`) |
+| **Adaptateur de l'hôte** | Enfant déclaré de la racine ; seul admetteur de ses sources (D7). Socle déclaratif et adaptateur d'historique livrés dans `@bonsai/host` (ADR-36) |
 | **Navigation** | Feature `router` fournie par le framework et adaptateur d'historique (D15) |
 
-`Feature.onInit(ctx)` est appelé une fois, dans l'unité de démarrage, après l'initialisation des Features qu'elle déclare dans `dependsOn` (C.1).
+`Feature.onInit(context)` est appelé une fois, dans l'unité de démarrage, après l'initialisation des Features qu'elle déclare dans `dependsOn` (C.1).
 
 ### Composants éphémères (couche concrète)
 
@@ -36,7 +36,7 @@ Une part, une identité ou un abonnement sont des ressources, pas des existences
 | **Foundation** | Une par racine, enfant de celle-ci ; jamais détruite pendant sa vie (D1). Admet son ancre (option `anchor`, `<body>` par défaut, D3) |
 | **Composer** | Enfant d'une Foundation ou d'une View ; reçoit le contenu d'un slot de son parent |
 | **View** | Enfant d'un Composer ; créée par le noyau quand le Composer la résout, propriétaire de la part qu'il lui attribue ; prend fin quand sa clé disparaît de la composition ou par cascade |
-| **Behavior** | ⏳ strate 2. Partie du code d'une View, **pas un composant** : sans existence, identité, Channel ni part propres |
+| **Behavior** | Livré (strate 2b). Partie du code d'une View, **pas un composant** : sans existence, identité, Channel ni part propres |
 
 Foundation et View ne sont parents **que de Composers** ; une View n'est enfant que d'un Composer (D11, I20). Un Behavior n'est donc jamais un maillon de la cascade.
 
@@ -48,7 +48,7 @@ Foundation et View ne sont parents **que de Composers** ; une View n'est enfant 
 
 | Opération | Auteur | Garantie |
 | --- | --- | --- |
-| Créer une View | Le noyau, sur décision de `resolve(ctx)` du Composer | La View reçoit une désignation de sa part, jamais un élément (I31) ; sa description entre au noyau, son `template` est projeté, ses Composers sont créés dans la même unité |
+| Créer une View | Le noyau, sur décision de `resolve(context)` du Composer | La View reçoit une désignation de sa part, jamais un élément (I31) ; sa description entre au noyau, son `template` est projeté, ses Composers sont créés dans la même unité |
 | Créer un Composer | Le noyau, pour chaque slot déclaré par `get composers()` (Foundation, View) | Un slot désigne exactement un élément du contenant |
 | Détruire une View | Son Composer, quand sa clé disparaît ou que sa View ou ses `params` changent | Seul le parent détruit (I19, A1.b) ; une destruction par un autre composant est refusée |
 
@@ -110,11 +110,11 @@ Il n'existe **aucun hook de montage ou de démontage** (`onAttach`, `onDetach`, 
 
 | Composant | Point de décision | Contexte |
 | --- | --- | --- |
-| **Feature** | `onInit(ctx)` au démarrage ; handlers de Command, d'Event, de Query et de notification d'Entity | `TFeatureContext` (`mutate`, `emit`, `query`) ou `TFeatureQueryContext` (`query`) |
+| **Feature** | `onInit(context)` au démarrage ; handlers de Command, d'Event, de Query et de notification d'Entity | `TFeatureContext` (`mutate`, `emit`, `query`) ou `TFeatureQueryContext` (`query`) |
 | **View** | Handlers des faits du DOM et des Events écoutés | `TFactContext` (`trigger`, `query`) ou `TEventContext` (`query`, sans `trigger`, D18) |
-| **Composer** | `resolve(ctx)` à sa création, puis à chaque Event déclaré | `TComposeContext` (`query`) ; il ne commande ni n'émet (D12) |
+| **Composer** | `resolve(context)` à sa création, puis à chaque Event déclaré | `TComposeContext` (`query`) ; il ne commande ni n'émet (D12) |
 | **Foundation** | Aucun : elle déclare ses slots par `get composers()`, lu une fois au démarrage (I67) | — |
-| **Behavior** | ⏳ strate 2 : inclus dans le traitement de la View qui le porte | — |
+| **Behavior** | Inclus dans le traitement de la View qui le porte (strate 2b) | — |
 
 ---
 
@@ -123,7 +123,6 @@ Il n'existe **aucun hook de montage ou de démontage** (`onAttach`, `onDetach`, 
 - **Arrêt** : pas de fin ordonnée du modèle ; `stop()` ne retire que les observateurs de l'hôte.
 - **Ressources libres** : minuteries ou requêtes créées par du code applicatif ne sont ni instrumentées ni annulées par le noyau ; seules les sources déclarées (DOM des parts, adaptateurs) le sont.
 - **Behavior et état local** (strate 2) : inclusion des Behaviors dans l'unité de la View, état local de présentation (ADR-17).
-- **Hydratation** (strate 2) : la part d'une View est toujours un élément créé par le noyau ; un DOM pré-rendu n'est pas réutilisé.
 
 ---
 

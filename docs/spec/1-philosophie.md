@@ -91,8 +91,8 @@ Le graphe de dépendances est visible dans les déclarations statiques.
 ### 3.5 Encapsulation stricte du state
 
 Le state vit dans les Entities, détenues par le noyau et mutées exclusivement
-par leur Feature (`ctx.mutate`). Personne d'autre ne lit le state : les
-consommateurs l'interrogent par une Query (`ctx.query`, C5), et la Feature
+par leur Feature (`context.mutate`). Personne d'autre ne lit le state : les
+consommateurs l'interrogent par une Query (`context.query`, C5), et la Feature
 contrôle ce qu'elle expose par ses handlers `on{Nom}Query` (C4). Une Query est
 synchrone et rend une copie (G2, G5).
 
@@ -123,9 +123,9 @@ TypeScript, code auto-documenté via les types.
 Les contrats sont définis par les types (TChannelDefinition, TStructure),
 le compilateur vérifie les invariants à la compilation.
 
-> ⚠️ **Configuration livrée** : aucun `tsconfig` du dépôt n'active `strict`, et
-> le contrat `Feature<TEntity, …>` ne compile pas sous `strictFunctionTypes`
-> ([ADR-14](../adr/ADR-14-contrats-types.md), Conséquences).
+> **Configuration livrée** : le code applicatif compile sous `strict`, et la CI
+> le vérifie (`pnpm tsc:check:strict`, [ADR-14](../adr/ADR-14-contrats-types.md),
+> Conséquences).
 
 > **Prérequis fondamental** : Bonsai impose **TypeScript** comme langage de développement.
 > Ce n'est pas une recommandation, c'est un prérequis.
@@ -145,10 +145,10 @@ le compilateur vérifie les invariants à la compilation.
 ### 3.9 Dépendances déclaratives et statiques
 
 Tout composant (Feature, View, Composer) **DOIT** déclarer dans sa définition
-les Channels avec lesquels il interagit (ADR-01) : `get listens()` et `get queries()`
-pour une Feature, `get features()` pour une View ou un Composer. Le noyau refuse un
-message absent du contrat de sa cible (D16). ⚠️ Une Query de Feature vers un Channel
-absent de ses `queries` n'est pas encore refusée au runtime (I17, partiel). Les dépendances de communication sont visibles
+les Channels avec lesquels il interagit (ADR-01) : `get dependencies()` (`listens`,
+`queries`, `dependsOn`) pour une Feature, `get features()` pour une View ou un Composer.
+Le noyau refuse un message absent du contrat de sa cible (D16), et une Query vers un
+Channel que l'auteur n'a pas déclaré (`UNDECLARED_DEPENDENCY`, I17). Les dépendances de communication sont visibles
 dans la signature du composant, pas cachées dans son implémentation.
 
 **Conséquences** :

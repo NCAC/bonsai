@@ -9,9 +9,9 @@
       "bonsai": ["./core/dist"],
       "@bonsai/types": ["./packages/types/index.d.ts"],
       "@bonsai/types/*": ["./packages/types/src/*"],
-      "@bonsai/rxjs": ["./packages/rxjs/src/rxjs"],
-      "@bonsai/immer": ["./packages/immer/src/immer"],
-      "@bonsai/valibot": ["./packages/valibot/src/valibot"],
+      "@bonsai/rxjs": ["./packages/rxjs/src/bonsai-rxjs"],
+      "@bonsai/immer": ["./packages/immer/src/bonsai-immer"],
+      "@bonsai/valibot": ["./packages/valibot/src/bonsai-valibot"],
       "@bonsai/kernel": ["./packages/kernel/src/bonsai-kernel"],
       "@bonsai/kernel/*": ["./packages/kernel/src/*"]
       // "@bonsai/error*": ["packages/error/dist"],

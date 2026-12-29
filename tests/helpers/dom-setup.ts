@@ -25,22 +25,22 @@ export function createRootElement(
   tag: string = "div",
   selector: string = "[data-view-root]"
 ): HTMLElement {
-  const el = document.createElement(tag);
+  const element = document.createElement(tag);
   // Parse le selector pour appliquer l'attribut
-  const attrMatch = selector.match(/\[([^\]=]+)(?:="([^"]*)")?\]/);
-  if (attrMatch) {
-    el.setAttribute(attrMatch[1], attrMatch[2] ?? "");
+  const attributeMatch = selector.match(/\[([^\]=]+)(?:="([^"]*)")?\]/);
+  if (attributeMatch) {
+    element.setAttribute(attributeMatch[1], attributeMatch[2] ?? "");
   }
   const classMatch = selector.match(/\.([a-zA-Z0-9_-]+)/);
   if (classMatch) {
-    el.classList.add(classMatch[1]);
+    element.classList.add(classMatch[1]);
   }
   const idMatch = selector.match(/#([a-zA-Z0-9_-]+)/);
   if (idMatch) {
-    el.id = idMatch[1];
+    element.id = idMatch[1];
   }
-  document.body.appendChild(el);
-  return el;
+  document.body.appendChild(element);
+  return element;
 }
 
 /**

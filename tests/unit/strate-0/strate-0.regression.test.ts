@@ -23,6 +23,7 @@
  * | M6.2 | 2026-11-01 | view.basic, composer.basic, foundation.basic remplacés par domain/{view,composer,foundation}.test |
  * | M6.1 | 2026-11-01 | entity.basic et feature.basic remplacés par       |
  * |      |            | tests/unit/domain/{entity,feature}.test (noyau)  |
+ * | code-style | 2026-12-21 | kernel/root.test et domain/{entity,feature,view,composer}.test découpés en dossiers (S7) |
  *
  * ── Utilisation ────────────────────────────────────────────────────────
  *
@@ -33,13 +34,24 @@
  */
 
 // ── PR #2 — Channel tri-lane + Radio : retirés au profit du noyau (lot M6.3b) ──
-import "../kernel/root.test";
+import "../kernel/root/root.delivery.test";
+import "../kernel/root/root.isolation-and-causality.test";
+import "../kernel/root/root.refusals.test";
+import "../kernel/root/root.rollback.test";
+import "../kernel/root/root.startup-and-effects.test";
+import "../kernel/root/root.unit-lifecycle.test";
 
 // ── PR #5 / #7 — Entity et Feature : migrés sur le noyau (lot M6.1) ─────
-import "../domain/entity.test";
-import "../domain/feature.test";
+import "../domain/entity/entity.notifications-and-rollback.test";
+import "../domain/entity/entity.state-and-mutation.test";
+import "../domain/feature/feature.handlers.test";
+import "../domain/feature/feature.queries-and-lifecycle.test";
 
 // ── PR #8 — View, Composer, Foundation : migrés sur le noyau (lot M6.2) ──
-import "../domain/view.test";
-import "../domain/composer.test";
+import "../domain/view/view.composition.test";
+import "../domain/view/view.declaration-checks.test";
+import "../domain/view/view.default-action.test";
+import "../domain/view/view.facts-and-projections.test";
+import "../domain/composer/composer.failed-elements.test";
+import "../domain/composer/composer.reconciliation.test";
 import "../domain/foundation.test";

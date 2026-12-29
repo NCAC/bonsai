@@ -1,5 +1,5 @@
-import { describe, expect, it, jest } from "@jest/globals";
 import { RXJS, Valibot } from "@bonsai/core";
+import { describe, expect, it, jest } from "@jest/globals";
 
 describe("@bonsai/core integration — rxjs + valibot", () => {
   it("RXJS Subject emits values to subscribers", () => {

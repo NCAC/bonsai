@@ -1,6 +1,6 @@
 {
   "name": "@bonsai/kernel",
-  "version": "0.2.0",
+  "version": "1.0.0-rc.1",
   "private": true,
   "description": "Execution kernel of Bonsai — validation units, deferred delivery, Queries, parts and host effects (theory §13, annex C)",
   "type": "module",
@@ -18,7 +18,8 @@
   },
   "src": "./src/bonsai-kernel.ts",
   "dependencies": {
-    "@bonsai/types": "workspace:^",
-    "@bonsai/immer": "workspace:^"
+    "@bonsai/error": "workspace:^",
+    "@bonsai/immer": "workspace:^",
+    "@bonsai/types": "workspace:^"
   }
 }

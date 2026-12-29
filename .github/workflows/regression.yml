@@ -50,8 +50,20 @@ jobs:
       - name: Type-check (packages + tests)
         run: pnpm tsc:check:tests
 
+      - name: Type-check strict (code applicatif, ADR-14)
+        run: pnpm tsc:check:strict
+
       - name: Full test suite
         run: pnpm test:ci
 
       - name: Invariants registry
         run: pnpm invariants:check
+
+      - name: Catalogue des erreurs (ADR-42)
+        run: pnpm errors:check
+
+      - name: Compiled Pug templates
+        run: pnpm pug:check
+
+      - name: Formatting (dprint, S9)
+        run: pnpm format:check

@@ -58,6 +58,3 @@ expect.extend({
     }
   }
 });
-
-// Configuration spécifique pour le framework Bonsai
-global.BONSAI_TEST_ENV = true;

@@ -1,6 +1,6 @@
 # Formulaires
 
-> 🟠 **Aligné sur la théorie V0.9.5 (4 novembre 2026) ; patterns non livrés.** Les patterns B, C et D dépendent de `localState` (ADR-17) et de Behavior (ADR-21), strate 2 ; tous attendent que la valeur d'une saisie soit capturée avec le fait du DOM (théorie C.5 ; aujourd'hui `TFact` = `{ type, ui }`). Guide pratique : [FORMS-GUIDE](../../guides/FORMS-GUIDE.md). En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
+> 🟠 **Aligné sur la théorie V0.9.5 (4 novembre 2026) ; patterns non livrés.** Les patterns B, C et D dépendent de `localState` (ADR-17) et de Behavior (ADR-21), strate 2 ; tous attendent que la valeur d'une saisie soit capturée avec le fait du DOM (théorie C.5 ; `TFact` = `{ type, ui, data }`, où `data` ne porte encore que des attributs d'item, ADR-23). Guide pratique : [FORMS-GUIDE](../../guides/FORMS-GUIDE.md). En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
 
 > **4 patterns de formulaire dans Bonsai, du simple au complexe**
 
@@ -26,7 +26,7 @@ Les formulaires combinent **saisie utilisateur**, **validation**, **état transi
 L'état complet (valeurs, touched, errors) vit dans une Entity dédiée.
 
 ```text
-View (fait de saisie) → ctx.trigger(Command) → Feature → ctx.mutate() → Event → View (projection)
+View (fait de saisie) → context.trigger(Command) → Feature → context.mutate() → Event → View (projection)
 ```
 
 | Avantage | Inconvénient |
@@ -43,7 +43,7 @@ L'état pré-soumission vit dans le `localState` de la View (I42, ADR-17). La so
 
 ```text
 View (fait de saisie) → updateLocal() → re-projection locale
-View (fait submit) → ctx.trigger(Command) → Feature → ctx.mutate()
+View (fait submit) → context.trigger(Command) → Feature → context.mutate()
 ```
 
 | Avantage | Inconvénient |
@@ -61,7 +61,7 @@ Un Behavior encapsule la logique de formulaire (touched, dirty, validation). Plu
 
 ```text
 View + FormBehavior → Behavior gère l'état local du formulaire
-View (fait submit) → ctx.trigger(Command) → Feature
+View (fait submit) → context.trigger(Command) → Feature
 ```
 
 | Avantage | Inconvénient |
@@ -78,7 +78,7 @@ L'état transitoire (saisie, validation) vit dans le `localState`. Le domain sta
 
 ```text
 View (fait de saisie) → localState → validation locale
-View (fait submit) → ctx.trigger(Command) → Feature → ctx.mutate() → Event
+View (fait submit) → context.trigger(Command) → Feature → context.mutate() → Event
 ```
 
 | Avantage | Inconvénient |

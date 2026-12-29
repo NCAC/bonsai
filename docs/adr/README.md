@@ -30,11 +30,11 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 
 | ADR | Décision | Statut |
 | --- | --- | --- |
-| [ADR-01](ADR-01-channels-tri-lane.md) | Channels à trois voies déclaratifs, chorégraphie pure | 🟢 ⚠️ |
+| [ADR-01](ADR-01-channels-tri-lane.md) | Channels à trois voies déclaratifs, chorégraphie pure | 🟢 ✅ |
 | [ADR-02](ADR-02-request-synchrone.md) | Query synchrone : une valeur, jamais une `Promise` ni un `null` de substitution | 🔵 |
-| [ADR-03](ADR-03-channel-runtime.md) | Sémantique d'exécution des messages : l'unité comme frontière d'échec | 🟢 ⚠️ |
-| [ADR-04](ADR-04-metas-explicites.md) | Contexte causal établi par le noyau, porté par le contexte du handler | 🟢 ⚠️ |
-| [ADR-05](ADR-05-propagation-erreurs.md) | Propagation des erreurs : l'unité de validation comme frontière | 🟢 ⚠️ |
+| [ADR-03](ADR-03-channel-runtime.md) | Sémantique d'exécution des messages : l'unité comme frontière d'échec | 🔵 ✅ |
+| [ADR-04](ADR-04-metas-explicites.md) | Contexte causal établi par le noyau, lu par le handler via `context.cause` | 🔵 ✅ |
+| [ADR-05](ADR-05-propagation-erreurs.md) | Propagation des erreurs : l'unité de validation comme frontière, racine `BonsaiError` | 🔵 ✅ |
 | [ADR-06](ADR-06-modes-validation.md) | Modes de validation | 🟢 ⚠️ |
 | [ADR-35](ADR-35-vidage-file-differee.md) | Vidage synchrone de la file des messages différés ; unités longues signalées | 🟢 |
 
@@ -44,10 +44,10 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | --- | --- | --- |
 | [ADR-07](ADR-07-application-bootstrap.md) | Application dormante, bootstrap par phases | 🔵 |
 | [ADR-08](ADR-08-namespace-manifest.md) | Namespace : manifest applicatif typé | 🔵 |
-| [ADR-09](ADR-09-feature-contract.md) | Contrat Feature `Feature<TEntity, TChannelDef, TSelfNS>` | 🔵 |
+| [ADR-09](ADR-09-feature-contract.md) | Contrat Feature `Feature<TEntity, TChannel, TSelfNamespace>` | 🔵 |
 | [ADR-10](ADR-10-entity-mutation.md) | Entity : mutation Immer, patches, pas de state dérivé | 🔵 |
-| [ADR-11](ADR-11-entity-schema-valibot.md) | Entity : schema Valibot | 🟢 |
-| [ADR-12](ADR-12-entity-intent-typing.md) | Typage de l'`intent` de `mutate()` | 🟡 |
+| [ADR-11](ADR-11-entity-schema-valibot.md) | Entity : schema Valibot | 🔵 |
+| [ADR-12](ADR-12-entity-intent-typing.md) | Typage de l'`intent` de `mutate()` | 🔵 |
 | [ADR-13](ADR-13-router.md) | Router : Feature de navigation fournie par le framework | 🔵 |
 
 ### Contrats typés
@@ -55,28 +55,37 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | ADR | Décision | Statut |
 | --- | --- | --- |
 | [ADR-14](ADR-14-contrats-types.md) | Contrats typés : `TChannelDefinition`, Feature unité publique, contrat consommateur modulaire | 🟢 ⚠️ |
-| [ADR-15](ADR-15-evenements-ui.md) | Événements UI : `ui<TEl>()`, `TEventsFor<TEl>`, auto-discovery | 🟢 ⚠️ |
+| [ADR-15](ADR-15-evenements-ui.md) | Événements UI : `ui<TElement>()`, `TEventsFor<TElement>`, auto-discovery | 🟢 ⚠️ |
 
 ### Couche concrète
 
 | ADR | Décision | Statut |
 | --- | --- | --- |
 | [ADR-16](ADR-16-view-scope-projection.md) | View : part exclusive, `getUI`, niveaux N1/N2/N3 | 🟢 ⚠️ |
-| [ADR-17](ADR-17-local-state.md) | `localState` de présentation | 🟢 ⏳ |
-| [ADR-18](ADR-18-composer.md) | Composer : décideur pur, `resolve(ctx)`, composition par clé | 🟢 ⚠️ |
+| [ADR-17](ADR-17-local-state.md) | `localState` de présentation | 🔵 ✅ |
+| [ADR-18](ADR-18-composer.md) | Composer : décideur pur, `resolve(context)`, composition par clé | 🔵 ✅ |
 | [ADR-19](ADR-19-root-element.md) | Part de la View : attribuée par le Composer, créée par le noyau | 🟢 ⚠️ |
 | [ADR-20](ADR-20-foundation.md) | Foundation : un élément admis, des slots stables, aucun Channel en V1 | 🟢 ⚠️ |
-| [ADR-21](ADR-21-behavior-reutilisation.md) | Behavior et réutilisation de View | 🟢 ⏳ |
+| [ADR-21](ADR-21-behavior-reutilisation.md) | Behavior et réutilisation de View | 🔵 ✅ |
+| [ADR-36](ADR-36-socle-adaptateurs-hote.md) | Socle des adaptateurs de l'hôte : `@bonsai/host`, classe de base déclarative, `get adapters()`, `scope` | 🟢 ✅ |
+| [ADR-37](ADR-37-adaptateurs-premier-jour.md) | Adaptateurs de premier jour : document, stockages, cycle de vie ; `dependsOn` vers un adaptateur du domaine, JSON typé, raccourcis déclarés | 🟢 ✅ |
+| [ADR-38](ADR-38-catalogue-synchrone.md) | Catalogue synchrone : viewport, défilement, connectivité, environnement ; un Event par image, points de rupture en largeurs minimales, projection du défilement | 🟢 ✅ |
+| [ADR-39](ADR-39-hydratation-mise-en-oeuvre.md) | Mise en œuvre de l'hydratation : adoption par `data-bonsai-part`, parts orphelines retirées, `serverState` comme état initial | 🟢 ✅ |
+| [ADR-40](ADR-40-devtools.md) | DevTools : option `devTools`, trace bornée (`traceLimit`), inspection par la racine, restauration admise Feature par Feature après validation | 🟢 ✅ |
+| [ADR-41](ADR-41-exclusion-des-slots.md) | Exclusion du contenu des slots : résolution dans la part, écriture destructrice refusée dans le handler, élément de slot à la View | 🟢 ✅ |
+| [ADR-42](ADR-42-catalogue-des-erreurs.md) | Catalogue des erreurs : code typé par un registre central, suggestion jamais vide, page générée et vérifiée | 🟢 ✅ |
+| [ADR-43](ADR-43-controles-de-declaration.md) | Contrôles de déclaration fermés avant la v1 : contrat d'interface de tous les éléments, clés de contrat, parts scellées, clés de message en camelCase | 🟢 ✅ |
+| [ADR-44](ADR-44-capture-des-saisies.md) | Capture des valeurs d'un contrôle de formulaire : `capture: ["value" \| "checked"]` par clé, lue au préambule, typée dans le fait ; `TProjectionRead` abandonné | 🟢 ✅ |
 
 ### Rendu
 
 | ADR | Décision | Statut |
 | --- | --- | --- |
 | [ADR-22](ADR-22-pdr.md) | PDR chirurgicale (pas de VDOM), modes de template A/B/C | 🟢 ⚠️ |
-| [ADR-23](ADR-23-listes.md) | Listes : `ProjectionList` + délégation, `VirtualizedList` séparée | 🟢 ⏳ |
+| [ADR-23](ADR-23-listes.md) | Listes : `ProjectionList` + délégation, item identifié par capture déclarée | 🔵 ✅ |
 | [ADR-24](ADR-24-hydratation-ssr.md) | Hydratation SSR structurelle, `serverState` opt-in | 🟢 ⏳ |
 | [ADR-25](ADR-25-formulaires.md) | Formulaires : `localState` pendant la saisie, Command à la soumission | 🟢 ⏳ |
-| [ADR-26](ADR-26-souscription-view.md) | Souscription View : handlers granulaires ou `any` + selectors | 🟡 |
+| [ADR-26](ADR-26-souscription-view.md) | Données d'un template : Query déclarée, relancée par des Events explicites (`on`) | 🔵 ✅ |
 
 ### Distribution et build
 

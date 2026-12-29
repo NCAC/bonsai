@@ -1,14 +1,14 @@
 [![🇫🇷 Documentation en français](https://img.shields.io/badge/docs-français-blue)](./README.md)
 [![Version](https://img.shields.io/badge/version-0.2.0-informational)](CHANGELOG.md)
-[![Tests](https://img.shields.io/badge/tests-435%20passed-brightgreen)]()
-[![Coverage](https://img.shields.io/badge/coverage-100%25%20lines%20%C2%B7%2097%25%20branches-brightgreen)]()
+[![Tests](https://img.shields.io/badge/tests-696%20passed-brightgreen)]()
+[![Coverage](https://img.shields.io/badge/coverage-100%25%20lines%20%C2%B7%2098%25%20branches-brightgreen)]()
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue)]()
 
 # Bonsai Framework
 
 > 🇫🇷→🇬🇧 **Secondary language while the project is unreleased** — [README.md](README.md) (French) is the actively maintained source; this file may lag behind. Full English documentation is planned once the project is mature enough for public exposure (ADR-34).
 >
-> ⚠️ **Work in Progress** — version `0.2.0` (November 2026): strate 0 delivered, execution kernel and navigation delivered, strate 1 in progress. The API is `0.x` and may still change before `1.0` (ADR-33).
+> 🧪 **Release candidate** — version `1.0.0-rc.1` (December 2026): every strate of v1 (ADR-31) is delivered. The API is a candidate for stability; it may still change before `1.0.0` (ADR-33).
 
 TypeScript framework for opinionated frontend applications — event-driven architecture, strict unidirectional data flow, compile-time safety, and a "type-as-contract" philosophy.
 
@@ -22,7 +22,8 @@ Most frontend frameworks _let_ you structure an app. Bonsai **forces** you to st
 - **State is encapsulated**: each Feature owns exactly one Entity. Mutation goes through a single `mutate(intent, recipe)` method (Immer under the hood). No setters, no reactive proxies leaking out.
 - **Transactional treatments**: every treatment runs in a validation unit. A failure undoes it entirely — state and messages — and none of its DOM effects is engaged: effects are engaged only after validation.
 - **DX-first TypeScript**: handlers are auto-discovered by name (`onAddItemCommand`, `onCartItemAddedEvent`). No registration boilerplate, no decorators, full IntelliSense.
-- **Surgical DOM**: views are updated through N1 projections (`getUI("total").text("9.99")`) — no virtual DOM, no diffing. Pug templates (N2/N3) are ⏳ strate 1c.
+- **Declared dependencies**: a Feature declares at once the Channels it listens to and queries (`get dependencies()`); a Query towards an undeclared Channel does not compile, and the kernel refuses it as a safety net.
+- **Surgical DOM**: views are updated through N1 projections (`getUI("total").text("9.99")`) and compiled Pug templates (N2/N3) fed by Queries — no virtual DOM, no diffing.
 
 ## Status
 
@@ -31,16 +32,22 @@ Most frontend frameworks _let_ you structure an app. Bonsai **forces** you to st
 | `@bonsai/kernel` | Execution kernel: `Root`, validation units, deferred queue, Queries, parts, effects | 🟢 Delivered |
 | `@bonsai/application` | Bootstrap from the application manifest, one root per Application | 🟢 Delivered |
 | `@bonsai/feature` · `@bonsai/entity` | Business logic and state (strate 1a: patches, per-key handlers) | 🟢 Delivered |
-| `@bonsai/foundation` · `@bonsai/composer` · `@bonsai/view` | Layout, composition of Views, N1 DOM projections | 🟢 Delivered |
-| `@bonsai/router` | `router` Feature and history adapter | 🟢 Delivered |
-| `@bonsai/behavior` | Reusable DOM behaviours | ⏳ Strate 2 |
+| `@bonsai/foundation` · `@bonsai/composer` · `@bonsai/view` | Layout, composition of Views, N1 DOM projections, Pug templates, local state, Behaviors | 🟢 Delivered |
+| `@bonsai/router` | `router` Feature (navigation) | 🟢 Delivered |
+| `@bonsai/host` | Host adapters: declarative base (`Adapter`, `ScopedAdapter`), history, document, local and session storage, lifecycle, viewport, scrolling, connectivity, environment; `get adapters()` on consumers | 🟢 Strate 3 delivered |
 
-Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a ✅ · 1b, 1c, 1d ⏳ · strate 2 ⏳.
+Strates ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)): strate 0 ✅ · 1a to 1d ✅ · 2a (local state) ✅ · 2b (Behavior) ✅ · 3a (adapter base) ✅ · 3b (first-day adapters) ✅ · 3c (synchronous catalogue) ✅ · 2c-1 (SSR hydration) ✅ · 2c-2 (DevTools) ✅.
 
 **E2E gates** are green, without a single mock, in a real DOM (jsdom):
 
 - [`strate-0.cart-round-trip.test.ts`](tests/e2e/strate-0.cart-round-trip.test.ts) — click → Command → mutation → Event → projection;
-- [`navigation-round-trip.test.ts`](tests/e2e/navigation-round-trip.test.ts) — click on a link → route → address → the user goes back.
+- [`navigation-round-trip.test.ts`](tests/e2e/navigation-round-trip.test.ts) — click on a link → route → address → the user goes back;
+- [`strate-1.catalog-cart-stock.test.ts`](tests/e2e/strate-1.catalog-cart-stock.test.ts) — three choreographed Features, Queries and templates;
+- [`strate-2.local-state-behavior.test.ts`](tests/e2e/strate-2.local-state-behavior.test.ts) — View local state and Behavior;
+- [`strate-3b.persisted-cart-title.test.ts`](tests/e2e/strate-3b.persisted-cart-title.test.ts) — cart persisted in the local storage and restored after a reload, title projected from the domain, global shortcut relayed;
+- [`strate-2c.hydration.test.ts`](tests/e2e/strate-2c.hydration.test.ts) — page rendered by the server adopted without being rewritten, `serverState`, SSR and SPA in one slot;
+- [`strate-2c.devtools.test.ts`](tests/e2e/strate-2c.devtools.test.ts) — registry, causal chain, errors, snapshot and restoration, bounded trace;
+- [`strate-3c.synchronous-catalogue.test.ts`](tests/e2e/strate-3c.synchronous-catalogue.test.ts) — breakpoint shown, back to the top on a change of route, going offline, language of the environment.
 
 ## Quick look
 
@@ -54,24 +61,25 @@ class CartEntity extends Entity<TCartState> {
 
 // Feature — owns the Entity, handles Commands, emits Events, answers Queries.
 // The namespace comes from the application manifest key (ADR-08) — no `static namespace`.
+const cartFeatureDependencies = {} as const satisfies TFeatureDependencies; // listens, queries, dependsOn
+
 class CartFeature
-  extends Feature<CartEntity, TCartDef, "cart">
-  implements TFeatureCallbacks<TCartDef, typeof cartListens, CartEntity>
+  extends Feature<CartEntity, TCartDef, "cart", typeof cartFeatureDependencies>
+  implements TFeatureCallbacks<TCartDef, CartEntity, typeof cartFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCartDef, "cart"> = { namespace: "cart", events: ["itemAdded"] };
-  get listens() { return cartListens; }   // const cartListens = [] as const
-  get queries() { return [] as const; }
+  get dependencies() { return cartFeatureDependencies; }
   protected get Entity() { return CartEntity; }
 
-  onAddItemCommand(payload: TCartItem, ctx: TFeatureContext<TCartDef, CartEntity>): void {
-    ctx.mutate("addItem", (draft) => {
+  onAddItemCommand(payload: TCartItem, context: TFeatureContext<TCartDef, CartEntity>): void {
+    context.mutate("addItem", (draft) => {
       draft.items.push(payload);
-      draft.total += payload.price * payload.qty;
+      draft.total += payload.price * payload.quantity;
     });
-    ctx.emit("itemAdded", { item: payload });
+    context.emit("itemAdded", { item: payload });
   }
 
-  onTotalQuery(_params: null, _ctx: TFeatureQueryContext): number {
+  onTotalQuery(_params: null, _context: TFeatureQueryContext): number {
     return this.entity.state.total;
   }
 }
@@ -101,13 +109,13 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   get template()   { return `<button data-ui="addButton">Add</button> <span data-ui="total">0.00</span>`; }
 
   // Required by `events: ["click"]` on addButton (checked at compile time).
-  onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
-    ctx.trigger("cart:addItem", { productId: "p1", qty: 1, price: 9.99 });
+  onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+    context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 9.99 });
   }
 
   // Required by `listens: ["itemAdded"]`; an Event handler may query, never command.
-  onCartItemAddedEvent(_payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
-    this.getUI("total").text(ctx.query("cart:total", null).toFixed(2));
+  onCartItemAddedEvent(_payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+    this.getUI("total").text(context.query("cart:total", null).toFixed(2));
   }
 }
 
@@ -182,7 +190,7 @@ bonsai/
 │   ├── integration/   # cross-package scenarios, dev/prod bundles
 │   └── e2e/           # 🚪 gates (cart, navigation)
 ├── lib/build/         # internal build pipeline (Rollup + .d.ts)
-├── tools/             # build-bonsai-package, invariants, pug-to-ts-template
+├── tools/             # argument-layout, invariants, pug-compiler
 └── docs/
     ├── theorie.md     # theory — authoritative (French)
     ├── spec/          # specification — the contracts (French)

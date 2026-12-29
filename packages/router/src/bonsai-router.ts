@@ -1,10 +1,13 @@
 /**
- * @bonsai/router — navigation provided by the framework (D15) and the history
- * adapter that projects it onto the host address (D7, annex B).
+ * @bonsai/router — navigation provided by the framework (D15). The history
+ * adapter that projects it onto the host address lives in `@bonsai/host`
+ * (D7, ADR-36): the interface depends on the domain, never the reverse (A4).
  *
  * @packageDocumentation
  */
 
-export { RouterFeature, RouteEntity, type TRouterDef } from "./router-feature";
-export { HistoryAdapter, type THistoryAdapterOptions, type THistoryObservation } from "./history-adapter";
-export { parseLocation, serializeRoute, canonicalLocation, type TRoute, type TNavigationMode } from "./location";
+export type { TRouterChannel } from "./router.channel.types";
+export { RouterFeature } from "./router.feature.class";
+export { canonicalLocation, parseLocation, serializeRoute } from "./router.location";
+export type { TNavigationMode, TRoute } from "./router.location.types";
+export { RouteEntity } from "./router.route-entity.class";

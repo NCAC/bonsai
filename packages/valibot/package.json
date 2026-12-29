@@ -1,21 +1,21 @@
 {
   "name": "@bonsai/valibot",
-  "version": "0.2.0",
+  "version": "1.0.0-rc.1",
   "description": "Wrapper Valibot pour Bonsai — bibliothèque de validation imposée par ADR-11",
   "type": "module",
   "author": {
     "name": "NCAC",
     "email": "dev.ncac@gmail.com"
   },
-  "main": "./src/valibot.ts",
-  "types": "./src/valibot.ts",
+  "main": "./src/bonsai-valibot.ts",
+  "types": "./src/bonsai-valibot.ts",
   "exports": {
     ".": {
-      "types": "./src/valibot.ts",
-      "default": "./src/valibot.ts"
+      "types": "./src/bonsai-valibot.ts",
+      "default": "./src/bonsai-valibot.ts"
     }
   },
-  "src": "./src/valibot.ts",
+  "src": "./src/bonsai-valibot.ts",
   "namespace": "Valibot",
   "bonsaiUpstream": "valibot"
 }

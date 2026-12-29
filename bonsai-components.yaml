@@ -16,6 +16,7 @@ packages:
   - "@bonsai/entity"
   - "@bonsai/feature"
   - "@bonsai/router"
+  - "@bonsai/host"
   - "@bonsai/view"
   - "@bonsai/composer"
   - "@bonsai/foundation"

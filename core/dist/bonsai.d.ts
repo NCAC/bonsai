@@ -1,569 +1,5 @@
-/**
- * @credit https://github.com/piotrwitek/utility-types
- */
-type TPrimitive =
-  | string
-  | number
-  | bigint
-  | boolean
-  | symbol
-  | null
-  | undefined;
-
-/**
- * @credit https://github.com/sindresorhus/type-fest
- */
-type TJsonPrimitive = string | number | boolean | null;
-
-/**
- * @credit https://github.com/piotrwitek/utility-types
- */
-type TFalsy = false | "" | 0 | null | undefined;
-
-/**
- * @credit https://github.com/piotrwitek/utility-types
- */
-type TNullish = null | undefined;
-
-type TPropertyName = string | number | symbol;
-
-/**
- * @credit https://github.com/piotrwitek/utility-types
- */
-type TNonUndefined<A> = A extends undefined ? never : A;
-
-/**
- * Dictionaries are "jsonifiable" object ie with non-cyclic values and "finite" values
- */
-
-/**
- * @credit https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/lodash
- */
-type TDictionary<T extends TDictionaryValue = TDictionaryValue> = {
-  [key: string]: T;
-};
-
-type TJsonDictionary<T extends TJsonValue = TJsonValue> = {
-  [key: string]: T;
-};
-
-/**
- * @credit https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/lodash
- */
-type TNumericDictionary<T extends TDictionaryValue = TDictionaryValue> =
-  {
-    [key: number]: T;
-  };
-type TNumericJsonDictionary<T extends TJsonValue = TJsonValue> = {
-  [key: number]: T;
-};
-
-type StringHash = TDictionary<string>;
-
-type TJsonObject = { [Key in string]: TJsonValue } & {
-  [Key in string]?: TJsonValue | undefined;
-};
-
-type TJsonArray = TJsonValue[];
-
-type TJsonValue = TJsonPrimitive | TJsonObject | TJsonArray;
-
-type TDictionaryArray = TDictionaryValue[];
-type TDictionaryValue = TJsonPrimitive | object | TDictionaryArray;
-
-/**
- * emptyObjectSymbol
- * ---
- * Unique symbol used as the key of the EmptyObject type.
- * Must be exported explicitly to be included in the type bundle.
- */
-declare const emptyObjectSymbol: unique symbol;
-
-// export type TEmptyObjectSymbol = typeof emptyObjectSymbol;
-
-type EmptyObject = { [emptyObjectSymbol]?: never };
-
-/**
-Returns a `boolean` for whether the type is strictly equal to an empty plain object, the `{}` value.
-@example
-```
-import type {IsEmptyObject} from 'type-fest';
-type Pass = IsEmptyObject<{}>; //=> true
-type Fail = IsEmptyObject<[]>; //=> false
-type Fail = IsEmptyObject<null>; //=> false
-```
-@see EmptyObject
-@category Object
-*/
-type IsEmptyObject<T> = T extends EmptyObject ? true : false;
-
-type TPropertyNameByType<T extends object, ValueType> = {
-  [K in keyof T]-?: TNonUndefined<T[K]> extends ValueType ? K : never;
-}[keyof T];
-
-type RequiredFieldsOnly<T> = {
-  [K in keyof T[K] extends Required<T>[K] ? K : never]: T[K];
-};
-
-/**
- * TPropertyNameByNotType<T, ValueType>
- * -------
- * From object `T` get union type of all the properties that are NOT of type `ValueType`
- *
- * @example
- * ```
- * const obj = {
- *  name: "koala",
- *  sayHello() {
- *    return "grmmm";
- *  },
- *  isDangerous: false
- * };
- * type TObjFunctionPropertyNames = PropertyNameByNotType<typeof obj, boolean>;
- * // Expect: "name" | "sayHello"
- * ```
- */
-type TPropertyNameByNotType<T extends object, ValueType> = {
-  [K in keyof T]-?: TNonUndefined<T[K]> extends ValueType ? never : K;
-}[keyof T];
-
-/**
- * TFunctionPropertyNames<T>
- * -------
- * From object `T` get union type of all the properties that are functions
- *
- * @example
- * ```
- * const obj = {
- *  name: "koala",
- *  sayHello() {
- *    return "grmmm";
- *  }
- * };
- * type TObjFunctionPropertyNames = FunctionPropertyNames<typeof obj>;
- * // Expect: "sayHello"
- * ```
- */
-type TFunctionPropertyNames<T extends object> = TPropertyNameByType<
-  T,
-  Function
->;
-
-/**
- * TNonFunctionPropertyNames<T>
- * ------
- * From object `T`, get union type of all the properties that are NOT functions
- *
- * @example
- * ```
- * const obj = {
- *  name: "koala",
- *  sayHello() {
- *    return "grmmm";
- *  }
- * };
- * type TObjFunctionPropertyNames = NonFunctionPropertyNames<typeof obj>;
- * // Expect: "name"
- * ```
- */
-// export type NonFunctionPropertyNames<T extends object> = {
-//   [K in keyof T]-?: NonUndefined<T[K]> extends Function ? never : K;
-// }[keyof T];
-type TNonFunctionPropertyNames<T extends object> =
-  TPropertyNameByNotType<T, Function>;
-
-/**
- * TPropertyNames<T>
- * ---------
- * From `T` get union type of name of all the properties
- *
- * @credit https://github.com/piotrwitek/utility-types
- * @example
- * ```
- * const obj = {
- *  name: "koala",
- *  sayHello() {
- *    return "grmmm";
- *  }
- * };
- * type TObjPropertyNames = PropertyNames<typeof obj>;
- * // Expect: "name" | "sayHello"
- * ```
- */
-type TPropertyNames<T extends object> = {
-  [K in keyof T]-?: TNonUndefined<K>;
-}[keyof T];
-
-/**
-Filter out keys from an object.
-Returns `never` if `Exclude` is strictly equal to `Key`.
-Returns `never` if `Key` extends `Exclude`.
-Returns `Key` otherwise.
-@example
-```
-type Filtered = Filter<'foo', 'foo'>;
-//=> never
-```
-@example
-```
-type Filtered = Filter<'bar', string>;
-//=> never
-```
-@example
-```
-type Filtered = Filter<'bar', 'foo'>;
-//=> 'bar'
-```
-@see {Except}
-*/
-type Filter<KeyType, ExcludeType> = IsEqual<KeyType, ExcludeType> extends true
-  ? never
-  : KeyType extends ExcludeType
-  ? never
-  : KeyType;
-
-/**
-Create a type from an object type without certain keys.
-This type is a stricter version of [`Omit`](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-5.html#the-omit-helper-type). The `Omit` type does not restrict the omitted keys to be keys present on the given type, while `Except` does. The benefits of a stricter type are avoiding typos and allowing the compiler to pick up on rename refactors automatically.
-This type was proposed to the TypeScript team, which declined it, saying they prefer that libraries implement stricter versions of the built-in types ([microsoft/TypeScript#30825](https://github.com/microsoft/TypeScript/issues/30825#issuecomment-523668235)).
-@example
-```
-import type {Except} from 'type-fest';
-type Foo = {
-	a: number;
-	b: string;
-	c: boolean;
-};
-type FooWithoutA = Except<Foo, 'a' | 'c'>;
-//=> {b: string};
-```
-@category Object
-*/
-type TExcludeKeys<ObjectType, KeysType extends keyof ObjectType> = {
-  [KeyType in keyof ObjectType as Filter<
-    KeyType,
-    KeysType
-  >]: ObjectType[KeyType];
-};
-
-type TExcludeValues<T extends TDictionary, V> = Pick<
-  T,
-  { [K in keyof T]-?: T[K] extends V ? never : K }[keyof T]
->;
-
-/**
- * Lookup<T, K>
- * ----
- * From an object `T`, get the type of the value of the key `K`
- * @example
- * ```
- * type Props = { readonly age: 42; readonly name: "Bob" }
- * type AgeValue = Lookup<Props, "age"> // Expected: 42
- * ```
- */
-type TLookup<T, K> = K extends keyof T ? T[K] : never;
-
-/**
- * MutableKeys<T>
- * ---
- * Get union type of keys that are mutable in object type `T`
- * @credit https://github.com/piotrwitek/utility-types
- * @author Matt McCutchen
- * https://stackoverflow.com/questions/52443276/how-to-exclude-getter-only-properties-from-type-in-typescript
- * @example
- * ```
- *   type Props = { readonly foo: string; bar: number };
- *
- *   // Expect: "bar"
- *   type Keys = MutableKeys<Props>;
- * ```
- */
-type MutableKeys<T extends object> = {
-  [P in keyof T]-?: IfEquals<
-    { [Q in P]: T[P] },
-    { -readonly [Q in P]: T[P] },
-    P
-  >;
-}[keyof T];
-
-// class Test0 {
-//   get name() {
-//     return "OUAAA";
-//   }
-//   age: number;
-//   constructor(age: number) {
-//     this.age = age;
-//   }
-// }
-// type MutableTest0 = MutableKeys<Test0>
-
-/**
- * RequiredKeys<T>
- * -----
- * Get union type of keys that are required in object type `T`
- * @credit https://github.com/piotrwitek/utility-types
- * @see https://stackoverflow.com/questions/52984808/is-there-a-way-to-get-all-required-properties-of-a-typescript-object
- * @example
- * ```
- *   type Props = { req: number; reqUndef: number | undefined; opt?: string; optUndef?: number | undefined; };
- *   type Keys = RequiredKeys<Props>; // Expect: "req" | "reqUndef"
- * ```
- */
-type RequiredKeys<T> = {
-  [K in keyof T]-?: {} extends Pick<T, K> ? never : K;
-}[keyof T];
-
-/**
- * OptionalKeys<T>
- * -----
- * Get union type of keys that are optional in object type `T`
- * @credit https://github.com/piotrwitek/utility-types
- * @see https://stackoverflow.com/questions/52984808/is-there-a-way-to-get-all-required-properties-of-a-typescript-object
- * @example
- * ```
- *   type Props = { req: number; reqUndef: number | undefined; opt?: string; optUndef?: number | undefined; };
- *   type Keys = OptionalKeys<Props>; // Expect: "opt" | "optUndef"
- * ```
- */
-type OptionalKeys$1<T> = {
-  [K in keyof T]-?: {} extends Pick<T, K> ? K : never;
-}[keyof T];
-
-type ExcludeOptionalKeys<T> = Pick<T, RequiredKeys<T>>;
-
-/**
- * PickByValue<T, ValueType>
- * ------
- * From `T` pick a set of properties by value matching `ValueType`.
- * @credit https://github.com/piotrwitek/utility-types
- * @author [Piotr Lewandowski](https://medium.com/dailyjs/typescript-create-a-condition-based-subset-types-9d902cea5b8c)
- * @example
- * ```
- *   type Props = { req: number; reqUndef: number | undefined; opt?: string; };
- *   type Props = PickByValue<Props, number>; // Expect: { req: number }
- *   type Props = PickByValue<Props, number | undefined>; // Expect: { req: number; reqUndef: number | undefined; }
- * ```
- */
-type PickByValue<T, ValueType> = Pick<
-  T,
-  { [Key in keyof T]-?: T[Key] extends ValueType ? Key : never }[keyof T]
->;
-
-/**
- * PickByValueExact<T, ValueType
- * -------
- * From `T` pick a set of properties by value matching exact `ValueType`.
- * @credit https://github.com/piotrwitek/utility-types
- * @example
- * ```
- *   type Props = { req: number; reqUndef: number | undefined; opt?: string; };
- *   type Props = PickByValueExact<Props, number>; // Expect: { req: number }
- *   type Props = PickByValueExact<Props, number | undefined>; // Expect: { reqUndef: number | undefined; }
- * ```
- */
-type PickByValueExact<T, ValueType> = Pick<
-  T,
-  {
-    [Key in keyof T]-?: [ValueType] extends [T[Key]]
-      ? [T[Key]] extends [ValueType]
-        ? Key
-        : never
-      : never;
-  }[keyof T]
->;
-
-type TInstanceOrT<T> = T extends new (...args: any) => any
-  ? InstanceType<T>
-  : T;
-
-/**
- * @credit https://github.com/piotrwitek/utility-types
- * @see https://github.com/Microsoft/TypeScript/issues/27024#issuecomment-421529650
- */
-type IfEquals<X, Y, A = X, B = never> =
-  (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? A : B;
-
-/**
-Returns a boolean for whether the two given types are equal.
-
-@link https://github.com/microsoft/TypeScript/issues/27024#issuecomment-421529650
-@link https://stackoverflow.com/questions/68961864/how-does-the-equals-work-in-typescript/68963796#68963796
-
-Use-cases:
-- If you want to make a conditional branch based on the result of a comparison of two types.
-
-@example
-```
-
-// This type returns a boolean for whether the given array includes the given item.
-// `IsEqual` is used to compare the given array at position 0 and the given item and then return true if they are equal.
-type Includes<Value extends readonly any[], Item> =
-	Value extends readonly [Value[0], ...infer rest]
-		? IsEqual<Value[0], Item> extends true
-			? true
-			: Includes<rest, Item>
-		: false;
-```
-
-@category Utilities
-*/
-type IsEqual<A, B> =
-  (<G>() => G extends A ? 1 : 2) extends <G>() => G extends B ? 1 : 2
-    ? true
-    : false;
-
-type UnionToIntersection<U> = (U extends any ? (k: U) => void : never) extends (
-  k: infer I
-) => void
-  ? I
-  : never;
-
-type LastOf<T> =
-  UnionToIntersection<T extends any ? () => T : never> extends () => infer R
-    ? R
-    : never;
-type Push<T extends any[], V> = [...T, V];
-type TuplifyUnion<
-  T,
-  L = LastOf<T>,
-  N = [T] extends [never] ? true : false
-> = true extends N ? [] : Push<TuplifyUnion<Exclude<T, L>>, L>;
-
-/**
- * StrictArrayOfValues<T>
- * @see https://stackoverflow.com/questions/55127004/how-to-transform-union-type-to-tuple-type
- * -----
- * From an object `T`, get a readonly array (order is not guaranted) of all the ValueTypes
- *
- * The order is not guaranted
- *
- * @example
- *  type MyObject = {
- *    one: string;
- *    two: boolean
- * }
- *  type valuesOfMyObject = StrictArrayOfValues<MyObject>;
- *  // Expect : readonly [string, boolean]
- */
-
-type StrictArrayOfValues<T extends Record<any, any> | null> =
-  T extends null
-    ? readonly []
-    : T extends Record<any, any>
-      ? Readonly<TuplifyUnion<ValuesType<T>>>
-      : readonly [];
-
-/**
- * StrictArrayOfKeys<T>
- * @see https://stackoverflow.com/questions/55127004/how-to-transform-union-type-to-tuple-type
- * -----
- * From an object `T`, get a readonly array (order is not guaranted) of all the properties
- *
- * The order is not guaranted
- *
- * @example
- *  type MyObject = {
- *    one: string;
- *    two: boolean
- * }
- *  type KeysOfMyObject = StrictArrayOfKeys<MyObject>;
- *  // Expect : readonly ["one", "two"]
- */
-
-type StrictArrayOfKeys<T extends object> = Readonly<
-  TuplifyUnion<TPropertyNames<T>>
->;
-
-/**
- * ValueType<T>
- * ------
- *  Get the union type of all the values in an object, array or array-like type `T`
- * @example
- *    type Props = { name: string; age: number; visible: boolean };
- *    type PropsValues = ValuesType<Props>; // Expect: string | number | boolean
- */
-type ValuesType<
-  T extends ReadonlyArray<any> | ArrayLike<any> | Record<any, any>
-> =
-  T extends ReadonlyArray<any>
-    ? T[number]
-    : T extends ArrayLike<any>
-      ? T[number]
-      : T extends object
-        ? T[keyof T]
-        : never;
-
-/**
- * ElementType<T>
- * -------
- * From a ReadonlyArray `T` get union type of all the values
- * @example
- * ```
- * const values = [ "one", "two", "three"] as const;
- * types TValues = ElementType<typeof values>; // Expect : "one" | "two" | "three"
- * const test1: ElementType<typeof values> = "four" // error
- * const test2: ElementType<typeof values> = "three" // ok
- * ```
- */
-type ElementType<T extends ReadonlyArray<unknown>> =
-  T extends ReadonlyArray<infer ElementType> ? ElementType : never;
-
-/**
-Gets keys from a type. Similar to `keyof` but this one also works for union types.
-The reason a simple `keyof Union` does not work is because `keyof` always returns the accessible keys of a type. In the case of a union, that will only be the common keys.
-@link https://stackoverflow.com/a/49402091
-*/
-type KeysOfUnion<T> = T extends T ? keyof T : never;
-
-type StringDigit =
-  | "0"
-  | "1"
-  | "2"
-  | "3"
-  | "4"
-  | "5"
-  | "6"
-  | "7"
-  | "8"
-  | "9";
-
-type Whitespace =
-  | "\u{9}" // '\t'
-  | "\u{A}" // '\n'
-  | "\u{B}" // '\v'
-  | "\u{C}" // '\f'
-  | "\u{D}" // '\r'
-  | "\u{20}" // ' '
-  | "\u{85}"
-  | "\u{A0}"
-  | "\u{1680}"
-  | "\u{2000}"
-  | "\u{2001}"
-  | "\u{2002}"
-  | "\u{2003}"
-  | "\u{2004}"
-  | "\u{2005}"
-  | "\u{2006}"
-  | "\u{2007}"
-  | "\u{2008}"
-  | "\u{2009}"
-  | "\u{200A}"
-  | "\u{2028}"
-  | "\u{2029}"
-  | "\u{202F}"
-  | "\u{205F}"
-  | "\u{3000}"
-  | "\u{FEFF}";
-
-type TObjectKeys<T> = T extends object
-  ? (keyof T)[]
-  : T extends number
-    ? []
-    : T extends Array<any> | string
-      ? string[]
-      : never;
-
-type TOneLetter =
+/** A single ASCII letter. */
+type TLetter =
   | "a"
   | "b"
   | "c"
@@ -617,36 +53,24 @@ type TOneLetter =
   | "Y"
   | "Z";
 
-type TNonEmptyString<T extends string> = "" extends T ? never : T;
+/** A single lowercase ASCII letter. */
+type TLowercaseLetter = Lowercase<TLetter>;
 
 /**
- * Single lowercase letter (a–z). Derived from `TOneLetter`.
- */
-type TLowerLetter = Lowercase<TOneLetter>;
-
-/**
- * Single uppercase letter (A–Z). Derived from `TOneLetter`.
- */
-type TUpperLetter = Uppercase<TOneLetter>;
-
-/**
- * True if `S` consists only of letters (a–z or A–Z).
+ * True if `TText` consists only of letters (a–z or A–Z).
  * `""` is considered valid (terminal case of the recursion).
  */
-type TAllLetters<S extends string> = S extends ""
-  ? true
-  : S extends `${infer Head}${infer Tail}`
-    ? Head extends TOneLetter
-      ? TAllLetters<Tail>
-      : false
-    : false;
+type AllLetters<TText extends string> = TText extends "" ? true
+  : TText extends `${infer Head}${infer Tail}` ? Head extends TLetter ? AllLetters<Tail>
+    : false
+  : false;
 
 /**
  * Flat camelCase — lowercase first letter, letters only afterwards.
  *
- * Returns `S` if `S` is camelCase, `never` otherwise. Designed for use in a
+ * Returns `TName` if it is camelCase, `never` otherwise. Designed for use in a
  * mapped type to reject non-conforming keys at compile time (typically the
- * keys of an application manifest).
+ * keys of an application manifest, ADR-08).
  *
  * | Input           | Result          |
  * | --------------- | --------------- |
@@ -659,178 +83,54 @@ type TAllLetters<S extends string> = S extends ""
  * | `""`            | `never`         |
  *
  * If digits after the first letter ever need to be allowed, add a new
- * variant (`CamelCaseAlnum<S>`) rather than widening this type, to keep
- * the "letters only" guarantee for existing callers.
+ * variant (`CamelCaseAlphanumeric<TName>`) rather than widening this type, to
+ * keep the "letters only" guarantee for existing callers.
  */
-type CamelCase<S extends string> =
-  S extends `${infer First}${infer Rest}`
-    ? First extends TLowerLetter
-      ? TAllLetters<Rest> extends true
-        ? S
-        : never
-      : never
-    : never;
+type CamelCase<TName extends string> = TName extends `${infer First}${infer Rest}`
+  ? First extends TLowercaseLetter ? AllLetters<Rest> extends true ? TName
+    : never
+  : never
+  : never;
 
 /**
- * @credit https://github.com/sindresorhus/type-fest
+ * Turns a union into the intersection of its members:
+ * `{ a: 1 } | { b: 2 }` becomes `{ a: 1 } & { b: 2 }`.
+ *
+ * The union is distributed over a function parameter; inferring that
+ * parameter back yields the intersection, because parameters are
+ * contravariant.
+ */
+type UnionToIntersection<TUnion> = (
+  TUnion extends unknown ? (member: TUnion) => void : never
+) extends (member: infer Intersection) => void ? Intersection
+  : never;
+
+/**
+ * Causal context shared by the kernel and the framework errors (theory G8).
+ *
+ * Declared here, below `@bonsai/kernel` and `@bonsai/error`, so that both can
+ * name it without a package cycle; `@bonsai/kernel` re-exports it (ADR-04, ADR-05).
  */
 
-//#region entry
-
-type TMapKey<BaseType> = BaseType extends Map<infer KeyType, unknown>
-  ? KeyType
-  : never;
-type TMapValue<BaseType> = BaseType extends Map<unknown, infer ValueType>
-  ? ValueType
-  : never;
-
-type ArrayEntry<BaseType extends readonly unknown[]> = [
-  number,
-  BaseType[number]
-];
-type TMapEntry<BaseType> = [TMapKey<BaseType>, TMapValue<BaseType>];
-type TObjectEntry<BaseType> = [keyof BaseType, BaseType[keyof BaseType]];
-type TSetEntry<BaseType> = BaseType extends Set<infer ItemType>
-  ? [ItemType, ItemType]
-  : never;
-
-//#endregion
-
-//#region entries
+/** How the origin of a causal chain was qualified (A5.b, C.4). */
+type TOriginKind = "startup" | "spontaneous" | "unknown";
 
 /**
-Many collections have an `entries` method which returns an array of a given object's own enumerable string-keyed property [key, value] pairs. The `Entry` type will return the type of that collection's entry.
-For example the {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/entries|`Object`}, {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map/entries|`Map`}, {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/entries|`Array`}, and {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set/entries|`Set`} collections all have this method. Note that `WeakMap` and `WeakSet` do not have this method since their entries are not enumerable.
-@see `Entries` if you want to just access the type of the array of entries (which is the return of the `.entries()` method).
-@example
-```
-import type {Entry} from 'type-fest';
-interface Example {
-	someKey: number;
-}
-const manipulatesEntry = (example: Entry<Example>) => [
-	// Does some arbitrary processing on the key (with type information available)
-	example[0].toUpperCase(),
-	// Does some arbitrary processing on the value (with type information available)
-	example[1].toFixed(),
-];
-const example: Example = {someKey: 1};
-const entry = Object.entries(example)[0] as Entry<Example>;
-const output = manipulatesEntry(entry);
-// Objects
-const objectExample = {a: 1};
-const objectEntry: Entry<typeof objectExample> = ['a', 1];
-// Arrays
-const arrayExample = ['a', 1];
-const arrayEntryString: Entry<typeof arrayExample> = [0, 'a'];
-const arrayEntryNumber: Entry<typeof arrayExample> = [1, 1];
-// Maps
-const mapExample = new Map([['a', 1]]);
-const mapEntry: Entry<typeof mapExample> = ['a', 1];
-// Sets
-const setExample = new Set(['a', 1]);
-const setEntryString: Entry<typeof setExample> = ['a', 'a'];
-const setEntryNumber: Entry<typeof setExample> = [1, 1];
-```
-@category Object
-@category Map
-@category Array
-@category Set
-*/
-type Entry<BaseType> = BaseType extends Map<unknown, unknown>
-  ? TMapEntry<BaseType>
-  : BaseType extends Set<unknown>
-  ? TSetEntry<BaseType>
-  : BaseType extends readonly unknown[]
-  ? ArrayEntry<BaseType>
-  : BaseType extends object
-  ? TObjectEntry<BaseType>
-  : never;
-
-type ArrayEntries<BaseType extends readonly unknown[]> = Array<
-  ArrayEntry<BaseType>
->;
-type TMapEntries<BaseType> = Array<TMapEntry<BaseType>>;
-type TObjectEntries<BaseType> = Array<TObjectEntry<BaseType>>;
-type TSetEntries<BaseType extends Set<unknown>> = Array<TSetEntry<BaseType>>;
-
-/**
-Many collections have an `entries` method which returns an array of a given object's own enumerable string-keyed property [key, value] pairs. The `Entries` type will return the type of that collection's entries.
-For example the {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/entries|`Object`}, {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map/entries|`Map`}, {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/entries|`Array`}, and {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set/entries|`Set`} collections all have this method. Note that `WeakMap` and `WeakSet` do not have this method since their entries are not enumerable.
-@see `Entry` if you want to just access the type of a single entry.
-@example
-```
-import type {Entries} from 'type-fest';
-interface Example {
-	someKey: number;
-}
-const manipulatesEntries = (examples: Entries<Example>) => examples.map(example => [
-	// Does some arbitrary processing on the key (with type information available)
-	example[0].toUpperCase(),
-	// Does some arbitrary processing on the value (with type information available)
-	example[1].toFixed()
-]);
-const example: Example = {someKey: 1};
-const entries = Object.entries(example) as Entries<Example>;
-const output = manipulatesEntries(entries);
-// Objects
-const objectExample = {a: 1};
-const objectEntries: Entries<typeof objectExample> = [['a', 1]];
-// Arrays
-const arrayExample = ['a', 1];
-const arrayEntries: Entries<typeof arrayExample> = [[0, 'a'], [1, 1]];
-// Maps
-const mapExample = new Map([['a', 1]]);
-const mapEntries: Entries<typeof map> = [['a', 1]];
-// Sets
-const setExample = new Set(['a', 1]);
-const setEntries: Entries<typeof setExample> = [['a', 'a'], [1, 1]];
-```
-@category Object
-@category Map
-@category Set
-@category Array
-*/
-type TEntries<BaseType> = BaseType extends Map<unknown, unknown>
-  ? TMapEntries<BaseType>
-  : BaseType extends Set<unknown>
-  ? TSetEntries<BaseType>
-  : BaseType extends readonly unknown[]
-  ? ArrayEntries<BaseType>
-  : BaseType extends object
-  ? TObjectEntries<BaseType>
-  : never;
-
-type TClass<T, Arguments extends unknown[] = any[]> = TConstructor<
-  T,
-  Arguments
-> & { prototype: T };
-
-type TConstructor<T, Arguments extends unknown[] = any[]> = new (
-  ...arguments_: Arguments
-) => T;
-
-type AnyFunction = (...args: unknown[]) => unknown;
-
-/**
- * TParameters<T>
- * --------
- * From `T` (function) get export type of parameters
+ * Causal context carried by every message (10.5, G8).
+ * One triggering parent per message outside an origin.
  */
-type TParameters<T extends (...args: unknown[]) => unknown> = T extends (
-  ...args: infer P
-) => unknown
-  ? P
-  : never;
-
-/**
- * Obtain the parameters of a function export type in a tuple
- */
-type AlwaysParameters<T extends (...args: any) => any> = T extends (
-  ...args: infer P
-) => any
-  ? P
-  : any[];
+type TCausalContext = {
+  /** Identifier of this message (or of this Query). */
+  readonly id: string;
+  /** Triggering parent; `null` for an origin. */
+  readonly parentId: string | null;
+  /** Identifier of the origin of the chain. */
+  readonly originId: string;
+  /** Qualification of that origin. */
+  readonly originKind: TOriginKind;
+  /** Number of continuations since the origin (D9). Origin = 0. */
+  readonly depth: number;
+};
 
 /**
  * Represents a disposable resource, such as the execution of an Observable. A
@@ -24669,180 +23969,41 @@ type TChannelDefinition = {
  * (compile time). Lets any consumer (View, external Feature) name a typed
  * Channel without holding a reference to a Feature instance (ADR-14).
  *
- * `_def` is an optional phantom field — never assigned at runtime, present
+ * `_definition` is an optional phantom field — never assigned at runtime, present
  * only so TypeScript structurally distinguishes two tokens carrying
- * different `TDef` on the same namespace.
+ * different `TChannel` on the same namespace.
  */
-type TChannelToken<TDef extends TChannelDefinition, TNS extends string = string> = {
-    readonly namespace: TNS;
+type TChannelToken<TChannel extends TChannelDefinition, TNamespace extends string = string> = {
+    readonly namespace: TNamespace;
     /**
      * Events the Channel's owner may emit (D16: everything a component can do
      * is declared at its creation). Required of a Feature's own token by the
      * kernel.
      */
     readonly events?: readonly string[];
-    readonly _def?: TDef;
+    readonly _definition?: TChannel;
 };
-/** Extracts the `TDef` of a `TChannelToken`. */
-type TTokenDef<T> = T extends TChannelToken<infer TDef, any> ? TDef : never;
+/** Extracts the channel definition carried by a `TChannelToken`. */
+type TTokenChannel<TToken> = TToken extends TChannelToken<infer Channel, any> ? Channel : never;
+/** Part of the model an adapter of the host belongs to (11.1, annex B.3). */
+type TAdapterPart = "interface" | "domain";
 /**
- * Payload of the technical `any` event, emitted automatically after
- * each `emit()` of a granular Event.
+ * Token of the Channel of an adapter of the host (ADR-36): a `TChannelToken`
+ * that also carries the adapter's part, so that the types can check A4.b — a
+ * Feature only depends on adapters of the domain. Declared here, not in
+ * `@bonsai/host`, so that `@bonsai/feature` can name it without depending on
+ * the adapters.
  */
-type TAnyEventPayload = {
-    readonly event: string;
-    readonly changes: Record<string, unknown>;
+type TAdapterToken<TChannel extends TChannelDefinition, TNamespace extends string = string, TPart extends TAdapterPart = TAdapterPart> = TChannelToken<TChannel, TNamespace> & {
+    readonly part: TPart;
 };
 
-/**
- * Execution kernel — public types (migration lots M1–M6).
- *
- * The kernel realises the communication guarantees of the theory
- * (docs/theorie.md §13, annex C): G1–G3, G5–G8, D8 and D9. Every component
- * base class runs on it since lots M6.1–M6.3; the legacy `Channel`/`Radio`
- * were removed in M6.3b.
- *
- * Vocabulary follows the theory: Command, Query, Event, local message,
- * deferred message (9.12), validation unit (9.13), effect (11.8).
- */
-/** How the origin of a causal chain was qualified (A5.b, C.4). */
-type TOriginKind = "startup" | "spontaneous" | "unknown";
-/**
- * Causal context carried by every message (10.5, G8).
- * One triggering parent per message outside an origin.
- */
-interface TCausalContext {
-    /** Identifier of this message (or of this Query). */
-    readonly id: string;
-    /** Triggering parent; `null` for an origin. */
-    readonly parentId: string | null;
-    /** Identifier of the origin of the chain. */
-    readonly originId: string;
-    /** Qualification of that origin. */
-    readonly originKind: TOriginKind;
-    /** Number of continuations since the origin (D9). Origin = 0. */
-    readonly depth: number;
-}
-/** Opaque handle on a living component occurrence (C.2). */
-interface TComponentHandle {
-    /** Non-reusable occurrence identifier. */
-    readonly occurrence: string;
-    readonly name: string;
-}
-/**
- * A business invariant on an Entity state (11.3). `check` returns `true` when
- * satisfied; it is verified at the successful end of each validation unit
- * that touched the Entity, and at the end of startup (A4.a).
- */
-interface TInvariant<S> {
-    readonly name: string;
-    readonly check: (state: S) => boolean;
-}
-/** State of the domain owned by a Feature, with its invariants (16.2). */
-interface TEntityDefinition<S> {
-    readonly name: string;
-    readonly initial: S;
-    readonly invariants?: ReadonlyArray<TInvariant<S>>;
-}
-/** Handler of a deferred message (Command, Event, local message). */
-type TDeferredHandler = (payload: unknown, ctx: TUnitContext) => void;
-/** Handler of a Query: read-only context (A3.g). */
-type TQueryHandler = (params: unknown, ctx: TReadContext) => unknown;
-/**
- * Declared contract of a component (D16). Everything a component handles is
- * declared at its creation; nothing is registered later.
- */
-interface TComponentSpec {
-    readonly name: string;
-    /** Own Channel, distinguished by a namespace (A3.b). */
-    readonly channel?: {
-        readonly namespace: string;
-        readonly commands?: Readonly<Record<string, TDeferredHandler>>;
-        readonly queries?: Readonly<Record<string, TQueryHandler>>;
-        /** Events this component may emit on its own Channel (A3.e). */
-        readonly events?: readonly string[];
-    };
-    /** Subscriptions, in declaration order (D8). */
-    readonly listens?: ReadonlyArray<{
-        readonly namespace: string;
-        readonly event: string;
-        readonly handler: TDeferredHandler;
-    }>;
-    /** Local messages, including admissions of facts (9.5, A5.c). */
-    readonly locals?: Readonly<Record<string, TDeferredHandler>>;
-    /** Initialisation, executed inside the creator's validation unit (§2.5). */
-    readonly init?: (ctx: TUnitContext) => void;
-    /**
-     * The component belongs to the user interface (11.1): its Commands are
-     * restricted by D18 to reactions whose trigger grants the right.
-     */
-    readonly ui?: boolean;
-    /**
-     * Host events admitted in the component's part, by type, with the local
-     * message that receives them (D10, D16). Only occurrences whose innermost
-     * part is the component's own are admitted.
-     */
-    readonly dom?: Readonly<Record<string, string | TDomAdmission>>;
-    /** Entity owned by the component (D4: exactly one for a Feature). */
-    readonly entity?: TEntityDefinition<any>;
-}
-/**
- * Admission of a host event type with the UI keys it can be attributed to: the
- * payload's `ui` is the first key, in declaration order, whose selector matches
- * the target or an ancestor inside the part; without `keys`, it is the target's
- * `data-ui` attribute.
- */
-interface TDomAdmission {
-    readonly local: string;
-    readonly keys?: Readonly<Record<string, string>>;
-    /**
-     * UI keys whose occurrences of this type have the host's default action
-     * cancelled at capture, before any treatment and whatever its outcome (D20).
-     */
-    readonly cancelDefault?: readonly string[];
-}
-/** Entry of a Manifest: a child of the root and its initial Query dependencies (C.1). */
-interface TManifestEntry extends TComponentSpec {
-    /** Namespaces this child queries during its initialisation. */
-    readonly dependsOn?: readonly string[];
-}
-/** Handle on a distributable resource or on a part (6.3–6.5). */
-interface TResourceHandle {
-    readonly id: string;
-    readonly label: string;
-}
-/**
- * Designation of a part (8.5): information to resolve under ownership
- * control, valid only for one attribution; never an access by itself.
- */
-interface TDesignation {
-    readonly resource: string;
-    readonly portion: string;
-    readonly attribution: string;
-}
-/** Options of a creation: creation parameters (6.2) and attributed part (6.5). */
-interface TCreateOptions {
-    readonly params?: unknown;
-    /** Portion of a distributable resource owned by the creator, attributed to the child. */
-    readonly part?: {
-        readonly resource: TResourceHandle;
-        readonly portion: string;
-        /** Position in the host: before the part occupying this portion; at the end otherwise. */
-        readonly before?: string;
-        /**
-         * The part is an element of the container that already exists (a declared slot):
-         * a selector that must match exactly one element inside the container's element.
-         * Without it, the part is a new element created in the container.
-         */
-        readonly host?: string;
-    };
-}
 /** Correlation of a provoked fact with the treatment that caused it (G8). */
-interface TCorrelationToken {
+type TCorrelationToken = {
     readonly kind: "correlation";
     readonly occurrence: string;
     readonly context: TCausalContext;
-}
+};
 /** Qualification of an admitted occurrence (C.4). */
 type TAdmission = {
     readonly kind: "correlated";
@@ -24853,28 +24014,28 @@ type TAdmission = {
     readonly kind: "unknown";
 };
 /** Change made to an Entity state by one `mutate` call. */
-interface TStateChange<S = unknown> {
-    readonly previous: S;
-    readonly next: S;
+type TStateChange<TState = unknown> = {
+    readonly previous: TState;
+    readonly next: TState;
     readonly patches: readonly Patch[];
     readonly inversePatches: readonly Patch[];
-}
+};
 /** Context offered to a Query handler: read-only, transitive (A3.g). */
-interface TReadContext {
+type TReadContext = {
     readonly self: TComponentHandle;
     readonly cause: TCausalContext;
-    query<T = unknown>(namespace: string, name: string, params?: unknown): T;
+    query<TResult = unknown>(namespace: string, name: string, params?: unknown): TResult;
     /** Current state of the component's own Entity, frozen. */
-    state<S = unknown>(): S;
-}
+    state<TState = unknown>(): TState;
+};
 /** Context offered during a validation unit (treatment or initialisation). */
-interface TUnitContext extends TReadContext {
+type TUnitContext = TReadContext & {
     trigger(namespace: string, command: string, payload?: unknown): void;
     emit(event: string, payload?: unknown): void;
     local(name: string, payload?: unknown): void;
-    create(spec: TComponentSpec, options?: TCreateOptions): TComponentHandle;
+    create(declaration: TComponentDeclaration, options?: TCreateOptions): TComponentHandle;
     /** Creation parameters received from the parent, captured by copy (6.2, A3.d). */
-    params<P = unknown>(): P;
+    params<TParams = unknown>(): TParams;
     /** Designation of the part attributed at creation, if any (8.5). */
     designation(): TDesignation | null;
     /**
@@ -24888,6 +24049,13 @@ interface TUnitContext extends TReadContext {
      * a part not yet materialized makes the effect fail.
      */
     project(resource: TResourceHandle, label: string, write: (element: Element) => void): void;
+    /**
+     * Runs a check of the framework on the element of a resource owned by self,
+     * synchronously, when it is already materialized (I32, ADR-41): an error it
+     * throws fails the treatment, before anything is engaged (G7). Nothing is
+     * run on a part not materialized yet: the engaged write checks again.
+     */
+    checkPart(resource: TResourceHandle, check: (element: Element) => void): void;
     /**
      * Instrumented simulation of a host event on a resource owned by self (C.4):
      * engaged after validation; the occurrence it produces is correlated with
@@ -24903,7 +24071,7 @@ interface TUnitContext extends TReadContext {
      * Mutates the component's own Entity; journaled for G7 (16.2).
      * Returns the description of the change, or `null` when the recipe changed nothing.
      */
-    mutate<S = unknown>(recipe: (draft: Draft<S>) => void): TStateChange<S> | null;
+    mutate<TState = unknown>(recipe: (draft: Draft<TState>) => void): TStateChange<TState> | null;
     /** Registers how to undo an internal mutation if the unit fails (G7). */
     journal(undo: () => void): void;
     /**
@@ -24926,7 +24094,172 @@ interface TUnitContext extends TReadContext {
     }): void;
     /** Captures the current causal context for a later provoked fact (G8). */
     correlate(): TCorrelationToken;
-}
+};
+
+/** Opaque handle on a living component occurrence (C.2). */
+type TComponentHandle = {
+    /** Non-reusable occurrence identifier. */
+    readonly occurrence: string;
+    readonly name: string;
+};
+/** One problem found by an invariant: where in the state, and what (ADR-11). */
+type TInvariantIssue = {
+    /** Dotted path in the state (`items.0.quantity`); empty for the whole state. */
+    readonly path: string;
+    readonly message: string;
+};
+/**
+ * A business invariant on an Entity state (11.3). `check` returns `true`, or
+ * an empty list, when satisfied; `false`, or the list of the problems found,
+ * when violated. It is verified at the successful end of each validation unit
+ * that touched the Entity, and at the end of startup (A4.a).
+ */
+type TInvariant<TState> = {
+    readonly name: string;
+    readonly check: (state: TState) => boolean | ReadonlyArray<TInvariantIssue>;
+};
+/** State of the domain owned by a Feature, with its invariants (16.2). */
+type TEntityDefinition<TState> = {
+    readonly name: string;
+    readonly initial: TState;
+    readonly invariants?: ReadonlyArray<TInvariant<TState>>;
+};
+/** Handler of a deferred message (Command, Event, local message). */
+type TDeferredHandler = (payload: unknown, context: TUnitContext) => void;
+/** Handler of a Query: read-only context (A3.g). */
+type TQueryHandler = (params: unknown, context: TReadContext) => unknown;
+/**
+ * Declared contract of a component (D16). Everything a component handles is
+ * declared at its creation; nothing is registered later.
+ */
+type TComponentDeclaration = {
+    readonly name: string;
+    /** Own Channel, distinguished by a namespace (A3.b). */
+    readonly channel?: {
+        readonly namespace: string;
+        readonly commands?: Readonly<Record<string, TDeferredHandler>>;
+        readonly queries?: Readonly<Record<string, TQueryHandler>>;
+        /** Events this component may emit on its own Channel (A3.e). */
+        readonly events?: readonly string[];
+    };
+    /**
+     * Namespaces of the Channels this component may query (P2, D16, I17): a
+     * Query towards any other Channel fails the author's unit
+     * (`UNDECLARED_DEPENDENCY`). Absent: the component queries nothing.
+     */
+    readonly queriedNamespaces?: readonly string[];
+    /** Subscriptions, in declaration order (D8). */
+    readonly listens?: ReadonlyArray<{
+        readonly namespace: string;
+        readonly event: string;
+        readonly handler: TDeferredHandler;
+    }>;
+    /** Local messages, including admissions of facts (9.5, A5.c). */
+    readonly locals?: Readonly<Record<string, TDeferredHandler>>;
+    /** Initialisation, executed inside the creator's validation unit (§2.5). */
+    readonly init?: (context: TUnitContext) => void;
+    /**
+     * The component belongs to the user interface (11.1): its Commands are
+     * restricted by D18 to reactions whose trigger grants the right.
+     */
+    readonly ui?: boolean;
+    /**
+     * Host events admitted in the component's part, by type, with the local
+     * message that receives them (D10, D16). Only occurrences whose innermost
+     * part is the component's own are admitted.
+     */
+    readonly dom?: Readonly<Record<string, string | TDomAdmission>>;
+    /** Entity owned by the component (D4: exactly one for a Feature). */
+    readonly entity?: TEntityDefinition<any>;
+};
+/**
+ * Admission of a host event type with the UI keys it can be attributed to: the
+ * payload is `{ type, ui }` (plus `data`, see below); `ui` is the first key, in declaration order, whose selector matches
+ * the target or an ancestor inside the part; without `keys`, it is the target's
+ * `data-ui` attribute. When several keys designate the target (D13), the
+ * payload also carries `matches`: every such key, in declaration order, with
+ * its own captured `data`; the occurrence is still admitted once.
+ */
+type TDomAdmission = {
+    readonly local: string;
+    readonly keys?: Readonly<Record<string, string>>;
+    /**
+     * UI keys whose occurrences of this type have the host's default action
+     * cancelled at capture, before any treatment and whatever its outcome (D20):
+     * cancelled when one of the keys designating the target is listed.
+     */
+    readonly cancelDefault?: readonly string[];
+    /**
+     * Values captured with the fact, per UI key (C.5): for each name, the
+     * `data-*` attribute (`itemId` → `data-item-id`) of the closest ancestor of
+     * the target inside the part that carries it, `null` without one. When
+     * present, the payload carries `data` (empty for a key without names).
+     */
+    readonly data?: Readonly<Record<string, readonly string[]>>;
+    /**
+     * Values of a form control captured with the fact, per UI key (C.5, ADR-44):
+     * read on the element of the key in the preamble, detached from the host —
+     * `value` as a string (empty for an element without one), `checked` as a
+     * boolean. The payload carries each name it lists, next to `ui`.
+     */
+    readonly values?: Readonly<Record<string, readonly TCapturedValue[]>>;
+};
+/** A value of a form control that a fact may carry (ADR-44). */
+type TCapturedValue = "value" | "checked";
+/** Entry of a Manifest: a child of the root and its initial Query dependencies (C.1). */
+type TManifestEntry = TComponentDeclaration & {
+    /** Namespaces this child queries during its initialisation. */
+    readonly dependsOn?: readonly string[];
+};
+/** Handle on a distributable resource or on a part (6.3–6.5). */
+type TResourceHandle = {
+    readonly id: string;
+    readonly label: string;
+};
+/**
+ * Designation of a part (8.5): information to resolve under ownership
+ * control, valid only for one attribution; never an access by itself.
+ */
+type TDesignation = {
+    readonly resource: string;
+    readonly portion: string;
+    readonly attribution: string;
+};
+/** Options of a creation: creation parameters (6.2) and attributed part (6.5). */
+type TCreateOptions = {
+    readonly params?: unknown;
+    /** Portion of a distributable resource owned by the creator, attributed to the child. */
+    readonly part?: {
+        readonly resource: TResourceHandle;
+        readonly portion: string;
+        /** Position in the host: before the part occupying this portion; at the end otherwise. */
+        readonly before?: string;
+        /**
+         * The part is an element of the container that already exists (a declared slot):
+         * a selector that must match exactly one element inside the container's element.
+         * Without it, the part is a new element created in the container.
+         */
+        readonly host?: string;
+    };
+};
+
+/**
+ * Describing a component to the kernel (migration lot M6.2).
+ *
+ * Feature, Foundation, Composer and View are classes written by developers;
+ * the kernel works on component descriptions (`TComponentDeclaration`). Each class
+ * knows how to describe itself through the shared `DESCRIBE` symbol, so that
+ * the packages need not import one another at run time (a View declares
+ * Composers, a Composer creates Views).
+ */
+
+/**
+ * Registered symbol: the same in every package that holds a copy of this module.
+ *
+ * @internal
+ */
+declare const DESCRIBE$1: unique symbol;
+
 /** Outcome of the engagement of one effect (C.3). */
 type TEffectOutcome = "engaged" | "failed" | "not-attempted";
 /** One line of an engagement report in the trace (C.3). */
@@ -24992,7 +24325,569 @@ type TTraceEntry = {
     readonly context: TCausalContext;
     readonly durationMs: number;
 };
-interface TRootOptions {
+
+/**
+ * Catalogue of the errors of the framework (ADR-42): every code a
+ * `BonsaiError` may carry, with its rule and its remedy. The reference page
+ * `docs/spec/reference/erreurs.md` is generated from it (`pnpm errors`).
+ */
+declare const ERROR_CATALOGUE: {
+    readonly AD_HOC_FIELD: {
+        readonly rule: "I30, I42";
+        readonly when: "A View or a Behavior declares a field of its own.";
+        readonly remedy: "Keep presentation state in localState, and domain state in an Entity.";
+    };
+    readonly INVALID_BEHAVIOR: {
+        readonly rule: "ADR-21";
+        readonly when: "`behaviors` lists something that is neither a Behavior class nor `Behavior.with(values)`.";
+        readonly remedy: "List Behavior classes, or their configurations made with `with()`.";
+    };
+    readonly DUPLICATE_BEHAVIOR: {
+        readonly rule: "ADR-21";
+        readonly when: "A View declares the same Behavior twice.";
+        readonly remedy: "For two configurations, declare two subclasses of the Behavior.";
+    };
+    readonly INVALID_LOCAL_STATE: {
+        readonly rule: "ADR-17";
+        readonly when: "`localState` does not return an object of top-level keys.";
+        readonly remedy: "Return a plain object from `localState`.";
+    };
+    readonly LOCAL_UPDATE_IN_CALLBACK: {
+        readonly rule: "ADR-17";
+        readonly when: "updateLocal is called in a callback onLocal…Updated.";
+        readonly remedy: "Change the local state in the handler of the fact or of the Event.";
+    };
+    readonly UI_ELEMENT_NOT_FOUND: {
+        readonly rule: "I40";
+        readonly when: "No element of the part matches the selector of a UI key.";
+        readonly remedy: "Check the selector in uiElements against the template of the View.";
+    };
+    readonly ATTRIBUTED_CONTENT: {
+        readonly rule: "I32, I40";
+        readonly when: "A write would take away the content attributed to a Composer.";
+        readonly remedy: "Project an element that does not contain the slot, or move the slot out of it.";
+    };
+    readonly TEMPLATE_OWNED_KEY: {
+        readonly rule: "I41";
+        readonly when: "getUI() writes a UI key that a template binding covers.";
+        readonly remedy: "Project this zone through its template, or remove the binding.";
+    };
+    readonly UNKNOWN_UI_KEY: {
+        readonly rule: "D13";
+        readonly when: "getUI() is given a key that the View does not declare.";
+        readonly remedy: "Declare the key in uiElements, or fix its name.";
+    };
+    readonly UNDECLARED_LOCAL_KEY: {
+        readonly rule: "ADR-17";
+        readonly when: "A template binding is re-run by local keys that localState does not declare.";
+        readonly remedy: "Declare these keys in localState, or remove them from the `local` of the binding.";
+    };
+    readonly TEMPLATE_MISMATCH: {
+        readonly rule: "ADR-24";
+        readonly when: "The DOM of a zone does not match its template.";
+        readonly remedy: "The zone must come from create() of the same template, or from a server rendering of it.";
+    };
+    readonly UNKNOWN_TEMPLATE_KEY: {
+        readonly rule: "ADR-22";
+        readonly when: "`templates` names a key that is neither a UI key nor \"root\".";
+        readonly remedy: "Bind templates on declared UI keys, or on \"root\" for a View.";
+    };
+    readonly ROOT_TEMPLATE_EXCLUSIVE: {
+        readonly rule: "I41";
+        readonly when: "`templates.root` is combined with other bindings, a `template`, or templates of a Behavior.";
+        readonly remedy: "With `templates.root`, keep it as the only template of the part.";
+    };
+    readonly MISSING_TEMPLATE: {
+        readonly rule: "ADR-22";
+        readonly when: "A template binding has no compiled template.";
+        readonly remedy: "Pass a template compiled from Pug (create, setup and project).";
+    };
+    readonly INVALID_LOCAL_KEYS: {
+        readonly rule: "ADR-17";
+        readonly when: "The `local` of a template binding is not a list.";
+        readonly remedy: "List in `local` the keys of the local state that the binding reads.";
+    };
+    readonly MISSING_QUERY: {
+        readonly rule: "ADR-22";
+        readonly when: "A template binding declares on, select or params without a Query nor local keys.";
+        readonly remedy: "Add the Query that feeds it, list in `local` the local keys it reads, or make it static.";
+    };
+    readonly UNDECLARED_QUERY: {
+        readonly rule: "D16";
+        readonly when: "A template binding reads a Query that the View does not declare.";
+        readonly remedy: "Declare the Query in the `queries` of its Feature in the View.";
+    };
+    readonly MISSING_ON: {
+        readonly rule: "ADR-22";
+        readonly when: "A template binding reads a Query, but no Event nor local key re-runs it.";
+        readonly remedy: "List in `on` the Events that change its result, or in `local` the local keys it depends on.";
+    };
+    readonly UNDECLARED_LISTEN: {
+        readonly rule: "D16";
+        readonly when: "A template binding is re-run by an Event that the View does not listen to.";
+        readonly remedy: "Declare the Event in the `listens` of its Feature in the View.";
+    };
+    readonly SLOT_KEY_COLLISION: {
+        readonly rule: "D13";
+        readonly when: "A slot key is also a UI key.";
+        readonly remedy: "Rename the slot or the UI key; two names may designate the same element.";
+    };
+    readonly BEHAVIOR_KEY_COLLISION: {
+        readonly rule: "D13, I43";
+        readonly when: "A Behavior declares a UI key that its View, or another of its Behaviors, already declares.";
+        readonly remedy: "Rename one of the keys; two names may designate the same element.";
+    };
+    readonly MISSING_HANDLER: {
+        readonly rule: "I48, I82, I84";
+        readonly when: "A listened Event or a declared DOM event has no handler method.";
+        readonly remedy: "Add the handler method, or remove the declaration.";
+    };
+    readonly MALFORMED_DATA_NAME: {
+        readonly rule: "ADR-23, C.5";
+        readonly when: "A captured data name is not camelCase letters.";
+        readonly remedy: "Name captured data in camelCase letters (itemId reads data-item-id).";
+    };
+    readonly INVALID_CAPTURE: {
+        readonly rule: "ADR-44, C.5";
+        readonly when: "A UI key captures a name that is not a value of a form control.";
+        readonly remedy: "Capture `value` (input, textarea, select) or `checked` (input).";
+    };
+    readonly DATA_WITHOUT_EVENT: {
+        readonly rule: "ADR-23, C.5";
+        readonly when: "A UI key captures data or values but declares no event.";
+        readonly remedy: "Declare the events that carry the data, or remove the capture.";
+    };
+    readonly MISSING_UI_ELEMENT: {
+        readonly rule: "D13";
+        readonly when: "A UI key is declared in uiEvents but not in uiElements.";
+        readonly remedy: "Give the key its selector in uiElements.";
+    };
+    readonly UNDECLARED_DEFAULT_CANCEL: {
+        readonly rule: "D20";
+        readonly when: "A UI key cancels the default action of an event it does not declare.";
+        readonly remedy: "Declare the event in the events of the key, or remove it from cancelDefault.";
+    };
+    readonly MALFORMED_KEY: {
+        readonly rule: "D16";
+        readonly when: "A namespaced key is not of the form \"namespace:name\".";
+        readonly remedy: "Write the key as \"namespace:name\".";
+    };
+    readonly RESERVED_OPERATION: {
+        readonly rule: "B.4";
+        readonly when: "A specialization of an adapter of the catalogue redefines a reserved member.";
+        readonly remedy: "Override only the extension points of the adapter (its projections, its parameters).";
+    };
+    readonly HOST_UNAVAILABLE: {
+        readonly rule: "B.2";
+        readonly when: "The document has no window: the adapter cannot reach its source.";
+        readonly remedy: "Run the Application with a document attached to a window.";
+    };
+    readonly MISSING_PERIMETER: {
+        readonly rule: "B.3";
+        readonly when: "A category of several instances does not declare the perimeter of its instances.";
+        readonly remedy: "Implement `static perimeter(params)` on the adapter class.";
+    };
+    readonly HOST_ALREADY_CLAIMED: {
+        readonly rule: "B.2";
+        readonly when: "An adapter of one instance per host is already active in another root of the host.";
+        readonly remedy: "Declare this adapter in one Application of the page only, or stop the other first.";
+    };
+    readonly UNDECLARED_SHORTCUT: {
+        readonly rule: "D10";
+        readonly when: "The document relays a shortcut that its parameters do not declare.";
+        readonly remedy: "Declare the shortcut in the parameters of the DocumentAdapter.";
+    };
+    readonly INVALID_SHORTCUT: {
+        readonly rule: "D10";
+        readonly when: "A shortcut has no key, an unknown modifier, or the keys of another.";
+        readonly remedy: "Write each shortcut as modifiers and one key (`Mod+K`), with Mod, Ctrl, Meta, Alt or Shift, once each.";
+    };
+    readonly INVALID_BREAKPOINTS: {
+        readonly rule: "ADR-38";
+        readonly when: "A breakpoint has a negative width, or the width of another.";
+        readonly remedy: "Give each breakpoint its own minimal width, of at least 0.";
+    };
+    readonly NOT_AN_ADAPTER: {
+        readonly rule: "ADR-36";
+        readonly when: "`adapters` lists a class that is not an adapter of the host.";
+        readonly remedy: "List classes that extend an adapter of @bonsai/host, or instances made with scope().";
+    };
+    readonly SCOPE_REQUIRED: {
+        readonly rule: "B.3";
+        readonly when: "An adapter of a category of several instances is listed without its scope.";
+        readonly remedy: "Declare each instance with `Adapter.scope(namespace, params)`.";
+    };
+    readonly DUPLICATE_ADAPTER: {
+        readonly rule: "A5.d, D7";
+        readonly when: "Two adapters of the same category of one instance are declared.";
+        readonly remedy: "Keep one adapter per category: a source of the host is admitted by one instance only.";
+    };
+    readonly OVERLAPPING_PERIMETERS: {
+        readonly rule: "A1, B.3";
+        readonly when: "Two instances of one category have perimeters where one extends the other.";
+        readonly remedy: "Choose perimeters (prefixes) of which none extends another, in this root and the others of the host.";
+    };
+    readonly NAMESPACE_UNKNOWN_REFERENCE: {
+        readonly rule: "I70";
+        readonly when: "A Feature or an adapter declares a Channel that the Application does not have.";
+        readonly remedy: "Fix the namespace, or add the Feature or the adapter it names to the Application.";
+    };
+    readonly ADAPTER_OUTSIDE_ADAPTERS: {
+        readonly rule: "ADR-36";
+        readonly when: "A Feature declares the token of an adapter outside its `adapters` key.";
+        readonly remedy: "Declare it under `adapters.listens`, `adapters.queries` or `adapters.triggers`.";
+    };
+    readonly NOT_A_DOMAIN_ADAPTER: {
+        readonly rule: "A4.b";
+        readonly when: "A Feature declares an adapter of the user interface, or one the Application does not have.";
+        readonly remedy: "A Feature reaches only the adapters of the domain declared in the Application: declare the adapter there, or remove it.";
+    };
+    readonly MISSING_DOCUMENT: {
+        readonly rule: "D3";
+        readonly when: "A Foundation or adapters are given without the host document.";
+        readonly remedy: "Pass `document` to the Application.";
+    };
+    readonly ALREADY_STARTED: {
+        readonly rule: "§2.5";
+        readonly when: "start() is called on an Application already started.";
+        readonly remedy: "Start an Application once.";
+    };
+    readonly FEATURE_DEPENDENCY_NOT_QUERIED: {
+        readonly rule: "C.1";
+        readonly when: "A Feature depends on a Channel for its startup without declaring it among its Queries.";
+        readonly remedy: "Declare the dependency in `queries` or in `adapters.queries`.";
+    };
+    readonly UNKNOWN_SERVER_STATE: {
+        readonly rule: "ADR-24 H5";
+        readonly when: "`serverState` names a Feature that the Application does not have.";
+        readonly remedy: "Key `serverState` by the namespaces of the Features of the Application.";
+    };
+    readonly FEATURE_MISSING_CHANNEL: {
+        readonly rule: "I73";
+        readonly when: "A Feature class has no static `channel` token.";
+        readonly remedy: "Add `static readonly channel = { namespace: \"…\" }` to the class, with its namespace.";
+    };
+    readonly FEATURE_CHANNEL_NAMESPACE_MISMATCH: {
+        readonly rule: "I22, I73";
+        readonly when: "The namespace of the channel token of a Feature differs from its key in the Application.";
+        readonly remedy: "Make the key of the Feature in the Application and its channel.namespace the same.";
+    };
+    readonly NOT_STARTED: {
+        readonly rule: "I94";
+        readonly when: "Something that exists only once the Application is started is used before.";
+        readonly remedy: "Call start() on the Application first.";
+    };
+    readonly INVALID_SNAPSHOT: {
+        readonly rule: "ADR-40";
+        readonly when: "A snapshot given to the DevTools cannot be restored.";
+        readonly remedy: "Restore a snapshot taken by getSnapshot() of an Application with the same Features; read `cause` for the detail.";
+    };
+    readonly DUPLICATE_KEY: {
+        readonly rule: "T3";
+        readonly when: "Two entries of a composition, or two items of a list, have the same key.";
+        readonly remedy: "Give each entry or item a unique key.";
+    };
+    readonly UNKNOWN_VIEW: {
+        readonly rule: "Composer §1";
+        readonly when: "A composition names a View absent from the catalogue of its Composer.";
+        readonly remedy: "Add the View to the `views` of the Composer, or fix its name.";
+    };
+    readonly OUTSIDE_HANDLER: {
+        readonly rule: "C.3, G5";
+        readonly when: "An operation reserved to handlers is used outside one.";
+        readonly remedy: "Use it inside a handler; outside, observe through a Query or an Event.";
+    };
+    readonly CONTRACT_KEY_MISMATCH: {
+        readonly rule: "I87";
+        readonly when: "The key of an entry of `features` or `adapters` is not the namespace of the Channel it references.";
+        readonly remedy: "Key each entry by the namespace of its Feature or adapter.";
+    };
+    readonly DUPLICATE_CHANNEL: {
+        readonly rule: "ADR-36";
+        readonly when: "A namespace is declared both in `features` and in `adapters`.";
+        readonly remedy: "Keep a single declaration: a namespace names one Channel.";
+    };
+    readonly NAMESPACE_INVALID_FORMAT: {
+        readonly rule: "I21";
+        readonly when: "A namespace is empty, or not camelCase.";
+        readonly remedy: "Use a camelCase namespace: lowercase first letter, letters only (`cart`, `userProfile`).";
+    };
+    readonly NAMESPACE_RESERVED: {
+        readonly rule: "I71";
+        readonly when: "A namespace is reserved by the framework.";
+        readonly remedy: "Choose another namespace.";
+    };
+    readonly INVALID_LOCATION: {
+        readonly rule: "ADR-13";
+        readonly when: "A location is not a path of the application.";
+        readonly remedy: "Pass a location of the form \"/path?query#hash\", starting with a slash.";
+    };
+    readonly UNKNOWN_TARGET: {
+        readonly rule: "G6";
+        readonly when: "A message is addressed to a namespace that no Channel of the root bears.";
+        readonly remedy: "Check the namespace, and declare the Feature or the adapter that owns it in the Application.";
+    };
+    readonly UNDECLARED_MESSAGE: {
+        readonly rule: "D16";
+        readonly when: "A Command, a Query or an Event is absent from the contract of its Channel.";
+        readonly remedy: "Declare it in the Channel definition of its owner, or fix its name.";
+    };
+    readonly UNDECLARED_DEPENDENCY: {
+        readonly rule: "D16, D17";
+        readonly when: "A component addresses a Channel it does not declare among its dependencies.";
+        readonly remedy: "Declare the Channel in the dependencies of the component (features, adapters or projections.dependencies), under the key of the operation.";
+    };
+    readonly TARGET_NOT_READY: {
+        readonly rule: "C.1";
+        readonly when: "A Query reaches a component established but not initialized yet.";
+        readonly remedy: "Declare the target in dependsOn so that it is initialized first, or query it later than at startup.";
+    };
+    readonly TARGET_ACTIVE: {
+        readonly rule: "G5";
+        readonly when: "A Query reaches a component whose execution is in progress.";
+        readonly remedy: "Do not query a Channel from inside its own execution: read the state in the handler instead.";
+    };
+    readonly READ_ONLY: {
+        readonly rule: "A3.g";
+        readonly when: "An operation that changes something is used while answering a Query.";
+        readonly remedy: "Answer a Query by reading only: move the change to the handler of a Command.";
+    };
+    readonly NOT_OWNER: {
+        readonly rule: "A1.b, A3.e";
+        readonly when: "A component acts on a resource, a Channel or a child it does not own.";
+        readonly remedy: "Act only on your own resources and children; ask their owner through a Command otherwise.";
+    };
+    readonly CAUSAL_BOUND: {
+        readonly rule: "D9";
+        readonly when: "A causal chain of Commands and Events goes deeper than the bound of the root.";
+        readonly remedy: "Look for a cycle of Commands and Events; raise causalBound only if this depth is intended.";
+    };
+    readonly NOT_CAPTURABLE: {
+        readonly rule: "A3.d, G2";
+        readonly when: "A payload or a state cannot be captured by copy.";
+        readonly remedy: "Send plain data: no functions, class instances, DOM nodes, symbols or cycles.";
+    };
+    readonly DUPLICATE_NAMESPACE: {
+        readonly rule: "I22";
+        readonly when: "Two Channels, or two adapters, share a namespace in one root.";
+        readonly remedy: "Give each Feature and each adapter its own namespace.";
+    };
+    readonly NO_UNIT: {
+        readonly rule: "A5.a";
+        readonly when: "A context is used outside the validation unit it was given for.";
+        readonly remedy: "Use a context synchronously, in the handler that received it; never keep it for later.";
+    };
+    readonly UNRECOVERABLE: {
+        readonly rule: "G7";
+        readonly when: "The failure of a Query was caught by its author, and the unit went on.";
+        readonly remedy: "Do not catch the error of a Query: let the unit fail, and fix the error reported as `cause`.";
+    };
+    readonly PORTION_TAKEN: {
+        readonly rule: "T7";
+        readonly when: "A portion of a part is attributed twice.";
+        readonly remedy: "Give each child part its own portion key.";
+    };
+    readonly INVALID_DESIGNATION: {
+        readonly rule: "8.5, 9.10";
+        readonly when: "A designation resolves to no living part owned by the resolver.";
+        readonly remedy: "Resolve only the designation of your own part, while it lives.";
+    };
+    readonly HOST_NOT_FOUND: {
+        readonly rule: "D3";
+        readonly when: "No element of the host document matches the selector to admit.";
+        readonly remedy: "Check the selector against the host document, which must hold the element before start().";
+    };
+    readonly NOT_AUTHORIZED: {
+        readonly rule: "A4.b, D18";
+        readonly when: "A component addresses a Channel it has no right to address.";
+        readonly remedy: "Command only in reaction to a fact of the user; the domain reaches the user interface only through its Events.";
+    };
+    readonly ROOT_ABANDONED: {
+        readonly rule: "§2.5";
+        readonly when: "A root is started from a state other than its initial one.";
+        readonly remedy: "Start an Application once; create a new one after a failed start.";
+    };
+    readonly NOT_MATERIALIZED: {
+        readonly rule: "9.10";
+        readonly when: "A write or a simulation aims at a part that has no element in the host document.";
+        readonly remedy: "Check that the container of the part exists and is itself materialized.";
+    };
+    readonly SLOT_NOT_UNIQUE: {
+        readonly rule: "Foundation §3";
+        readonly when: "The selector of a slot does not match exactly one element of its holder.";
+        readonly remedy: "Make the slot selector match exactly one element of the template of its holder.";
+    };
+    readonly NOT_A_COMPONENT: {
+        readonly rule: "ADR-14";
+        readonly when: "The framework is given a class that is not a Bonsai component.";
+        readonly remedy: "Pass a class that extends a component of Bonsai (Feature, View, Composer, Behavior, Foundation).";
+    };
+    readonly UNKNOWN_DEPENDENCY: {
+        readonly rule: "C.1";
+        readonly when: "An initial dependency names no namespace of the Application.";
+        readonly remedy: "Fix the namespace in dependsOn, or add the missing Feature to the Application.";
+    };
+    readonly CYCLIC_DEPENDENCIES: {
+        readonly rule: "C.1";
+        readonly when: "The initial dependencies of the Features form a cycle.";
+        readonly remedy: "Break the cycle: one of these Features must not need the others at startup.";
+    };
+    readonly STARTUP_FAILED: {
+        readonly rule: "§2.5";
+        readonly when: "The startup unit failed: the model under construction is abandoned.";
+        readonly remedy: "Read `cause`: it holds the error that made the startup fail.";
+    };
+    readonly INVARIANT_VIOLATED: {
+        readonly rule: "A4.a";
+        readonly when: "A business invariant of an Entity is false at the end of a validation unit.";
+        readonly remedy: "Fix the mutation that breaks the invariant, or the invariant itself; the unit was rolled back.";
+    };
+    readonly INVARIANT: {
+        readonly rule: "ADR-06";
+        readonly when: "An assertion of the framework failed.";
+        readonly remedy: "Read the message: it states the condition that does not hold.";
+    };
+    readonly UNKNOWN_ENTITY_KEY: {
+        readonly rule: "I53";
+        readonly when: "A Feature declares onXxxEntityUpdated for a key its Entity does not have.";
+        readonly remedy: "Name the handler after a key of the initial state of the Entity, or add that key.";
+    };
+};
+/** A code of the catalogue: a `BonsaiError` carries no other. */
+type TBonsaiErrorCode = keyof typeof ERROR_CATALOGUE;
+
+/**
+ * An entry of the catalogue of errors (ADR-42).
+ */
+type TErrorEntry = {
+    /** Rule of the theory, invariant or ADR that the error enforces. */
+    readonly rule: string;
+    /** When the error is raised. */
+    readonly when: string;
+    /** What to do: the default `suggestion` of the error. */
+    readonly remedy: string;
+};
+
+/**
+ * Options of a `BonsaiError`, after its code and message.
+ */
+type TBonsaiErrorOptions = {
+    /** Namespace or name of the component involved. */
+    readonly component?: string;
+    /** What to do, given where the error is raised; defaults to the remedy of the code (ADR-42). */
+    readonly suggestion?: string;
+    /** Original error this one reports (standard `Error.cause`). */
+    readonly cause?: unknown;
+};
+
+/**
+ * BonsaiError — root of every error raised by the framework (ADR-05).
+ *
+ * `instanceof BonsaiError` separates a violation detected by Bonsai from an
+ * error of application code, which the framework never wraps nor modifies.
+ *
+ * - `code`: stable identifier to match on — a symbolic code (`NOT_AUTHORIZED`)
+ *   or the id of the violated invariant (`I96`), always a key of the catalogue
+ *   (ADR-42). Renaming one is a breaking change.
+ * - `component`: namespace or name of the component involved, `""` if none.
+ * - `suggestion`: what to do — the one given where the error is raised, or the
+ *   remedy of its code in the catalogue.
+ * - `context`: causal context of the validation unit or Query where the error
+ *   was born, attached by the kernel (ADR-04); absent outside any unit.
+ */
+declare class BonsaiError extends Error {
+    readonly name: string;
+    readonly code: TBonsaiErrorCode;
+    readonly component: string;
+    readonly suggestion: string;
+    /** Original error, when this one reports it. */
+    readonly cause?: unknown;
+    /** Causal context where the error was born; set once by the kernel (ADR-04). */
+    readonly context?: TCausalContext;
+    constructor(code: TBonsaiErrorCode, message: string, options?: TBonsaiErrorOptions);
+}
+
+/**
+ * The reason of a failure, as an Event or a report carries it: the message of
+ * an `Error`, or the text of any other thrown value.
+ *
+ * @internal
+ */
+declare function reasonOf(error: unknown): string;
+
+/**
+ * Validation functions of the Bonsai framework.
+ *
+ * - `invariant()`: runtime assertion, strippable in production via `__DEV__`
+ * - `hardInvariant()`: NON-strippable assertion — fatal structural errors
+ * - `warning()`: `__DEV__`-only conditional log, never throws
+ *
+ * @see ADR-06 — validation modes
+ */
+
+/**
+ * Returns `true` in development mode.
+ * Fallback: `true` when `__DEV__` is not defined (safe default — better to
+ * surface errors than to hide them). `typeof` never throws on an undeclared
+ * identifier, and the expression folds to a constant once `__DEV__` is
+ * replaced.
+ */
+declare function isDev(): boolean;
+/** What an assertion reports when its condition is false. */
+type TInvariantDetails = {
+    /** Descriptive error message, passed as is to `BonsaiError`. */
+    readonly message: string;
+    /** Id of the violated invariant (e.g. "UNKNOWN_ENTITY_KEY"), used as the error `code`. Defaults to "INVARIANT". */
+    readonly invariant?: TBonsaiErrorCode;
+    /** Namespace or name of the component involved. */
+    readonly component?: string;
+};
+/**
+ * Runtime assertion — throws a `BonsaiError` when the condition is false.
+ *
+ * **Strippable in production**: `invariant()` calls are removed by the
+ * bundler when `__DEV__ === false`. Use it for development checks (type
+ * checks, DX guards).
+ *
+ * For structural violations that must stay in production → `hardInvariant()`.
+ *
+ * @param condition - When `false`, throws a `BonsaiError`
+ * @param details - The message, the violated invariant and the component involved
+ *
+ * @example
+ * ```typescript
+ * invariant(handlers.size === 0, {
+ *   message: "Duplicate command handler",
+ *   invariant: "DUPLICATE_NAMESPACE",
+ *   component: "cart"
+ * });
+ * ```
+ */
+declare function invariant(condition: unknown, { message, invariant, component }: TInvariantDetails): asserts condition;
+/**
+ * NON-strippable assertion — kept in production.
+ *
+ * Use it for fatal structural errors detected at bootstrap (duplicate
+ * namespace I21, duplicate Command handler I10, etc.). A failing
+ * `hardInvariant` means the framework is in an inconsistent state — it
+ * MUST throw, even in production.
+ *
+ * @param condition - When `false`, throws a `BonsaiError`
+ * @param details - The message, the violated invariant and the component involved
+ */
+declare function hardInvariant(condition: unknown, { message, invariant, component }: TInvariantDetails): asserts condition;
+/**
+ * Development-only conditional log — never throws.
+ *
+ * Stripped in production (`__DEV__ === false`).
+ * Use it for non-blocking warnings.
+ *
+ * @param condition - When `false`, logs a warning
+ * @param message - Warning message
+ */
+declare function warning(condition: unknown, message: string): void;
+
+type TRootOptions = {
     /** Causal bound fixed by the Manifest (D9). */
     readonly causalBound: number;
     /** Threshold above which a unit or a drain is reported (ADR-35). Default: 50 ms. */
@@ -25008,7 +24903,44 @@ interface TRootOptions {
      * sink of an Application in development.
      */
     readonly onTrace?: (entry: TTraceEntry) => void;
-}
+    /**
+     * Number of entries the trace keeps (ADR-40): a ring buffer, the oldest go
+     * first. `onTrace` still receives every entry. Default: 1 000.
+     */
+    readonly traceLimit?: number;
+};
+
+/**
+ * A reading of the state of a root, for the DevTools (ADR-40): outside the
+ * application transport (O2), it admits nothing and creates no message.
+ */
+/** A living Channel, with what it declares and who listens to it. */
+type TChannelRegistryEntry = {
+    readonly namespace: string;
+    /** The component that owns the Channel. */
+    readonly owner: string;
+    readonly commands: readonly string[];
+    readonly queries: readonly string[];
+    /** Each declared Event, with its subscribers in the order of delivery. */
+    readonly events: Readonly<Record<string, readonly string[]>>;
+};
+type TRootInspection = {
+    /** The living Channels, in the order of their creation. */
+    channels(): TChannelRegistryEntry[];
+    /** The current state of each living Entity, by namespace of its Channel (frozen). */
+    entities(): Record<string, unknown>;
+    /** The handle of the living component that owns a Channel, to admit an occurrence to it. */
+    ownerOf(namespace: string): TComponentHandle | null;
+    /**
+     * The invariants of the Entity of a Channel, checked on a candidate state,
+     * without changing anything (A4.a). `null`: the state is valid.
+     *
+     * @throws when the Channel has no Entity.
+     */
+    checkEntity(namespace: string, candidate: unknown): {
+        readonly error: unknown;
+    } | null;
+};
 
 /**
  * Execution kernel (migration lots M1–M6) — one Root per model.
@@ -25038,6 +24970,11 @@ interface TRootOptions {
  * and D18 (M5).
  */
 
+/**
+ * One Root per model (G6). The class only starts the model and admits the
+ * facts of the host; the modules of this folder realise the guarantees, on a
+ * state the class keeps private.
+ */
 declare class Root {
     #private;
     constructor(options: TRootOptions);
@@ -25048,12 +24985,15 @@ declare class Root {
      * Deferred messages and admissions wait for its success; its failure
      * abandons the model under construction (C.1).
      */
-    start(init: (ctx: TUnitContext) => void): void;
+    start(init: (context: TUnitContext) => void): void;
     /**
-     * Starts from a Manifest (16.9, D14): the root creates its declared children
-     * in an order that respects their initial Query dependencies; among children
+     * Starts from a Manifest (16.9, D14). C.1: the root first declares all its
+     * children and establishes their Channels, then initializes them in an
+     * order that respects their initial Query dependencies; among children
      * without remaining dependency, declaration order decides; a cycle or an
-     * unknown dependency is refused before startup (C.1).
+     * unknown dependency is refused before startup. A Channel established does
+     * not make its target consultable: a Query towards a child not yet
+     * initialized fails as not ready (D14).
      */
     startFromManifest(entries: readonly TManifestEntry[]): void;
     /**
@@ -25061,187 +25001,20 @@ declare class Root {
      * The preamble mutates nothing: it checks the occurrence of life, qualifies
      * the context (C.4), captures the payload and queues a local message.
      */
-    admit(target: TComponentHandle, local: string, payload: unknown, admission: TAdmission): void;
+    admit(target: TComponentHandle, { local, payload, admission }: {
+        /** The local message of the target that admits the occurrence. */
+        readonly local: string;
+        readonly payload: unknown;
+        /** Qualification of the occurrence (C.4): independent, correlated or unknown. */
+        readonly admission: TAdmission;
+    }): void;
+    /**
+     * A reading of the living Channels, their subscribers and the state of the
+     * Entities, for the DevTools (ADR-40). Outside the application transport
+     * (O2): it admits nothing and creates no message.
+     */
+    inspect(): TRootInspection;
 }
-
-/**
- * Describing a component to the kernel (migration lot M6.2).
- *
- * Feature, Foundation, Composer and View are classes written by developers;
- * the kernel works on component descriptions (`TComponentSpec`). Each class
- * knows how to describe itself through the shared `DESCRIBE` symbol, so that
- * the packages need not import one another at run time (a View declares
- * Composers, a Composer creates Views).
- */
-
-/** Registered symbol: the same in every package that holds a copy of this module. */
-declare const DESCRIBE$1: unique symbol;
-
-/**
- * BonsaiError — base class for all structured framework errors.
- *
- * Every Bonsai error provides:
- * - `invariantId`: id of the violated invariant or ADR (e.g. "I10", "ADR-05")
- * - `component`: namespace or name of the component involved
- * - `suggestion`: actionable message for the developer
- *
- * @see ADR-05 — error propagation (full taxonomy)
- */
-declare class BonsaiError extends Error {
-    readonly invariantId: string;
-    readonly component: string;
-    readonly suggestion: string;
-    readonly name: string;
-    constructor(message: string, invariantId: string, component?: string, suggestion?: string);
-}
-/**
- * The `mutate()` recipe threw → automatic Immer rollback, state intact.
- */
-declare class MutationError extends BonsaiError {
-    readonly name = "MutationError";
-}
-/**
- * `mutate()` called during a notification cycle while the re-entrance depth
- * exceeds `maxEntityNotificationDepth` (stratum 1a).
- */
-declare class EntityReentrancyError extends BonsaiError {
-    readonly name = "EntityReentrancyError";
-}
-/**
- * An `onXxxCommand()` handler threw (defined, not raised yet — ADR-05).
- */
-declare class CommandError extends BonsaiError {
-    readonly name = "CommandError";
-}
-/**
- * An `onXxxRequest()` handler threw (defined, not raised yet — ADR-05).
- */
-declare class RequestError extends BonsaiError {
-    readonly name = "RequestError";
-}
-/**
- * An `onXxxEntityUpdated()` handler threw — state kept, notification continues.
- */
-declare class BroadcastError extends BonsaiError {
-    readonly name = "BroadcastError";
-}
-/**
- * An Event listener threw — error isolated, other listeners still run.
- */
-declare class ListenerError extends BonsaiError {
-    readonly name = "ListenerError";
-}
-/**
- * `trigger()` with no registered `handle()` (`request()` without a replier returns `null` instead).
- */
-declare class NoHandlerError extends BonsaiError {
-    readonly name = "NoHandlerError";
-}
-/**
- * `handle()` or `reply()` called twice for the same message (I10).
- */
-declare class DuplicateHandlerError extends BonsaiError {
-    readonly name = "DuplicateHandlerError";
-}
-/**
- * A projection or template threw.
- */
-declare class RenderError extends BonsaiError {
-    readonly name = "RenderError";
-}
-/**
- * A Behavior threw.
- */
-declare class BehaviorError extends BonsaiError {
-    readonly name = "BehaviorError";
-}
-
-/**
- * Validation functions of the Bonsai framework.
- *
- * - `invariant()`: runtime assertion, strippable in production via `__DEV__`
- * - `hardInvariant()`: NON-strippable assertion — fatal structural errors
- * - `warning()`: `__DEV__`-only conditional log, never throws
- *
- * @see ADR-06 — validation modes
- */
-/**
- * Returns `true` in development mode.
- * Fallback: `true` when `__DEV__` is not defined (safe default — better to
- * surface errors than to hide them). `typeof` never throws on an undeclared
- * identifier, and the expression folds to a constant once `__DEV__` is
- * replaced.
- */
-declare function isDev(): boolean;
-/**
- * Runtime assertion — throws a `BonsaiError` when the condition is false.
- *
- * **Strippable in production**: `invariant()` calls are removed by the
- * bundler when `__DEV__ === false`. Use it for development checks (type
- * checks, DX guards).
- *
- * For structural violations that must stay in production → `hardInvariant()`.
- *
- * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant (e.g. "I10")
- * @param component - Namespace or name of the component involved (optional)
- *
- * @example
- * ```typescript
- * invariant(handlers.size === 0, "Duplicate command handler", "I10", "cart");
- * ```
- */
-declare function invariant(condition: unknown, message: string, invariantId?: string, component?: string): asserts condition;
-/**
- * NON-strippable assertion — kept in production.
- *
- * Use it for fatal structural errors detected at bootstrap (duplicate
- * namespace I21, duplicate Command handler I10, etc.). A failing
- * `hardInvariant` means the framework is in an inconsistent state — it
- * MUST throw, even in production.
- *
- * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant
- * @param component - Namespace or name of the component involved (optional)
- */
-declare function hardInvariant(condition: unknown, message: string, invariantId?: string, component?: string): asserts condition;
-/**
- * Development-only conditional log — never throws.
- *
- * Stripped in production (`__DEV__ === false`).
- * Use it for non-blocking warnings.
- *
- * @param condition - When `false`, logs a warning
- * @param message - Warning message
- */
-declare function warning(condition: unknown, message: string): void;
-
-/**
- * @bonsai/entity — Entity base class
- *
- * The Entity describes the domain state of a Feature (theory 11.3, A4.a):
- *   - its initial state (`defineInitialState`)
- *   - its business invariants (`invariants`), verified by the kernel at the
- *     successful end of every validation unit that touched the state
- *   - its read methods (`query`-style getters), which read the current state
- *
- * The state itself is **owned by the kernel** (migration lot M6.1): it lives in
- * the root, is mutated only through the handler context (`ctx.mutate`), and is
- * journaled so that a failed unit leaves it intact (G7). The Entity holds no
- * mutable state and no `mutate` method: a mutation outside a unit is not
- * expressible (A5.a).
- *
- * `state` is readable only while a handler of the owning Feature is running
- * (the Feature binds the Entity to the kernel's current state for the duration
- * of the handler). Anywhere else it throws: the current state is observed
- * through a Query (G5), never by holding the Entity.
- *
- * Notifications `on<Key>EntityUpdated` / `onAnyEntityUpdated` are not sent by
- * the Entity any more: after a mutation the Feature delivers them to itself as
- * a deferred local message (G5, D8). An Entity never knows its Feature (I6).
- */
 
 /**
  * Structural constraint: an Entity state must be JsonSerializable (I46).
@@ -25255,70 +25028,98 @@ type TJsonSerializable = string | number | boolean | null | TJsonSerializable[] 
  * @example
  *   type TCartState = TEntityState<CartEntity>;  // = { items: [...]; total: number }
  */
-type TEntityState<E extends Entity<TJsonSerializable>> = E extends Entity<infer S> ? S : never;
-/**
- * Optional parameters passed to `ctx.mutate()` — payload + metas (traceability).
- */
-type TMutationParams = {
-    payload?: unknown;
-    metas?: Record<string, unknown>;
-};
-/**
- * Event describing a successful (non no-op) mutation.
- * Received by the Feature's `on<Key>EntityUpdated` / `onAnyEntityUpdated`
- * handlers, as a deferred local message.
- */
-type TEntityEvent<TStructure extends TJsonSerializable = TJsonSerializable> = {
-    readonly intent: string;
-    readonly payload?: unknown;
-    readonly metas?: Record<string, unknown>;
-    readonly changedKeys: string[];
-    readonly patches: Patch[];
-    readonly inversePatches: Patch[];
-    readonly previousState: TStructure;
-    readonly nextState: TStructure;
-    readonly timestamp: number;
-};
-/**
- * Recipe applied to a draft of the state.
- */
-type TEntityRecipe<TStructure extends TJsonSerializable> = (draft: Draft<TStructure>) => void;
+type TEntityState<TEntity extends TAnyEntity> = TEntity extends {
+    readonly state: infer State extends TJsonSerializable;
+} ? State : never;
 /**
  * A business invariant: `check` returns `true` when the state satisfies it.
  * Verified at the end of every validation unit that touched the state (A4.a).
  */
 type TEntityInvariant<TStructure extends TJsonSerializable> = {
     readonly name: string;
-    readonly check: (state: TStructure) => boolean;
+    /**
+     * Method syntax on purpose: bivariant in `state`, so that a concrete Entity
+     * satisfies `Entity<TJsonSerializable, …>` under `strictFunctionTypes` too.
+     */
+    check(state: TStructure): boolean;
+};
+
+/**
+ * Form of an intent: `namespace:verbNoun` (ADR-12, I104). The Entity checks the
+ * form only; the Feature, which knows its namespace, checks the prefix.
+ */
+type TIntentForm = `${string}:${string}`;
+/**
+ * Any Entity, whatever its state and intents. The intent list is `any` so that
+ * it also satisfies the namespace constraint of `Feature` (ADR-12).
+ */
+type TAnyEntity = Entity<TJsonSerializable, any>;
+/**
+ * Extracts the closed list of intents of a concrete Entity class (ADR-12).
+ *
+ * @example
+ *   type TCartIntent = TEntityIntent<CartEntity>;  // = "cart:addItem" | "cart:removeItem"
+ */
+type TEntityIntent<TEntity extends TAnyEntity> = TEntity extends Entity<TJsonSerializable, infer Intent> ? Intent : never;
+
+/**
+ * One problem reported by a schema, as Standard Schema v1 describes it: a
+ * message, and the path to the faulty value when it is not the whole state.
+ */
+type TSchemaIssue = {
+    readonly message: string;
+    readonly path?: ReadonlyArray<PropertyKey | {
+        readonly key: PropertyKey;
+    }> | undefined;
+};
+/** Result of a validation: the value, or the problems found (Standard Schema v1). */
+type TSchemaResult = {
+    readonly value: unknown;
+    readonly issues?: undefined;
+} | {
+    readonly issues: ReadonlyArray<TSchemaIssue>;
 };
 /**
- * @internal Framework use only (`@bonsai/feature`).
+ * Schema of an Entity state (ADR-11): the Standard Schema v1 interface, which
+ * Valibot implements, so the framework does not depend on Valibot.
  *
- * Binds an Entity to the kernel's current state for the duration of a handler.
- * Returns the function that restores the previous binding (bindings nest when
- * a Query reaches the same Feature again).
- */
-declare function bindEntityState(entity: Entity<TJsonSerializable>, source: () => unknown): () => void;
-/**
- * @internal Framework use only (`@bonsai/feature`).
+ * Its input and output types must both be `TStructure`: a schema that
+ * transforms (`v.transform()` changing the type, a default in `v.optional()`,
+ * a coercion) or that diverges from the state type does not compile (I63).
  *
- * What the kernel needs to own the state of an Entity: its name, its initial
- * state and its invariants.
+ * @example
+ *   const cartSchema = v.object({ total: v.pipe(v.number(), v.minValue(0)) });
+ *   override get schema(): TEntitySchema<TCartState> { return cartSchema; }
  */
-declare function describeEntity<TStructure extends TJsonSerializable>(entity: Entity<TStructure>): {
-    readonly name: string;
-    readonly initial: TStructure;
-    readonly invariants: ReadonlyArray<TEntityInvariant<TStructure>>;
+type TEntitySchema<TStructure> = {
+    readonly "~standard": {
+        readonly validate: (value: unknown) => TSchemaResult | Promise<TSchemaResult>;
+        readonly types?: {
+            readonly input: TStructure;
+            readonly output: TStructure;
+        } | undefined;
+    };
 };
+
+/** Key of the type-only member that carries the intent list (ADR-12). */
+declare const INTENTS: unique symbol;
 /**
  * Entity — description of the domain state of a Feature (I6, I22, I46).
  *
  * Abstract class: subclasses must implement `defineInitialState()`.
  *
  * @template TStructure - The state type, constrained to TJsonSerializable.
+ * @template TIntent - The closed list of intents of `context.mutate`, of the
+ *   form `namespace:verbNoun` (ADR-12, I104). Required: an Entity that declares
+ *   no intents does not compile.
  */
-declare abstract class Entity<TStructure extends TJsonSerializable> {
+declare abstract class Entity<TStructure extends TJsonSerializable, TIntent extends TIntentForm> {
     #private;
+    /**
+     * Type-level only: carries `TIntent` so that the list takes part in type
+     * checks (an unused type parameter would be ignored). Nothing exists at runtime.
+     */
+    readonly [INTENTS]?: TIntent;
     constructor();
     /**
      * Returns the initial state of the Entity.
@@ -25332,6 +25133,12 @@ declare abstract class Entity<TStructure extends TJsonSerializable> {
      */
     get invariants(): ReadonlyArray<TEntityInvariant<TStructure>>;
     /**
+     * Schema of the state (ADR-11): a shape invariant, named `"schema"`, verified
+     * with the other invariants. Optional: `null` by default. It validates and
+     * never transforms (I63): its input and output types are `TStructure`.
+     */
+    get schema(): TEntitySchema<TStructure> | null;
+    /**
      * Current state, frozen, while a handler of the owning Feature is running.
      *
      * @throws outside a handler: the current state is observed through a Query.
@@ -25344,42 +25151,368 @@ declare abstract class Entity<TStructure extends TJsonSerializable> {
 }
 
 /**
- * @bonsai/feature — Types & runtime helpers
+ * @internal Framework use only (`@bonsai/feature`).
  *
- * Implements:
- *   - ADR-08: authority, uniqueness and conformity of Feature namespaces.
- *   - ADR-14: modular consumer contract — Feature-grouped `TFeatureContract`
- *     + flattening helpers (`TFlatListens`, `TFlatTriggers`, `TFlatQueries`)
- *     + payload extractors (`TEventPayloadFor`, `TCommandPayloadFor`,
- *     `TQueryParamsFor`, `TQueryResultFor`) + `TChannelCallbacks`
- *     (required handlers derived from the contract).
- *
- * This module has three roles:
- *   1. Compile-time types (`CamelCaseNamespace<S>`, `StrictManifest<M>`,
- *      `ValidatedManifest<M>`) encoding invariants I68–I72.
- *   2. The framework constant `RESERVED_NAMESPACES` (I71) — not configurable
- *      by the application.
- *   3. A runtime safety net (`assertValidNamespace`, `BonsaiNamespaceError`)
- *      for when compile-time checks are bypassed (`as any` cast, plain JS,
- *      dynamic manifest).
- *
- * Invariants covered:
- *   I21          — unique, flat camelCase namespace; Application re-validates
- *                  format + reserved names at bootstrap
- *   I57          — `local` is reserved (ADR-17)
- *   I68          — the namespace is carried by the manifest, not by a `static`
- *   I69          — the manifest is the single source of truth for identity
- *   I70          — every reference to an external namespace MUST be validated
- *   I71          — `RESERVED_NAMESPACES` is a framework constant
- *   I72          — `TSelfNS` must match the manifest key
- *   I81 (ADR-14) — `get features()` is the runtime source of truth
- *   I82 (ADR-14) — `implements TViewCallbacks<TVC>` enforces the handlers
- *   I83 (ADR-14) — reusable modular `T{Component}Contract` pattern
- *   I87 (ADR-14) — object key ≡ namespace of the referenced Feature
- *   I88 (ADR-14) — Contract/Callbacks symmetry
- *
- * @packageDocumentation
+ * What the kernel needs to own the state of an Entity: its name, its initial
+ * state and its invariants. The schema, when there is one, becomes the first
+ * invariant (ADR-11): the shape is checked before the rules that rely on it.
  */
+declare function describeEntity<TStructure extends TJsonSerializable>(entity: Entity<TStructure, TIntentForm>): {
+    readonly name: string;
+    readonly initial: TStructure;
+    readonly invariants: ReadonlyArray<TInvariant<TStructure>>;
+};
+
+/**
+ * Optional parameters passed to `context.mutate()`. The causal context is not a
+ * parameter: the kernel attaches it to the `TEntityEvent` (ADR-04).
+ */
+type TMutationParams = {
+    payload?: unknown;
+};
+/**
+ * Event describing a successful (non no-op) mutation.
+ * Received by the Feature's `on<Key>EntityUpdated` / `onAnyEntityUpdated`
+ * handlers, as a deferred local message.
+ */
+type TEntityEvent<TStructure extends TJsonSerializable = TJsonSerializable> = {
+    readonly intent: string;
+    readonly payload?: unknown;
+    /** Causal context of the unit that mutated, established by the kernel (G8, ADR-04). */
+    readonly context: TCausalContext;
+    readonly changedKeys: string[];
+    readonly patches: Patch[];
+    readonly inversePatches: Patch[];
+    readonly previousState: TStructure;
+    readonly nextState: TStructure;
+    readonly timestamp: number;
+};
+/**
+ * Recipe applied to a draft of the state.
+ */
+type TEntityRecipe<TStructure extends TJsonSerializable> = (draft: Draft<TStructure>) => void;
+
+/**
+ * @internal Framework use only (`@bonsai/feature`).
+ *
+ * Binds an Entity to the kernel's current state for the duration of a handler.
+ * Returns the function that restores the previous binding (bindings nest when
+ * a Query reaches the same Feature again).
+ */
+declare function bindEntityState(entity: TAnyEntity, source: () => unknown): () => void;
+
+/** The token a contract entry references: of its Feature, or of its adapter. */
+type TReferencedToken = {
+    readonly namespace: string;
+    readonly events?: readonly string[];
+};
+/** What a consumer declares for one Channel, Feature or adapter alike. */
+type TConsumedChannel = {
+    readonly feature?: {
+        readonly channel: TReferencedToken;
+    };
+    readonly adapter?: {
+        readonly channel: TReferencedToken;
+    };
+    readonly listens: readonly string[];
+    readonly triggers?: readonly string[];
+    readonly queries: readonly string[];
+};
+/** Every Channel a consumer reaches, by namespace. */
+type TConsumedChannels = Readonly<Record<string, TConsumedChannel>>;
+/**
+ * Joins the `features` and the `adapters` a View, a Behavior or a Composer
+ * declares (ADR-36): both reach a Channel the same way (A3), so the rest of
+ * the description reads them as one table.
+ *
+ * Refuses a namespace declared in both: the flat keys (`"history:back"`)
+ * would no longer say which Channel they name.
+ *
+ * @internal
+ */
+declare function mergeConsumedChannels(features: TConsumedChannels, adapters: TConsumedChannels, component: string): TConsumedChannels;
+
+/**
+ * I103 — the keys of the Commands, Events and Queries of a Channel are flat
+ * camelCase, letters only, like a namespace (I21): a key is reused in the
+ * token `"namespace:key"` and in the name of its handler (`onAddItemCommand`).
+ *
+ * A Channel satisfies its own image: a valid key keeps its type, any other
+ * becomes `never`, which its payload does not satisfy. A `string` key (a
+ * generic Channel) passes.
+ */
+type TCamelCaseChannel<TChannel extends TChannelDefinition> = {
+    readonly [TKind in keyof TChannelDefinition]: {
+        readonly [TKey in keyof TChannel[TKind]]: string extends TKey ? TChannel[TKind][TKey] : TKey extends CamelCase<TKey & string> ? TChannel[TKind][TKey] : never;
+    };
+};
+
+/** Token of any Channel, whatever its contract and namespace. */
+type TAnyChannelToken$1 = TChannelToken<TChannelDefinition, string>;
+/**
+ * Token of a Feature's Channel: it carries no part of the host. An adapter's
+ * token goes under `adapters`, so that the code says which Channels belong to
+ * the host (ADR-36).
+ */
+type TFeatureToken = TAnyChannelToken$1 & {
+    readonly part?: never;
+};
+/**
+ * Token of an adapter of the domain (A4.b): a Feature never reaches an
+ * adapter of the user interface. `HistoryAdapter.channel` is refused here.
+ */
+type TDomainAdapterToken = TAdapterToken<TChannelDefinition, string, "domain">;
+/**
+ * Adapters of the domain a Feature reaches (ADR-36, D17): it listens to their
+ * Events, asks their Queries and addresses them Commands, as a Feature may
+ * command an adapter of the domain and no other Feature.
+ */
+type TFeatureAdapterDependencies = {
+    readonly listens?: readonly TDomainAdapterToken[];
+    readonly queries?: readonly TDomainAdapterToken[];
+    readonly triggers?: readonly TDomainAdapterToken[];
+};
+/**
+ * Dependencies declared by a Feature (P2, D16): the only Channels it may
+ * interact with besides its own.
+ *
+ *   - `listens`   : Channels whose Events it listens to (C3 — I2)
+ *   - `queries`   : Channels it may query (C5 — I17)
+ *   - `dependsOn` : Channels it queries **during its own initial unit** (C.1);
+ *                   the kernel starts it after them. Each MUST also be in
+ *                   `queries` (checked by `Feature`, see `TValidFeatureDependencies`).
+ *   - `adapters`  : adapters of the domain it listens to, queries and commands
+ *                   (ADR-36). One under `adapters.queries` may be in `dependsOn`:
+ *                   it is then created before the Feature (ADR-37).
+ *
+ * Declared once, as a constant co-located with the Feature, then given as the
+ * fourth type parameter of `Feature` and returned by `get dependencies()`:
+ *
+ * ```ts
+ * const cartFeatureDependencies = {
+ *   listens: [UserFeature.channel],
+ *   queries: [CatalogFeature.channel],
+ *   dependsOn: [CatalogFeature.channel],
+ *   adapters: { queries: [cartStore.channel], triggers: [cartStore.channel] }
+ * } as const satisfies TFeatureDependencies;
+ *
+ * type TCartFeatureDependencies = typeof cartFeatureDependencies;
+ * ```
+ *
+ * A missing key declares nothing: a Feature without dependencies returns
+ * `{}`.
+ */
+type TFeatureDependencies = {
+    readonly listens?: readonly TFeatureToken[];
+    readonly queries?: readonly TFeatureToken[];
+    readonly dependsOn?: readonly (TFeatureToken | TDomainAdapterToken)[];
+    readonly adapters?: TFeatureAdapterDependencies;
+};
+/** A tuple of tokens under `TKey`, or `readonly []` when absent. */
+type TTokensAt<TDeclaration, TKey extends string> = TDeclaration extends {
+    readonly [Key in TKey]: infer Tokens extends readonly TAnyChannelToken$1[];
+} ? Tokens : readonly [];
+/** The adapter dependencies of a Feature, or none. */
+type TAdaptersOf<TDependencies> = TDependencies extends {
+    readonly adapters: infer Adapters;
+} ? Adapters : Readonly<Record<never, never>>;
+/** Dependencies of a Feature that declares none (default of `Feature`). */
+type TNoFeatureDependencies = Readonly<Record<never, never>>;
+/** Dependencies typed `any` (a manifest of any Feature) give `any` tokens, not a union of guesses. */
+type TIfAny<TDependencies, TAny, TOtherwise> = 0 extends 1 & TDependencies ? TAny : TOtherwise;
+/** Tokens of the Channels listened to, Features then adapters, as a tuple (`readonly []` when none). */
+type TListenedTokens<TDependencies> = TIfAny<TDependencies, readonly TAnyChannelToken$1[], readonly [
+    ...TTokensAt<TDependencies, "listens">,
+    ...TTokensAt<TAdaptersOf<TDependencies>, "listens">
+]>;
+/** Tokens of the queried Channels, Features then adapters, as a tuple (`readonly []` when none). */
+type TQueriedTokens<TDependencies> = TIfAny<TDependencies, any, readonly [
+    ...TTokensAt<TDependencies, "queries">,
+    ...TTokensAt<TAdaptersOf<TDependencies>, "queries">
+]>;
+/** Union of the tokens of the queried Channels (`never` when none). */
+type TQueriedToken<TDependencies> = TQueriedTokens<TDependencies>[number];
+/** Tokens of the adapters it commands, as a tuple (`readonly []` when none). */
+type TTriggeredTokens<TDependencies> = TIfAny<TDependencies, any, TTokensAt<TAdaptersOf<TDependencies>, "triggers">>;
+/** Union of the tokens of the adapters it commands (`never` when none). */
+type TTriggeredToken<TDependencies> = TTriggeredTokens<TDependencies>[number];
+/**
+ * Constraint of the fourth type parameter of `Feature`: well-formed
+ * dependencies whose `dependsOn` only names queried Channels, Features or
+ * adapters of the domain (C.1, ADR-37). A startup
+ * dependency missing from `queries` fails to compile where the Feature is
+ * declared.
+ */
+type TValidFeatureDependencies<TDependencies> = TFeatureDependencies & {
+    readonly dependsOn?: readonly TQueriedToken<TDependencies>[];
+};
+
+/** Key of the method through which a Feature describes itself to the kernel. */
+declare const DESCRIBE: unique symbol;
+/**
+ * @internal Framework use only (`Application`).
+ *
+ * Builds the description the kernel needs to create the Feature as a child of
+ * the root: its Channel, subscriptions, local message, Entity and initial
+ * Query dependencies (D16, C.1). Creates the Entity (I22).
+ */
+declare function describeFeature(feature: Feature<any, any, any, any>, serverState?: {
+    readonly state: unknown;
+}): TManifestEntry;
+
+/**
+ * Key of the type-only marker of the queried Channels. Never present at
+ * runtime: nothing is emitted for it.
+ */
+declare const QUERIED_CHANNELS: unique symbol;
+/** Type-only key of the marker of the commanded adapters. */
+declare const TRIGGERED_CHANNELS: unique symbol;
+/**
+ * Read context: what a Query handler receives (A3.g). Read-only and transitive:
+ * it can only query, and only the Channels declared in the `queries` of the
+ * Feature's dependencies (P2, I17). Any other operation is refused by the kernel.
+ */
+type TFeatureQueryContext<TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = {
+    /** Causal context of the message being handled, established by the kernel (G8, ADR-04). Read-only. */
+    readonly cause: TCausalContext;
+    /**
+     * Type-only marker, never present at runtime. Method parameters are
+     * bivariant in TypeScript: without it, a handler annotated with a context
+     * wider than the declared dependencies would still satisfy
+     * `implements TFeatureCallbacks`. A function type in both positions makes two
+     * contexts with different queried Channels mutually unassignable. It carries
+     * the tuple, not the union: a union empty of tokens is `never`, and a
+     * function of `never` would let a context without dependencies pass for any
+     * other.
+     */
+    readonly [QUERIED_CHANNELS]?: (tokens: TQueriedTokens<TDependencies>) => TQueriedTokens<TDependencies>;
+    /**
+     * Queries a Channel declared in `queries`; returns the typed result (G5:
+     * synchronous, read-only). Any other token fails to compile.
+     */
+    query<TToken extends TQueriedToken<TDependencies>, TQueryName extends keyof TTokenChannel<TToken>["queries"] & string>(token: TToken, name: TQueryName, params: TTokenChannel<TToken>["queries"][TQueryName]["params"]): TTokenChannel<TToken>["queries"][TQueryName]["result"];
+};
+/**
+ * Context of a handler that processes a deferred message (Command, Event,
+ * Entity notification): the unit it runs in can emit on the Feature's own
+ * Channel and mutate its own Entity. There is no `trigger`: a Feature never
+ * addresses a Command (D17).
+ */
+type TFeatureContext<TChannel extends TChannelDefinition = TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity, TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = TFeatureQueryContext<TDependencies> & {
+    /**
+     * Type-only marker, as for the queried Channels: two contexts that command
+     * different adapters are mutually unassignable.
+     */
+    readonly [TRIGGERED_CHANNELS]?: (tokens: TTriggeredTokens<TDependencies>) => TTriggeredTokens<TDependencies>;
+    /**
+     * Addresses a Command to an adapter of the domain declared in
+     * `adapters.triggers` (ADR-36, D17); delivered after the unit validates
+     * (G5). A Feature commands no other Feature: any other token fails to compile.
+     */
+    trigger<TToken extends TTriggeredToken<TDependencies>, TCommandName extends keyof TTokenChannel<TToken>["commands"] & string>(token: TToken, command: TCommandName, payload: TTokenChannel<TToken>["commands"][TCommandName]): void;
+    /** Emits an Event on the Feature's own Channel (A3.e); delivered after the unit validates (G5). */
+    emit<TEventName extends keyof TChannel["events"] & string>(event: TEventName, payload: TChannel["events"][TEventName]): void;
+    /**
+     * Mutates the Entity (A4.a, G7). Returns the notification event, or `null`
+     * when the recipe changed nothing. Two overloads, as in ADR-10. The intent
+     * belongs to the closed list of the Entity (ADR-12, I104).
+     */
+    mutate(intent: TEntityIntent<TEntity>, recipe: TEntityRecipe<TEntityState<TEntity>>): TEntityEvent<TEntityState<TEntity>> | null;
+    mutate(intent: TEntityIntent<TEntity>, params: TMutationParams, recipe: TEntityRecipe<TEntityState<TEntity>>): TEntityEvent<TEntityState<TEntity>> | null;
+};
+
+/**
+ * Feature — business unit parameterised by its Entity class, its Channel
+ * contract and its namespace.
+ *
+ * Type parameters:
+ *   - `TEntity`     : the Entity class (ADR-09 — encodes I22 at type level)
+ *   - `TChannel` : the contract of its own Channel — command, event and
+ *                     request types (ADR-14 — I74, I76). Defaults to
+ *                     `TChannelDefinition` (all lanes `Record<string, unknown>`)
+ *                     for untyped use.
+ *   - `TSelfNamespace` : the namespace this Feature expects to be registered
+ *                     under in the application manifest (ADR-08 — I72).
+ *                     Defaults to `string` for unparameterised subclasses.
+ *   - `TDependencies`  : the Channels it listens to, queries and depends on at
+ *                     startup (P2, D16 — I2, I17, C.1), declared once as a
+ *                     constant and returned by `get dependencies()`. Every
+ *                     handler context is typed by it: `context.query` accepts
+ *                     only the queried tokens. Defaults to no dependency.
+ *
+ * **The namespace is not declared on the class** (no `static namespace`,
+ * ADR-08 — I68). It is:
+ *   - injected by the constructor (immutable from construction)
+ *   - derived from the application manifest key (source of truth — I69)
+ *   - checked at compile time by `StrictManifest<TManifest>` through `satisfies`
+ *   - checked at runtime by `assertValidNamespace()` (safety net — I71)
+ *
+ * **The Events a Feature may emit are declared on its `static readonly
+ * channel` token** (`events`, D16): the kernel refuses an emission that was
+ * not declared.
+ */
+declare abstract class Feature<TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity, TChannel extends TChannelDefinition & TCamelCaseChannel<TChannel> = TChannelDefinition, TSelfNamespace extends string = string, TDependencies extends TValidFeatureDependencies<TDependencies> = TNoFeatureDependencies> {
+    #private;
+    /**
+     * Dependencies of this Feature (P2, D16): the Channels it listens to
+     * (`listens` — C3, I2), queries (`queries` — C5, I17) and queries during its
+     * own initial unit (`dependsOn` — C.1). Nothing else is reachable: the
+     * kernel refuses a Query towards an undeclared Channel
+     * (`UNDECLARED_DEPENDENCY`).
+     *
+     * **Instance** declaration (`abstract get`, ADR-09): every concrete Feature
+     * MUST implement it (TS2515 otherwise), returning exactly `TDependencies`.
+     */
+    abstract get dependencies(): TDependencies;
+    /**
+     * Creates a Feature bound to the given namespace.
+     *
+     * Called only by `Application.start()`, which passes the manifest key.
+     *
+     * @throws `BonsaiNamespaceError` when the namespace is invalid or reserved.
+     */
+    constructor(namespace: TSelfNamespace);
+    /**
+     * Feature → concrete Entity binding (ADR-09).
+     *
+     * Every concrete Feature MUST provide this getter returning its Entity
+     * constructor. The return type is TEntity (the concrete class), so
+     * `this.entity` is typed without a cast.
+     */
+    protected abstract get Entity(): new () => TEntity;
+    /**
+     * Namespace of this instance — immutable, set by the constructor.
+     */
+    get namespace(): TSelfNamespace;
+    /**
+     * Access to the Entity description and read methods (I6 — exclusive owner).
+     * `protected`: only the Feature and its subclasses reach it. Its `state` is
+     * readable only inside a handler; mutation goes through `context.mutate`.
+     */
+    protected get entity(): TEntity;
+    /**
+     * Hook called inside the startup unit, after the Entity exists (I56).
+     * Override it in subclasses. It receives the same context as a handler.
+     */
+    onInit(_context: TFeatureContext<TChannel, TEntity, TDependencies>): void;
+    /**
+     * @param serverState — the state the server rendered for this namespace
+     *   (ADR-24 H5, ADR-39): it replaces `defineInitialState()` as the initial
+     *   state of the Entity, without any Event; the kernel freezes it and the
+     *   schema and invariants check it at the end of startup (A4.a, G7).
+     */
+    [DESCRIBE](serverState?: {
+        readonly state: unknown;
+    }): TManifestEntry;
+}
+
+/**
+ * The local message by which the DevTools restore the state of an Entity
+ * (ADR-40). Reserved: no component declares it.
+ *
+ * @internal
+ */
+declare const RESTORE_ENTITY = "bonsai.restoreEntity";
 
 /**
  * Namespaces reserved by the framework — forbidden to application Features.
@@ -25391,58 +25524,37 @@ declare abstract class Entity<TStructure extends TJsonSerializable> {
  * constant and propagates through the derived types (I71).
  */
 declare const RESERVED_NAMESPACES: readonly ["local", "router"];
+
 /** Union of the reserved namespaces (derived from the constant). */
 type ReservedNamespace = (typeof RESERVED_NAMESPACES)[number];
 /**
- * Local alias of `CamelCase` (ADR-08 — `CamelCaseNamespace<S>`).
+ * Local alias of `CamelCase` (ADR-08 — `CamelCaseNamespace<TName>`).
  *
  * The generic type lives in `@bonsai/types` (reusable). This alias makes its
  * role explicit in the "Feature namespace" context, as named by the ADR.
  */
-type CamelCaseNamespace<S extends string> = CamelCase<S>;
+type CamelCaseNamespace<TName extends string> = CamelCase<TName>;
 /**
  * Manifest filter: drops reserved keys at compile time.
  *
- * `ValidatedManifest<M>` removes the entries whose key is in
- * `RESERVED_NAMESPACES`. Combined with `StrictManifest<M>`, it guarantees no
+ * `ValidatedManifest<TManifest>` removes the entries whose key is in
+ * `RESERVED_NAMESPACES`. Combined with `StrictManifest<TManifest>`, it guarantees no
  * application Feature takes a framework namespace.
  */
-type ValidatedManifest<M> = {
-    [K in keyof M as K extends ReservedNamespace ? never : K]: M[K];
+type ValidatedManifest<TManifest> = {
+    [Namespace in keyof TManifest as Namespace extends ReservedNamespace ? never : Namespace]: TManifest[Namespace];
 };
-/**
- * Structural type of the application value-manifest.
- *
- * For each key `K` of the type-manifest `M`:
- *   - `K` must be flat camelCase (otherwise `never` → `satisfies` error)
- *   - `K` must not be reserved (otherwise `never`)
- *   - The value must be a constructor taking `K` as namespace AND producing
- *     a `Feature<any, K>` — this is what forces `TSelfNS === K` at compile
- *     time (I72).
- *
- * Application-side usage:
- *
- * ```ts
- * const features = {
- *   cart: CartFeature,        // ✅
- *   user: UserFeature,        // ✅
- *   // local: BadFeature,     // ❌ never (reserved)
- *   // Cart: CartFeature,     // ❌ never (PascalCase)
- *   // user: CartFeature,     // ❌ TSelfNS "cart" ≠ "user"
- * } satisfies StrictManifest<AppManifest>;
- * ```
- */
 /**
  * Compile-time constraint on a Feature class that can be registered in a manifest.
  *
  * Requires (ADR-09, I95):
- *   - A `(namespace: TNS) => Feature<…, TDef, TNS>` constructor — forces
- *     `TSelfNS === TNS` (I72).
- *   - A static `channel: TChannelToken<TDef, TNS>` member — presence AND
- *     `channel.namespace === TNS` alignment at compile time (I73/I74/I22).
+ *   - A `(namespace: TNamespace) => Feature<…, TChannel, TNamespace>` constructor — forces
+ *     `TSelfNamespace === TNamespace` (I72).
+ *   - A static `channel: TChannelToken<TChannel, TNamespace>` member — presence AND
+ *     `channel.namespace === TNamespace` alignment at compile time (I73/I74/I22).
  *
  * **Handler coverage is NOT enforced here** (ADR-09): a type-only manifest
- * with `unknown` values (ADR-08) cannot yield `TDef` per key, so no handler
+ * with `unknown` values (ADR-08) cannot yield `TChannel` per key, so no handler
  * inference is possible at the manifest. Coverage is guaranteed by I92
  * (`implements TFeatureCallbacks` on each class — same as View, ADR-14),
  * strictly at compile time: unlike View (I82), there is no runtime safety
@@ -25455,30 +25567,201 @@ type ValidatedManifest<M> = {
  * // ❌ channel.namespace ≠ "cart" → compile error
  * ```
  */
-type TStrictFeatureClass<TNS extends string, TDef extends TChannelDefinition = TChannelDefinition> = (new (namespace: TNS) => Feature<Entity<TJsonSerializable>, TDef, TNS>) & {
-    readonly channel: TChannelToken<TDef, TNS>;
-};
-type StrictManifest<M> = {
-    [K in keyof M & string]: K extends CamelCaseNamespace<K> ? K extends ReservedNamespace ? never : TStrictFeatureClass<K, TChannelDefinition> : never;
+type TStrictFeatureClass<TNamespace extends string, TChannel extends TChannelDefinition & TCamelCaseChannel<TChannel> = TChannelDefinition> = (new (namespace: TNamespace) => Feature<TAnyEntity, TChannel, TNamespace>) & {
+    readonly channel: TChannelToken<TChannel, TNamespace>;
 };
 /**
- * Stable error codes for namespace invariant violations.
+ * Structural type of the application value-manifest.
  *
- * `NAMESPACE_DUPLICATE` is theoretically impossible with a manifest (TS1117
- * catches it), but the runtime safety net still raises it in case the
- * manifest is built dynamically.
+ * For each key `Namespace` of the type-manifest `TManifest`:
+ *   - `Namespace` must be flat camelCase (otherwise `never` → `satisfies` error)
+ *   - `Namespace` must not be reserved (otherwise `never`)
+ *   - The value must be a constructor taking `Namespace` as namespace AND producing
+ *     a `Feature<any, Namespace>` — this is what forces `TSelfNamespace === Namespace` at compile
+ *     time (I72).
+ *
+ * Application-side usage:
+ *
+ * ```ts
+ * const features = {
+ *   cart: CartFeature,        // ✅
+ *   user: UserFeature,        // ✅
+ *   // local: BadFeature,     // ❌ never (reserved)
+ *   // Cart: CartFeature,     // ❌ never (PascalCase)
+ *   // user: CartFeature,     // ❌ TSelfNamespace "cart" ≠ "user"
+ * } satisfies StrictManifest<AppManifest>;
+ * ```
  */
-type TBonsaiNamespaceErrorCode = "NAMESPACE_INVALID_FORMAT" | "NAMESPACE_RESERVED" | "NAMESPACE_DUPLICATE" | "NAMESPACE_UNKNOWN_REFERENCE" | "FEATURE_MISSING_CHANNEL" | "FEATURE_CHANNEL_NAMESPACE_MISMATCH" | "FEATURE_DEPENDENCY_NOT_QUERIED";
+type StrictManifest<TManifest> = {
+    [Namespace in keyof TManifest & string]: Namespace extends CamelCaseNamespace<Namespace> ? Namespace extends ReservedNamespace ? never : TStrictFeatureClass<Namespace, TChannelDefinition> : never;
+};
 /**
- * Typed error for any violation detected at runtime.
+ * Concrete constructor of a Feature subclass.
  *
- * Belongs to the framework error family (ADR-05). Codes are stable and
- * meant to be matched by consumers.
+ * The constructor always takes `namespace: TSelfNamespace` (ADR-08), which lets
+ * `StrictManifest<TManifest>` check at compile time that the class matches its
+ * registration key (I72).
  */
-declare class BonsaiNamespaceError extends Error {
+type TFeatureClass<TEntity extends Entity<TJsonSerializable, `${TSelfNamespace}:${string}`> = TAnyEntity, TChannel extends TChannelDefinition & TCamelCaseChannel<TChannel> = TChannelDefinition, TSelfNamespace extends string = string> = new (namespace: TSelfNamespace) => Feature<TEntity, TChannel, TSelfNamespace>;
+
+/** Runtime camelCase format check. */
+declare function isCamelCaseNamespace(namespace: string): boolean;
+/** Runtime reserved-name check. */
+declare function isReservedNamespace(namespace: string): namespace is ReservedNamespace;
+/**
+ * Safety net — checks format + reservation at runtime.
+ *
+ * Called by the `Feature` constructor (immutable from construction) and by
+ * `Application.start()` (whole-manifest validation). Throws
+ * `BonsaiNamespaceError` with a stable code.
+ */
+declare function assertValidNamespace(namespace: string, options?: {
+    readonly framework?: boolean;
+}): void;
+
+/**
+ * Stable error codes for namespace invariant violations. A duplicate
+ * namespace is impossible in a manifest (an object key, TS1117), and two
+ * Channels of one namespace are refused by the kernel (`DUPLICATE_NAMESPACE`).
+ */
+type TBonsaiNamespaceErrorCode = "NAMESPACE_INVALID_FORMAT" | "NAMESPACE_RESERVED" | "NAMESPACE_UNKNOWN_REFERENCE" | "FEATURE_MISSING_CHANNEL" | "FEATURE_CHANNEL_NAMESPACE_MISMATCH" | "FEATURE_DEPENDENCY_NOT_QUERIED";
+/**
+ * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
+ *
+ * A `BonsaiError` (ADR-05): codes are stable and meant to be matched by consumers.
+ */
+declare class BonsaiNamespaceError extends BonsaiError {
+    readonly name: string;
     readonly code: TBonsaiNamespaceErrorCode;
-    constructor(code: TBonsaiNamespaceErrorCode, message: string);
+    constructor(code: TBonsaiNamespaceErrorCode, message: string, options?: TBonsaiErrorOptions);
 }
+
+/**
+ * Command handlers REQUIRED by a concrete Feature.
+ *
+ * I48 command convention: `on{Cmd}Command` (`Command` suffix).
+ * For each command `CommandName ∈ keyof TChannel["commands"]`, requires the method
+ * `on{CommandName}Command(payload: TChannel["commands"][CommandName]): void`.
+ *
+ * @example
+ *   TCommandCallbacks<{ commands: { addItem: { productId: string } }; ... }>
+ *   → { onAddItemCommand(payload: { productId: string }): void }
+ */
+type TCommandCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity, TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = {
+    [CommandName in keyof TChannel["commands"] & string as `on${Capitalize<CommandName>}Command`]: (payload: TChannel["commands"][CommandName], context: TFeatureContext<TChannel, TEntity, TDependencies>) => void;
+};
+/**
+ * Query handlers REQUIRED by a concrete Feature.
+ *
+ * I48 request convention: `on{Req}Query` (`Query` suffix).
+ * For each request `QueryName ∈ keyof TChannel["queries"]`, requires the method
+ * `on{QueryName}Query(params: TChannel["queries"][QueryName]["params"]): TChannel["queries"][QueryName]["result"]`.
+ */
+type TQueryCallbacks<TChannel extends TChannelDefinition, TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = {
+    [QueryName in keyof TChannel["queries"] & string as `on${Capitalize<QueryName>}Query`]: (params: TChannel["queries"][QueryName]["params"], context: TFeatureQueryContext<TDependencies>) => TChannel["queries"][QueryName]["result"];
+};
+/**
+ * Listen handlers REQUIRED for each token of the `listens` of the dependencies.
+ *
+ * I48 channel convention: `on{Namespace}{EventName}Event` — the namespace prefix
+ * tells events of distinct Channels apart (no collision).
+ *
+ * **`UnionToIntersection` is REQUIRED** (see ADR-09).
+ * Without it, the distributive conditional yields a union of objects
+ * `{ …cart } | { …wishlist }` that TS rejects as an `implements` target
+ * (TS2422). `UnionToIntersection` merges them into an intersection usable
+ * as an `implements` target.
+ */
+type TListenCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity, TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = UnionToIntersection<TListenedTokens<TDependencies>[number] extends infer Token ? Token extends TChannelToken<infer Definition, infer Namespace> ? {
+    [EventName in keyof Definition["events"] & string as `on${Capitalize<Namespace & string>}${Capitalize<EventName>}Event`]: (payload: Definition["events"][EventName], context: TFeatureContext<TChannel, TEntity, TDependencies>) => void;
+} : never : never>;
+/**
+ * Compile-time enforcement type for the handlers of a concrete Feature.
+ *
+ * Contract/Callbacks symmetry (ADR-09, I88, I92):
+ * `implements TFeatureCallbacks<TChannel, TEntity, TDependencies>` makes the
+ * compiler require the presence and exact signature of ALL derived handlers:
+ *   - `onXxxCommand`                  for each `CommandName ∈ keyof TChannel["commands"]`
+ *   - `onXxxQuery`                    for each `QueryName ∈ keyof TChannel["queries"]`
+ *   - `on{Namespace}{EventName}Event` for each `(token, event)` of `TDependencies["listens"]`
+ *
+ * Every handler receives a context typed by the same dependencies: its
+ * `query` accepts only the tokens of `TDependencies["queries"]`, and a handler
+ * annotated with other dependencies is refused (P2, I17).
+ *
+ * Missing handler → TS2515; wrong signature or context → TS2416.
+ *
+ * @example
+ * ```ts
+ * class CartFeature
+ *   extends Feature<CartEntity, TCartChannel, "cart", TCartFeatureDependencies>
+ *   implements TFeatureCallbacks<TCartChannel, CartEntity, TCartFeatureDependencies>
+ * { … }
+ * ```
+ */
+type TFeatureCallbacks<TChannel extends TChannelDefinition, TEntity extends TAnyEntity = TAnyEntity, TDependencies extends TFeatureDependencies = TNoFeatureDependencies> = TCommandCallbacks<TChannel, TEntity, TDependencies> & TQueryCallbacks<TChannel, TDependencies> & TListenCallbacks<TChannel, TEntity, TDependencies>;
+
+/**
+ * Adapters consumed by a View, a Behavior or a Composer (ADR-36).
+ *
+ * Declared by `get adapters()`, beside `get features()`: the distinction is
+ * visible in the code, while both reach a Channel the same way (A3). One entry
+ * per adapter, keyed by its namespace; `adapter` is the class of single
+ * instance (`HistoryAdapter`) or the declared instance (`cartStorage`), both
+ * carrying the typed token of the Channel.
+ *
+ * ```ts
+ * get adapters() {
+ *   return {
+ *     history: { adapter: HistoryAdapter, listens: ["navigated"], triggers: ["back"], queries: [] }
+ *   } satisfies TAdapterContract;
+ * }
+ * ```
+ *
+ * Declared here, not in `@bonsai/host`, so that the consumers' contracts name
+ * it without depending on the adapters.
+ */
+type TAdapterContract = {
+    readonly [Namespace in string]: {
+        readonly adapter: {
+            readonly channel: TAdapterToken<TChannelDefinition, Namespace>;
+        };
+        readonly listens: readonly string[];
+        readonly triggers: readonly string[];
+        readonly queries: readonly string[];
+    };
+};
+/** Adapters consumed by a Composer: no `triggers` (D12). */
+type TQueryableAdapterContract = {
+    readonly [Namespace in string]: {
+        readonly adapter: {
+            readonly channel: TAdapterToken<TChannelDefinition, Namespace>;
+        };
+        readonly listens: readonly string[];
+        readonly queries: readonly string[];
+    };
+};
+/**
+ * The entries of an adapter contract in the shape of a Feature contract, so
+ * that the key helpers (`TFlatQueries`, `TCommandPayloadFor`…) read both the
+ * same way: they only need the typed token of the Channel.
+ */
+type TAdapterEntries<TAdapters> = {
+    readonly [Namespace in keyof TAdapters]: Omit<TAdapters[Namespace], "adapter"> & {
+        readonly feature: TAdapters[Namespace] extends {
+            readonly adapter: infer Reference;
+        } ? Reference : never;
+    };
+};
+/**
+ * Every Channel a contract reaches: its Features and its adapters. Used in
+ * place of `TContract["features"]` wherever a key `"namespace:name"` is typed.
+ */
+type TContractChannels<TContract extends {
+    readonly features: unknown;
+    readonly adapters: unknown;
+}> = TContract["features"] & TAdapterEntries<TContract["adapters"]>;
+
 /**
  * Minimal structural constraint on any Feature a consumer component
  * (View, Composer, Behavior) can reference.
@@ -25488,11 +25771,11 @@ declare class BonsaiNamespaceError extends Error {
  *
  * I80 — no consumer references `TChannelToken` directly.
  */
-type TFeatureRef<TDef extends TChannelDefinition = TChannelDefinition, TNS extends string = string> = {
-    readonly channel: TChannelToken<TDef, TNS>;
+type TFeatureReference<TChannel extends TChannelDefinition = TChannelDefinition, TNamespace extends string = string> = {
+    readonly channel: TChannelToken<TChannel, TNamespace>;
 };
 /**
- * `TFeatureRef` constrained to a given namespace (ADR-14, I87).
+ * `TFeatureReference` constrained to a given namespace (ADR-14, I87).
  *
  * Used by `TFeatureContract` so that the object key (`cart`, `user`) matches
  * the namespace of the referenced Feature:
@@ -25507,17 +25790,17 @@ type TFeatureRef<TDef extends TChannelDefinition = TChannelDefinition, TNS exten
  * at the `satisfies`; the mismatch is only rejected at use sites, where the
  * extractors resolve to `never`.
  */
-type TFeatureRefForNS<NS extends string> = TFeatureRef<TChannelDefinition, NS>;
+type TFeatureReferenceForNamespace<TNamespace extends string> = TFeatureReference<TChannelDefinition, TNamespace>;
 /**
  * Feature contract module — Feature-grouped (ADR-14).
  *
  * One entry per consumed Feature. The object key MUST match the namespace of
- * the Feature referenced by `feature` (`TFeatureRefForNS<NS>` — I87).
+ * the Feature referenced by `feature` (`TFeatureReferenceForNamespace<TNamespace>` — I87).
  *
  * For each Feature:
  *   - `feature`  : runtime ref (`typeof XxxFeature`) — channel/events/
  *                  commands/queries are extracted through its token
- *   - `listens`  : event names without namespace prefix (the key IS the NS)
+ *   - `listens`  : event names without namespace prefix (the key IS the namespace)
  *   - `triggers` : command names without namespace prefix
  *   - `queries`  : query names without namespace prefix
  *
@@ -25550,71 +25833,55 @@ type TFeatureRefForNS<NS extends string> = TFeatureRef<TChannelDefinition, NS>;
  * I87 — key ≡ namespace (checked at use sites).
  */
 type TFeatureContract = {
-    readonly [NS in string]: {
-        readonly feature: TFeatureRefForNS<NS>;
+    readonly [Namespace in string]: {
+        readonly feature: TFeatureReferenceForNamespace<Namespace>;
         readonly listens: readonly string[];
         readonly triggers: readonly string[];
         readonly queries: readonly string[];
     };
 };
 /**
- * Flattens every `listens` of the contract into a union of `"ns:event"` keys.
- *
- * @example
- *   TFlatListens<{ cart: { listens: ["itemAdded"] }; user: { listens: ["profileUpdated"] } }>
- *   → "cart:itemAdded" | "user:profileUpdated"
- */
-type TFlatListens<F extends TFeatureContract> = {
-    [NS in keyof F & string]: F[NS]["listens"][number] extends infer E ? E extends string ? `${NS}:${E}` : never : never;
-}[keyof F & string];
-/** Flattens every `triggers` into a union of `"ns:cmd"` keys. */
-type TFlatTriggers<F extends TFeatureContract> = {
-    [NS in keyof F & string]: F[NS]["triggers"][number] extends infer C ? C extends string ? `${NS}:${C}` : never : never;
-}[keyof F & string];
-/**
  * Minimal contract needed to ask Queries: a Feature reference and its `queries`.
  * A Composer (no `triggers`, D12) satisfies it as much as a View does.
  */
 type TQueryableContract = {
-    readonly [NS in string]: {
-        readonly feature: TFeatureRefForNS<NS>;
+    readonly [Namespace in string]: {
+        readonly feature: TFeatureReferenceForNamespace<Namespace>;
         readonly queries: readonly string[];
     };
 };
-/** Flattens every `queries` into a union of `"ns:req"` keys. */
-type TFlatQueries<F extends TQueryableContract> = {
-    [NS in keyof F & string]: F[NS]["queries"][number] extends infer R ? R extends string ? `${NS}:${R}` : never : never;
-}[keyof F & string];
+
 /**
  * Payload of an event from a `"ns:event"` key and the Feature contract.
  *
  * Resolution:
- *   1. Splits `K` into `${NS}:${E}` with a template literal.
- *   2. Extracts the Channel definition `D` through the static token.
- *   3. Reads `D["events"][E]`.
+ *   1. Splits `TKey` into `${Namespace}:${EventName}` with a template literal.
+ *   2. Extracts the Channel definition `Definition` through the static token.
+ *   3. Reads `Definition["events"][EventName]`.
  */
-type TEventPayloadFor<F extends TFeatureContract, K extends string> = K extends `${infer NS}:${infer E}` ? NS extends keyof F ? F[NS]["feature"]["channel"] extends TChannelToken<infer D, NS> ? E extends keyof D["events"] ? D["events"][E] : never : never : never : never;
+type TEventPayloadFor<TContract extends TFeatureContract, TKey extends string> = TKey extends `${infer Namespace}:${infer EventName}` ? Namespace extends keyof TContract ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace> ? EventName extends keyof Definition["events"] ? Definition["events"][EventName] : never : never : never : never;
 /** Payload of a command from a `"ns:cmd"` key. */
-type TCommandPayloadFor<F extends TFeatureContract, K extends string> = K extends `${infer NS}:${infer C}` ? NS extends keyof F ? F[NS]["feature"]["channel"] extends TChannelToken<infer D, NS> ? C extends keyof D["commands"] ? D["commands"][C] : never : never : never : never;
+type TCommandPayloadFor<TContract extends TFeatureContract, TKey extends string> = TKey extends `${infer Namespace}:${infer CommandName}` ? Namespace extends keyof TContract ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace> ? CommandName extends keyof Definition["commands"] ? Definition["commands"][CommandName] : never : never : never : never;
 /** Params of a request from a `"ns:req"` key. */
-type TQueryParamsFor<F extends TQueryableContract, K extends string> = K extends `${infer NS}:${infer R}` ? NS extends keyof F ? F[NS]["feature"]["channel"] extends TChannelToken<infer D, NS> ? R extends keyof D["queries"] ? D["queries"][R]["params"] : never : never : never : never;
+type TQueryParamsFor<TContract extends TQueryableContract, TKey extends string> = TKey extends `${infer Namespace}:${infer QueryName}` ? Namespace extends keyof TContract ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace> ? QueryName extends keyof Definition["queries"] ? Definition["queries"][QueryName]["params"] : never : never : never : never;
 /** Result of a request from a `"ns:req"` key. */
-type TQueryResultFor<F extends TQueryableContract, K extends string> = K extends `${infer NS}:${infer R}` ? NS extends keyof F ? F[NS]["feature"]["channel"] extends TChannelToken<infer D, NS> ? R extends keyof D["queries"] ? D["queries"][R]["result"] : never : never : never : never;
+type TQueryResultFor<TContract extends TQueryableContract, TKey extends string> = TKey extends `${infer Namespace}:${infer QueryName}` ? Namespace extends keyof TContract ? TContract[Namespace]["feature"]["channel"] extends TChannelToken<infer Definition, Namespace> ? QueryName extends keyof Definition["queries"] ? Definition["queries"][QueryName]["result"] : never : never : never : never;
+
 /**
  * Derives the channel handler name from a namespace + event name.
- * I48 channel convention: `on{NS}{EventName}Event` (the `Event` suffix
+ * I48 channel convention: `on{Namespace}{EventName}Event` (the `Event` suffix
  * avoids collisions with DOM handlers, ADR-14).
  *
  * @example
  *   TChannelHandlerName<"cart", "itemAdded">  → "onCartItemAddedEvent"
  */
-type TChannelHandlerName<NS extends string, E extends string> = `on${Capitalize<NS>}${Capitalize<E>}Event`;
+type TChannelHandlerName<TNamespace extends string, TEventName extends string> = `on${Capitalize<TNamespace>}${Capitalize<TEventName>}Event`;
 /**
  * Channel handlers REQUIRED by a `TFeatureContract` — one per event declared
  * in each Feature's `listens`.
  *
  * Contract/Callbacks symmetry (ADR-14, I88): for every entry of
- * `features[NS].listens`, the compiler requires an `on{NS}{EventName}Event`
+ * `features[Namespace].listens`, the compiler requires an `on{Namespace}{EventName}Event`
  * method with the exact `(payload) => void` signature.
  *
  * The payload is resolved through `TEventPayloadFor`, typed by the Feature's
@@ -25623,274 +25890,31 @@ type TChannelHandlerName<NS extends string, E extends string> = `on${Capitalize<
  * No `metas` parameter yet: a second `metas: TMessageMetas` parameter comes
  * with stratum 1b (ADR-04).
  */
-type TChannelCallbacks<F extends TFeatureContract> = UnionToIntersection<{
-    [NS in keyof F & string]: {
-        [E in F[NS]["listens"][number] as TChannelHandlerName<NS, E & string>]: (payload: TEventPayloadFor<F, `${NS}:${E & string}`>) => void;
+type TChannelCallbacks<TContract extends TFeatureContract> = UnionToIntersection<{
+    [Namespace in keyof TContract & string]: {
+        [EventName in TContract[Namespace]["listens"][number] as TChannelHandlerName<Namespace, EventName & string>]: (payload: TEventPayloadFor<TContract, `${Namespace}:${EventName & string}`>) => void;
     };
-}[keyof F & string]>;
+}[keyof TContract & string]>;
+
 /**
- * Read context: what a Query handler receives (A3.g). Read-only and transitive:
- * it can only query. Any other operation is refused by the kernel.
- */
-type TFeatureQueryContext = {
-    /** Queries a declared Channel; returns the typed result (G5: synchronous, read-only). */
-    query<TDef extends TChannelDefinition, TNS extends string, K extends keyof TDef["queries"] & string>(token: TChannelToken<TDef, TNS>, name: K, params: TDef["queries"][K]["params"]): TDef["queries"][K]["result"];
-};
-/**
- * Context of a handler that processes a deferred message (Command, Event,
- * Entity notification): the unit it runs in can emit on the Feature's own
- * Channel and mutate its own Entity. There is no `trigger`: a Feature never
- * addresses a Command (D17).
- */
-type TFeatureContext<TDef extends TChannelDefinition = TChannelDefinition, TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = TFeatureQueryContext & {
-    /** Emits an Event on the Feature's own Channel (A3.e); delivered after the unit validates (G5). */
-    emit<K extends keyof TDef["events"] & string>(event: K, payload: TDef["events"][K]): void;
-    /**
-     * Mutates the Entity (A4.a, G7). Returns the notification event, or `null`
-     * when the recipe changed nothing. Two overloads, as in ADR-10.
-     */
-    mutate(intent: string, recipe: TEntityRecipe<TEntityState<TEntity>>): TEntityEvent<TEntityState<TEntity>> | null;
-    mutate(intent: string, params: TMutationParams, recipe: TEntityRecipe<TEntityState<TEntity>>): TEntityEvent<TEntityState<TEntity>> | null;
-};
-/**
- * Command handlers REQUIRED by a concrete Feature.
- *
- * I48 command convention: `on{Cmd}Command` (`Command` suffix).
- * For each command `K ∈ keyof TDef["commands"]`, requires the method
- * `onKCommand(payload: TDef["commands"][K]): void`.
+ * Flattens every `listens` of the contract into a union of `"ns:event"` keys.
  *
  * @example
- *   TCommandCallbacks<{ commands: { addItem: { productId: string } }; ... }>
- *   → { onAddItemCommand(payload: { productId: string }): void }
+ *   TFlatListens<{ cart: { listens: ["itemAdded"] }; user: { listens: ["profileUpdated"] } }>
+ *   → "cart:itemAdded" | "user:profileUpdated"
  */
-type TCommandCallbacks<TDef extends TChannelDefinition, TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = {
-    [K in keyof TDef["commands"] & string as `on${Capitalize<K>}Command`]: (payload: TDef["commands"][K], ctx: TFeatureContext<TDef, TEntity>) => void;
-};
-/**
- * Query handlers REQUIRED by a concrete Feature.
- *
- * I48 request convention: `on{Req}Query` (`Query` suffix).
- * For each request `K ∈ keyof TDef["queries"]`, requires the method
- * `onKQuery(params: TDef["queries"][K]["params"]): TDef["queries"][K]["result"]`.
- */
-type TQueryCallbacks<TDef extends TChannelDefinition> = {
-    [K in keyof TDef["queries"] & string as `on${Capitalize<K>}Query`]: (params: TDef["queries"][K]["params"], ctx: TFeatureQueryContext) => TDef["queries"][K]["result"];
-};
-/**
- * Listen handlers REQUIRED for each token of `TListens[number]`.
- *
- * I48 channel convention: `on{NS}{EventName}Event` — the namespace prefix
- * tells events of distinct Channels apart (no collision).
- *
- * **`UnionToIntersection` is REQUIRED** (see ADR-09).
- * Without it, the distributive conditional yields a union of objects
- * `{ …cart } | { …wishlist }` that TS rejects as an `implements` target
- * (TS2422). `UnionToIntersection` merges them into an intersection usable
- * as an `implements` target.
- */
-type TListenCallbacks<TListens extends readonly TChannelToken<TChannelDefinition, string>[], TDef extends TChannelDefinition = TChannelDefinition, TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = UnionToIntersection<TListens[number] extends infer Tok ? Tok extends TChannelToken<infer DEF, infer NS> ? {
-    [E in keyof DEF["events"] & string as `on${Capitalize<NS & string>}${Capitalize<E>}Event`]: (payload: DEF["events"][E], ctx: TFeatureContext<TDef, TEntity>) => void;
-} : never : never>;
-/**
- * Compile-time enforcement type for the handlers of a concrete Feature.
- *
- * Contract/Callbacks symmetry (ADR-09, I88, I92):
- * `implements TFeatureCallbacks<TDef, TListens>` makes the compiler require
- * the presence and exact signature of ALL derived handlers:
- *   - `onXxxCommand`        for each `K ∈ keyof TDef["commands"]`
- *   - `onXxxQuery`        for each `K ∈ keyof TDef["queries"]`
- *   - `on{NS}{Evt}Event`    for each `(token, event) ∈ TListens`
- *
- * Missing handler → TS2515; wrong signature → TS2416.
- *
- * @example
- * ```ts
- * class CartFeature
- *   extends Feature<CartEntity, TCartChannelDef, "cart">
- *   implements TFeatureCallbacks<TCartChannelDef, typeof cartListens>
- * { … }
- * ```
- */
-type TFeatureCallbacks<TDef extends TChannelDefinition, TListens extends readonly TChannelToken<TChannelDefinition, string>[] = readonly [], TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>> = TCommandCallbacks<TDef, TEntity> & TQueryCallbacks<TDef> & TListenCallbacks<TListens, TDef, TEntity>;
-/** Runtime camelCase format check. */
-declare function isCamelCaseNamespace(ns: string): boolean;
-/** Runtime reserved-name check. */
-declare function isReservedNamespace(ns: string): ns is ReservedNamespace;
-/**
- * Safety net — checks format + reservation at runtime.
- *
- * Called by the `Feature` constructor (immutable from construction) and by
- * `Application.start()` (whole-manifest validation). Throws
- * `BonsaiNamespaceError` with a stable code.
- */
-declare function assertValidNamespace(ns: string, options?: {
-    readonly framework?: boolean;
-}): void;
+type TFlatListens<TContract extends TFeatureContract> = {
+    [Namespace in keyof TContract & string]: TContract[Namespace]["listens"][number] extends infer EventName ? EventName extends string ? `${Namespace}:${EventName}` : never : never;
+}[keyof TContract & string];
+/** Flattens every `triggers` into a union of `"ns:cmd"` keys. */
+type TFlatTriggers<TContract extends TFeatureContract> = {
+    [Namespace in keyof TContract & string]: TContract[Namespace]["triggers"][number] extends infer CommandName ? CommandName extends string ? `${Namespace}:${CommandName}` : never : never;
+}[keyof TContract & string];
+/** Flattens every `queries` into a union of `"ns:req"` keys. */
+type TFlatQueries<TContract extends TQueryableContract> = {
+    [Namespace in keyof TContract & string]: TContract[Namespace]["queries"][number] extends infer QueryName ? QueryName extends string ? `${Namespace}:${QueryName}` : never : never;
+}[keyof TContract & string];
 
-/**
- * @bonsai/feature — Feature base class
- *
- * The 5 capabilities (ADR-01), realised on the kernel (migration lot M6.1):
- *   C1 — ctx.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
- *   C2 — handle(command) through auto-discovered on{Name}Command(payload, ctx) methods
- *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, ctx)
- *   C4 — reply(query) through auto-discovered on{Name}Query(params, ctx) methods
- *   C5 — ctx.query(token, name, params) to declared Channels (typed by the token, ADR-14)
- *
- * Every handler receives a context as second argument: there is no `this.emit`,
- * `this.request` or `this.entity.mutate` any more. A handler runs inside a
- * validation unit of the kernel (G7): its mutations and emissions are
- * applied together or not at all. A Feature never addresses a Command (D17).
- *
- * Invariants:
- *   I1  — A Feature can only emit() on its own Channel, never on another Feature's
- *   I2  — A Feature can listen to Events of declared external Channels
- *   I3  — A Feature can only reply on its own Channel
- *   I6  — An Entity is only accessible to its owning Feature
- *   I21 — Every Feature MUST be registered in the application manifest under
- *         a unique, flat camelCase namespace key (ADR-08)
- *   I22 — namespace ↔ Feature ↔ Entity is a strict 1:1:1 relation
- *   I48 — Handlers are auto-discovered by naming convention
- *   I68 — The namespace is carried by the application manifest, not by a
- *         `static` on the Feature class (ADR-08)
- *   I72 — `TSelfNS` must match exactly the key the Feature is registered
- *         under in the manifest (ADR-08)
- *   I73 — Every concrete Feature MUST expose `static readonly channel:
- *         TChannelToken<TChannelDef, TSelfNS>` — the bridge between the class
- *         and its typed Channel (ADR-14)
- *   I74 — `TChannelDef` is co-located in the domain's `.feature.ts` file
- *         (no separate `.channel.ts`) (ADR-14)
- *   I75 — No `any`/`unknown` in the public surface of Channel/Feature/View;
- *         internal casts are documented and contained (ADR-14)
- *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
- *         typed by `TDef` — key = `keyof TDef[lane]`, never a free `string`
- *         (ADR-14)
- *   I79 — The Feature's `ctx.query` only accepts a typed `TChannelToken`;
- *         `abstract get listens()`/`abstract get queries()` carry these tokens
- *         as instance declarations (ADR-14, ADR-09 — I93)
- *   I93 — `listens` and `queries` are instance `abstract get` on Feature
- *         (ADR-09 — TS2515 when missing on a concrete class)
- *   I94 — The Feature constructor is inert: assertValidNamespace + #namespace
- *         only. No kernel/Entity side effect.
- *   I96 — Entity handlers `on<Key>EntityUpdated`/`onAnyEntityUpdated` are
- *         auto-discovered on the Feature (same mechanism as I48), dispatched
- *         in alphabetical order of `changedKeys`, then the catch-all. Unknown
- *         key → bootstrap error. The notification is a deferred local message
- *         the Feature sends to itself after the mutation (G5, D8): a throwing
- *         handler fails its own unit, never the one that mutated.
- *
- * @packageDocumentation
- */
-
-/**
- * Concrete constructor of a Feature subclass.
- *
- * The constructor always takes `namespace: TSelfNS` (ADR-08), which lets
- * `StrictManifest<M>` check at compile time that the class matches its
- * registration key (I72).
- */
-type TFeatureClass<TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>, TChannelDef extends TChannelDefinition = TChannelDefinition, TSelfNS extends string = string> = new (namespace: TSelfNS) => Feature<TEntity, TChannelDef, TSelfNS>;
-declare const DESCRIBE: unique symbol;
-/**
- * @internal Framework use only (`Application`).
- *
- * Builds the description the kernel needs to create the Feature as a child of
- * the root: its Channel, subscriptions, local message, Entity and initial
- * Query dependencies (D16, C.1). Creates the Entity (I22).
- */
-declare function describeFeature(feature: Feature<any, any, any>): TManifestEntry;
-/**
- * Feature — business unit parameterised by its Entity class, its Channel
- * contract and its namespace.
- *
- * Type parameters:
- *   - `TEntity`     : the Entity class (ADR-09 — encodes I22 at type level)
- *   - `TChannelDef` : the contract of its own Channel — command, event and
- *                     request types (ADR-14 — I74, I76). Defaults to
- *                     `TChannelDefinition` (all lanes `Record<string, unknown>`)
- *                     for untyped use.
- *   - `TSelfNS`     : the namespace this Feature expects to be registered
- *                     under in the application manifest (ADR-08 — I72).
- *                     Defaults to `string` for unparameterised subclasses.
- *
- * **The namespace is not declared on the class** (no `static namespace`,
- * ADR-08 — I68). It is:
- *   - injected by the constructor (immutable from construction)
- *   - derived from the application manifest key (source of truth — I69)
- *   - checked at compile time by `StrictManifest<M>` through `satisfies`
- *   - checked at runtime by `assertValidNamespace()` (safety net — I71)
- *
- * **The Events a Feature may emit are declared on its `static readonly
- * channel` token** (`events`, D16): the kernel refuses an emission that was
- * not declared.
- */
-declare abstract class Feature<TEntity extends Entity<TJsonSerializable> = Entity<TJsonSerializable>, TChannelDef extends TChannelDefinition = TChannelDefinition, TSelfNS extends string = string> {
-    #private;
-    /**
-     * Tokens of the external Channels this Feature listens to (C3 — I2, ADR-14,
-     * ADR-09 — I93).
-     *
-     * **Instance** declaration (`abstract get`, ADR-09). Every concrete Feature
-     * MUST implement this getter (TS2515 otherwise).
-     */
-    abstract get listens(): readonly TChannelToken<TChannelDefinition, string>[];
-    /**
-     * Tokens of the external Channels this Feature queries (C5 — I17,
-     * ADR-14, ADR-09 — I93).
-     *
-     * This is a permission to query, not an order of startup: two Features may
-     * query each other during their life. The order of startup comes from
-     * `dependsOn`.
-     */
-    abstract get queries(): readonly TChannelToken<TChannelDefinition, string>[];
-    /**
-     * Tokens of the Features this Feature queries **during its own initial
-     * unit** (C.1): the kernel starts the Feature after them, whatever the order
-     * of the Manifest. Optional (none by default). Each must also be declared in
-     * `queries`; a cycle is refused before startup.
-     */
-    get dependsOn(): readonly TChannelToken<TChannelDefinition, string>[];
-    /**
-     * Creates a Feature bound to the given namespace.
-     *
-     * Called only by `Application.start()`, which passes the manifest key.
-     *
-     * @throws `BonsaiNamespaceError` when the namespace is invalid or reserved.
-     */
-    constructor(namespace: TSelfNS);
-    /**
-     * Feature → concrete Entity binding (ADR-09).
-     *
-     * Every concrete Feature MUST provide this getter returning its Entity
-     * constructor. The return type is TEntity (the concrete class), so
-     * `this.entity` is typed without a cast.
-     */
-    protected abstract get Entity(): new () => TEntity;
-    /**
-     * Namespace of this instance — immutable, set by the constructor.
-     */
-    get namespace(): TSelfNS;
-    /**
-     * Access to the Entity description and read methods (I6 — exclusive owner).
-     * `protected`: only the Feature and its subclasses reach it. Its `state` is
-     * readable only inside a handler; mutation goes through `ctx.mutate`.
-     */
-    protected get entity(): TEntity;
-    /**
-     * Hook called inside the startup unit, after the Entity exists (I56).
-     * Override it in subclasses. It receives the same context as a handler.
-     */
-    onInit(_ctx: TFeatureContext<TChannelDef, TEntity>): void;
-    [DESCRIBE](): TManifestEntry;
-}
-
-/**
- * Locations and routes of the navigation (D15).
- *
- * A location is the address inside the application, written as the host
- * writes it: path, query and fragment (`/products/42?tab=2#top`). A route is
- * its parsed form, kept by the Feature of navigation.
- */
 /** Parsed address: the state the Feature of navigation owns (D15). */
 type TRoute = {
     /** Path, always starting with `/`. */
@@ -25902,37 +25926,9 @@ type TRoute = {
 };
 /** How an entry of the history is written, or followed (B.5). */
 type TNavigationMode = "push" | "replace" | "pop";
-/**
- * Parses a location of the application.
- *
- * @throws when it is not a path of the application (`/…`, not `//host`).
- */
-declare function parseLocation(location: string): TRoute;
-/** Writes a route as a location, in the one canonical form. */
-declare function serializeRoute(route: TRoute): string;
-/** Canonical form of a location: parse, then write. Two equal addresses have one form. */
-declare function canonicalLocation(location: string): string;
 
-/**
- * RouterFeature — the Feature of navigation provided by the framework (D15).
- *
- * Namespace `router`, reserved (I71): the Application instantiates it when
- * its Manifest activates navigation; it is not declared among the application
- * Features. It owns the navigation state only. The address belongs to the
- * history adapter (D7): this Feature never touches the host.
- *
- * Contract (the one the history adapter projects, B.5):
- *   - Command `router:navigate { location, mode }`
- *   - Event   `router:routeChanged { route, mode }`
- *   - Query   `router:currentRoute`
- *
- * A return or an advance is requested from the history adapter by a View
- * (`history:back`, `history:forward`, A4.b); the adapter then relays the
- * traversal here as `navigate` with the mode `"pop"`, when it is established
- * independent (C.4).
- */
-
-type TRouterDef = {
+/** Contract of the Channel of the Feature of navigation (B.5). */
+type TRouterChannel = {
     commands: {
         navigate: {
             location: string;
@@ -25952,16 +25948,37 @@ type TRouterDef = {
         };
     };
 };
-declare class RouteEntity extends Entity<TRoute> {
+
+/** The navigation state: the parsed address (D15). */
+declare class RouteEntity extends Entity<TRoute, "router:setRoute"> {
     protected defineInitialState(): TRoute;
 }
-declare const routerListens: readonly [];
-declare class RouterFeature extends Feature<RouteEntity, TRouterDef, "router"> implements TFeatureCallbacks<TRouterDef, typeof routerListens, RouteEntity> {
+
+/**
+ * RouterFeature — the Feature of navigation provided by the framework (D15).
+ *
+ * Namespace `router`, reserved (I71): the Application instantiates it when
+ * its Manifest activates navigation; it is not declared among the application
+ * Features. It owns the navigation state only. The address belongs to the
+ * history adapter (D7): this Feature never touches the host.
+ *
+ * Contract (the one the history adapter projects, B.5):
+ *   - Command `router:navigate { location, mode }`
+ *   - Event   `router:routeChanged { route, mode }`
+ *   - Query   `router:currentRoute`
+ *
+ * A return or an advance is requested from the history adapter by a View
+ * (`history:back`, `history:forward`, A4.b); the adapter then relays the
+ * traversal here as `navigate` with the mode `"pop"`, when it is established
+ * independent (C.4).
+ */
+declare const routerFeatureDependencies: {};
+type TRouterFeatureDependencies = typeof routerFeatureDependencies;
+declare class RouterFeature extends Feature<RouteEntity, TRouterChannel, "router", TRouterFeatureDependencies> implements TFeatureCallbacks<TRouterChannel, RouteEntity, TRouterFeatureDependencies> {
     /** Framework class: may take the reserved namespace `router` (I71). */
     static readonly framework = true;
-    static readonly channel: TChannelToken<TRouterDef, "router">;
-    get listens(): readonly [];
-    get queries(): readonly [];
+    static readonly channel: TChannelToken<TRouterChannel, "router">;
+    get dependencies(): {};
     protected get Entity(): typeof RouteEntity;
     /**
      * Updates the navigation state, then announces it with the mode of the
@@ -25971,13 +25988,796 @@ declare class RouterFeature extends Feature<RouteEntity, TRouterDef, "router"> i
     onNavigateCommand(payload: {
         location: string;
         mode: TNavigationMode;
-    }, ctx: TFeatureContext<TRouterDef, RouteEntity>): void;
-    onCurrentRouteQuery(_params: null, _ctx: TFeatureQueryContext): TRoute;
+    }, context: TFeatureContext<TRouterChannel, RouteEntity, TRouterFeatureDependencies>): void;
+    onCurrentRouteQuery(_params: null, _context: TFeatureQueryContext<TRouterFeatureDependencies>): TRoute;
 }
 
 /**
+ * Parses a location of the application.
+ *
+ * @throws when it is not a path of the application (`/…`, not `//host`).
+ */
+declare function parseLocation(location: string): TRoute;
+/** Writes a route as a location, in the one canonical form. */
+declare function serializeRoute(route: TRoute): string;
+/** Canonical form of a location: parse, then write. Two equal addresses have one form. */
+declare function canonicalLocation(location: string): string;
+
+/**
+ * Failure of an operation of an adapter (common trunk, ADR-36): the effect
+ * threw, was not attempted, or the host never notified what it should have
+ * produced.
+ */
+type TAdapterFailure = {
+    readonly operation: string;
+    readonly reason: string;
+};
+/**
+ * Channel of an adapter of the host: its own lanes, plus the common trunk that
+ * the base class provides to every adapter (ADR-36) — the Command `refresh`
+ * (reading of the host engaged after validation) and the Events `refreshed`
+ * and `failed`.
+ *
+ * @example
+ * ```ts
+ * export type THistoryChannel = TAdapterChannel<{
+ *   commands: { push: { location: string } };
+ *   events: { navigated: { location: string } };
+ *   queries: { location: { params: null; result: THistoryObservation } };
+ * }, { location: string }>;
+ * ```
+ */
+type TAdapterChannel<TOwn extends TChannelDefinition, TRefreshed> = {
+    readonly commands: TOwn["commands"] & {
+        readonly refresh: null;
+    };
+    readonly events: TOwn["events"] & {
+        readonly refreshed: TRefreshed;
+        readonly failed: TAdapterFailure;
+    };
+    readonly queries: TOwn["queries"];
+};
+/** Constraint of the Channel of an adapter: any `TAdapterChannel`. */
+type TAdapterChannelDefinition = {
+    readonly commands: {
+        readonly refresh: null;
+    };
+    readonly events: {
+        readonly refreshed: unknown;
+        readonly failed: TAdapterFailure;
+    };
+    readonly queries: Record<string, {
+        params: unknown;
+        result: unknown;
+    }>;
+};
+/** Names of the lanes that the base class handles itself (common trunk). */
+type TTrunkCommand = "refresh";
+type TTrunkEvent = "refreshed" | "failed";
+/** Commands of the Channel that the adapter describes as operations on the host. */
+type TOperationName<TChannel extends TAdapterChannelDefinition> = Exclude<keyof TChannel["commands"] & string, TTrunkCommand>;
+/** Events of the Channel that the adapter emits itself. */
+type TOwnEventName<TChannel extends TAdapterChannelDefinition> = Exclude<keyof TChannel["events"] & string, TTrunkEvent>;
+
+/** Token of any Channel, whatever its contract and namespace. */
+type TAnyChannelToken = TChannelToken<TChannelDefinition, string>;
+/**
+ * Dependencies declared by an adapter (P2, ADR-36), on the model of a
+ * Feature's: the only Channels it interacts with besides its own.
+ *
+ *   - `listens`  : Channels whose Events it listens to, typically to hold a
+ *                  resource of the host in projection of the domain (A4.d, B.5);
+ *   - `queries`  : Channels it may query;
+ *   - `triggers` : Channels it may command — an adapter of the user interface
+ *                  only, under the right to command (D18). An adapter of the
+ *                  domain never commands (D17 extended): the key does not exist
+ *                  for it (`TValidAdapterDependencies`).
+ *
+ * The Application refuses to start when a dependency names an absent Channel (I70).
+ */
+type TAdapterDependencies = {
+    readonly listens?: readonly TAnyChannelToken[];
+    readonly queries?: readonly TAnyChannelToken[];
+    readonly triggers?: readonly TAnyChannelToken[];
+};
+/** Dependencies of an adapter that declares none. */
+type TNoAdapterDependencies = Readonly<Record<never, never>>;
+/** Constraint of the dependencies of an adapter of a given part. */
+type TValidAdapterDependencies<TPart extends TAdapterPart> = TPart extends "interface" ? TAdapterDependencies : Omit<TAdapterDependencies, "triggers"> & {
+    readonly triggers?: never;
+};
+/** Union of the tokens of a key of the dependencies (`never` when none). */
+type TDependencyToken<TDependencies, TKey extends keyof TAdapterDependencies> = TDependencies extends {
+    readonly [K in TKey]: infer Tokens extends readonly TAnyChannelToken[];
+} ? Tokens[number] : never;
+
+/**
+ * Qualification of an admitted notification of the host (C.4, ADR-36).
+ *
+ *   - `independent` : no operation of the model able to produce it was engaged;
+ *   - `correlated`  : exactly one was, and the notification is its result;
+ *   - `unknown`     : several were, or the notification is never correlatable.
+ */
+type TNotificationClassification = "independent" | "correlated" | "unknown";
+/**
+ * What a reaction of an adapter may do, inside the validation unit of the
+ * message it handles. Everything else (admission, causal context, transport,
+ * observers of the host) is reserved to the base class (B.4).
+ */
+type TAdapterReaction<TPart extends TAdapterPart, TChannel extends TAdapterChannelDefinition, TObservation, TDependencies> = {
+    /** The observation integrated so far (C.5). */
+    readonly observation: TObservation;
+    /** Causal context of the message being handled (G8). Read-only. */
+    readonly cause: TCausalContext;
+    /** Integrates a new observation; undone if the unit fails (G7). Before any emission (A3.h). */
+    observe(next: TObservation): void;
+    /** Emits an Event of the adapter's own Channel; the common trunk is emitted by the base. */
+    emit<TEvent extends TOwnEventName<TChannel>>(event: TEvent, payload: TChannel["events"][TEvent]): void;
+    /** Prepares an operation of the adapter, engaged after validation (C.3). */
+    perform<TOperation extends TOperationName<TChannel>>(operation: TOperation, payload: TChannel["commands"][TOperation]): void;
+    /** Queries a Channel declared in the dependencies (P2). */
+    query<TToken extends TDependencyToken<TDependencies, "queries">, TQuery extends keyof TTokenChannel<TToken>["queries"] & string>(token: TToken, name: TQuery, params: TTokenChannel<TToken>["queries"][TQuery]["params"]): TTokenChannel<TToken>["queries"][TQuery]["result"];
+    /** Whether the trigger of this unit grants the right to command (D18). */
+    mayCommand(): boolean;
+} & (TPart extends "interface" ? {
+    /**
+     * Commands a Channel declared in `triggers` (user interface only, D18):
+     * fails the unit when the trigger grants no right — check `mayCommand()`.
+     */
+    trigger<TToken extends TDependencyToken<TDependencies, "triggers">, TCommand extends keyof TTokenChannel<TToken>["commands"] & string>(token: TToken, command: TCommand, payload: TTokenChannel<TToken>["commands"][TCommand]): void;
+} : unknown);
+/**
+ * Resources an operation holds on the host beyond its engagement (a listener
+ * of exit guard): the base releases them on `release` or at the end of the root.
+ */
+type TAdapterHolds = {
+    hold(key: string, dispose: () => void): void;
+    release(key: string): void;
+};
+/**
+ * A treatment of a description, keyed in a mapped type, where method syntax
+ * is not available: the type of a method, extracted, keeps its bivariance, so
+ * that a concrete adapter satisfies its base under `strictFunctionTypes` (ADR-14).
+ *
+ * @internal
+ */
+type TBivariantTreatment<TArguments extends readonly unknown[], TResult> = {
+    treat(...arguments_: TArguments): TResult;
+}["treat"];
+/** A notification of the host, as an adapter describes it. */
+type TNotificationDescription<TReaction, TCaptured> = {
+    /**
+     * Where the host emits it: the window, the document, or the list of a media
+     * query (ADR-38). A host without `matchMedia` emits nothing for a media
+     * query: the adapter then reads it as unknown.
+     */
+    readonly target: "window" | "document" | {
+        readonly media: string;
+    };
+    /** Type of the event of the host. */
+    readonly type: string;
+    /**
+     * `closed-world`: qualified by the operations that declare they produce it (C.4).
+     * `unknown`: never correlatable; always admitted with an unknown antecedent.
+     */
+    readonly origin: "closed-world" | "unknown";
+    /**
+     * Whether the occurrence is a fact of this source (ADR-37): a key press that
+     * is no declared shortcut, a change of storage outside the perimeter. An
+     * occurrence refused here is neither captured nor admitted. A pure function
+     * of the event, which it does not modify. All are admitted by default.
+     */
+    admits?(event: Event): boolean;
+    /**
+     * Coalescing (D19, ADR-38): with `"frame"`, only the last occurrence of each
+     * frame of display is admitted; the others are abandoned, and counted
+     * (`coalesced`), never merged nor given a cause. Admitted one by one otherwise.
+     */
+    readonly coalesce?: "frame";
+    /** Captures the occurrence as detached values (A3.d): no reference of the host. */
+    capture(event: Event): TCaptured;
+    /** Treatment of the admitted occurrence. */
+    react(captured: TCaptured, reaction: TReaction, classification: TNotificationClassification, 
+    /** Occurrences abandoned in its frame before this one (0 without coalescing). */
+    coalesced: number): void;
+};
+/** An operation on the host, as an adapter describes it. */
+type TOperationDescription<TReaction, TPayload, TResult, TNotification extends string> = {
+    /**
+     * Validates or normalizes the request inside the unit that performs it,
+     * before anything is engaged: throwing fails that unit (G7), and nothing is
+     * written to the host. A pure function of the payload.
+     */
+    prepare?(payload: TPayload): TPayload;
+    /**
+     * The effect on the host, engaged after validation (C.3). Returns the result
+     * captured as detached values; throws on failure (the base emits `failed`).
+     */
+    effect(payload: TPayload, holds: TAdapterHolds): TResult;
+    /** Treatment of the result, in the unit of its correlated admission (G8). */
+    react?(result: TResult, reaction: TReaction): void;
+    /**
+     * The notification of the host this operation may produce (closed world,
+     * C.4): the notification is its result, and the base waits for it at most
+     * `within` milliseconds before reporting the operation as failed, with the
+     * reason `unnotified`.
+     */
+    readonly produces?: {
+        readonly notification: TNotification;
+        readonly within: number;
+        readonly unnotified: string;
+    };
+};
+/**
+ * The description of an adapter (ADR-36): what it reads, what it observes,
+ * what it does on the host and what it answers. The base class executes it;
+ * the adapter contains no execution logic of its own.
+ */
+type TAdapterDescription<TPart extends TAdapterPart, TChannel extends TAdapterChannelDefinition, TObservation, TDependencies extends TValidAdapterDependencies<TPart>, TReading, TNotifications extends string = string> = {
+    /** Reads the host, as detached values: at creation and for `refresh`. */
+    read(): TReading;
+    /** The observation integrated at creation, published only if startup validates. */
+    initial(reading: TReading): TObservation;
+    /** Treatment of the start of the adapter, admitted after startup as an independent fact (A5.c). */
+    started?(reaction: TAdapterReaction<TPart, TChannel, TObservation, TDependencies>): void;
+    /** Common trunk: what `refresh` integrates, then what `refreshed` announces. */
+    readonly refresh: {
+        react(reading: TReading, reaction: TAdapterReaction<TPart, TChannel, TObservation, TDependencies>): void;
+        refreshed(reading: TReading, observation: TObservation): TChannel["events"]["refreshed"];
+    };
+    /** The Events of the adapter's own Channel (D16), each exactly once. */
+    readonly events: {
+        readonly [TEvent in TOwnEventName<TChannel>]: true;
+    };
+    readonly notifications?: {
+        readonly [TName in TNotifications]: TNotificationDescription<TAdapterReaction<TPart, TChannel, TObservation, TDependencies>, any>;
+    };
+    /** One operation per Command of the Channel, besides `refresh` — no more, no less. */
+    readonly operations: {
+        readonly [TOperation in TOperationName<TChannel>]: TOperationDescription<TAdapterReaction<TPart, TChannel, TObservation, TDependencies>, TChannel["commands"][TOperation], any, TNotifications>;
+    };
+    /** One answer per Query of the Channel, computed from the integrated observation only (C.5). */
+    readonly queries: {
+        readonly [TQuery in keyof TChannel["queries"]]: TBivariantTreatment<[
+            observation: TObservation,
+            params: TChannel["queries"][TQuery]["params"]
+        ], TChannel["queries"][TQuery]["result"]>;
+    };
+    /** Treatments of the Events listened to, one per declared `(Channel, Event)` it handles. */
+    readonly listen?: {
+        readonly [TNamespace in TDependencyToken<TDependencies, "listens">["namespace"]]?: {
+            readonly [TEvent in keyof TTokenChannel<Extract<TDependencyToken<TDependencies, "listens">, {
+                readonly namespace: TNamespace;
+            }>>["events"]]?: TBivariantTreatment<[
+                payload: TTokenChannel<Extract<TDependencyToken<TDependencies, "listens">, {
+                    readonly namespace: TNamespace;
+                }>>["events"][TEvent],
+                reaction: TAdapterReaction<TPart, TChannel, TObservation, TDependencies>
+            ], void>;
+        };
+    };
+};
+
+/** Creation parameters of an adapter: serializable values, never a reference (A3.d). */
+type TAdapterParams = Readonly<Record<string, unknown>>;
+/** What a description may read: the host, and the creation parameters of the instance. */
+type TAdapterHost<TParams extends TAdapterParams> = {
+    readonly window: Window;
+    readonly document: Document;
+    readonly params: TParams;
+};
+/** @internal What the Application gives to an adapter instance to describe it to the kernel. */
+type TAdapterDescribeOptions = {
+    readonly namespace: string;
+    readonly params: TAdapterParams;
+    readonly root: Root;
+    readonly document: Document;
+    /** Aborted when the Application stops (B.2). */
+    readonly signal: AbortSignal;
+};
+/**
+ * AdapterBase — what every adapter of the host shares (ADR-36, annex B).
+ *
+ * An adapter describes; the base executes. The subclass written by Bonsai
+ * gives `describe` (what it reads, observes, does on the host and answers) and
+ * `dependencies`; the engine (`declareAdapter`) realises everything that B.4
+ * reserves. A specialization written by an application only overrides the
+ * extension points its class exposes (pure functions on detached values,
+ * declared projections): redefining a reserved member is refused at startup.
+ *
+ * Type parameters:
+ *   - `TPart`         : `"interface"` or `"domain"` (11.1, B.3);
+ *   - `TChannel`      : the Channel, with the common trunk (`TAdapterChannel`);
+ *   - `TObservation`  : what the adapter has integrated about its source (C.5);
+ *   - `TReading`      : what one reading of the host captures;
+ *   - `TDependencies` : the Channels it listens to, queries or commands (P2);
+ *   - `TParams`       : its creation parameters.
+ */
+declare abstract class AdapterBase<TPart extends TAdapterPart, TChannel extends TAdapterChannelDefinition, TObservation, TReading, TDependencies extends TValidAdapterDependencies<TPart>, TParams extends TAdapterParams> {
+    /** Category of the catalogue (B.3). */
+    static readonly category: string;
+    /** Part of the model (11.1). */
+    static readonly part: TAdapterPart;
+    /** One instance per host, whatever the number of roots (B.2): the document, the history. */
+    static readonly perHost: boolean;
+    /** The Channels this adapter interacts with besides its own (P2). Reserved (B.4). */
+    abstract get dependencies(): TDependencies;
+    /** The description the base executes. Reserved (B.4). */
+    protected abstract describe(host: TAdapterHost<TParams>): TAdapterDescription<TPart, TChannel, TObservation, TDependencies, TReading>;
+    /** @internal Description given to the kernel by the Application. */
+    [DESCRIBE$1](options: TAdapterDescribeOptions): TComponentDeclaration;
+}
+type TAnyAdapterBase = AdapterBase<any, any, any, any, any, any>;
+/** A class of the catalogue, as the Application and the consumers see it. */
+type TAdapterClass = (abstract new () => TAnyAdapterBase) & {
+    readonly category: string;
+    readonly part: TAdapterPart;
+    readonly perHost: boolean;
+};
+/** The instance type of an adapter class. */
+type TInstanceOf<TClass> = TClass extends abstract new () => infer Instance ? Instance : never;
+/** The Channel of an adapter class. */
+type TAdapterChannelOf<TClass> = TInstanceOf<TClass> extends AdapterBase<any, infer Channel, any, any, any, any> ? Channel : never;
+/** The part of an adapter class. */
+type TAdapterPartOf<TClass> = TInstanceOf<TClass> extends AdapterBase<infer Part, any, any, any, any, any> ? Part : never;
+/** The creation parameters of an adapter class. */
+type TAdapterParamsOf<TClass> = TInstanceOf<TClass> extends AdapterBase<any, any, any, any, any, infer Params> ? Params : never;
+/**
+ * An instance of an adapter declared by an application: `Adapter.with(…)` or
+ * `ScopedAdapter.scope(…)` (ADR-36). Its `channel` carries the literal
+ * namespace, so that consumers stay typed instance by instance.
+ */
+type TAdapterInstance<TChannel extends TAdapterChannelDefinition = TAdapterChannelDefinition, TNamespace extends string = string, TPart extends TAdapterPart = TAdapterPart> = {
+    readonly adapter: TAdapterClass;
+    readonly namespace: TNamespace;
+    readonly params: TAdapterParams;
+    readonly channel: TAdapterToken<TChannel, TNamespace, TPart>;
+};
+/** What a consumer references: a class of single instance, or a declared instance. */
+type TAdapterReference = {
+    readonly channel: TAdapterToken<TAdapterChannelDefinition, string>;
+};
+/**
+ * Adapter — a category of single instance per root (the history, the
+ * document, the viewport…). Its namespace is its category; its token is its
+ * `static readonly channel`. `with(params)` gives it creation parameters.
+ */
+declare abstract class Adapter<TPart extends TAdapterPart, TChannel extends TAdapterChannelDefinition, TObservation, TReading, TDependencies extends TValidAdapterDependencies<TPart>, TParams extends TAdapterParams> extends AdapterBase<TPart, TChannel, TObservation, TReading, TDependencies, TParams> {
+    /** The typed token of the Channel (ADR-14): its namespace is the category. */
+    static readonly channel: TAdapterToken<TAdapterChannelDefinition, string>;
+    /** The instance of this category, with creation parameters. */
+    static with<TClass extends TAdapterClass & {
+        readonly channel: TAdapterToken<TAdapterChannelDefinition, string>;
+    }>(this: TClass, params: TAdapterParamsOf<TClass>): TAdapterInstance<TAdapterChannelOf<TClass>, TClass["channel"]["namespace"], TAdapterPartOf<TClass>>;
+}
+/**
+ * ScopedAdapter — a category of several instances per root, with disjoint
+ * perimeters (local and session storage…). Each instance is declared once by
+ * the application with `scope(namespace, params)`; no prefix of one perimeter
+ * may extend another (checked at startup).
+ */
+declare abstract class ScopedAdapter<TPart extends TAdapterPart, TChannel extends TAdapterChannelDefinition, TObservation, TReading, TDependencies extends TValidAdapterDependencies<TPart>, TParams extends TAdapterParams> extends AdapterBase<TPart, TChannel, TObservation, TReading, TDependencies, TParams> {
+    /** The perimeter of an instance, from its parameters (a key prefix for a storage). */
+    static perimeter(_params: TAdapterParams): string;
+    /** Declares one instance: its namespace, its parameters, hence its perimeter. */
+    static scope<TClass extends TAdapterClass, TNamespace extends string>(this: TClass, namespace: TNamespace, params: TAdapterParamsOf<TClass>): TAdapterInstance<TAdapterChannelOf<TClass>, TNamespace, TAdapterPartOf<TClass>>;
+}
+
+/**
+ * Types a notification so that its capture and its treatment agree, inside a
+ * description (the record of notifications cannot infer each one alone).
+ */
+declare function notification<TReaction, TCaptured>(description: TNotificationDescription<TReaction, TCaptured>): TNotificationDescription<TReaction, TCaptured>;
+/** Same as `notification`, for an operation and its result. */
+declare function operation<TReaction, TPayload, TResult, TNotification extends string = never>(description: TOperationDescription<TReaction, TPayload, TResult, TNotification>): TOperationDescription<TReaction, TPayload, TResult, TNotification>;
+
+/**
+ * Coordination between the roots of one host (B.2, B.3, ADR-37).
+ *
+ * Several Applications may share a window. Each reserves, before any effect,
+ * the categories it activates once per host (document, history) and the
+ * perimeters of its instances (key prefixes of the storages); a reservation
+ * that collides with one of another root is refused. The registry belongs to
+ * the window: it neither sees nor controls scripts that are not Bonsai roots.
+ *
+ * @internal
+ */
+/** What a root reserves for one of its adapters. */
+type THostClaim = {
+    readonly category: string;
+    readonly namespace: string;
+    /** The category has one instance per host, whatever the number of roots (B.2). */
+    readonly perHost: boolean;
+    /** The perimeter of an instance of a category of several instances, if any (B.3). */
+    readonly perimeter: string | null;
+};
+/**
+ * Reserves the claims of a root on a host, all or none.
+ *
+ * @returns the release of these claims, to call when the root stops.
+ * @throws BonsaiError `HOST_ALREADY_CLAIMED` — a category of one instance per
+ *   host is already active in another root; `OVERLAPPING_PERIMETERS` — a
+ *   perimeter extends one of another root.
+ * @internal
+ */
+declare function claimHost(host: object, owner: object, claims: readonly THostClaim[]): () => void;
+
+/**
+ * Projections of the domain onto an adapter of the user interface (A4.d, B.5,
+ * ADR-37, ADR-38): the extension point of the document and of the scrolling.
+ * A subclass declares the Channels it listens to, queries and — for the
+ * relays of independent facts only — commands, then what each Event projects
+ * and what is projected once the root has started. The dependencies of the
+ * adapter are derived from it (B.4, ADR-36).
+ */
+/** What projections may listen to, query and command. */
+type TProjectionDependencies = {
+    readonly listens?: readonly TChannelToken<TChannelDefinition, string>[];
+    readonly queries?: readonly TChannelToken<TChannelDefinition, string>[];
+    /** Commanded only by the relay of an independent fact (D18): never on an Event. */
+    readonly triggers?: readonly TChannelToken<TChannelDefinition, string>[];
+};
+/** The Event projected by a treatment, typed by the token of its Channel. */
+type TListened<TDependencies, TNamespace> = Extract<TDependencyToken<TDependencies, "listens">, {
+    readonly namespace: TNamespace;
+}>;
+/**
+ * Declared projections, `TProjector` being what a treatment may do on the
+ * adapter: its own operations, the Queries it declares.
+ */
+type TProjections<TDependencies extends TProjectionDependencies, TProjector> = {
+    readonly dependencies: TDependencies;
+    /**
+     * The initial projection, once the root has started (A5.c): the state of the
+     * domain is read by its Queries — an Event emitted during startup reaches
+     * only the subscribers present at its emission (D8), not the Composers and
+     * Views created afterwards.
+     */
+    started?(projector: TProjector): void;
+    readonly on: {
+        readonly [TNamespace in TDependencyToken<TDependencies, "listens">["namespace"]]?: {
+            readonly [TEvent in keyof TTokenChannel<TListened<TDependencies, TNamespace>>["events"]]?: TBivariantTreatment<[
+                payload: TTokenChannel<TListened<TDependencies, TNamespace>>["events"][TEvent],
+                projector: TProjector
+            ], void>;
+        };
+    };
+};
+
+/**
+ * What the connectivity adapter knows of the network: online, offline, or
+ * unknown (`null`) when the host does not say. « Online » is an observation of
+ * the host, not a proof of access to any outside system (sheet, rubric 9).
+ */
+type TConnectivityReading = {
+    readonly online: boolean | null;
+};
+/** The observation of the connectivity adapter, with the sequence of its changes. */
+type TConnectivityObservation = TConnectivityReading & {
+    readonly sequence: number;
+};
+/**
+ * The Channel of the connectivity adapter (sheet « connectivité »).
+ *
+ *   - Commands: `refresh` (common trunk) only.
+ *   - Queries: `online` — the integrated observation only, never `navigator.onLine` afresh.
+ *   - Events: `online`, `offline`, `refreshed`, `failed`.
+ */
+type TConnectivityChannel = TAdapterChannel<{
+    readonly commands: Readonly<Record<never, never>>;
+    readonly events: {
+        readonly online: {
+            readonly classification: TNotificationClassification;
+        };
+        readonly offline: {
+            readonly classification: TNotificationClassification;
+        };
+    };
+    readonly queries: {
+        readonly online: {
+            readonly params: null;
+            readonly result: boolean | null;
+        };
+    };
+}, TConnectivityReading>;
+/**
+ * ConnectivityAdapter — the network connection as the host reports it (sheet
+ * « connectivité », ADR-38). An adapter of the domain, one per root.
+ *
+ * No operation of the model takes the host online or offline: by the closed
+ * world (C.4), each `online` / `offline` notification is an independent fact,
+ * which a Feature may treat as such.
+ */
+declare class ConnectivityAdapter extends Adapter<"domain", TConnectivityChannel, TConnectivityObservation, TConnectivityReading, TNoAdapterDependencies, Readonly<Record<never, never>>> {
+    static readonly category = "connectivity";
+    static readonly part = "domain";
+    static readonly channel: TAdapterToken<TConnectivityChannel, "connectivity", "domain">;
+    get dependencies(): TNoAdapterDependencies;
+    protected describe(host: TAdapterHost<Readonly<Record<never, never>>>): TAdapterDescription<"domain", TConnectivityChannel, TConnectivityObservation, TNoAdapterDependencies, TConnectivityReading, "online" | "offline">;
+}
+
+/**
+ * A global shortcut (D10, ADR-37): keys joined by `+`, the last one being the
+ * key itself — `"Mod+K"`, `"Ctrl+Shift+P"`, `"Escape"`. `Mod` is Cmd on macOS,
+ * Ctrl elsewhere. `cancelDefault` cancels the action of the browser, by
+ * declaration (D20).
+ */
+type TShortcutDeclaration = string | {
+    readonly keys: string;
+    readonly cancelDefault?: boolean;
+};
+/** Creation parameters of the document adapter: serializable (A3.d). */
+type TDocumentParams = {
+    /** Global shortcuts, by name: the name is what `document:shortcut` announces. */
+    readonly shortcuts?: Readonly<Record<string, TShortcutDeclaration>>;
+};
+/** What the document adapter reads of the host: at creation and for `refresh`. */
+type TDocumentReading = {
+    readonly title: string;
+    /** Content of each `<meta name>` of the head, by name. */
+    readonly metas: Readonly<Record<string, string>>;
+    /** Attributes of the root element (`lang`, `dir`…), by name. */
+    readonly rootAttributes: Readonly<Record<string, string>>;
+};
+/**
+ * The observation of the document adapter (sheet, rubric 9): title, metadata
+ * and attributes of the root element as last integrated, and the last global
+ * shortcut with its sequence (for repeated presses).
+ */
+type TDocumentObservation = TDocumentReading & {
+    readonly shortcut: {
+        readonly name: string;
+        readonly sequence: number;
+    } | null;
+};
+/** The projections a document performs: its own operations. */
+type TDocumentOperation = "setTitle" | "setMeta" | "setRootAttribute";
+/**
+ * The Channel of the document adapter (sheet « document »).
+ *
+ *   - Commands: `setTitle`, `setMeta`, `setRootAttribute` (a `null` removes),
+ *     and `refresh` (common trunk).
+ *   - Queries: `title`, `meta`, `rootAttribute` — the integrated observation only.
+ *   - Events: `shortcut` (a declared global shortcut, independent fact),
+ *     `projectionResult` (what a projection wrote), `refreshed`, `failed`.
+ */
+type TDocumentChannel = TAdapterChannel<{
+    readonly commands: {
+        readonly setTitle: {
+            readonly title: string;
+        };
+        readonly setMeta: {
+            readonly name: string;
+            readonly content: string | null;
+        };
+        readonly setRootAttribute: {
+            readonly name: string;
+            readonly value: string | null;
+        };
+    };
+    readonly events: {
+        readonly shortcut: {
+            readonly name: string;
+            readonly sequence: number;
+            readonly classification: TNotificationClassification;
+        };
+        readonly projectionResult: {
+            readonly operation: TDocumentOperation;
+            readonly name: string | null;
+            readonly value: string | null;
+        };
+    };
+    readonly queries: {
+        readonly title: {
+            readonly params: null;
+            readonly result: string;
+        };
+        readonly meta: {
+            readonly params: {
+                readonly name: string;
+            };
+            readonly result: string | null;
+        };
+        readonly rootAttribute: {
+            readonly params: {
+                readonly name: string;
+            };
+            readonly result: string | null;
+        };
+    };
+}, TDocumentReading>;
+
+/**
+ * Projections of the domain onto the document (A4.d, B.5, ADR-37): the only
+ * extension point of `DocumentAdapter`. A subclass declares the Channels it
+ * listens to and queries, and what each Event projects: the title
+ * « (3) Mon panier » from `cart:itemAdded`. The dependencies of the document
+ * are derived from it (B.4, ADR-36).
+ */
+/** What the projections of a document may listen to, query and — for shortcuts — command. */
+type TDocumentProjectionDependencies = TProjectionDependencies;
+/**
+ * What a projection may do: write the document — after validation, as any
+ * operation (C.3) — and ask the Queries it declares. It addresses no Command:
+ * an Event grants no right to command (D18).
+ */
+type TDocumentProjector<TDependencies> = {
+    /** The observation of the document integrated so far (C.5). */
+    readonly observation: TDocumentObservation;
+    setTitle(title: string): void;
+    setMeta(name: string, content: string | null): void;
+    setRootAttribute(name: string, value: string | null): void;
+    readonly query: TAdapterReaction<"interface", TDocumentChannel, TDocumentObservation, TDependencies>["query"];
+};
+/**
+ * What a declared shortcut may do (D10, D18): the press is an independent fact
+ * admitted by the document, so its treatment may address a Command to the
+ * Channels declared in `triggers` — as the history relays `router:navigate`.
+ */
+type TDocumentRelay<TDependencies> = TDocumentProjector<TDependencies> & {
+    readonly trigger: TAdapterReaction<"interface", TDocumentChannel, TDocumentObservation, TDependencies>["trigger"];
+};
+/**
+ * The declared projections of a document (ADR-37): the common projections
+ * (`dependencies`, `on`, `started`), and what each declared shortcut relays.
+ */
+type TDocumentProjections<TDependencies extends TDocumentProjectionDependencies = TDocumentProjectionDependencies> = TProjections<TDependencies, TDocumentProjector<TDependencies>> & {
+    /** By name of a shortcut declared in the parameters of the document. */
+    readonly shortcuts?: {
+        readonly [TName in string]?: (document: TDocumentRelay<TDependencies>) => void;
+    };
+};
+
+declare class DocumentAdapter extends Adapter<"interface", TDocumentChannel, TDocumentObservation, TDocumentReading, TAdapterDependencies, TDocumentParams> {
+    static readonly category = "document";
+    static readonly part = "interface";
+    static readonly perHost = true;
+    static readonly channel: TAdapterToken<TDocumentChannel, "document", "interface">;
+    /** Derived from the projections: a subclass declares them there, never here (B.4). */
+    get dependencies(): TAdapterDependencies;
+    /**
+     * The only extension point (A4.d, B.5): the Events of the domain the
+     * document projects, with the Channels they need. None by default.
+     *
+     * ```ts
+     * class ShopDocument extends DocumentAdapter {
+     *   protected override get projections() {
+     *     return documentProjections({
+     *       dependencies: { listens: [CartFeature.channel], queries: [CartFeature.channel] },
+     *       on: {
+     *         cart: {
+     *           itemAdded: (_item, document) =>
+     *             document.setTitle(`(${document.query(CartFeature.channel, "count", null)}) Mon panier`)
+     *         }
+     *       }
+     *     });
+     *   }
+     * }
+     * ```
+     */
+    protected get projections(): TDocumentProjections;
+    protected describe(host: TAdapterHost<TDocumentParams>): TAdapterDescription<"interface", TDocumentChannel, TDocumentObservation, TAdapterDependencies, TDocumentReading, "keydown">;
+}
+/** Declares the projections of a document, with their types inferred (ADR-37). */
+declare function documentProjections<const TDependencies extends TDocumentProjections["dependencies"]>(projections: TDocumentProjections<TDependencies>): TDocumentProjections<TDependencies>;
+
+/**
+ * What the environment adapter knows of the user's preferences (sheet
+ * « environnement »): preferred languages, normalized; time zone and regional
+ * format, `null` when the host does not give them.
+ */
+type TEnvironmentReading = {
+    readonly languages: readonly string[];
+    readonly timeZone: string | null;
+    readonly locale: string | null;
+};
+/**
+ * The Channel of the environment adapter.
+ *
+ *   - Commands: `refresh` (common trunk) only — the only way to read the time
+ *     zone and the regional format again: the host notifies no change of them.
+ *   - Queries: `languages`, `timeZone`, `locale` — the integrated observation only.
+ *   - Events: `languagesChanged`, `refreshed`, `failed`.
+ */
+type TEnvironmentChannel = TAdapterChannel<{
+    readonly commands: Readonly<Record<never, never>>;
+    readonly events: {
+        readonly languagesChanged: {
+            readonly languages: readonly string[];
+            readonly classification: TNotificationClassification;
+        };
+    };
+    readonly queries: {
+        readonly languages: {
+            readonly params: null;
+            readonly result: readonly string[];
+        };
+        readonly timeZone: {
+            readonly params: null;
+            readonly result: string | null;
+        };
+        readonly locale: {
+            readonly params: null;
+            readonly result: string | null;
+        };
+    };
+}, TEnvironmentReading>;
+/**
+ * EnvironmentAdapter — languages, time zone and regional format of the user
+ * (sheet « environnement », ADR-38). An adapter of the domain, one per root.
+ *
+ * No operation of the model changes them: by the closed world (C.4), a
+ * `languagechange` notification is an independent fact. Its only extension
+ * point normalizes the language tags (rubric 19).
+ */
+declare class EnvironmentAdapter extends Adapter<"domain", TEnvironmentChannel, TEnvironmentReading, TEnvironmentReading, TNoAdapterDependencies, Readonly<Record<never, never>>> {
+    static readonly category = "environment";
+    static readonly part = "domain";
+    static readonly channel: TAdapterToken<TEnvironmentChannel, "environment", "domain">;
+    get dependencies(): TNoAdapterDependencies;
+    /**
+     * Extension point: a language tag of the host, normalized — `null` drops it.
+     * By default, the canonical form of BCP 47 (`en-us` → `en-US`); an invalid
+     * tag is dropped.
+     */
+    protected normalizeLanguage(tag: string): string | null;
+    protected describe(host: TAdapterHost<Readonly<Record<never, never>>>): TAdapterDescription<"domain", TEnvironmentChannel, TEnvironmentReading, TNoAdapterDependencies, TEnvironmentReading, "languagechange">;
+}
+
+/** What the adapter has integrated about the address (C.5). */
+type THistoryObservation = {
+    readonly location: string;
+    /** How the current entry was reached; `"initial"` before any navigation. */
+    readonly mode: "initial" | TNavigationMode;
+    /** Counts the integrated observations, so that an unchanged address stays distinguishable. */
+    readonly sequence: number;
+};
+/** Operations of the history on the host, besides the common `refresh`. */
+type THistoryOperation = "push" | "replace" | "back" | "forward";
+/** Creation parameters of the history adapter (`HistoryAdapter.with(…)`). */
+type THistoryParams = {
+    /** Time after which an engaged traversal that the host did not notify is given up. Default 2000 ms. */
+    readonly traversalTimeoutMs?: number;
+};
+/**
+ * Channel `history` (sheet `docs/adaptateurs/historique.md`, rubrics 16 to 18).
+ * Commands and Queries are addressed by components of the user interface only (A4.b).
+ */
+type THistoryChannel = TAdapterChannel<{
+    readonly commands: {
+        readonly push: {
+            readonly location: string;
+        };
+        readonly replace: {
+            readonly location: string;
+        };
+        readonly back: null;
+        readonly forward: null;
+    };
+    readonly events: {
+        readonly navigated: {
+            readonly location: string;
+            readonly mode: THistoryObservation["mode"];
+            readonly classification: TNotificationClassification;
+        };
+        readonly requestResult: {
+            readonly operation: THistoryOperation | "refresh";
+            readonly location: string;
+        };
+    };
+    readonly queries: {
+        readonly location: {
+            readonly params: null;
+            readonly result: THistoryObservation;
+        };
+    };
+}, {
+    readonly location: string;
+}>;
+
+/**
  * HistoryAdapter — the adapter of the address and of the session history
- * (theory annex A.4, B.3; sheet `docs/adaptateurs/historique.md`).
+ * (theory annex A.4, B.3; sheet `docs/adaptateurs/historique.md`; ADR-36).
  *
  * A built-in component of the user interface, child of the root, namespace
  * `history`. It is the only component that reads or writes the address. The
@@ -25992,98 +26792,461 @@ declare class RouterFeature extends Feature<RouteEntity, TRouterDef, "router"> i
  * It also projects the domain: on `router:routeChanged` it writes the entry
  * the mode asks for, unless the projection is already satisfied (B.5).
  *
- * Closed world (C.4). The operations of the model that can make the host emit
- * `popstate` are `history:back` and `history:forward`, and both go through
- * here. A `popstate` that no engaged traversal could have produced is an
- * independent fact: origin "spontaneous", which grants the right to command
- * (D18) and is relayed to the router as `router:navigate { mode: "pop" }`.
- * With exactly one traversal engaged, it is the result of that traversal: a
- * continuation, which keeps the right of the reaction that requested it (a
- * click on "back" may command, an Event relayed to the adapter may not). With several engaged, nothing tells them apart: it
- * is an observation with an unknown antecedent, no right, no relay.
+ * Closed world (C.4): `back` and `forward` declare that they produce
+ * `popstate`, so the base qualifies each `popstate` — independent when no
+ * traversal is engaged (it grants the right to command, D18, and is relayed to
+ * the router as `router:navigate { mode: "pop" }`), the result of the single
+ * engaged traversal (a continuation, which keeps the right of the reaction
+ * that requested it), or of unknown antecedent when several are engaged (no
+ * right, no relay).
  *
- * What a subclass may do (B.4): `normalize` a location that is already
- * detached from the host. Nothing else is overridable.
+ * The only extension point (B.4): `normalize`, a pure function on a location
+ * already detached from the host.
  *
- * Known limits: `popstate` is the only host notification listened to
- * (`hashchange` follows it for a change of fragment); the window during which
- * a traversal is considered engaged is closed by the host notification or by
- * `traversalTimeoutMs` (open point of the sheet, rubric 30); `stop()` of the
- * Application removes the host observers.
+ * Known limits: `popstate` is the only notification listened to (`hashchange`
+ * follows it for a change of fragment); a traversal is closed by the host
+ * notification or after `traversalTimeoutMs` (open point of the sheet, rubric 30).
  */
-
-/** What the adapter has integrated about the address (C.5). */
-type THistoryObservation = {
-    readonly location: string;
-    /** How the current entry was reached; `"initial"` before any navigation. */
-    readonly mode: "initial" | TNavigationMode;
-    /** Counts the integrated observations, so that an unchanged address stays distinguishable. */
-    readonly sequence: number;
+declare const historyDependencies: {
+    readonly listens: readonly [TChannelToken<TRouterChannel, "router">];
+    readonly triggers: readonly [TChannelToken<TRouterChannel, "router">];
 };
-/** Creation parameters given by the Application (never a reference of the model: they are the framework's). */
-type THistoryAdapterOptions = {
-    readonly root: Root;
-    readonly document: Document;
-    /** Removes the host observers when aborted (B.2). */
-    readonly signal?: AbortSignal;
-    /** Time after which an engaged traversal that the host did not notify is given up. Default 2000 ms. */
-    readonly traversalTimeoutMs?: number;
-};
-declare class HistoryAdapter {
-    /** Category of the catalogue (B.3): one adapter per category and per root. */
+type THistoryDependencies = typeof historyDependencies;
+declare class HistoryAdapter extends Adapter<"interface", THistoryChannel, THistoryObservation, string, THistoryDependencies, THistoryParams> {
     static readonly category = "history";
-    /** Namespaces of Features that must be active for this adapter. */
-    static readonly requires: readonly ["router"];
+    static readonly part = "interface";
+    static readonly perHost = true;
+    static readonly channel: TAdapterToken<THistoryChannel, "history", "interface">;
+    get dependencies(): THistoryDependencies;
     /**
      * The only extension point: puts a location, already detached from the
      * host, in the form the application wants (B.4). Applied to every location
-     * that is observed or written; it must be a pure function of its argument.
+     * observed or written; it must be a pure function of its argument.
      */
     protected normalize(location: string): string;
-    /** @internal Description given to the kernel by the Application. */
-    [DESCRIBE$1](options: THistoryAdapterOptions): TComponentSpec;
+    protected describe(host: TAdapterHost<THistoryParams>): TAdapterDescription<"interface", THistoryChannel, THistoryObservation, THistoryDependencies, string, "popstate">;
+}
+
+/** The signals of the life of the page the lifecycle adapter admits. */
+type TLifecycleSignal = "hidden" | "visible" | "focused" | "blurred" | "frozen" | "resumed" | "restored" | "closing";
+/** What the lifecycle adapter reads of the host: at creation and for `refresh`. */
+type TLifecycleReading = {
+    readonly visibility: "visible" | "hidden";
+    readonly hasFocus: boolean;
+};
+/**
+ * The observation of the lifecycle adapter (sheet, rubric 9): visibility and
+ * focus of the window, the exit guard, and the last signal with its sequence.
+ * Never a fresh reading of the host (C.5).
+ */
+type TLifecycleObservation = TLifecycleReading & {
+    readonly frozen: boolean;
+    readonly exitGuarded: boolean;
+    readonly lastSignal: TLifecycleSignal | null;
+    readonly sequence: number;
+};
+/** The payload of a signal: always of unknown antecedent (C.4). */
+type TSignal = {
+    readonly classification: TNotificationClassification;
+};
+/**
+ * The Channel of the lifecycle adapter (sheet « cycle de vie »).
+ *
+ *   - Commands: `guardExit`, `releaseExit`, and `refresh` (common trunk).
+ *   - Queries: `visibility`, `hasFocus` — the integrated observation only.
+ *   - Events: one per signal, `guardResult`, `refreshed`, `failed`. No final
+ *     Event is guaranteed if the host ends the page before delivery.
+ */
+type TLifecycleChannel = TAdapterChannel<{
+    readonly commands: {
+        readonly guardExit: null;
+        readonly releaseExit: null;
+    };
+    readonly events: {
+        readonly [TName in TLifecycleSignal]: TSignal;
+    } & {
+        readonly guardResult: {
+            readonly exitGuarded: boolean;
+        };
+    };
+    readonly queries: {
+        readonly visibility: {
+            readonly params: null;
+            readonly result: "visible" | "hidden";
+        };
+        readonly hasFocus: {
+            readonly params: null;
+            readonly result: boolean;
+        };
+    };
+}, TLifecycleReading>;
+
+declare class LifecycleAdapter extends Adapter<"domain", TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TNoAdapterDependencies, Readonly<Record<never, never>>> {
+    static readonly category = "lifecycle";
+    static readonly part = "domain";
+    static readonly channel: TAdapterToken<TLifecycleChannel, "lifecycle", "domain">;
+    get dependencies(): TNoAdapterDependencies;
+    protected describe(host: TAdapterHost<Readonly<Record<never, never>>>): TAdapterDescription<"domain", TLifecycleChannel, TLifecycleObservation, TNoAdapterDependencies, TLifecycleReading, "visibilitychange" | "focus" | "blur" | "freeze" | "resume" | "pageshow" | "pagehide">;
+}
+
+/** A position of the window, in CSS pixels. */
+type TScrollPosition = {
+    readonly x: number;
+    readonly y: number;
+};
+/** The restoration of the scrolling by the browser on a traversal of the history. */
+type TScrollRestoration = "auto" | "manual";
+/** What the scroll adapter reads of the host: at creation and for `refresh`. */
+type TScrollReading = TScrollPosition & {
+    /** `null` when the host has no history to restore from. */
+    readonly restoration: TScrollRestoration | null;
+};
+/**
+ * The result of a request: what was asked, and the position observed right
+ * after — a request carried out is not a scrolling achieved (sheet, rubric 18):
+ * a smooth scrolling goes on after it.
+ */
+type TScrollRequestResult = {
+    readonly operation: "to" | "toTop";
+    readonly requested: TScrollPosition;
+    readonly observed: TScrollPosition;
+} | {
+    readonly operation: "restore";
+    readonly restoration: TScrollRestoration;
+};
+/**
+ * The Channel of the scroll adapter (sheet « défilement »).
+ *
+ *   - Commands: `to`, `toTop`, `restore` (mode of restoration), `refresh`.
+ *   - Queries: `position`, `restoration` — the integrated observation only.
+ *   - Events: `scrolled` (one per frame at most, of unknown antecedent),
+ *     `requestResult`, `refreshed`, `failed`.
+ */
+type TScrollChannel = TAdapterChannel<{
+    readonly commands: {
+        readonly to: Partial<TScrollPosition> & {
+            readonly behavior?: "auto" | "smooth";
+        };
+        readonly toTop: null;
+        readonly restore: {
+            readonly restoration: TScrollRestoration;
+        };
+    };
+    readonly events: {
+        readonly scrolled: TScrollPosition & {
+            readonly coalesced: number;
+            readonly classification: TNotificationClassification;
+        };
+        readonly requestResult: TScrollRequestResult;
+    };
+    readonly queries: {
+        readonly position: {
+            readonly params: null;
+            readonly result: TScrollPosition;
+        };
+        readonly restoration: {
+            readonly params: null;
+            readonly result: TScrollRestoration | null;
+        };
+    };
+}, TScrollReading>;
+/**
+ * What a projection may do on the scrolling (ADR-38): its own operations,
+ * engaged after validation, and the Queries it declares. No Command: an Event
+ * grants no right to command (D18).
+ */
+type TScrollProjector<TDependencies> = {
+    readonly observation: TScrollReading;
+    to(position: Partial<TScrollPosition>, behavior?: "auto" | "smooth"): void;
+    toTop(): void;
+    readonly query: TAdapterReaction<"interface", TScrollChannel, TScrollReading, TDependencies>["query"];
+};
+/** The declared projections of the scrolling: `router:routeChanged` → `toTop()`. */
+type TScrollProjections<TDependencies extends TProjectionDependencies = TProjectionDependencies> = TProjections<TDependencies, TScrollProjector<TDependencies>>;
+
+declare class ScrollAdapter extends Adapter<"interface", TScrollChannel, TScrollReading, TScrollReading, TAdapterDependencies, Readonly<Record<never, never>>> {
+    static readonly category = "scroll";
+    static readonly part = "interface";
+    static readonly perHost = true;
+    static readonly channel: TAdapterToken<TScrollChannel, "scroll", "interface">;
+    /** Derived from the projections: a subclass declares them there, never here (B.4). */
+    get dependencies(): TAdapterDependencies;
+    /** The only extension point (A4.d, ADR-38): the Events of the domain the scrolling projects. */
+    protected get projections(): TScrollProjections;
+    protected describe(host: TAdapterHost<Readonly<Record<never, never>>>): TAdapterDescription<"interface", TScrollChannel, TScrollReading, TAdapterDependencies, TScrollReading, "scroll">;
+}
+/** Declares the projections of the scrolling, with their types inferred (ADR-38). */
+declare function scrollProjections<const TDependencies extends TScrollProjections["dependencies"]>(projections: TScrollProjections<TDependencies>): TScrollProjections<TDependencies>;
+
+/**
+ * A JSON value, read-only (ADR-37): what a storage writes and gives back.
+ * Read-only arrays and objects are accepted, so that the entries of the
+ * application can be declared `readonly`.
+ */
+type TStorageValue = string | number | boolean | null | readonly TStorageValue[] | {
+    readonly [key: string]: TStorageValue;
+};
+/**
+ * The entries of a storage instance, as the application declares them
+ * (ADR-37): key → JSON value. A declaration, not a validation: a value written
+ * by another script is checked by the schema of the Entity that receives it.
+ */
+type TStorageEntries = Readonly<Record<string, TStorageValue>>;
+/**
+ * What a storage knows of one entry (sheet, rubric 17): present with its
+ * value, known to be absent, or unavailable — unreadable, or not JSON.
+ */
+type TStorageRead<TValue> = {
+    readonly state: "present";
+    readonly value: TValue;
+} | {
+    readonly state: "absent";
+} | {
+    readonly state: "unavailable";
+    readonly reason: string;
+};
+/** The state of an entry integrated in the observation. */
+type TStorageEntryState = {
+    readonly state: "present";
+    readonly value: TStorageValue;
+} | {
+    readonly state: "unavailable";
+    readonly reason: string;
+};
+/**
+ * The observation of a storage instance: its entries, by key without the
+ * prefix, or the reason why the storage of the host cannot be read at all.
+ */
+type TStorageObservation = {
+    readonly entries: Readonly<Record<string, TStorageEntryState>>;
+    readonly unavailable: string | null;
+};
+/** Creation parameters of a storage instance: its perimeter. */
+type TStorageParams = {
+    /** Prefix of the keys of the instance; no prefix may extend another (B.3). */
+    readonly prefix: string;
+};
+/** Operations of a storage that change entries. */
+type TStorageOperation = "set" | "remove" | "clear";
+/** One `set` per key of the declared entries, each with the type of its value. */
+type TSetPayload<TEntries extends TStorageEntries> = {
+    readonly [TKey in keyof TEntries & string]: {
+        readonly key: TKey;
+        readonly value: TEntries[TKey];
+    };
+}[keyof TEntries & string];
+/**
+ * The Channel of a storage instance (sheets of the local and session storage).
+ *
+ *   - Commands: `set`, `remove`, `clear`, and `refresh` (common trunk).
+ *   - Queries: `get` (present, absent or unavailable), `keys` — the integrated
+ *     observation only, never a fresh reading of the host (C.5).
+ *   - Events: `changed` (a confirmed change), `changedElsewhere` (a change seen
+ *     from another document, always of unknown antecedent), `refreshed`, `failed`.
+ */
+type TStorageChannel<TEntries extends TStorageEntries = TStorageEntries> = TAdapterChannel<{
+    readonly commands: {
+        readonly set: TSetPayload<TEntries>;
+        readonly remove: {
+            readonly key: keyof TEntries & string;
+        };
+        readonly clear: null;
+    };
+    readonly events: {
+        readonly changed: {
+            readonly operation: TStorageOperation;
+            readonly keys: readonly string[];
+        };
+        readonly changedElsewhere: {
+            readonly keys: readonly string[];
+            readonly classification: TNotificationClassification;
+        };
+    };
+    readonly queries: {
+        readonly get: {
+            readonly params: {
+                readonly key: keyof TEntries & string;
+            };
+            readonly result: TStorageRead<TEntries[keyof TEntries & string]>;
+        };
+        readonly keys: {
+            readonly params: null;
+            readonly result: readonly string[];
+        };
+    };
+}, {
+    readonly count: number;
+}>;
+
+declare abstract class StorageAdapter extends ScopedAdapter<"domain", TStorageChannel, TStorageObservation, TStorageObservation, TNoAdapterDependencies, TStorageParams> {
+    static readonly part = "domain";
+    /** The storage of the host this category reads and writes. */
+    static readonly area: "localStorage" | "sessionStorage";
+    /** The perimeter of an instance is its key prefix (B.3). */
+    static perimeter(params: TStorageParams): string;
+    /**
+     * Types the entries of the instances declared next (ADR-37):
+     * `LocalStorageAdapter.entries<TCartEntries>().scope("cartStorage", { prefix: "cart:" })`.
+     * Types only: nothing is checked at runtime.
+     */
+    static entries<TEntries extends TStorageEntries>(this: typeof StorageAdapter & (abstract new () => StorageAdapter)): {
+        scope<TNamespace extends string>(namespace: TNamespace, params: TStorageParams): TAdapterInstance<TStorageChannel<TEntries>, TNamespace, "domain">;
+    };
+    get dependencies(): TNoAdapterDependencies;
+    protected describe(host: TAdapterHost<TStorageParams>): TAdapterDescription<"domain", TStorageChannel, TStorageObservation, TNoAdapterDependencies, TStorageObservation, "storage">;
 }
 
 /**
- * @bonsai/composer — Composer abstract base class (migration lot M6.2)
+ * LocalStorageAdapter — the local storage of the host, one instance per key
+ * prefix (sheet « stockage local », ADR-37). Shared by the documents of the
+ * same origin, kept after the window is closed.
  *
- * A Composer decides which Views exist in one slot, and in which order. It is
- * a child of a Foundation or of a View; it is the only creator of Views (D11).
- *
- *   - `get features()` — the Channels it listens to and queries (no `triggers`: D12)
- *   - `get views()`    — the finite catalogue of Views it can create
- *   - `resolve(ctx)`   — one pure decision: the ordered composition, from Queries only
- *
- * `resolve` runs twice at most per cause, only by the framework: during the
- * Composer's initialisation (in its creator's validation unit), then in the
- * unit of each Event declared in `features[NS].listens`. It never receives the
- * triggering Event: the composition is recomputed from the domain's state.
- *
- * Reconciliation (T3): same `key` and same View with equal `params` → the
- * instance is kept; otherwise it is destroyed, then created again; a `key`
- * that disappeared is destroyed with its descendants. The array order is the
- * order in the slot, placed explicitly (no dependence on history).
- *
- * Invariants:
- *   D11  — Views are created and destroyed only by Composers
- *   D12  — no Command, no Channel of its own, no state independent of its Views
- *   I35  — the Composer's structural writes are the attribution of parts
- *   T7   — parts are disjoint
- *
- * Known limit (C.3): a View whose element could not be created is not yet
- * destroyed logically; the failure is reported in the kernel trace (and on
- * the console in development, through `onTrace`).
- *
- * @packageDocumentation
+ * ```ts
+ * export const cartStorage = LocalStorageAdapter.entries<TCartEntries>()
+ *   .scope("cartStorage", { prefix: "cart:" });
+ * ```
  */
+declare class LocalStorageAdapter extends StorageAdapter {
+    static readonly category = "localStorage";
+    static readonly area = "localStorage";
+}
+/**
+ * SessionStorageAdapter — the session storage of the host, one instance per
+ * key prefix (sheet « stockage de session », ADR-37). Kept for the session of
+ * the window only.
+ */
+declare class SessionStorageAdapter extends StorageAdapter {
+    static readonly category = "sessionStorage";
+    static readonly area = "sessionStorage";
+}
+
+/** Creation parameters of the viewport adapter (ADR-38): serializable (A3.d). */
+type TViewportParams = {
+    /**
+     * Breakpoints by minimal width in CSS pixels, mobile-first:
+     * `{ sm: 0, md: 768, lg: 1200 }`. The current one is the largest reached.
+     */
+    readonly breakpoints?: Readonly<Record<string, number>>;
+    /** Free media queries, by name: `{ print: "print", wide: "(min-aspect-ratio: 16/9)" }`. */
+    readonly media?: Readonly<Record<string, string>>;
+};
+/** The size of the window, in CSS pixels, with the density of its pixels. */
+type TViewportSize = {
+    readonly width: number;
+    readonly height: number;
+    readonly devicePixelRatio: number;
+};
+/** The preferences of the user the viewport always observes. */
+type TViewportPreference = "dark" | "reducedMotion";
+/**
+ * What the viewport knows (sheet, rubric 9): size, orientation, breakpoint,
+ * preferences and declared media queries. A preference or a media query the
+ * host cannot evaluate is unknown (`null`), never `false`.
+ */
+type TViewportReading = TViewportSize & {
+    readonly orientation: "portrait" | "landscape";
+    readonly breakpoint: string | null;
+    readonly prefersDark: boolean | null;
+    readonly prefersReducedMotion: boolean | null;
+    readonly media: Readonly<Record<string, boolean | null>>;
+};
+type TObserved = {
+    readonly classification: TNotificationClassification;
+};
+/**
+ * The Channel of the viewport adapter (sheet « viewport »).
+ *
+ *   - Commands: `refresh` (common trunk) only: it changes nothing of the host.
+ *   - Queries: `size`, `orientation`, `breakpoint`, `prefersDark`,
+ *     `prefersReducedMotion`, `media` — the integrated observation only.
+ *   - Events: `resized` (one per frame at most, ADR-38), `breakpointChanged`,
+ *     `orientationChanged`, `preferenceChanged`, `mediaChanged`, `refreshed`,
+ *     `failed`. Their antecedent is unknown: nothing tells who resized.
+ */
+type TViewportChannel = TAdapterChannel<{
+    readonly commands: Readonly<Record<never, never>>;
+    readonly events: {
+        readonly resized: TViewportSize & TObserved & {
+            readonly coalesced: number;
+        };
+        readonly breakpointChanged: TObserved & {
+            readonly breakpoint: string | null;
+            readonly previous: string | null;
+        };
+        readonly orientationChanged: TObserved & {
+            readonly orientation: "portrait" | "landscape";
+        };
+        readonly preferenceChanged: TObserved & {
+            readonly preference: TViewportPreference;
+            readonly matches: boolean;
+        };
+        readonly mediaChanged: TObserved & {
+            readonly name: string;
+            readonly matches: boolean;
+        };
+    };
+    readonly queries: {
+        readonly size: {
+            readonly params: null;
+            readonly result: TViewportSize;
+        };
+        readonly orientation: {
+            readonly params: null;
+            readonly result: "portrait" | "landscape";
+        };
+        readonly breakpoint: {
+            readonly params: null;
+            readonly result: string | null;
+        };
+        readonly prefersDark: {
+            readonly params: null;
+            readonly result: boolean | null;
+        };
+        readonly prefersReducedMotion: {
+            readonly params: null;
+            readonly result: boolean | null;
+        };
+        readonly media: {
+            readonly params: {
+                readonly name: string;
+            };
+            readonly result: boolean | null;
+        };
+    };
+}, TViewportReading>;
+
+declare class ViewportAdapter extends Adapter<"domain", TViewportChannel, TViewportReading, TViewportReading, TNoAdapterDependencies, TViewportParams> {
+    static readonly category = "viewport";
+    static readonly part = "domain";
+    static readonly channel: TAdapterToken<TViewportChannel, "viewport", "domain">;
+    get dependencies(): TNoAdapterDependencies;
+    protected describe(host: TAdapterHost<TViewportParams>): TAdapterDescription<"domain", TViewportChannel, TViewportReading, TNoAdapterDependencies, TViewportReading, string>;
+}
+
+/**
+ * Projection onto the element of a UI key. Each call *prepares* an effect,
+ * engaged after the unit validates (C.3); none reads the document.
+ */
+type TProjectionNode<_TElement extends HTMLElement = HTMLElement> = {
+    /** Sets textContent */
+    text(value: string): void;
+    /** Sets an attribute */
+    attribute(name: string, value: string): void;
+    /** Adds or removes a CSS class */
+    toggleClass(className: string, force: boolean): void;
+    /** Shows/hides via display:none */
+    visible(show: boolean): void;
+    /** Sets an inline style property */
+    style(property: string, value: string): void;
+};
 
 /**
  * Features a Composer depends on: Events that make it decide again, Queries it
  * reads. No `triggers` lane: a Composer addresses no Command (D12).
  */
 type TComposerFeatures = {
-    readonly [NS in string]: {
-        readonly feature: TFeatureRefForNS<NS>;
+    readonly [Namespace in string]: {
+        readonly feature: TFeatureReferenceForNamespace<Namespace>;
         readonly listens: readonly string[];
         readonly queries: readonly string[];
     };
@@ -26091,95 +27254,76 @@ type TComposerFeatures = {
 /** Finite catalogue of the Views a Composer can create. */
 type TViewCatalog = Readonly<Record<string, TViewClass>>;
 /** The whole contract of a Composer: its Features and its Views. */
-type TComposerContract<F extends TComposerFeatures = TComposerFeatures, V extends TViewCatalog = TViewCatalog> = {
-    readonly features: F;
-    readonly views: V;
+type TComposerContract<TFeatures extends TComposerFeatures = TComposerFeatures, TViews extends TViewCatalog = TViewCatalog, TAdapters extends TQueryableAdapterContract = {}> = {
+    readonly features: TFeatures;
+    readonly views: TViews;
+    readonly adapters: TAdapters;
 };
 /**
- * What `resolve` can do: ask Queries. Nothing else — no Command, no Event, no
- * state (D12).
+ * What `resolve` can do: read its causal context, ask Queries. Nothing else —
+ * no Command, no Event, no state (D12).
  */
-type TComposeContext<TCC extends TComposerContract> = {
-    query<K extends TFlatQueries<TCC["features"]> & string>(key: K, params: TQueryParamsFor<TCC["features"], K>): TQueryResultFor<TCC["features"], K>;
+type TComposeContext<TContract extends TComposerContract> = {
+    /** Causal context of the treatment that recomposes, established by the kernel (G8, ADR-04). Read-only. */
+    readonly cause: TCausalContext;
+    query<TKey extends TFlatQueries<TContractChannels<TContract>> & string>(key: TKey, params: TQueryParamsFor<TContractChannels<TContract>, TKey>): TQueryResultFor<TContractChannels<TContract>, TKey>;
+};
+/**
+ * `params` of a composition entry, as the contract of the View declares them
+ * (ADR-18, A3.d): absent when it declares none, optional when none is required.
+ */
+type TComposedParams<TParams> = [keyof TParams] extends [never] ? {
+    readonly params?: undefined;
+} : {} extends TParams ? {
+    readonly params?: Readonly<TParams>;
+} : {
+    readonly params: Readonly<TParams>;
 };
 /**
  * One View of the composition: which View of the catalogue, under which
- * `key` (unique in the composition), with which creation `params` (values only,
- * A3.d).
+ * `key` (unique in the composition), with the creation `params` its contract
+ * declares (values only, A3.d).
  */
-type TComposed<TCC extends TComposerContract> = {
-    [K in keyof TCC["views"] & string]: {
-        readonly view: K;
+type TComposed<TContract extends TComposerContract> = {
+    [ViewName in keyof TContract["views"] & string]: {
+        readonly view: ViewName;
         readonly key: string;
-        readonly params?: Readonly<Record<string, unknown>>;
-    };
-}[keyof TCC["views"] & string];
+    } & TComposedParams<TViewParamsOf<TContract["views"][ViewName]>>;
+}[keyof TContract["views"] & string];
 /** Ordered composition: the Views of the slot, in display order. */
-type TComposition<TCC extends TComposerContract> = ReadonlyArray<TComposed<TCC>>;
+type TComposition<TContract extends TComposerContract> = ReadonlyArray<TComposed<TContract>>;
 /** Structural type of a concrete Composer class, independent of its contract. */
 type TComposerClass = abstract new (...args: any[]) => Composer<any>;
-declare abstract class Composer<TCC extends TComposerContract = TComposerContract> {
+
+declare abstract class Composer<TContract extends TComposerContract = TComposerContract> {
     /** Features it listens to and queries (no `triggers`, D12). */
-    abstract get features(): TCC["features"];
+    abstract get features(): TContract["features"];
+    /**
+     * Adapters of the host it listens to and queries (ADR-36), same shape as
+     * `features`, no `triggers` (D12). None by default.
+     */
+    get adapters(): TContract["adapters"];
     /** Finite catalogue of the Views it can create. */
-    abstract get views(): TCC["views"];
+    abstract get views(): TContract["views"];
     /**
      * The single decision: the ordered composition, computed from Queries only.
      * Called by the framework, never by application code.
      */
-    abstract resolve(ctx: TComposeContext<TCC>): TComposition<TCC>;
+    abstract resolve(context: TComposeContext<TContract>): TComposition<TContract>;
     /** @internal Description given to the kernel by the creator (Foundation or View). */
-    [DESCRIBE$1](): TComponentSpec;
+    [DESCRIBE$1](): TComponentDeclaration;
 }
 
 /**
- * @bonsai/view — View base class (ADR-14, migration lot M6.2)
+ * @bonsai/view — DOM event categories, Bonsai semantic layer (ADR-15)
  *
- * A View projects the domain onto the part of the document its Composer
- * attributed to it. It is a child of a Composer only (D11).
- *
- * Every handler receives a context as its second argument (D18):
- *   - `on{UiKey}{DomEvent}(fact, ctx: TFactContext)` — a fact of the host
- *     admitted in the View's part: `ctx.query` and `ctx.trigger`
- *   - `on{Ns}{Event}Event(payload, ctx: TEventContext)` — an Event of a Feature:
- *     `ctx.query` only. No `trigger`: an Event grants no right to command.
- *
- * A handler runs inside a validation unit (G7). Its projections (`getUI(key)`)
- * are *prepared* during the unit and engaged after it validates (C.3); a
- * handler therefore never reads the document.
- *
- * Declarations (read once, when the View is described to the kernel):
- *   1. `get features()`   — Features it listens to, queries and addresses
- *   2. `get uiEvents()`   — UI keys, their element subtype and host events
- *   3. `get uiElements()` — CSS selector of each key, inside the View's part
- *   4. `get template()`   — initial content of the part (HTML string; default empty)
- *   5. `get composers()`  — slots of the part and the Composer of each
- *
- * Removed with this lot: `this.trigger`, `this.request`, `mount()`, `onAttach()`,
- * and `TProjectionNode.element()` (a raw element contradicts I39 and cannot be
- * given before engagement).
+ * Names the host events a UI key may declare, grouped by category, and maps
+ * each HTMLElement subtype to the events that make sense for it.
+ * Types only: nothing here exists at runtime.
  *
  * Invariants:
- *   I4  — A View NEVER has emit() — absent from the type
- *   I36 — A View never composes other Views directly (only declares Composers)
- *   I39 — DOM access only through getUI(key), as prepared effects
- *   I48 — Handlers are auto-discovered by naming convention
- *   I80 — No TChannelToken in the consumer public surface
- *   I81 — `features` / `uiEvents` / `uiElements` are the sources of truth
- *   I82 — Missing handler → compile error through `implements TViewCallbacks`
- *   I84 — A non-empty `events: [E, ...]` requires the matching DOM handlers
- *   I85 — `ui<TEl>()(events)` is the only TUIEntry helper (curried form)
- *   I86 — `events` is always present in TUIEntry (never optional)
- *   I87 — object key ≡ namespace of the referenced Feature
- *   I88 — Contract/Callbacks symmetry
- *   I89–I91 — events belong to TEventsFor<TEl> ⊆ keyof HTMLElementEventMap (ADR-15)
- *
- * Known limit (view.md §4.4): a projection receives the whole part, slot
- * contents included; writing there is forbidden by review, not by construction.
- *
- * @packageDocumentation
+ *   I89–I91 — events belong to TEventsFor<TElement> ⊆ keyof HTMLElementEventMap (ADR-15)
  */
-
 /**
  * Pointer events: mouse, touch, pointer API, wheel.
  * Universal — available on every interactive HTMLElement.
@@ -26220,75 +27364,97 @@ type TUIToggleEvents = "beforetoggle" | "cancel" | "close" | "toggle";
  * Semantic mapping: HTMLElement subtype → allowed DOM events. (ADR-15)
  *
  * - Known elements: positive list of semantically consistent events.
- * - Generic HTMLElement fallback: broad union (all categories).
- *
- * Known gap (ADR-15): the "scrollable containers" branch includes
- * `HTMLElement`, so every unlisted element (HTMLElement itself included)
- * gets base + scroll events and the broad fallback is never reached.
+ * - Scrollable containers (div, lists, tables): base and scroll events.
+ * - Generic HTMLElement and unlisted elements: broad union (all categories),
+ *   for an element whose role the type does not tell (contenteditable).
  *
  * Deliberately stricter than lib.dom.d.ts for known elements.
- * `TEventsFor<TEl>` is a subtype of `keyof HTMLElementEventMap` (I89).
+ * `TEventsFor<TElement>` is a subtype of `keyof HTMLElementEventMap` (I89).
  *
  * @see ADR-15
  */
-type TEventsFor<TEl extends HTMLElement> = TEl extends HTMLInputElement | HTMLTextAreaElement ? TUIBaseEvents | TUIFormValueEvents : TEl extends HTMLSelectElement ? TUIBaseEvents | "change" | "input" | "invalid" : TEl extends HTMLFormElement ? TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents : TEl extends HTMLButtonElement | HTMLAnchorElement ? TUIBaseEvents : TEl extends HTMLVideoElement ? TUIBaseEvents | TUIMediaEvents | TUIScrollEvents | "enterpictureinpicture" | "leavepictureinpicture" : TEl extends HTMLAudioElement ? TUIBaseEvents | TUIMediaEvents : TEl extends HTMLDetailsElement ? TUIBaseEvents | "toggle" | "beforetoggle" : TEl extends HTMLDialogElement ? TUIBaseEvents | TUIToggleEvents : TEl extends HTMLDivElement | HTMLElement | HTMLUListElement | HTMLOListElement | HTMLTableElement ? TUIBaseEvents | TUIScrollEvents : TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents | TUIScrollEvents | TUIMediaEvents | TUIToggleEvents;
+type TEventsFor<TElement extends HTMLElement> = TElement extends HTMLInputElement | HTMLTextAreaElement ? TUIBaseEvents | TUIFormValueEvents : TElement extends HTMLSelectElement ? TUIBaseEvents | "change" | "input" | "invalid" : TElement extends HTMLFormElement ? TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents : TElement extends HTMLButtonElement | HTMLAnchorElement ? TUIBaseEvents : TElement extends HTMLVideoElement ? TUIBaseEvents | TUIMediaEvents | TUIScrollEvents | "enterpictureinpicture" | "leavepictureinpicture" : TElement extends HTMLAudioElement ? TUIBaseEvents | TUIMediaEvents : TElement extends HTMLDetailsElement ? TUIBaseEvents | "toggle" | "beforetoggle" : TElement extends HTMLDialogElement ? TUIBaseEvents | TUIToggleEvents : TElement extends HTMLDivElement | HTMLUListElement | HTMLOListElement | HTMLTableElement ? TUIBaseEvents | TUIScrollEvents : TUIBaseEvents | TUIFormValueEvents | TUIFormContainerEvents | TUIScrollEvents | TUIMediaEvents | TUIToggleEvents;
+
+/**
+ * @bonsai/view — UI contract types (ADR-14)
+ *
+ * What a View declares about its UI keys: a typed entry per key (`events`,
+ * `cancelDefault`, `data`, `capture`), the contract that gathers them and the selectors
+ * module that must cover every key. Types only: the builder is `ui()`.
+ *
+ * Invariants:
+ *   I86 — `events` is always present in TUIEntry (never optional)
+ *   I89–I91 — events belong to TEventsFor<TElement> (ADR-15)
+ */
+
 /**
  * Forbids duplicates in a readonly tuple. (ADR-15)
  *
  * A duplicate in `events` would add the same listener twice at mount.
- * If `T` contains a duplicate → returns `false` → `ui()()` expects `never`.
+ * If `TItems` contains a duplicate → returns `false` → `ui()()` expects `never`.
  */
-type HasNoDuplicates<T extends readonly unknown[], Seen extends readonly unknown[] = readonly []> = T extends readonly [infer H, ...infer R extends readonly unknown[]] ? H extends Seen[number] ? false : HasNoDuplicates<R, readonly [H, ...Seen]> : true;
+type HasNoDuplicates<TItems extends readonly unknown[], TSeen extends readonly unknown[] = readonly []> = TItems extends readonly [infer Head, ...infer Rest extends readonly unknown[]] ? Head extends TSeen[number] ? false : HasNoDuplicates<Rest, readonly [Head, ...TSeen]> : true;
+/**
+ * Values of a form control a fact may carry, by element (C.5, ADR-44): the
+ * `value` of an input, a textarea or a select, the `checked` of an input.
+ * Any other element captures none.
+ */
+type TCaptureFor<TElement extends HTMLElement> = TElement extends HTMLInputElement ? "value" | "checked" : TElement extends HTMLTextAreaElement | HTMLSelectElement ? "value" : never;
 /**
  * Typed UI entry.
  *
  * - `events`: declared DOM events (REQUIRED — I86)
  *             `[]` = explicitly non-interactive element (projection only).
- *             Constrained to `TEventsFor<TEl>` — valid names + semantic consistency (I89 / I91).
+ *             Constrained to `TEventsFor<TElement>` — valid names + semantic consistency (I89 / I91).
  * - `cancelDefault?`: declared events whose host default action (following a
  *             link, submitting a form) is cancelled at capture, before the
  *             handler and whatever the unit's outcome (D20). Absent = none.
- * - `_el?`  : phantom TEl (compile time only, never allocated at runtime).
- *             Types the events of the key (`TEventsFor<TEl>`).
+ * - `data?`  : names of values captured with a fact of the key (ADR-23, C.5):
+ *             `itemId` reads `data-item-id` on the closest carrying ancestor.
+ * - `capture?`: values of the form control of the key captured with its facts
+ *             (ADR-44, C.5): `fact.value`, `fact.checked`.
+ * - `_el?`  : phantom TElement (compile time only, never allocated at runtime).
+ *             Types the events of the key (`TEventsFor<TElement>`).
  *
  * NO CSS selector here — it lives in `get uiElements()` (overridable, ADR-21).
  */
-type TUIEntry<TEl extends HTMLElement = HTMLElement, TEvts extends ReadonlyArray<TEventsFor<TEl>> = ReadonlyArray<TEventsFor<TEl>>> = {
-    readonly events: TEvts;
-    readonly cancelDefault?: ReadonlyArray<TEvts[number]>;
-    readonly _el?: TEl;
+type TUIEntry<TElement extends HTMLElement = HTMLElement, TEvents extends ReadonlyArray<TEventsFor<TElement>> = ReadonlyArray<TEventsFor<TElement>>, TData extends string = string, TCapture extends TCaptureFor<TElement> = never> = {
+    readonly events: TEvents;
+    readonly cancelDefault?: ReadonlyArray<TEvents[number]>;
+    readonly data?: ReadonlyArray<TData>;
+    readonly capture?: ReadonlyArray<TCapture>;
+    readonly _element?: TElement;
 };
 /**
- * Options of a UI entry. `cancelDefault` names declared events of the key whose
- * host default action is cancelled (D20): the handler never decides it, since
- * it receives a fact as data, not the host event (A3.c).
+ * Options of a UI entry.
+ * - `cancelDefault` names declared events of the key whose host default action
+ *   is cancelled (D20): the handler never decides it, since it receives a fact
+ *   as data, not the host event (A3.c).
+ * - `data` names the values captured with each fact of the key (ADR-23, C.5).
+ * - `capture` names the values of its form control carried by each fact (ADR-44).
  */
-type TUIEntryOptions<TEvt extends string> = {
-    readonly cancelDefault: ReadonlyArray<TEvt>;
+type TUIEntryOptions<TEvent extends string, TData extends string = never, TCapture extends string = never> = {
+    readonly cancelDefault?: ReadonlyArray<TEvent>;
+    readonly data?: ReadonlyArray<TData>;
+    readonly capture?: ReadonlyArray<TCapture>;
 };
 /**
- * Builder of a UI entry (I85 — the only mechanism).
- *
- * Encodes the TEl subtype through the `_el?` phantom and captures the runtime
- * events. The curried form keeps literal inference of `events` while `TEl` is
- * given explicitly (TypeScript limitation: `const T` on a parameter loses the
- * literal when another type parameter is passed explicitly with a default).
- *
- * Constraints (ADR-15):
- *  - `TEvts` ⊆ `TEventsFor<TEl>` — valid names + consistent semantics
- *  - `HasNoDuplicates<TEvts>` — forbids double addEventListener binding
- *
- * @example ui<HTMLButtonElement>()(["click"])           // interactive
- * @example ui<HTMLSpanElement>()([])                    // explicitly non-interactive
- * @example ui<HTMLInputElement>()(["input", "change"])  // 2 required handlers
- * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
+ * Any entry `ui<TElement>()` builds, whatever its element. Its events stay
+ * those of its element (I89): `ui()` and `TUIEntry` check them where the entry
+ * is built; the contract only gathers entries of different elements.
  */
-declare function ui<TEl extends HTMLElement = HTMLElement>(): <const TEvts extends ReadonlyArray<TEventsFor<TEl>>>(events: HasNoDuplicates<TEvts> extends true ? TEvts : never, options?: TUIEntryOptions<NoInfer<TEvts[number]>>) => TUIEntry<TEl, TEvts>;
+type TAnyUIEntry = {
+    readonly events: ReadonlyArray<keyof HTMLElementEventMap>;
+    readonly cancelDefault?: ReadonlyArray<keyof HTMLElementEventMap>;
+    readonly data?: ReadonlyArray<string>;
+    readonly capture?: ReadonlyArray<TCaptureFor<HTMLInputElement>>;
+    readonly _element?: HTMLElement;
+};
 /**
  * UI contract module — keys → typed entries (ADR-14).
  * A View or Behavior composes it with a `TFeatureContract`.
  */
-type TUIContract = Readonly<Record<string, TUIEntry>>;
+type TUIContract = Readonly<Record<string, TAnyUIEntry>>;
 /**
  * CSS selector module — overridable by the Composer (ADR-21).
  *
@@ -26296,103 +27462,56 @@ type TUIContract = Readonly<Record<string, TUIEntry>>;
  * provided for every entry declared in `uiEvents` — missing → compile error.
  */
 type TUIElements<TUI extends TUIContract> = {
-    readonly [K in keyof TUI]: string;
+    readonly [Key in keyof TUI]: string;
 };
 /** Extracts the HTMLElement subtype of a TUIEntry through the phantom. */
-type ExtractEl<TEntry extends TUIEntry> = TEntry extends TUIEntry<infer TEl, infer _TEvts> ? TEl : HTMLElement;
+type ExtractElement<TEntry extends TAnyUIEntry> = TEntry extends {
+    readonly _element?: infer ElementType extends HTMLElement;
+} ? ElementType : HTMLElement;
+/** Names of the values a UI entry captures with its facts (ADR-23). */
+type ExtractData<TEntry extends TAnyUIEntry> = TEntry extends {
+    readonly data?: ReadonlyArray<infer TData>;
+} ? (string extends TData ? never : TData & string) : never;
+/** Values of its form control a UI entry captures with its facts (ADR-44). */
+type ExtractCapture<TEntry extends TAnyUIEntry> = NonNullable<TEntry["capture"]>[number] & string;
+
 /**
- * Projection onto the element of a UI key. Each call *prepares* an effect,
- * engaged after the unit validates (C.3); none reads the document.
+ * @bonsai/view — Behavior contract types (ADR-21, behavior.md §2.0)
+ *
+ * A Behavior is a reusable, blind part of the code of a View: not a
+ * component. Its contract has the same fields as a View's; the View declares
+ * it by its class, or by `Behavior.with(values)`. Types only.
+ *
+ * Invariants:
+ *   I43 — keys of the View and of each of its Behaviors are disjoint
+ *   I44 — the code of a Behavior designates neither its View nor the View's keys
+ *   I45 — no existence, identity nor part of its own
  */
-type TProjectionNode<_TEl extends HTMLElement = HTMLElement> = {
-    /** Sets textContent */
-    text(value: string): void;
-    /** Sets an attribute */
-    attr(name: string, value: string): void;
-    /** Adds or removes a CSS class */
-    toggleClass(className: string, force: boolean): void;
-    /** Shows/hides via display:none */
-    visible(show: boolean): void;
-    /** Sets an inline style property */
-    style(property: string, value: string): void;
+
+/**
+ * Contract of a Behavior: `features`, `ui`, `params` (values given by
+ * `with()`), `local` (its part of the View's local state). Same shape as a
+ * View contract: the handler contexts, `bindLocal` and the callbacks are shared.
+ */
+type TBehaviorContract<TFeatures extends TFeatureContract = TFeatureContract, TUI extends TUIContract = TUIContract, TParams extends TViewParams = {}, TLocal extends TLocalState = {}, TAdapters extends TAdapterContract = {}> = TViewContract<TFeatures, TUI, TParams, TLocal, TAdapters>;
+/**
+ * Single `implements` clause of a Behavior (I88): the handlers of its host
+ * events and listened Events (optional for an Event cited in an `on` of its
+ * `templates`), and the optional N1 callbacks of its local state.
+ */
+type TBehaviorCallbacks<TContract extends TBehaviorContract, TTemplates = null> = TViewCallbacks<TContract, TTemplates>;
+/** Structural type of a concrete Behavior class, independent of its contract. */
+type TBehaviorClass = abstract new () => Behavior<any>;
+/** Creation parameters declared by the contract of a Behavior class. */
+type TBehaviorParamsOf<TClass extends TBehaviorClass> = InstanceType<TClass> extends Behavior<infer Contract> ? Contract["params"] : never;
+/** A Behavior declared with its parameters: `Behavior.with(values)`. */
+type TBehaviorWith<TClass extends TBehaviorClass = TBehaviorClass> = {
+    readonly behavior: TClass;
+    readonly params: Readonly<TBehaviorParamsOf<TClass>>;
 };
-/** A fact of the host admitted in the View's part, as data (A3.d). */
-type TFact = {
-    /** Host event type, e.g. `"click"`. */
-    readonly type: string;
-    /** UI key the target belongs to, `null` when none. */
-    readonly ui: string | null;
-};
-/** What every View handler can do: ask Queries. */
-type TQueryContext<TVC extends TViewContract> = {
-    /** Synchronous, read-only Query on a declared Channel (G5). */
-    query<K extends TFlatQueries<TVC["features"]> & string>(key: K, params: TQueryParamsFor<TVC["features"], K>): TQueryResultFor<TVC["features"], K>;
-};
-/**
- * Context of the reaction to a fact of the host. It offers `trigger`: the
- * right to command is checked at run time (D18, C.4).
- */
-type TFactContext<TVC extends TViewContract = TViewContract> = TQueryContext<TVC> & {
-    /** Addresses a Command of a declared Feature; delivered after the unit validates (G5). */
-    trigger<K extends TFlatTriggers<TVC["features"]> & string>(key: K, payload: TCommandPayloadFor<TVC["features"], K>): void;
-};
-/**
- * Context of the reaction to an Event. No `trigger`: an Event, its local relay
- * or an effect correlated to it grants no right to command (D18).
- */
-type TEventContext<TVC extends TViewContract = TViewContract> = TQueryContext<TVC>;
-/**
- * Maps a DOM event name to its native type in HTMLElementEventMap.
- * Kept for the contract types; a handler receives a `TFact`, not this event.
- */
-type TDOMEventFor<S extends string> = S extends keyof HTMLElementEventMap ? HTMLElementEventMap[S] : Event;
-/**
- * DOM handlers REQUIRED for a UI entry: one per declared event.
- * I48 UI convention: `on{UIKey}{DomEvent}` (no suffix — ADR-15).
- */
-type TUIEntryHandlers<TKey extends string, TEntry extends TUIEntry, TVC extends TViewContract = TViewContract> = TEntry extends TUIEntry<infer _TEl, infer TEvts> ? {
-    [E in TEvts[number] as `on${Capitalize<TKey>}${Capitalize<E & string>}`]: (fact: TFact, ctx: TFactContext<TVC>) => void;
-} : never;
-/**
- * Intersection of every DOM handler required by a `TUIContract`.
- * An `events: []` entry requires no handler (I88).
- */
-type TUICallbacks<U extends TUIContract, TVC extends TViewContract = TViewContract> = UnionToIntersection<{
-    [K in keyof U]: TUIEntryHandlers<K & string, U[K], TVC>;
-}[keyof U]>;
-/**
- * Event handlers REQUIRED by the `listens` of a `TFeatureContract` (I48 channel).
- */
-type TEventCallbacks<TVC extends TViewContract> = UnionToIntersection<{
-    [NS in keyof TVC["features"] & string]: {
-        [E in TVC["features"][NS]["listens"][number] as TChannelHandlerName<NS, E & string>]: (payload: TEventPayloadFor<TVC["features"], `${NS}:${E & string}`>, ctx: TEventContext<TVC>) => void;
-    };
-}[keyof TVC["features"] & string]>;
-/**
- * Composite View contract — `features` (channel) + `ui` (DOM).
- * A single generic on the class: `View<TViewContract<F, U>>`.
- */
-type TViewContract<F extends TFeatureContract = TFeatureContract, U extends TUIContract = TUIContract> = {
-    readonly features: F;
-    readonly ui: U;
-};
-/**
- * Single `implements` clause of a View (ADR-14, I88): the handlers of the
- * Events it listens to and of the host events it declares.
- */
-type TViewCallbacks<TVC extends TViewContract> = TEventCallbacks<TVC> & TUICallbacks<TVC["ui"], TVC>;
-/**
- * Structural type of a concrete View class, independent of its contract.
- * Used by orchestrating components (Composer) that only depend on the
- * creation surface, not on the specific contract.
- */
-type TViewClass = abstract new (...args: any[]) => View<any>;
-/** A slot of the View's part and the Composer that receives its content. */
-type TViewSlotDeclaration = {
-    /** CSS selector matching exactly one element inside the View's part. */
-    readonly slot: string;
-    readonly composer: TComposerClass;
-};
+/** One entry of `get behaviors()`: a Behavior class, or a class with its parameters. */
+type TBehaviorEntry = TBehaviorClass | TBehaviorWith;
+
 /**
  * View — presentation layer parameterised by a single generic: `TViewContract`.
  *
@@ -26406,23 +27525,16 @@ type TViewSlotDeclaration = {
  *   get uiElements() { return cartViewUiElements; }
  *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
- *   onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
- *     ctx.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
+ *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+ *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
  *   }
- *   onCartItemAddedEvent(payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
- *     this.getUI("itemCount").text(String(ctx.query("cart:getItemCount", null)));
+ *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+ *     this.getUI("itemCount").text(String(context.query("cart:itemCount", null)));
  *   }
  * }
  * ```
  */
-declare abstract class View<TVC extends TViewContract = TViewContract> {
-    #private;
-    /** Features: Events it listens to, Queries it asks, Commands it addresses. */
-    abstract get features(): TVC["features"];
-    /** UI keys with their element subtype and the host events they declare. */
-    abstract get uiEvents(): TVC["ui"];
-    /** CSS selector of each UI key, resolved inside the View's part. */
-    abstract get uiElements(): TUIElements<TVC["ui"]>;
+declare abstract class View<TContract extends TViewContract = TViewContract> extends PresentationPart<TContract> {
     /** Initial content of the part (HTML). Projected when the part exists. */
     get template(): string;
     /**
@@ -26431,41 +27543,670 @@ declare abstract class View<TVC extends TViewContract = TViewContract> {
      * part, in the content produced by `template`.
      */
     get composers(): Readonly<Record<string, TViewSlotDeclaration>>;
-    /** Creation parameters given by the Composer, frozen (6.2). Only inside a handler. */
-    protected get params(): Readonly<Record<string, unknown>>;
+    /**
+     * Behaviors of the View (ADR-21), read once: a Behavior class, or
+     * `Behavior.with(values)` for a parameterised one. They react after the
+     * View, in this order, within the same treatment.
+     */
+    get behaviors(): readonly TBehaviorEntry[];
+    /** @internal Creation parameters given by the Composer, frozen (6.2). */
+    [PART_PARAMS](context: TUnitContext): Readonly<Record<string, unknown>>;
+    /** @internal Description given to the kernel by the Composer that creates the View. */
+    [DESCRIBE$1](): TComponentDeclaration;
+}
+
+/**
+ * @bonsai/view — View contract types (ADR-14, ADR-18)
+ *
+ * The contract a View class is written against: Features it uses, UI keys it
+ * declares, creation parameters its Composer must give, its local state, and the structural
+ * type orchestrating components rely on. Types only.
+ *
+ * Invariants:
+ *   I36 — A View never composes other Views directly (only declares Composers)
+ *   I87 — object key ≡ namespace of the referenced Feature
+ */
+
+/** Creation parameters of a View: values only (A3.d), given by its Composer. */
+type TViewParams = Readonly<Record<string, unknown>>;
+/**
+ * Composite View contract — `features` (channel) + `ui` (DOM) + creation
+ * `params` (ADR-18) + `local` state (ADR-17) + `adapters` of the host
+ * (ADR-36). A single generic on the class:
+ * `View<TViewContract<TFeatures, TUI, TParams, TLocal, TAdapters>>`.
+ * `TParams` defaults to no parameters: the Composer then gives none.
+ * `TLocal` defaults to no local state: the handlers then have no `local`.
+ * `TAdapters` defaults to no adapter: `get adapters()` may then be omitted.
+ */
+type TViewContract<TFeatures extends TFeatureContract = TFeatureContract, TUI extends TUIContract = TUIContract, TParams extends TViewParams = {}, TLocal extends TLocalState = {}, TAdapters extends TAdapterContract = {}> = {
+    readonly features: TFeatures;
+    readonly ui: TUI;
+    readonly params: TParams;
+    readonly local: TLocal;
+    readonly adapters: TAdapters;
+};
+/** Creation parameters declared by the contract of a View class (ADR-18). */
+type TViewParamsOf<TView extends TViewClass> = 0 extends 1 & TView ? TViewParams : InstanceType<TView> extends View<infer Contract> ? Contract["params"] : never;
+/**
+ * Structural type of a concrete View class, independent of its contract.
+ * Used by orchestrating components (Composer) that only depend on the
+ * creation surface, not on the specific contract.
+ */
+type TViewClass = abstract new (...args: any[]) => View<any>;
+/** A slot of the View's part and the Composer that receives its content. */
+type TViewSlotDeclaration = {
+    /** CSS selector matching exactly one element inside the View's part. */
+    readonly slot: string;
+    readonly composer: TComposerClass;
+};
+
+/**
+ * @bonsai/view — local state of a View (ADR-17, view.md annex B)
+ *
+ * The local state is an internal resource of the View (16.5): declared by the
+ * `local` field of its contract, read and changed through the context of its
+ * handlers, undone with a failed unit (G7) and ended with the View (T3). Types only.
+ *
+ * Invariants:
+ *   I42 — typed and declared, reactive, confined, never broadcast, ended with the View
+ *   I45 — the state of a Behavior is a part of it (strate 2b)
+ *   I57 — `local` is a reserved key, not a Channel
+ */
+
+/** Shape of a local state: top-level keys, serializable values (like an Entity state). */
+type TLocalState = {
+    readonly [key: string]: TJsonSerializable;
+};
+/**
+ * Whether a contract declares a local state: `{}` (the default) declares none.
+ * `any` (a View of unknown contract, `TViewClass`) declares none either, so
+ * that every View class stays assignable to it.
+ */
+type THasLocal<TContract extends TViewContract> = 0 extends 1 & TContract ? false : keyof TContract["local"] extends never ? false : true;
+/** Keys of the local state of a contract. */
+type TLocalKey<TContract extends TViewContract> = keyof TContract["local"] & string;
+/** The local state as handlers read it: frozen. */
+type TLocalValue<TContract extends TViewContract> = Immutable<TContract["local"]>;
+/** Read access, given to every handler of a View that declares a local state. */
+type TLocalRead<TContract extends TViewContract> = THasLocal<TContract> extends true ? {
+    /** Current local state, frozen; reflects every `updateLocal` already made. */
+    readonly local: TLocalValue<TContract>;
+} : {};
+/** Read and write access, given to the handlers of host facts and Events. */
+type TLocalAccess<TContract extends TViewContract> = THasLocal<TContract> extends true ? TLocalRead<TContract> & {
+    /**
+     * Changes the local state with an Immer recipe; journaled, undone if the
+     * unit fails (G7). Callbacks and bindings react at the end of the handler.
+     */
+    updateLocal(recipe: (draft: Draft<TContract["local"]>) => void): void;
+} : {};
+/** Payload of a callback `onLocal{Key}Updated` (N1). */
+type TLocalUpdate<TValue> = {
+    readonly actual: TValue;
+    readonly previous: TValue;
+};
+/** Name of the N1 callback of a key: `"currentStep"` → `"onLocalCurrentStepUpdated"`. */
+type TLocalKeyHandlerName<TKey extends string> = `onLocal${Capitalize<TKey>}Updated`;
+
+/**
+ * @bonsai/view — handler contexts and callbacks required by the contract (D18, I48)
+ *
+ * What every View handler receives (a fact or an Event, and a context), and the
+ * handlers the contract obliges the class to write. Types only.
+ *
+ * Every handler receives a context as its second argument (D18):
+ *   - `on{UiKey}{DomEvent}(fact, context: TFactContext)` — `context.query` and `context.trigger`
+ *   - `on{Namespace}{Event}Event(payload, context: TEventContext)` — `context.query` only
+ *   - `onLocal{Key}Updated(update, context: TLocalContext)` — `context.query` only
+ * With a local state (ADR-17), the first two also offer `local` and `updateLocal`,
+ * the last one `local` only.
+ *
+ * Invariants:
+ *   I48 — Handlers are auto-discovered by naming convention
+ *   I82 — Missing handler → compile error through `implements TViewCallbacks`;
+ *         optional for an Event cited in the `on` of a template binding (ADR-26)
+ *   I88 — Contract/Callbacks symmetry
+ */
+
+/**
+ * A fact of the host admitted in the View's part, as data (A3.d): with the
+ * values of its form control the key captures (ADR-44), `value` and `checked`.
+ */
+type TFact<TData extends string = never, TCapture extends string = never> = TFactData<TData> & ("value" extends TCapture ? {
+    /** `value` of the form control of the key, captured at admission (C.5, ADR-44). */
+    readonly value: string;
+} : unknown) & ("checked" extends TCapture ? {
+    /** `checked` of the input of the key, captured at admission (C.5, ADR-44). */
+    readonly checked: boolean;
+} : unknown);
+/** What every fact carries: its type, its key, its captured `data`. */
+type TFactData<TData extends string> = {
+    /** Host event type, e.g. `"click"`. */
+    readonly type: string;
+    /** UI key the target belongs to, `null` when none. */
+    readonly ui: string | null;
+    /**
+     * Values declared by the key (`data`), captured at admission (C.5, ADR-23):
+     * the `data-*` attribute of the closest carrying ancestor in the part, `null`
+     * without one. Empty for a key that captures nothing.
+     */
+    readonly data: Readonly<Record<TData, string | null>>;
+};
+/** What every View handler can do: read its causal context, ask Queries. */
+type TQueryContext<TContract extends TViewContract> = {
+    /** Causal context of the message being handled, established by the kernel (G8, ADR-04). Read-only. */
+    readonly cause: TCausalContext;
+    /** Synchronous, read-only Query on a declared Channel (G5). */
+    query<TKey extends TFlatQueries<TContractChannels<TContract>> & string>(key: TKey, params: TQueryParamsFor<TContractChannels<TContract>, TKey>): TQueryResultFor<TContractChannels<TContract>, TKey>;
+};
+/**
+ * Context of the reaction to a fact of the host. It offers `trigger`: the
+ * right to command is checked at run time (D18, C.4).
+ */
+type TFactContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract> & TLocalAccess<TContract> & {
+    /** Addresses a Command of a declared Feature; delivered after the unit validates (G5). */
+    trigger<TKey extends TFlatTriggers<TContractChannels<TContract>> & string>(key: TKey, payload: TCommandPayloadFor<TContractChannels<TContract>, TKey>): void;
+};
+/**
+ * Context of the reaction to an Event. No `trigger`: an Event, its local relay
+ * or an effect correlated to it grants no right to command (D18).
+ */
+type TEventContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract> & TLocalAccess<TContract>;
+/**
+ * Context of a callback `onLocal{Key}Updated` (ADR-17): a presentation
+ * reaction. It reads and queries; no `updateLocal` (no loop), no `trigger`.
+ */
+type TLocalContext<TContract extends TViewContract = TViewContract> = TQueryContext<TContract> & TLocalRead<TContract>;
+/**
+ * N1 callbacks of the local state (ADR-17): optional, one per top-level key,
+ * called at the end of a handler when the value of that key changed.
+ */
+type TLocalCallbacks<TContract extends TViewContract> = {
+    [Key in TLocalKey<TContract> as TLocalKeyHandlerName<Key>]?: (update: TLocalUpdate<TLocalValue<TContract>[Key]>, context: TLocalContext<TContract>) => void;
+};
+/**
+ * Maps a DOM event name to its native type in HTMLElementEventMap.
+ * Kept for the contract types; a handler receives a `TFact`, not this event.
+ */
+type TDOMEventFor<TEventName extends string> = TEventName extends keyof HTMLElementEventMap ? HTMLElementEventMap[TEventName] : Event;
+/**
+ * DOM handlers REQUIRED for a UI entry: one per declared event.
+ * I48 UI convention: `on{UIKey}{DomEvent}` (no suffix — ADR-15).
+ */
+type TUIEntryHandlers<TKey extends string, TEntry extends TAnyUIEntry, TContract extends TViewContract = TViewContract> = TEntry extends {
+    readonly events: ReadonlyArray<infer TEvent>;
+} ? {
+    [EventName in TEvent as `on${Capitalize<TKey>}${Capitalize<EventName & string>}`]: (fact: TFact<ExtractData<TEntry>, ExtractCapture<TEntry>>, context: TFactContext<TContract>) => void;
+} : never;
+/**
+ * Intersection of every DOM handler required by a `TUIContract`.
+ * An `events: []` entry requires no handler (I88).
+ */
+type TUICallbacks<TUI extends TUIContract, TContract extends TViewContract = TViewContract> = UnionToIntersection<{
+    [Key in keyof TUI]: TUIEntryHandlers<Key & string, TUI[Key], TContract>;
+}[keyof TUI]>;
+/** Handler of the Event `TNamespace:TEventName` of a View. */
+type TEventHandler<TContract extends TViewContract, TNamespace extends string, TEventName extends string> = (payload: TEventPayloadFor<TContractChannels<TContract>, `${TNamespace}:${TEventName}`>, context: TEventContext<TContract>) => void;
+/**
+ * Event handlers of the `listens` of a `TFeatureContract` (I48 channel):
+ * REQUIRED, except for an Event of `TOn`, which re-runs a template binding and
+ * whose handler is optional (I82 amended, ADR-26).
+ */
+type TEventCallbacks<TContract extends TViewContract, TOn extends string = never> = UnionToIntersection<{
+    [Namespace in keyof TContractChannels<TContract> & string]: {
+        [EventName in TContractChannels<TContract>[Namespace]["listens"][number] as `${Namespace}:${EventName & string}` extends TOn ? never : TChannelHandlerName<Namespace, EventName & string>]: TEventHandler<TContract, Namespace, EventName & string>;
+    } & {
+        [EventName in TContractChannels<TContract>[Namespace]["listens"][number] as `${Namespace}:${EventName & string}` extends TOn ? TChannelHandlerName<Namespace, EventName & string> : never]?: TEventHandler<TContract, Namespace, EventName & string>;
+    };
+}[keyof TContractChannels<TContract> & string]>;
+
+/**
+ * Compiled template of a projection zone (ADR-22, 5-rendu §4.6). The compiler
+ * generates it from Pug (strate 1c, lot 4); it can be written by hand.
+ *
+ * Its functions run only when the projection is engaged, after the unit
+ * validates (C.3): they receive host nodes and nothing else.
+ */
+type TProjectionTemplate<TData = unknown, TNodes = unknown> = {
+    /** Builds the content of the zone from data (SPA mode); inserted in the container. */
+    create(data: TData): Node;
+    /** Locates the dynamic nodes inside the container (hydration, ADR-24 H2). */
+    setup(container: HTMLElement): TNodes;
+    /** Surgical mutations from data, guarded per node (5-rendu §7bis R5). */
+    project(nodes: TNodes, data: TData): void;
+};
+/** Non-empty list of the local state keys a binding is re-run by (ADR-17). */
+type TBindingLocalKeys<TContract extends TViewContract> = readonly [
+    TLocalKey<TContract>,
+    ...TLocalKey<TContract>[]
+];
+/** Parameters of a Query binding: a value, or a function of the creation parameters (A3.d). */
+type TQueryParams<TContract extends TViewContract, TKey extends string, TLocalArgument> = TQueryParamsFor<TContractChannels<TContract>, TKey> | ((viewParams: Readonly<TContract["params"]>, ...local: [TLocalArgument] extends [never] ? [] : [local: TLocalArgument]) => TQueryParamsFor<TContractChannels<TContract>, TKey>);
+/**
+ * Binding fed by a declared Query and re-run by the Events of `on` (ADR-26).
+ * Built with `bind<TContract>()(...)` for `select` and the template to be typed by
+ * the result of the Query.
+ */
+type TQueryBinding<TContract extends TViewContract, TKey extends TFlatQueries<TContractChannels<TContract>> & string, TData = TQueryResultFor<TContractChannels<TContract>, TKey>, TOn extends TBindingEvents<TContract> = TBindingEvents<TContract>> = {
+    readonly template: TProjectionTemplate<TData>;
+    /** `"ns:query"` key of a Query declared in `features[ns].queries`. */
+    readonly query: TKey;
+    /** Parameters of the Query: a value, or a function of the View's creation parameters (A3.d). */
+    readonly params?: TQueryParams<TContract, TKey, never>;
+    /** Events that re-run the Query: declared in `features[ns].listens`, never empty. */
+    readonly on: TOn;
+    readonly local?: undefined;
+    /** Pure presentation derivation of the result, without business authority (A4.d). */
+    readonly select?: (result: TQueryResultFor<TContractChannels<TContract>, TKey>) => TData;
+};
+/**
+ * Binding fed by a declared Query and re-run by keys of the local state (ADR-17),
+ * and by the Events of `on` if any. `params` and `select` receive the local state.
+ */
+type TQueryLocalBinding<TContract extends TViewContract, TKey extends TFlatQueries<TContractChannels<TContract>> & string, TData = TQueryResultFor<TContractChannels<TContract>, TKey>, TOn extends TBindingEvents<TContract> | undefined = TBindingEvents<TContract> | undefined> = {
+    readonly template: TProjectionTemplate<TData>;
+    readonly query: TKey;
+    readonly params?: TQueryParams<TContract, TKey, TLocalValue<TContract>>;
+    readonly on?: TOn;
+    /** Keys of the local state that re-run the binding at the end of a handler, never empty. */
+    readonly local: TBindingLocalKeys<TContract>;
+    readonly select?: (result: TQueryResultFor<TContractChannels<TContract>, TKey>, local: TLocalValue<TContract>) => TData;
+};
+/**
+ * Binding fed by the local state alone (ADR-17): no Query; its data is the
+ * local state, or what `select` derives from it.
+ */
+type TLocalBinding<TContract extends TViewContract, TData = TLocalValue<TContract>> = {
+    readonly template: TProjectionTemplate<TData>;
+    readonly query?: never;
+    readonly on?: never;
+    readonly params?: never;
+    readonly local: TBindingLocalKeys<TContract>;
+    readonly select?: (local: TLocalValue<TContract>) => TData;
+};
+/** Non-empty list of `"ns:event"` keys a binding is re-run by. */
+type TBindingEvents<TContract extends TViewContract> = readonly [
+    TFlatListens<TContractChannels<TContract>>,
+    ...TFlatListens<TContractChannels<TContract>>[]
+];
+/** Static binding: no data, projected once when the View is created. */
+type TStaticBinding = {
+    readonly template: TProjectionTemplate<undefined>;
+    readonly query?: never;
+    readonly on?: never;
+    readonly local?: never;
+};
+/** Any binding of a View: static, fed by one of its declared Queries, or by its local state. */
+type TTemplateBinding<TContract extends TViewContract> = TStaticBinding | TLocalBinding<TContract, unknown> | {
+    [Key in TFlatQueries<TContractChannels<TContract>> & string]: TQueryBinding<TContract, Key, unknown> | TQueryLocalBinding<TContract, Key, unknown>;
+}[TFlatQueries<TContractChannels<TContract>> & string];
+/**
+ * Template bindings of a View (ADR-22 modes):
+ *   - `null` — mode A, no template (N1 projections through `getUI()` only);
+ *   - `{ root }` — mode B, one template covers the whole part;
+ *   - `{ [uiKey]: binding }` — mode C, one template per UI key, as islands.
+ */
+type TViewTemplates<TContract extends TViewContract> = null | {
+    readonly root: TTemplateBinding<TContract>;
+} | {
+    readonly [Key in keyof TContract["ui"] & string]?: TTemplateBinding<TContract>;
+};
+/** Union of the `"ns:event"` keys cited in the `on` of some bindings. */
+type TTemplateEvents<TTemplates> = TTemplates extends null ? never : {
+    [Key in keyof TTemplates]: TTemplates[Key] extends {
+        readonly on?: infer On;
+    } ? On extends readonly (infer EventName)[] ? EventName & string : never : never;
+}[keyof TTemplates];
+/**
+ * Signatures of the helper returned by `bind<TContract>()`: with `select`, the
+ * template receives its output; without, it receives the result of the Query
+ * as is, which must therefore be the data of the template.
+ */
+type TBind<TContract extends TViewContract> = {
+    <TKey extends TFlatQueries<TContractChannels<TContract>> & string, const TOn extends TBindingEvents<TContract>, TData>(binding: TQueryBinding<TContract, TKey, TData, TOn> & {
+        readonly select: (result: TQueryResultFor<TContractChannels<TContract>, TKey>) => TData;
+    }): TQueryBinding<TContract, TKey, TData, TOn>;
+    <TKey extends TFlatQueries<TContractChannels<TContract>> & string, const TOn extends TBindingEvents<TContract>>(binding: TQueryBinding<TContract, TKey, TQueryResultFor<TContractChannels<TContract>, TKey>, TOn> & {
+        readonly select?: undefined;
+    }): TQueryBinding<TContract, TKey, TQueryResultFor<TContractChannels<TContract>, TKey>, TOn>;
+};
+/**
+ * Signatures of the helper returned by `bindLocal<TContract>()` (ADR-17): a
+ * binding re-run by keys of the local state. With a Query, `params` and
+ * `select` receive the local state and `on` may be left out; without, its
+ * data is the local state, or what `select` derives from it.
+ */
+type TBindLocal<TContract extends TViewContract> = {
+    <TKey extends TFlatQueries<TContractChannels<TContract>> & string, TData, const TOn extends TBindingEvents<TContract> | undefined = undefined>(binding: TQueryLocalBinding<TContract, TKey, TData, TOn> & {
+        readonly select: (result: TQueryResultFor<TContractChannels<TContract>, TKey>, local: TLocalValue<TContract>) => TData;
+    }): TQueryLocalBinding<TContract, TKey, TData, TOn>;
+    <TKey extends TFlatQueries<TContractChannels<TContract>> & string, const TOn extends TBindingEvents<TContract> | undefined = undefined>(binding: TQueryLocalBinding<TContract, TKey, TQueryResultFor<TContractChannels<TContract>, TKey>, TOn> & {
+        readonly select?: undefined;
+    }): TQueryLocalBinding<TContract, TKey, TQueryResultFor<TContractChannels<TContract>, TKey>, TOn>;
+    <TData>(binding: TLocalBinding<TContract, TData> & {
+        readonly select: (local: TLocalValue<TContract>) => TData;
+    }): TLocalBinding<TContract, TData>;
+    (binding: TLocalBinding<TContract> & {
+        readonly select?: undefined;
+    }): TLocalBinding<TContract>;
+};
+/**
+ * Single `implements` clause of a View (ADR-14, I88): the handlers of the
+ * Events it listens to and of the host events it declares, and the optional
+ * N1 callbacks of its local state (ADR-17). With the type of its `templates`,
+ * the handler of an Event cited in an `on` becomes optional (I82 amended, ADR-26).
+ */
+type TViewCallbacks<TContract extends TViewContract, TTemplates = null> = TEventCallbacks<TContract, TTemplateEvents<TTemplates>> & TUICallbacks<TContract["ui"], TContract> & TLocalCallbacks<TContract>;
+
+/** A template binding after its checks at description (internal). */
+type TCheckedBinding = {
+    readonly key: string;
+    readonly template: TProjectionTemplate;
+    readonly query: {
+        readonly namespace: string;
+        readonly name: string;
+        readonly key: string;
+    } | null;
+    readonly params: unknown;
+    readonly on: readonly string[];
+    /** Keys of the local state that re-run the binding (ADR-17); empty when it reads none. */
+    readonly local: readonly string[];
+    /** With a Query: `(result, local?)`; without: `(local)`. */
+    readonly select: ((first: unknown, local?: unknown) => unknown) | null;
+};
+
+/**
+ * What the description of a View needs from one of its parts — the View
+ * itself or one of its Behaviors (ADR-21) — once its declarations are read.
+ * A part keeps its own state; this is how the description drives it.
+ *
+ * @internal
+ */
+type TPartRuntime = {
+    /** Class name, for the messages of errors. */
+    readonly name: string;
+    readonly features: TFeatureContract;
+    readonly uiEvents: TUIContract;
+    readonly selectors: Readonly<Record<string, string>>;
+    readonly bindings: readonly TCheckedBinding[];
+    /** Names of the methods the part declares: candidates for its handlers (I48). */
+    readonly methods: readonly string[];
+    /** The part itself, receiver of its handlers. */
+    readonly receiver: Record<string, (...args: unknown[]) => void>;
+    /** Makes the unit context available to `getUI` and `params` while the action runs. */
+    run<TResult>(context: TUnitContext, action: () => TResult): TResult;
+    /** Evaluates `localState` and checks the `local` keys of the bindings against it (ADR-17). */
+    startLocal(context: TUnitContext): void;
+    /** Current local state of the part, to compare at the end of a treatment. */
+    snapshot(): TLocalState | null;
+    /**
+     * Calls the N1 callbacks of the keys changed since `before` (ADR-17) and
+     * returns those keys.
+     */
+    notify(context: TUnitContext, before: TLocalState | null): ReadonlySet<string>;
+    /** One projection pass on some of its bindings. */
+    project(context: TUnitContext, bindings: readonly TCheckedBinding[], creation: boolean, part?: TResourceHandle): void;
+    /** Contexts given to its handlers, typed by its contract. */
+    eventContext(context: TUnitContext): unknown;
+    factContext(context: TUnitContext): unknown;
+};
+/** Options of a part when the View describes it. @internal */
+type TPartOptions = {
+    /** Initial HTML of the part: `templates.root` excludes it. Empty for a Behavior. */
+    readonly initial: string;
+    /** Whether `templates.root` is allowed: only for the View, which has a part. */
+    readonly allowRoot: boolean;
+    /** Whether the host View covers its whole part with `templates.root`: then the part projects nothing. */
+    readonly hostRoot: boolean;
+};
+
+/** @internal Reads the declarations of a part and gives the description its runtime. */
+declare const DESCRIBE_PART: unique symbol;
+/** @internal Creation parameters of a part: the View's from its Composer, a Behavior's from `with()`. */
+declare const PART_PARAMS: unique symbol;
+/**
+ * What a View and its Behaviors share (ADR-21): declarations of the same form
+ * (`features`, `uiEvents`, `uiElements`, `localState`, `templates`), projection
+ * on their own keys, a confined part of the local state (ADR-17) and the
+ * handler context machinery. Not exported: a part is either a View or a Behavior.
+ *
+ * @internal
+ */
+declare abstract class PresentationPart<TContract extends TViewContract = TViewContract> {
+    #private;
+    /** Features: Events it listens to, Queries it asks, Commands it addresses. */
+    abstract get features(): TContract["features"];
+    /**
+     * Adapters of the host (ADR-36): same shape as `features`, kept apart so
+     * that the code says which Channels belong to the host. None by default.
+     */
+    get adapters(): TContract["adapters"];
+    /** UI keys with their element subtype and the host events they declare. */
+    abstract get uiEvents(): TContract["ui"];
+    /** CSS selector of each UI key, resolved inside the View's part. */
+    abstract get uiElements(): TUIElements<TContract["ui"]>;
+    /**
+     * Template bindings (ADR-26): for each zone, the template, the declared
+     * Query that feeds it and the Events that re-run it. `null` (default): no
+     * template. Projected when the View is created, then after each Event of
+     * an `on`, unless the output is shallow-equal to the last one projected.
+     */
+    get templates(): TViewTemplates<TContract>;
+    /**
+     * Initial local state (ADR-17), typed by `TContract["local"]`. Evaluated
+     * once, when the View is created, in the unit of its creator (§2.5); the
+     * handlers then read it by `context.local` and change it by
+     * `context.updateLocal(recipe)`. Without a `local` in the contract: none.
+     */
+    get localState(): TContract["local"];
+    /** Creation parameters, frozen (6.2, A3.d). Only inside a handler. */
+    protected get params(): Readonly<TContract["params"]>;
     /**
      * I39 — typed projection on a UI key. Every operation is *prepared*: it is
      * engaged after the unit validates (C.3). Only inside a handler.
      */
-    getUI<K extends keyof TVC["ui"] & string>(key: K): TProjectionNode<ExtractEl<TVC["ui"][K]>>;
-    /** @internal Description given to the kernel by the Composer that creates the View. */
-    [DESCRIBE$1](): TComponentSpec;
+    getUI<TKey extends keyof TContract["ui"] & string>(key: TKey): TProjectionNode<ExtractElement<TContract["ui"][TKey]>>;
+    /** @internal Creation parameters of the part, given the unit context. */
+    abstract [PART_PARAMS](context: TUnitContext): Readonly<Record<string, unknown>>;
+    /** @internal Reads the declarations once (I81) and returns what the description drives. */
+    [DESCRIBE_PART](options: TPartOptions, base: object): TPartRuntime;
 }
 
+/** @internal Gives a Behavior instance the parameters its View declared. */
+declare const GIVE_PARAMS: unique symbol;
 /**
- * @bonsai/foundation — Foundation abstract base class (migration lot M6.2)
+ * Behavior — reusable, blind part of the code of a View (ADR-21, théorie 16.7).
+ * Same declarations as a View (`features`, `uiEvents`, `uiElements`,
+ * `localState`, `templates` on its own keys) and the same handler contexts;
+ * no `template`, no `composers`, no `behaviors`: it has no part.
  *
- * One Foundation per root (G6). It is a child of the root, which owns its
- * existence. It admits one element of the host as a distributable resource —
- * by default `body` — and attributes the content of its declared slots to
- * Composers. It creates no View (D11) and has no Channel in V1.
+ * ```ts
+ * class TooltipBehavior
+ *   extends Behavior<TTooltipContract>
+ *   implements TBehaviorCallbacks<TTooltipContract>
+ * {
+ *   get features()   { return {}; }
+ *   get uiEvents()   { return tooltipUi; }
+ *   get uiElements() { return { tip: "[data-tip]" }; }
+ *   get localState() { return { shown: 0 }; }
+ *   onTipMouseenter(_fact: TFact, context: TFactContext<TTooltipContract>): void {
+ *     context.updateLocal((draft) => { draft.shown += 1; });
+ *   }
+ * }
  *
- *   - `get composers()` — the slots of the admitted element, each with the
- *     Composer that receives its content. Read once, at startup (I67).
+ * class CartView extends View<TCartContract> {
+ *   get behaviors() { return [TooltipBehavior, TrackingBehavior.with({ category: "cart" })] as const; }
+ * }
+ * ```
  *
- * A slot is a selector that must match exactly one element inside the admitted
- * element; otherwise its materialisation fails and is reported (Foundation §3).
+ * Its code designates neither its View nor the View's keys (I44): `getUI`,
+ * `context.local` and `this.params` are its own.
+ */
+declare abstract class Behavior<TContract extends TBehaviorContract = TBehaviorContract> extends PresentationPart<TContract> {
+    #private;
+    /**
+     * Declares this Behavior with its parameters, for `get behaviors()`:
+     * values only, captured and frozen (A3.d). Read by `this.params`.
+     */
+    static with<TClass extends TBehaviorClass>(this: TClass, params: TBehaviorParamsOf<TClass>): TBehaviorWith<TClass>;
+    /** @internal */
+    [PART_PARAMS](): Readonly<Record<string, unknown>>;
+    /** @internal */
+    [GIVE_PARAMS](params: Readonly<Record<string, unknown>>): void;
+}
+
+/** Options of a `ProjectionList` (5-rendu §6.1). */
+type TProjectionListOptions<TItem, TItemNodes> = {
+    /** Attribute carrying the key of each item element, e.g. `"data-item-id"`. */
+    readonly keyAttribute: string;
+    /** Unique key of an item. */
+    readonly key: (item: TItem) => string;
+    /** Creates the element of a new item at `index`; the list sets `keyAttribute` on it. */
+    readonly create: (item: TItem, index: number) => HTMLElement;
+    /** Locates the dynamic nodes of an item element. */
+    readonly setup: (element: HTMLElement) => TItemNodes;
+    /**
+     * Updates the nodes of an item. Called for every item on every
+     * reconciliation, changed or not: it must guard each node
+     * (`if (node.textContent !== value)`) and never create nor remove nodes (R5).
+     */
+    readonly update: (nodes: TItemNodes, item: TItem, index: number) => void;
+};
+
+/**
+ * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
  *
- * Removed with this lot: the `body` / `html` getters (the Foundation holds no
- * host element: theory D3, Foundation §2) and the `onAttach` / `onDetach`
- * hooks (global DOM listeners are a matter for adapters, D7).
- *
- * Invariants:
- *   I20  — Only Composers create or destroy Views
- *   I67  — Structural stability of the Foundation's first level (ADR-20)
+ * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
+ * `project()`. It therefore runs only when the projection is engaged, after
+ * the unit validates (C.3), and adds no listener: the View's part already
+ * delegates one listener per declared event type, and the item touched is
+ * identified by a value captured with the fact (`data`, C.5).
  *
  * @packageDocumentation
  */
+
+/**
+ * Keyed list over the element children of a container. At construction it
+ * adopts the children carrying `keyAttribute` — those `create()` of the template
+ * just produced, or a server rendering (ADR-24) — without recreating them.
+ */
+declare class ProjectionList<TItem, TItemNodes> {
+    #private;
+    constructor(container: HTMLElement, options: TProjectionListOptions<TItem, TItemNodes>);
+    /**
+     * Reconciles the container with `items`, in this order: updates known items,
+     * moves only misplaced ones (`insertBefore`), creates new ones, removes the
+     * elements whose key is gone. O(n) through the map of keys.
+     */
+    reconcile(items: readonly TItem[]): void;
+    /** Nodes of an item by its key. */
+    nodes(key: string): TItemNodes | undefined;
+}
+
+/** Locates the dynamic nodes of a branch, from its first node (`null` if empty). */
+type TSwitchSetup<TNodes> = (branch: number, first: ChildNode | null) => TNodes;
+/** Builds the content of a branch, `null` for branch `-1`. */
+type TSwitchCreate = (branch: number) => Node | null;
+
+/**
+ * @bonsai/view — ProjectionSwitch: conditional zone of a template (5-rendu §8.4).
+ *
+ * The compiled form of a Pug `if` / `else if` / `else` chain. The active
+ * branch sits between two comment markers, the start one naming it:
+ *
+ *   <!--bonsai-if:1--> …nodes of branch 1… <!--/bonsai-if-->
+ *
+ * Branch `-1` is "no branch" (an `if` without `else` whose tests all fail).
+ * Like `ProjectionList`, it runs only when the projection is engaged (C.3):
+ * built in `setup()`, switched in `project()`. A branch switch recreates the
+ * nodes of the new branch; keeping the same branch only projects it.
+ *
+ * @packageDocumentation
+ */
+
+declare class ProjectionSwitch<TNodes = unknown> {
+    #private;
+    /** Markers and content of a branch, as `create()` of a template inserts them. */
+    static create(branch: number, content: Node | null): DocumentFragment;
+    /**
+     * Adopts the markers starting at `start` and the branch they enclose —
+     * produced by `create()` of the template or by a server rendering (ADR-24).
+     */
+    constructor(start: ChildNode | null, setup: TSwitchSetup<TNodes>);
+    /** Index of the active branch, `-1` for none. */
+    get branch(): number;
+    /** Nodes of the active branch, as its setup located them. */
+    get nodes(): TNodes;
+    /** End marker: the node after it is the next sibling of the zone. */
+    get end(): Comment;
+    /**
+     * Makes `branch` the active one. Same branch: returns its nodes, untouched.
+     * Another branch: removes the current nodes, inserts the created ones,
+     * renames the start marker and locates the new nodes.
+     */
+    project(branch: number, create: TSwitchCreate, setup: TSwitchSetup<TNodes>): TNodes;
+}
+
+/**
+ * @bonsai/view — `ui()`, the builder of a UI entry (ADR-14, ADR-15)
+ *
+ * Invariants:
+ *   I85 — `ui<TElement>()(events)` is the only TUIEntry helper (curried form)
+ *   I86 — `events` is always present in TUIEntry (never optional)
+ */
+
+/**
+ * Builder of a UI entry (I85 — the only mechanism).
+ *
+ * Encodes the TElement subtype through the `_el?` phantom and captures the runtime
+ * events. The curried form keeps literal inference of `events` while `TElement` is
+ * given explicitly (TypeScript limitation: `const T` on a parameter loses the
+ * literal when another type parameter is passed explicitly with a default).
+ *
+ * Constraints (ADR-15):
+ *  - `TEvents` ⊆ `TEventsFor<TElement>` — valid names + consistent semantics
+ *  - `HasNoDuplicates<TEvents>` — forbids double addEventListener binding
+ *
+ * @example ui<HTMLButtonElement>()(["click"])           // interactive
+ * @example ui<HTMLSpanElement>()([])                    // explicitly non-interactive
+ * @example ui<HTMLInputElement>()(["input", "change"])  // 2 required handlers
+ * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
+ * @example ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })  // fact.data.itemId (ADR-23)
+ * @example ui<HTMLInputElement>()(["input"], { capture: ["value"] })  // fact.value (ADR-44)
+ */
+declare function ui<TElement extends HTMLElement = HTMLElement>(): <const TEvents extends ReadonlyArray<TEventsFor<TElement>>, const TData extends string = never, const TCapture extends TCaptureFor<TElement> = never>(events: HasNoDuplicates<TEvents> extends true ? TEvents : never, options?: TUIEntryOptions<NoInfer<TEvents[number]>, TData, TCapture>) => TUIEntry<TElement, TEvents, NoInfer<TData>, NoInfer<TCapture>>;
+
+/**
+ * Typed binding helper (ADR-26): `select` receives the result of the Query,
+ * the template receives the output of `select`, and `on` keeps its literal
+ * keys for `TViewCallbacks`.
+ *
+ * ```ts
+ * const items = bind<TCartViewContract>()({
+ *   template: CartItemsTemplate,
+ *   query: "cart:items",
+ *   on: ["cart:itemAdded", "cart:itemRemoved"],
+ *   select: (items) => items.filter((item) => item.quantity > 0)
+ * });
+ * ```
+ */
+declare function bind<TContract extends TViewContract>(): TBind<TContract>;
+/**
+ * Typed helper of a binding re-run by the local state (ADR-17): `params` and
+ * `select` receive the local state, the template receives the output of
+ * `select`, or the local state itself for a binding without Query.
+ *
+ * ```ts
+ * const page = bindLocal<TCatalogViewContract>()({
+ *   template: PageTemplate,
+ *   query: "catalog:products",
+ *   params: (_viewParams, local) => ({ page: local.page }),
+ *   local: ["page"],
+ *   select: (products, local) => ({ products, page: local.page })
+ * });
+ * ```
+ */
+declare function bindLocal<TContract extends TViewContract>(): TBindLocal<TContract>;
 
 /** A slot of the admitted element and the Composer that receives its content. */
 type TSlotDeclaration = {
@@ -26480,6 +28221,7 @@ type TFoundationOptions = {
     /** CSS selector of the element admitted by the Foundation. Default `body`. */
     readonly anchor?: string;
 };
+
 declare abstract class Foundation {
     /**
      * Declares the Foundation's slots — Composer §1.3.
@@ -26491,58 +28233,60 @@ declare abstract class Foundation {
      */
     abstract get composers(): TFoundationSlots;
     /** @internal Description given to the kernel by the Application. */
-    [DESCRIBE$1](options?: TFoundationOptions): TComponentSpec;
+    [DESCRIBE$1](options?: TFoundationOptions): TComponentDeclaration;
 }
 
 /**
- * @bonsai/application — Application class
- *
- * Capabilities (ADR-07, ADR-08, ADR-09):
- *   - constructor({ features, components?, causalBound? }) — declares the application manifest
- *   - start() — phased bootstrap on the communication kernel (migration lot M6.1):
- *       Phase 0a: namespace format validation (assertValidNamespace)
- *       Phase 0b: pure instantiation of the Features (inert ctor — I94)
- *       Phase 0c: read instance.listens/queries/dependsOn — cross-reference validation (I70)
- *       Phase 1: kernel startup — one `Root` per Application (G6); the Features
- *                become its children in an order that respects their initial
- *                initial dependencies (`dependsOn`, C.1); each creates its Entity,
- *                registers its handlers and runs `onInit()` inside the startup
- *                unit (§2.5, I56)
- *       Then the Foundation (if any), which creates its Composers, which
- *       create the Views (lot M6.2)
- *
- * Invariants:
- *   I23  — Application is dormant at runtime (no handle/emit/listen/request)
- *   I21  — The manifest guarantees uniqueness at compile time; Application
- *          validates format, reserved names and `channel` consistency at bootstrap
- *   I33  — An Application without a Foundation cannot render anything
- *          (still not enforced: the Foundation stays optional — a headless
- *          Application is legitimate in tests)
- *   I56  — Every Feature's onInit() runs before the Foundation is created
- *   I68  — The namespace is carried by the manifest, not by a static (ADR-08)
- *   I69  — The manifest is the single source of truth for identity (ADR-08)
- *   I70  — Every reference to an external namespace MUST be validated against
- *          the manifest — read from instance.listens/queries (ADR-09)
- *   I71  — `RESERVED_NAMESPACES` is a framework constant (ADR-08)
- *   I94  — The Feature constructor is inert: it creates no Entity and
- *          touches no kernel; everything happens at startup (ADR-09)
- *
- * Not delivered yet:
- *   - stop()
- *   - SSR (serverState)
- *   - DevTools
- *   - ESM BonsaiRegistry
- *
- * @packageDocumentation
+ * The adapters of an Application (ADR-36): classes of single instance, and
+ * instances declared by `with` or `scope`. Resolved and checked before any
+ * side effect, so that a misdeclared host never reaches the kernel.
  */
+/** What `adapters` accepts: a class of single instance, or a declared instance. */
+type TApplicationAdapter = TAdapterClass | TAdapterInstance;
+
+/**
+ * The DevTools of an Application (ADR-40), enabled by its option `devTools`.
+ *
+ * Reading — trace, registry, causal chain, errors, snapshot — stays outside
+ * the application transport (O2): it admits nothing and creates no message.
+ * Restoring changes the model: it is an admission (A5.c), checked whole before
+ * anything changes, then admitted Feature by Feature with an unknown
+ * antecedent, which grants no right to command (D18).
+ */
+/** The state of the Entities, by namespace of their Feature. */
+type TApplicationSnapshot = {
+    readonly entities: Readonly<Record<string, unknown>>;
+};
+type TBonsaiDevTools = {
+    /** Observes the trace as it is written; returns the unsubscription. */
+    onTrace(listener: (entry: TTraceEntry) => void): () => void;
+    /** The living Channels: Commands, Queries, Events with their subscribers in order of delivery. */
+    getChannelRegistry(): TChannelRegistryEntry[];
+    /** The entries whose context is `contextId` or descends from it, in the order of the trace. */
+    getCausalChain(contextId: string): TTraceEntry[];
+    /** The failed units, filtered by `code` of `BonsaiError` if given. */
+    getErrors(code?: string): Extract<TTraceEntry, {
+        type: "unit-failed";
+    }>[];
+    /** The current state of every Entity (frozen). */
+    getSnapshot(): TApplicationSnapshot;
+    /**
+     * Restores the state of the Entities named by the snapshot; the others keep
+     * theirs. All is checked first — known namespaces, schema and invariants of
+     * each Entity —, so that a refusal changes nothing.
+     *
+     * @throws BonsaiError `INVALID_SNAPSHOT`.
+     */
+    restoreSnapshot(snapshot: TApplicationSnapshot): void;
+};
 
 /**
  * Application Features manifest — loose structural type accepted at runtime
  * by `Application`. Strict consistency (camelCase, reserved words,
- * `TSelfNS ↔ key` agreement) is enforced on the caller side by
- * `StrictManifest<M>` through `satisfies` (see ADR-08 and `@bonsai/feature/types`).
+ * `TSelfNamespace ↔ key` agreement) is enforced on the caller side by
+ * `StrictManifest<TManifest>` through `satisfies` (see ADR-08 and `namespace/feature.manifest.types.ts` in `@bonsai/feature`).
  */
-type TFeaturesManifest = Readonly<Record<string, new (namespace: string) => Feature<any, any, any>>>;
+type TFeaturesManifest = Readonly<Record<string, new (namespace: never) => Feature<any, any, any, any>>>;
 /**
  * Application constructor options.
  *
@@ -26560,51 +28304,68 @@ type TFeaturesManifest = Readonly<Record<string, new (namespace: string) => Feat
  *   Default `"body"`.
  * - `router`: activates the Feature of navigation (D15), namespace `router`
  *   (reserved: it is not declared among `features`).
- * - `adapters`: built-in adapters of the host (D7, annex B), one per category
- *   (B.2). They are created after the Features and before the Foundation, and
- *   need `document`. A class lists the namespaces it requires (`requires`).
+ * - `adapters`: adapters of the host (D7, annex B, ADR-36): a class of single
+ *   instance (`HistoryAdapter`), the same with creation parameters
+ *   (`HistoryAdapter.with({ … })`), or an instance of a category of several
+ *   (`LocalStorageAdapter.scope("cartStorage", { prefix: "cart:" })`). They are
+ *   created after the Features and before the Foundation, and need `document`.
+ *   Their dependencies must name Channels of the root (I70).
  * - `causalBound`: the bound on causal chains fixed by the Manifest (D9).
  *   Default 50.
  * - `onTrace`: technical sink of the kernel trace (O2), outside the
  *   application transport. Default: `reportToConsole` in development
  *   (`__DEV__`), which reports the failures no component receives; nothing in
  *   production. `null` disables it.
+ * - `traceLimit`: entries the trace of the root keeps, a ring buffer
+ *   (ADR-40). Default 1 000. `onTrace` still receives every entry.
+ * - `devTools`: `true` makes `app.devTools` available once started (ADR-40);
+ *   `null` otherwise, in development as in production.
  */
-type TApplicationOptions<M extends TFeaturesManifest = TFeaturesManifest> = {
-    readonly features?: M;
+type TApplicationOptions<TManifest extends TFeaturesManifest = TFeaturesManifest> = {
+    readonly features?: TManifest;
     readonly components?: readonly TManifestEntry[];
     readonly foundation?: new () => Foundation;
     readonly document?: Document;
     readonly anchor?: string;
     readonly router?: boolean;
-    readonly adapters?: readonly TAdapterClass[];
-    /** Serializable creation parameters of the adapters, by category (Manifest, 16.9). */
-    readonly adapterOptions?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+    readonly adapters?: readonly TApplicationAdapter[];
     readonly causalBound?: number;
     readonly onTrace?: ((entry: TTraceEntry) => void) | null;
+    readonly traceLimit?: number;
+    readonly devTools?: boolean;
 };
-/** A built-in adapter class: a category, the namespaces it needs, and its description for the kernel. */
-type TAdapterClass = (new () => object) & {
-    readonly category: string;
-    readonly requires?: readonly string[];
+/**
+ * Options of `start()` (ADR-24, ADR-39).
+ *
+ * `serverState`: the state the server rendered, by namespace of Feature. Each
+ * slice becomes the initial state of the Entity of its Feature, without any
+ * Event, before `onInit`; the schema and invariants of the Entity check it at
+ * the end of startup. The framework never reads it in the DOM: the application
+ * chooses its source (inline JSON, fetch…).
+ */
+type TStartOptions = {
+    readonly serverState?: Readonly<Record<string, unknown>>;
 };
-declare class Application<M extends TFeaturesManifest = TFeaturesManifest> {
+
+declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifest> {
     #private;
-    constructor(options?: TApplicationOptions<M>);
+    constructor(options?: TApplicationOptions<TManifest>);
     /**
      * Phased bootstrap (ADR-07, ADR-09). Can only be called once.
      *
      * @throws when called twice (no re-bootstrap)
      * @throws `BonsaiNamespaceError` when the manifest breaks the invariants
      *   (runtime safety net — compile time should already have caught it
-     *   through `StrictManifest<M>`).
+     *   through `StrictManifest<TManifest>`).
      * @throws `ManifestError` when the initial Query dependencies are cyclic (C.1).
      * @throws `StartupError` when a Feature fails during startup: the model
      *   under construction is abandoned (§2.5).
      */
-    start(): void;
+    start(options?: TStartOptions): void;
     /** The communication root (one per Application, G6); `null` before start(). */
     get root(): Root | null;
+    /** The DevTools (ADR-40): with the option `devTools`, `null` otherwise. */
+    get devTools(): TBonsaiDevTools | null;
     /**
      * Removes the observers that Bonsai registered on the host (B.2). The model
      * is not destroyed: this is the only part of a stop that exists yet.
@@ -26614,5 +28375,5 @@ declare class Application<M extends TFeaturesManifest = TFeaturesManifest> {
     get started(): boolean;
 }
 
-export { Application, BehaviorError, BonsaiError, BonsaiNamespaceError, BroadcastError, CommandError, Composer, DuplicateHandlerError, Entity, EntityReentrancyError, Feature, Foundation, HistoryAdapter, Immer, ListenerError, MutationError, NoHandlerError, RESERVED_NAMESPACES, RXJS, RenderError, RequestError, RouteEntity, RouterFeature, Valibot, View, assertValidNamespace, bindEntityState, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
-export type { AlwaysParameters, AnyFunction, ArrayEntry, CamelCase, CamelCaseNamespace, ElementType, EmptyObject, Entry, ExcludeOptionalKeys, ExtractEl, HasNoDuplicates, IfEquals, IsEmptyObject, IsEqual, KeysOfUnion, LastOf, MutableKeys, OptionalKeys$1 as OptionalKeys, PickByValue, PickByValueExact, Push, RequiredFieldsOnly, RequiredKeys, ReservedNamespace, StrictArrayOfKeys, StrictArrayOfValues, StrictManifest, StringDigit, StringHash, TAdapterClass, TAllLetters, TAnyEventPayload, TApplicationOptions, TBonsaiNamespaceErrorCode, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TClass, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConstructor, TDOMEventFor, TDictionary, TDictionaryArray, TDictionaryValue, TEntityEvent, TEntityInvariant, TEntityRecipe, TEntityState, TEntries, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TExcludeKeys, TExcludeValues, TFact, TFactContext, TFalsy, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureQueryContext, TFeatureRef, TFeatureRefForNS, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, TFunctionPropertyNames, THistoryAdapterOptions, THistoryObservation, TInstanceOrT, TJsonArray, TJsonDictionary, TJsonObject, TJsonPrimitive, TJsonSerializable, TJsonValue, TListenCallbacks, TLookup, TLowerLetter, TMapEntry, TMutationParams, TNavigationMode, TNonEmptyString, TNonFunctionPropertyNames, TNonUndefined, TNullish, TNumericDictionary, TNumericJsonDictionary, TObjectEntry, TObjectKeys, TOneLetter, TParameters, TPrimitive, TProjectionNode, TPropertyName, TPropertyNameByNotType, TPropertyNameByType, TPropertyNames, TQueryCallbacks, TQueryContext, TQueryParamsFor, TQueryResultFor, TRoute, TRouterDef, TSetEntry, TSlotDeclaration, TStrictFeatureClass, TTokenDef, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TUpperLetter, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewSlotDeclaration, TuplifyUnion, UnionToIntersection, ValidatedManifest, ValuesType, Whitespace };
+export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, ERROR_CATALOGUE, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RESTORE_ENTITY, RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, reasonOf, scrollProjections, serializeRoute, ui, warning };
+export type { CamelCase, CamelCaseNamespace, ExtractCapture, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterChannel, TAdapterChannelDefinition, TAdapterChannelOf, TAdapterClass, TAdapterContract, TAdapterDependencies, TAdapterDescribeOptions, TAdapterDescription, TAdapterEntries, TAdapterFailure, TAdapterHolds, TAdapterHost, TAdapterInstance, TAdapterParams, TAdapterParamsOf, TAdapterPartOf, TAdapterReaction, TAdapterReference, TAnyEntity, TAnyUIEntry, TApplicationAdapter, TApplicationOptions, TApplicationSnapshot, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiDevTools, TBonsaiErrorCode, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCaptureFor, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConnectivityChannel, TConnectivityObservation, TConnectivityReading, TConsumedChannel, TConsumedChannels, TContractChannels, TDOMEventFor, TDependencyToken, TDocumentChannel, TDocumentObservation, TDocumentOperation, TDocumentParams, TDocumentProjectionDependencies, TDocumentProjections, TDocumentProjector, TDocumentReading, TDocumentRelay, TDomainAdapterToken, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEnvironmentChannel, TEnvironmentReading, TErrorEntry, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureAdapterDependencies, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryChannel, THistoryObservation, THistoryOperation, THistoryParams, THostClaim, TIntentForm, TInvariantDetails, TJsonSerializable, TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TLifecycleSignal, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoAdapterDependencies, TNoFeatureDependencies, TNotificationClassification, TNotificationDescription, TOperationDescription, TOperationName, TOriginKind, TOwnEventName, TProjectionDependencies, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TProjections, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TQueryableAdapterContract, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TScrollChannel, TScrollPosition, TScrollProjections, TScrollProjector, TScrollReading, TScrollRequestResult, TScrollRestoration, TShortcutDeclaration, TSlotDeclaration, TStartOptions, TStaticBinding, TStorageChannel, TStorageEntries, TStorageEntryState, TStorageObservation, TStorageOperation, TStorageParams, TStorageRead, TStorageValue, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TTriggeredToken, TTriggeredTokens, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidAdapterDependencies, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, TViewportChannel, TViewportParams, TViewportPreference, TViewportReading, TViewportSize, UnionToIntersection, ValidatedManifest };

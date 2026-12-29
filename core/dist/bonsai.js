@@ -1,5 +1,3 @@
-export * from '@bonsai/types';
-
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
 
@@ -474,7 +472,7 @@ var Subscriber = (function (_super) {
     return Subscriber;
 }(Subscription));
 var _bind = Function.prototype.bind;
-function bind(fn, thisArg) {
+function bind$1(fn, thisArg) {
     return _bind.call(fn, thisArg);
 }
 var ConsumerObserver = (function () {
@@ -537,9 +535,9 @@ var SafeSubscriber = (function (_super) {
                 context_1 = Object.create(observerOrNext);
                 context_1.unsubscribe = function () { return _this.unsubscribe(); };
                 partialObserver = {
-                    next: observerOrNext.next && bind(observerOrNext.next, context_1),
-                    error: observerOrNext.error && bind(observerOrNext.error, context_1),
-                    complete: observerOrNext.complete && bind(observerOrNext.complete, context_1),
+                    next: observerOrNext.next && bind$1(observerOrNext.next, context_1),
+                    error: observerOrNext.error && bind$1(observerOrNext.error, context_1),
+                    complete: observerOrNext.complete && bind$1(observerOrNext.complete, context_1),
                 };
             }
             else {
@@ -6237,11 +6235,11 @@ function findItem(operation) {
 //#endregion
 //#region src/actions/finite/finite.ts
 /* @__NO_SIDE_EFFECTS__ */
-function finite(message$1) {
+function finite$1(message$1) {
 	return {
 		kind: "validation",
 		type: "finite",
-		reference: finite,
+		reference: finite$1,
 		async: false,
 		expects: null,
 		requirement: Number.isFinite,
@@ -12130,7 +12128,7 @@ function omit(schema, keys) {
 *
 * @returns The parsed input.
 */
-function parse(schema, input, config$1) {
+function parse$1(schema, input, config$1) {
 	const dataset = schema["~run"]({ value: input }, /* @__PURE__ */ getGlobalConfig(config$1));
 	if (dataset.issues) throw new ValiError(dataset.issues);
 	return dataset.value;
@@ -12157,7 +12155,7 @@ async function parseAsync(schema, input, config$1) {
 //#region src/methods/parser/parser.ts
 /* @__NO_SIDE_EFFECTS__ */
 function parser(schema, config$1) {
-	const func = (input) => parse(schema, input, config$1);
+	const func = (input) => parse$1(schema, input, config$1);
 	func.schema = schema;
 	func.config = config$1;
 	return func;
@@ -12507,7 +12505,7 @@ var index = /*#__PURE__*/Object.freeze({
     file: file,
     filterItems: filterItems,
     findItem: findItem,
-    finite: finite,
+    finite: finite$1,
     flatten: flatten,
     flavor: flavor,
     forward: forward,
@@ -12625,7 +12623,7 @@ var index = /*#__PURE__*/Object.freeze({
     omit: omit,
     optional: optional,
     optionalAsync: optionalAsync,
-    parse: parse,
+    parse: parse$1,
     parseAsync: parseAsync,
     parseBoolean: parseBoolean,
     parseJson: parseJson,
@@ -14381,127 +14379,492 @@ var immer$1 = /*#__PURE__*/Object.freeze({
     setUseStrictShallowCopy: setUseStrictShallowCopy
 });
 
+/** Errors of the Application, its Features, Entities, Composers and router. */
+const DOMAIN_ERRORS = {
+    NOT_AN_ADAPTER: {
+        rule: "ADR-36",
+        when: "`adapters` lists a class that is not an adapter of the host.",
+        remedy: "List classes that extend an adapter of @bonsai/host, or instances made with scope()."
+    },
+    SCOPE_REQUIRED: {
+        rule: "B.3",
+        when: "An adapter of a category of several instances is listed without its scope.",
+        remedy: "Declare each instance with `Adapter.scope(namespace, params)`."
+    },
+    DUPLICATE_ADAPTER: {
+        rule: "A5.d, D7",
+        when: "Two adapters of the same category of one instance are declared.",
+        remedy: "Keep one adapter per category: a source of the host is admitted by one instance only."
+    },
+    OVERLAPPING_PERIMETERS: {
+        rule: "A1, B.3",
+        when: "Two instances of one category have perimeters where one extends the other.",
+        remedy: "Choose perimeters (prefixes) of which none extends another, in this root and the others of the host."
+    },
+    NAMESPACE_UNKNOWN_REFERENCE: {
+        rule: "I70",
+        when: "A Feature or an adapter declares a Channel that the Application does not have.",
+        remedy: "Fix the namespace, or add the Feature or the adapter it names to the Application."
+    },
+    ADAPTER_OUTSIDE_ADAPTERS: {
+        rule: "ADR-36",
+        when: "A Feature declares the token of an adapter outside its `adapters` key.",
+        remedy: "Declare it under `adapters.listens`, `adapters.queries` or `adapters.triggers`."
+    },
+    NOT_A_DOMAIN_ADAPTER: {
+        rule: "A4.b",
+        when: "A Feature declares an adapter of the user interface, or one the Application does not have.",
+        remedy: "A Feature reaches only the adapters of the domain declared in the Application: declare the adapter there, or remove it."
+    },
+    MISSING_DOCUMENT: {
+        rule: "D3",
+        when: "A Foundation or adapters are given without the host document.",
+        remedy: "Pass `document` to the Application."
+    },
+    ALREADY_STARTED: {
+        rule: "§2.5",
+        when: "start() is called on an Application already started.",
+        remedy: "Start an Application once."
+    },
+    FEATURE_DEPENDENCY_NOT_QUERIED: {
+        rule: "C.1",
+        when: "A Feature depends on a Channel for its startup without declaring it among its Queries.",
+        remedy: "Declare the dependency in `queries` or in `adapters.queries`."
+    },
+    UNKNOWN_SERVER_STATE: {
+        rule: "ADR-24 H5",
+        when: "`serverState` names a Feature that the Application does not have.",
+        remedy: "Key `serverState` by the namespaces of the Features of the Application."
+    },
+    FEATURE_MISSING_CHANNEL: {
+        rule: "I73",
+        when: "A Feature class has no static `channel` token.",
+        remedy: "Add `static readonly channel = { namespace: \"…\" }` to the class, with its namespace."
+    },
+    FEATURE_CHANNEL_NAMESPACE_MISMATCH: {
+        rule: "I22, I73",
+        when: "The namespace of the channel token of a Feature differs from its key in the Application.",
+        remedy: "Make the key of the Feature in the Application and its channel.namespace the same."
+    },
+    NOT_STARTED: {
+        rule: "I94",
+        when: "Something that exists only once the Application is started is used before.",
+        remedy: "Call start() on the Application first."
+    },
+    INVALID_SNAPSHOT: {
+        rule: "ADR-40",
+        when: "A snapshot given to the DevTools cannot be restored.",
+        remedy: "Restore a snapshot taken by getSnapshot() of an Application with the same Features; read `cause` for the detail."
+    },
+    DUPLICATE_KEY: {
+        rule: "T3",
+        when: "Two entries of a composition, or two items of a list, have the same key.",
+        remedy: "Give each entry or item a unique key."
+    },
+    UNKNOWN_VIEW: {
+        rule: "Composer §1",
+        when: "A composition names a View absent from the catalogue of its Composer.",
+        remedy: "Add the View to the `views` of the Composer, or fix its name."
+    },
+    OUTSIDE_HANDLER: {
+        rule: "C.3, G5",
+        when: "An operation reserved to handlers is used outside one.",
+        remedy: "Use it inside a handler; outside, observe through a Query or an Event."
+    },
+    CONTRACT_KEY_MISMATCH: {
+        rule: "I87",
+        when: "The key of an entry of `features` or `adapters` is not the namespace of the Channel it references.",
+        remedy: "Key each entry by the namespace of its Feature or adapter."
+    },
+    DUPLICATE_CHANNEL: {
+        rule: "ADR-36",
+        when: "A namespace is declared both in `features` and in `adapters`.",
+        remedy: "Keep a single declaration: a namespace names one Channel."
+    },
+    NAMESPACE_INVALID_FORMAT: {
+        rule: "I21",
+        when: "A namespace is empty, or not camelCase.",
+        remedy: "Use a camelCase namespace: lowercase first letter, letters only (`cart`, `userProfile`)."
+    },
+    NAMESPACE_RESERVED: {
+        rule: "I71",
+        when: "A namespace is reserved by the framework.",
+        remedy: "Choose another namespace."
+    },
+    INVALID_LOCATION: {
+        rule: "ADR-13",
+        when: "A location is not a path of the application.",
+        remedy: "Pass a location of the form \"/path?query#hash\", starting with a slash."
+    }
+};
+
+/** Errors of the adapters of the host. */
+const HOST_ERRORS = {
+    RESERVED_OPERATION: {
+        rule: "B.4",
+        when: "A specialization of an adapter of the catalogue redefines a reserved member.",
+        remedy: "Override only the extension points of the adapter (its projections, its parameters)."
+    },
+    HOST_UNAVAILABLE: {
+        rule: "B.2",
+        when: "The document has no window: the adapter cannot reach its source.",
+        remedy: "Run the Application with a document attached to a window."
+    },
+    MISSING_PERIMETER: {
+        rule: "B.3",
+        when: "A category of several instances does not declare the perimeter of its instances.",
+        remedy: "Implement `static perimeter(params)` on the adapter class."
+    },
+    HOST_ALREADY_CLAIMED: {
+        rule: "B.2",
+        when: "An adapter of one instance per host is already active in another root of the host.",
+        remedy: "Declare this adapter in one Application of the page only, or stop the other first."
+    },
+    UNDECLARED_SHORTCUT: {
+        rule: "D10",
+        when: "The document relays a shortcut that its parameters do not declare.",
+        remedy: "Declare the shortcut in the parameters of the DocumentAdapter."
+    },
+    INVALID_SHORTCUT: {
+        rule: "D10",
+        when: "A shortcut has no key, an unknown modifier, or the keys of another.",
+        remedy: "Write each shortcut as modifiers and one key (`Mod+K`), with Mod, Ctrl, Meta, Alt or Shift, once each."
+    },
+    INVALID_BREAKPOINTS: {
+        rule: "ADR-38",
+        when: "A breakpoint has a negative width, or the width of another.",
+        remedy: "Give each breakpoint its own minimal width, of at least 0."
+    }
+};
+
+/** Errors of the execution kernel: transport, structure, startup, invariants. */
+const KERNEL_ERRORS = {
+    UNKNOWN_TARGET: {
+        rule: "G6",
+        when: "A message is addressed to a namespace that no Channel of the root bears.",
+        remedy: "Check the namespace, and declare the Feature or the adapter that owns it in the Application."
+    },
+    UNDECLARED_MESSAGE: {
+        rule: "D16",
+        when: "A Command, a Query or an Event is absent from the contract of its Channel.",
+        remedy: "Declare it in the Channel definition of its owner, or fix its name."
+    },
+    UNDECLARED_DEPENDENCY: {
+        rule: "D16, D17",
+        when: "A component addresses a Channel it does not declare among its dependencies.",
+        remedy: "Declare the Channel in the dependencies of the component (features, adapters or projections.dependencies), under the key of the operation."
+    },
+    TARGET_NOT_READY: {
+        rule: "C.1",
+        when: "A Query reaches a component established but not initialized yet.",
+        remedy: "Declare the target in dependsOn so that it is initialized first, or query it later than at startup."
+    },
+    TARGET_ACTIVE: {
+        rule: "G5",
+        when: "A Query reaches a component whose execution is in progress.",
+        remedy: "Do not query a Channel from inside its own execution: read the state in the handler instead."
+    },
+    READ_ONLY: {
+        rule: "A3.g",
+        when: "An operation that changes something is used while answering a Query.",
+        remedy: "Answer a Query by reading only: move the change to the handler of a Command."
+    },
+    NOT_OWNER: {
+        rule: "A1.b, A3.e",
+        when: "A component acts on a resource, a Channel or a child it does not own.",
+        remedy: "Act only on your own resources and children; ask their owner through a Command otherwise."
+    },
+    CAUSAL_BOUND: {
+        rule: "D9",
+        when: "A causal chain of Commands and Events goes deeper than the bound of the root.",
+        remedy: "Look for a cycle of Commands and Events; raise causalBound only if this depth is intended."
+    },
+    NOT_CAPTURABLE: {
+        rule: "A3.d, G2",
+        when: "A payload or a state cannot be captured by copy.",
+        remedy: "Send plain data: no functions, class instances, DOM nodes, symbols or cycles."
+    },
+    DUPLICATE_NAMESPACE: {
+        rule: "I22",
+        when: "Two Channels, or two adapters, share a namespace in one root.",
+        remedy: "Give each Feature and each adapter its own namespace."
+    },
+    NO_UNIT: {
+        rule: "A5.a",
+        when: "A context is used outside the validation unit it was given for.",
+        remedy: "Use a context synchronously, in the handler that received it; never keep it for later."
+    },
+    UNRECOVERABLE: {
+        rule: "G7",
+        when: "The failure of a Query was caught by its author, and the unit went on.",
+        remedy: "Do not catch the error of a Query: let the unit fail, and fix the error reported as `cause`."
+    },
+    PORTION_TAKEN: {
+        rule: "T7",
+        when: "A portion of a part is attributed twice.",
+        remedy: "Give each child part its own portion key."
+    },
+    INVALID_DESIGNATION: {
+        rule: "8.5, 9.10",
+        when: "A designation resolves to no living part owned by the resolver.",
+        remedy: "Resolve only the designation of your own part, while it lives."
+    },
+    HOST_NOT_FOUND: {
+        rule: "D3",
+        when: "No element of the host document matches the selector to admit.",
+        remedy: "Check the selector against the host document, which must hold the element before start()."
+    },
+    NOT_AUTHORIZED: {
+        rule: "A4.b, D18",
+        when: "A component addresses a Channel it has no right to address.",
+        remedy: "Command only in reaction to a fact of the user; the domain reaches the user interface only through its Events."
+    },
+    ROOT_ABANDONED: {
+        rule: "§2.5",
+        when: "A root is started from a state other than its initial one.",
+        remedy: "Start an Application once; create a new one after a failed start."
+    },
+    NOT_MATERIALIZED: {
+        rule: "9.10",
+        when: "A write or a simulation aims at a part that has no element in the host document.",
+        remedy: "Check that the container of the part exists and is itself materialized."
+    },
+    SLOT_NOT_UNIQUE: {
+        rule: "Foundation §3",
+        when: "The selector of a slot does not match exactly one element of its holder.",
+        remedy: "Make the slot selector match exactly one element of the template of its holder."
+    },
+    NOT_A_COMPONENT: {
+        rule: "ADR-14",
+        when: "The framework is given a class that is not a Bonsai component.",
+        remedy: "Pass a class that extends a component of Bonsai (Feature, View, Composer, Behavior, Foundation)."
+    },
+    UNKNOWN_DEPENDENCY: {
+        rule: "C.1",
+        when: "An initial dependency names no namespace of the Application.",
+        remedy: "Fix the namespace in dependsOn, or add the missing Feature to the Application."
+    },
+    CYCLIC_DEPENDENCIES: {
+        rule: "C.1",
+        when: "The initial dependencies of the Features form a cycle.",
+        remedy: "Break the cycle: one of these Features must not need the others at startup."
+    },
+    STARTUP_FAILED: {
+        rule: "§2.5",
+        when: "The startup unit failed: the model under construction is abandoned.",
+        remedy: "Read `cause`: it holds the error that made the startup fail."
+    },
+    INVARIANT_VIOLATED: {
+        rule: "A4.a",
+        when: "A business invariant of an Entity is false at the end of a validation unit.",
+        remedy: "Fix the mutation that breaks the invariant, or the invariant itself; the unit was rolled back."
+    },
+    INVARIANT: {
+        rule: "ADR-06",
+        when: "An assertion of the framework failed.",
+        remedy: "Read the message: it states the condition that does not hold."
+    },
+    UNKNOWN_ENTITY_KEY: {
+        rule: "I53",
+        when: "A Feature declares onXxxEntityUpdated for a key its Entity does not have.",
+        remedy: "Name the handler after a key of the initial state of the Entity, or add that key."
+    }
+};
+
+/** Errors of the user interface: Views, Behaviors, templates. */
+const VIEW_ERRORS = {
+    AD_HOC_FIELD: {
+        rule: "I30, I42",
+        when: "A View or a Behavior declares a field of its own.",
+        remedy: "Keep presentation state in localState, and domain state in an Entity."
+    },
+    INVALID_BEHAVIOR: {
+        rule: "ADR-21",
+        when: "`behaviors` lists something that is neither a Behavior class nor `Behavior.with(values)`.",
+        remedy: "List Behavior classes, or their configurations made with `with()`."
+    },
+    DUPLICATE_BEHAVIOR: {
+        rule: "ADR-21",
+        when: "A View declares the same Behavior twice.",
+        remedy: "For two configurations, declare two subclasses of the Behavior."
+    },
+    INVALID_LOCAL_STATE: {
+        rule: "ADR-17",
+        when: "`localState` does not return an object of top-level keys.",
+        remedy: "Return a plain object from `localState`."
+    },
+    LOCAL_UPDATE_IN_CALLBACK: {
+        rule: "ADR-17",
+        when: "updateLocal is called in a callback onLocal…Updated.",
+        remedy: "Change the local state in the handler of the fact or of the Event."
+    },
+    UI_ELEMENT_NOT_FOUND: {
+        rule: "I40",
+        when: "No element of the part matches the selector of a UI key.",
+        remedy: "Check the selector in uiElements against the template of the View."
+    },
+    ATTRIBUTED_CONTENT: {
+        rule: "I32, I40",
+        when: "A write would take away the content attributed to a Composer.",
+        remedy: "Project an element that does not contain the slot, or move the slot out of it."
+    },
+    TEMPLATE_OWNED_KEY: {
+        rule: "I41",
+        when: "getUI() writes a UI key that a template binding covers.",
+        remedy: "Project this zone through its template, or remove the binding."
+    },
+    UNKNOWN_UI_KEY: {
+        rule: "D13",
+        when: "getUI() is given a key that the View does not declare.",
+        remedy: "Declare the key in uiElements, or fix its name."
+    },
+    UNDECLARED_LOCAL_KEY: {
+        rule: "ADR-17",
+        when: "A template binding is re-run by local keys that localState does not declare.",
+        remedy: "Declare these keys in localState, or remove them from the `local` of the binding."
+    },
+    TEMPLATE_MISMATCH: {
+        rule: "ADR-24",
+        when: "The DOM of a zone does not match its template.",
+        remedy: "The zone must come from create() of the same template, or from a server rendering of it."
+    },
+    UNKNOWN_TEMPLATE_KEY: {
+        rule: "ADR-22",
+        when: "`templates` names a key that is neither a UI key nor \"root\".",
+        remedy: "Bind templates on declared UI keys, or on \"root\" for a View."
+    },
+    ROOT_TEMPLATE_EXCLUSIVE: {
+        rule: "I41",
+        when: "`templates.root` is combined with other bindings, a `template`, or templates of a Behavior.",
+        remedy: "With `templates.root`, keep it as the only template of the part."
+    },
+    MISSING_TEMPLATE: {
+        rule: "ADR-22",
+        when: "A template binding has no compiled template.",
+        remedy: "Pass a template compiled from Pug (create, setup and project)."
+    },
+    INVALID_LOCAL_KEYS: {
+        rule: "ADR-17",
+        when: "The `local` of a template binding is not a list.",
+        remedy: "List in `local` the keys of the local state that the binding reads."
+    },
+    MISSING_QUERY: {
+        rule: "ADR-22",
+        when: "A template binding declares on, select or params without a Query nor local keys.",
+        remedy: "Add the Query that feeds it, list in `local` the local keys it reads, or make it static."
+    },
+    UNDECLARED_QUERY: {
+        rule: "D16",
+        when: "A template binding reads a Query that the View does not declare.",
+        remedy: "Declare the Query in the `queries` of its Feature in the View."
+    },
+    MISSING_ON: {
+        rule: "ADR-22",
+        when: "A template binding reads a Query, but no Event nor local key re-runs it.",
+        remedy: "List in `on` the Events that change its result, or in `local` the local keys it depends on."
+    },
+    UNDECLARED_LISTEN: {
+        rule: "D16",
+        when: "A template binding is re-run by an Event that the View does not listen to.",
+        remedy: "Declare the Event in the `listens` of its Feature in the View."
+    },
+    SLOT_KEY_COLLISION: {
+        rule: "D13",
+        when: "A slot key is also a UI key.",
+        remedy: "Rename the slot or the UI key; two names may designate the same element."
+    },
+    BEHAVIOR_KEY_COLLISION: {
+        rule: "D13, I43",
+        when: "A Behavior declares a UI key that its View, or another of its Behaviors, already declares.",
+        remedy: "Rename one of the keys; two names may designate the same element."
+    },
+    MISSING_HANDLER: {
+        rule: "I48, I82, I84",
+        when: "A listened Event or a declared DOM event has no handler method.",
+        remedy: "Add the handler method, or remove the declaration."
+    },
+    MALFORMED_DATA_NAME: {
+        rule: "ADR-23, C.5",
+        when: "A captured data name is not camelCase letters.",
+        remedy: "Name captured data in camelCase letters (itemId reads data-item-id)."
+    },
+    INVALID_CAPTURE: {
+        rule: "ADR-44, C.5",
+        when: "A UI key captures a name that is not a value of a form control.",
+        remedy: "Capture `value` (input, textarea, select) or `checked` (input)."
+    },
+    DATA_WITHOUT_EVENT: {
+        rule: "ADR-23, C.5",
+        when: "A UI key captures data or values but declares no event.",
+        remedy: "Declare the events that carry the data, or remove the capture."
+    },
+    MISSING_UI_ELEMENT: {
+        rule: "D13",
+        when: "A UI key is declared in uiEvents but not in uiElements.",
+        remedy: "Give the key its selector in uiElements."
+    },
+    UNDECLARED_DEFAULT_CANCEL: {
+        rule: "D20",
+        when: "A UI key cancels the default action of an event it does not declare.",
+        remedy: "Declare the event in the events of the key, or remove it from cancelDefault."
+    },
+    MALFORMED_KEY: {
+        rule: "D16",
+        when: "A namespaced key is not of the form \"namespace:name\".",
+        remedy: "Write the key as \"namespace:name\"."
+    }
+};
+
 /**
- * BonsaiError — base class for all structured framework errors.
+ * Catalogue of the errors of the framework (ADR-42): every code a
+ * `BonsaiError` may carry, with its rule and its remedy. The reference page
+ * `docs/spec/reference/erreurs.md` is generated from it (`pnpm errors`).
+ */
+const ERROR_CATALOGUE = {
+    ...KERNEL_ERRORS,
+    ...DOMAIN_ERRORS,
+    ...HOST_ERRORS,
+    ...VIEW_ERRORS
+};
+
+/**
+ * BonsaiError — root of every error raised by the framework (ADR-05).
  *
- * Every Bonsai error provides:
- * - `invariantId`: id of the violated invariant or ADR (e.g. "I10", "ADR-05")
- * - `component`: namespace or name of the component involved
- * - `suggestion`: actionable message for the developer
+ * `instanceof BonsaiError` separates a violation detected by Bonsai from an
+ * error of application code, which the framework never wraps nor modifies.
  *
- * @see ADR-05 — error propagation (full taxonomy)
+ * - `code`: stable identifier to match on — a symbolic code (`NOT_AUTHORIZED`)
+ *   or the id of the violated invariant (`I96`), always a key of the catalogue
+ *   (ADR-42). Renaming one is a breaking change.
+ * - `component`: namespace or name of the component involved, `""` if none.
+ * - `suggestion`: what to do — the one given where the error is raised, or the
+ *   remedy of its code in the catalogue.
+ * - `context`: causal context of the validation unit or Query where the error
+ *   was born, attached by the kernel (ADR-04); absent outside any unit.
  */
 class BonsaiError extends Error {
-    constructor(message, invariantId, component = "", suggestion = "") {
-        super(`[${invariantId}]${component ? ` ${component}` : ""} — ${message}${suggestion ? `\n  → ${suggestion}` : ""}`);
-        this.invariantId = invariantId;
+    constructor(code, message, options = {}) {
+        const component = options.component ?? "";
+        const suggestion = options.suggestion ?? ERROR_CATALOGUE[code].remedy;
+        super(`[${code}]${component ? ` ${component}` : ""} — ${message}\n  → ${suggestion}`);
+        this.name = "BonsaiError";
+        this.code = code;
         this.component = component;
         this.suggestion = suggestion;
-        this.name = "BonsaiError";
+        if (options.cause !== undefined) {
+            Object.defineProperty(this, "cause", { value: options.cause, enumerable: false, writable: false, configurable: true });
+        }
     }
 }
-// ═══════════════════════════════════════════════════════════════
-// Entity Layer (State)
-// ═══════════════════════════════════════════════════════════════
+
 /**
- * The `mutate()` recipe threw → automatic Immer rollback, state intact.
+ * The reason of a failure, as an Event or a report carries it: the message of
+ * an `Error`, or the text of any other thrown value.
+ *
+ * @internal
  */
-class MutationError extends BonsaiError {
-    constructor() {
-        super(...arguments);
-        this.name = "MutationError";
-    }
-}
-/**
- * `mutate()` called during a notification cycle while the re-entrance depth
- * exceeds `maxEntityNotificationDepth` (stratum 1a).
- */
-class EntityReentrancyError extends BonsaiError {
-    constructor() {
-        super(...arguments);
-        this.name = "EntityReentrancyError";
-    }
-}
-// ═══════════════════════════════════════════════════════════════
-// Feature Layer (Logic)
-// ═══════════════════════════════════════════════════════════════
-/**
- * An `onXxxCommand()` handler threw (defined, not raised yet — ADR-05).
- */
-class CommandError extends BonsaiError {
-    constructor() {
-        super(...arguments);
-        this.name = "CommandError";
-    }
-}
-/**
- * An `onXxxRequest()` handler threw (defined, not raised yet — ADR-05).
- */
-class RequestError extends BonsaiError {
-    constructor() {
-        super(...arguments);
-        this.name = "RequestError";
-    }
-}
-/**
- * An `onXxxEntityUpdated()` handler threw — state kept, notification continues.
- */
-class BroadcastError extends BonsaiError {
-    constructor() {
-        super(...arguments);
-        this.name = "BroadcastError";
-    }
-}
-// ═══════════════════════════════════════════════════════════════
-// Channel Layer (Communication)
-// ═══════════════════════════════════════════════════════════════
-/**
- * An Event listener threw — error isolated, other listeners still run.
- */
-class ListenerError extends BonsaiError {
-    constructor() {
-        super(...arguments);
-        this.name = "ListenerError";
-    }
-}
-/**
- * `trigger()` with no registered `handle()` (`request()` without a replier returns `null` instead).
- */
-class NoHandlerError extends BonsaiError {
-    constructor() {
-        super(...arguments);
-        this.name = "NoHandlerError";
-    }
-}
-/**
- * `handle()` or `reply()` called twice for the same message (I10).
- */
-class DuplicateHandlerError extends BonsaiError {
-    constructor() {
-        super(...arguments);
-        this.name = "DuplicateHandlerError";
-    }
-}
-// ═══════════════════════════════════════════════════════════════
-// View Layer (UI)
-// ═══════════════════════════════════════════════════════════════
-/**
- * A projection or template threw.
- */
-class RenderError extends BonsaiError {
-    constructor() {
-        super(...arguments);
-        this.name = "RenderError";
-    }
-}
-/**
- * A Behavior threw.
- */
-class BehaviorError extends BonsaiError {
-    constructor() {
-        super(...arguments);
-        this.name = "BehaviorError";
-    }
+function reasonOf(error) {
+    return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -14533,19 +14896,21 @@ function isDev() {
  * For structural violations that must stay in production → `hardInvariant()`.
  *
  * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant (e.g. "I10")
- * @param component - Namespace or name of the component involved (optional)
+ * @param details - The message, the violated invariant and the component involved
  *
  * @example
  * ```typescript
- * invariant(handlers.size === 0, "Duplicate command handler", "I10", "cart");
+ * invariant(handlers.size === 0, {
+ *   message: "Duplicate command handler",
+ *   invariant: "DUPLICATE_NAMESPACE",
+ *   component: "cart"
+ * });
  * ```
  */
-function invariant(condition, message, invariantId = "", component = "") {
+function invariant(condition, { message, invariant = "INVARIANT", component = "" }) {
     {
         if (!condition) {
-            throw new BonsaiError(message, invariantId, component);
+            throw new BonsaiError(invariant, message, { component });
         }
     }
 }
@@ -14558,13 +14923,11 @@ function invariant(condition, message, invariantId = "", component = "") {
  * MUST throw, even in production.
  *
  * @param condition - When `false`, throws a `BonsaiError`
- * @param message - Descriptive error message
- * @param invariantId - Id of the violated invariant
- * @param component - Namespace or name of the component involved (optional)
+ * @param details - The message, the violated invariant and the component involved
  */
-function hardInvariant(condition, message, invariantId = "", component = "") {
+function hardInvariant(condition, { message, invariant = "INVARIANT", component = "" }) {
     if (!condition) {
-        throw new BonsaiError(message, invariantId, component);
+        throw new BonsaiError(invariant, message, { component });
     }
 }
 /**
@@ -14584,32 +14947,7 @@ function warning(condition, message) {
     }
 }
 
-/**
- * @bonsai/entity — Entity base class
- *
- * The Entity describes the domain state of a Feature (theory 11.3, A4.a):
- *   - its initial state (`defineInitialState`)
- *   - its business invariants (`invariants`), verified by the kernel at the
- *     successful end of every validation unit that touched the state
- *   - its read methods (`query`-style getters), which read the current state
- *
- * The state itself is **owned by the kernel** (migration lot M6.1): it lives in
- * the root, is mutated only through the handler context (`ctx.mutate`), and is
- * journaled so that a failed unit leaves it intact (G7). The Entity holds no
- * mutable state and no `mutate` method: a mutation outside a unit is not
- * expressible (A5.a).
- *
- * `state` is readable only while a handler of the owning Feature is running
- * (the Feature binds the Entity to the kernel's current state for the duration
- * of the handler). Anywhere else it throws: the current state is observed
- * through a Query (G5), never by holding the Entity.
- *
- * Notifications `on<Key>EntityUpdated` / `onAnyEntityUpdated` are not sent by
- * the Entity any more: after a mutation the Feature delivers them to itself as
- * a deferred local message (G5, D8). An Entity never knows its Feature (I6).
- */
-var _Entity_initialState;
-// ─── Internal binding to the kernel state ────────────────────────────────────
+/** Source of the current state of each bound Entity. */
 const stateSources = new WeakMap();
 /**
  * @internal Framework use only (`@bonsai/feature`).
@@ -14628,26 +14966,21 @@ function bindEntityState(entity, source) {
             stateSources.set(entity, previous);
     };
 }
-/**
- * @internal Framework use only (`@bonsai/feature`).
- *
- * What the kernel needs to own the state of an Entity: its name, its initial
- * state and its invariants.
- */
-function describeEntity(entity) {
-    return {
-        name: entity.constructor.name,
-        initial: entity.initialState,
-        invariants: entity.invariants
-    };
+/** Source of the current state of an Entity, when a handler of its Feature is running. */
+function boundStateSource(entity) {
+    return stateSources.get(entity);
 }
-// ─── Abstract Entity class ───────────────────────────────────────────────────
+
+var _Entity_initialState;
 /**
  * Entity — description of the domain state of a Feature (I6, I22, I46).
  *
  * Abstract class: subclasses must implement `defineInitialState()`.
  *
  * @template TStructure - The state type, constrained to TJsonSerializable.
+ * @template TIntent - The closed list of intents of `context.mutate`, of the
+ *   form `namespace:verbNoun` (ADR-12, I104). Required: an Entity that declares
+ *   no intents does not compile.
  */
 class Entity {
     constructor() {
@@ -14666,6 +14999,14 @@ class Entity {
     get invariants() {
         return [];
     }
+    /**
+     * Schema of the state (ADR-11): a shape invariant, named `"schema"`, verified
+     * with the other invariants. Optional: `null` by default. It validates and
+     * never transforms (I63): its input and output types are `TStructure`.
+     */
+    get schema() {
+        return null;
+    }
     // ─── Public API ──────────────────────────────────────────────────────
     /**
      * Current state, frozen, while a handler of the owning Feature is running.
@@ -14673,10 +15014,9 @@ class Entity {
      * @throws outside a handler: the current state is observed through a Query.
      */
     get state() {
-        const source = stateSources.get(this);
+        const source = boundStateSource(this);
         if (source === undefined) {
-            throw new Error(`[Bonsai Entity] "${this.constructor.name}".state is readable only inside a handler of its Feature. ` +
-                "Observe the current state through a Query (G5, I6).");
+            throw new BonsaiError("OUTSIDE_HANDLER", `"${this.constructor.name}".state is readable only inside a handler of its Feature (G5, I6)`, { suggestion: "Observe the current state through a Query of its Feature." });
         }
         return source();
     }
@@ -14689,44 +15029,189 @@ class Entity {
 }
 _Entity_initialState = new WeakMap();
 
+/** Name of the invariant a schema becomes (ADR-11). */
+const SCHEMA_INVARIANT = "schema";
 /**
- * @bonsai/feature — Types & runtime helpers
- *
- * Implements:
- *   - ADR-08: authority, uniqueness and conformity of Feature namespaces.
- *   - ADR-14: modular consumer contract — Feature-grouped `TFeatureContract`
- *     + flattening helpers (`TFlatListens`, `TFlatTriggers`, `TFlatQueries`)
- *     + payload extractors (`TEventPayloadFor`, `TCommandPayloadFor`,
- *     `TQueryParamsFor`, `TQueryResultFor`) + `TChannelCallbacks`
- *     (required handlers derived from the contract).
- *
- * This module has three roles:
- *   1. Compile-time types (`CamelCaseNamespace<S>`, `StrictManifest<M>`,
- *      `ValidatedManifest<M>`) encoding invariants I68–I72.
- *   2. The framework constant `RESERVED_NAMESPACES` (I71) — not configurable
- *      by the application.
- *   3. A runtime safety net (`assertValidNamespace`, `BonsaiNamespaceError`)
- *      for when compile-time checks are bypassed (`as any` cast, plain JS,
- *      dynamic manifest).
- *
- * Invariants covered:
- *   I21          — unique, flat camelCase namespace; Application re-validates
- *                  format + reserved names at bootstrap
- *   I57          — `local` is reserved (ADR-17)
- *   I68          — the namespace is carried by the manifest, not by a `static`
- *   I69          — the manifest is the single source of truth for identity
- *   I70          — every reference to an external namespace MUST be validated
- *   I71          — `RESERVED_NAMESPACES` is a framework constant
- *   I72          — `TSelfNS` must match the manifest key
- *   I81 (ADR-14) — `get features()` is the runtime source of truth
- *   I82 (ADR-14) — `implements TViewCallbacks<TVC>` enforces the handlers
- *   I83 (ADR-14) — reusable modular `T{Component}Contract` pattern
- *   I87 (ADR-14) — object key ≡ namespace of the referenced Feature
- *   I88 (ADR-14) — Contract/Callbacks symmetry
- *
- * @packageDocumentation
+ * Turns the schema of an Entity into a shape invariant (ADR-11): verified with
+ * the other invariants, at the end of every unit that touched the state and at
+ * the end of startup (A4.a). An asynchronous schema violates it: a validation
+ * unit is synchronous.
  */
-// ─── Reserved words (I71, ADR-17) ─────────────────────────────────────────
+function schemaInvariant(schema) {
+    return {
+        name: SCHEMA_INVARIANT,
+        check: (state) => {
+            const result = schema["~standard"].validate(state);
+            if (result instanceof Promise) {
+                return [{
+                        path: "",
+                        message: "asynchronous schema: an Entity schema validates synchronously (ADR-11)"
+                    }];
+            }
+            return (result.issues ?? []).map(toInvariantIssue);
+        }
+    };
+}
+/** `{ message, path: [{ key: "items" }, 0] }` → `{ path: "items.0", message }`. */
+function toInvariantIssue(issue) {
+    const path = (issue.path ?? [])
+        .map((segment) => String(typeof segment === "object" ? segment.key : segment))
+        .join(".");
+    return { path, message: issue.message };
+}
+
+/**
+ * @internal Framework use only (`@bonsai/feature`).
+ *
+ * What the kernel needs to own the state of an Entity: its name, its initial
+ * state and its invariants. The schema, when there is one, becomes the first
+ * invariant (ADR-11): the shape is checked before the rules that rely on it.
+ */
+function describeEntity(entity) {
+    return {
+        name: entity.constructor.name,
+        initial: entity.initialState,
+        invariants: entity.schema === null
+            ? entity.invariants
+            : [schemaInvariant(entity.schema), ...entity.invariants]
+    };
+}
+
+/**
+ * Joins the `features` and the `adapters` a View, a Behavior or a Composer
+ * declares (ADR-36): both reach a Channel the same way (A3), so the rest of
+ * the description reads them as one table.
+ *
+ * Refuses a namespace declared in both: the flat keys (`"history:back"`)
+ * would no longer say which Channel they name.
+ *
+ * @internal
+ */
+function mergeConsumedChannels(features, adapters, component) {
+    for (const [key, entry] of [...Object.entries(features), ...Object.entries(adapters)]) {
+        checkEntry(key, entry, component);
+    }
+    const merged = { ...features };
+    for (const [namespace, entry] of Object.entries(adapters)) {
+        if (Object.prototype.hasOwnProperty.call(features, namespace)) {
+            throw new BonsaiError("DUPLICATE_CHANNEL", `${component} declares "${namespace}" both in \`features\` and in \`adapters\`. ` +
+                `A namespace names one Channel: keep a single declaration.`);
+        }
+        merged[namespace] = entry;
+    }
+    return merged;
+}
+/**
+ * I87 — the key of an entry is the namespace of the Channel it references,
+ * which the types check only where a message is used; and D16 — every listened
+ * Event is one the owner declares, so that a typo does not silently listen to
+ * nothing.
+ */
+function checkEntry(key, entry, component) {
+    // Every entry references a Feature or an adapter, whose class carries its token (I73, ADR-36).
+    const token = (entry.feature ?? entry.adapter).channel;
+    if (token.namespace !== key) {
+        throw new BonsaiError("CONTRACT_KEY_MISMATCH", `${component} declares under "${key}" the Channel "${token.namespace}" (I87)`, { component, suggestion: `Rename the key "${key}" to "${token.namespace}".` });
+    }
+    const declared = token.events;
+    if (declared === undefined)
+        return;
+    for (const event of entry.listens) {
+        if (!declared.includes(event)) {
+            throw new BonsaiError("UNDECLARED_MESSAGE", `${component} listens to "${key}:${event}", which "${key}" does not emit (D16)`, {
+                component,
+                suggestion: `Listen to one of the Events of "${key}": ${declared.join(", ")}.`
+            });
+        }
+    }
+}
+
+/** Key of the method through which a Feature describes itself to the kernel. */
+const DESCRIBE$1 = Symbol("bonsai.feature.describe");
+/**
+ * @internal Framework use only (`Application`).
+ *
+ * Builds the description the kernel needs to create the Feature as a child of
+ * the root: its Channel, subscriptions, local message, Entity and initial
+ * Query dependencies (D16, C.1). Creates the Entity (I22).
+ */
+function describeFeature(feature, serverState) {
+    return feature[DESCRIBE$1](serverState);
+}
+
+/**
+ * `context.mutate` of a Feature (ADR-10): the recipe is applied by the kernel
+ * to the Entity it owns; a change is described as a `TEntityEvent` and
+ * notified by a deferred local message (G5, D8). A recipe that changes nothing
+ * notifies nothing.
+ *
+ * @internal
+ */
+function entityMutation(context, notification) {
+    return (intent, paramsOrRecipe, maybeRecipe) => {
+        const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
+        const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe;
+        const change = context.mutate(recipe);
+        if (change === null)
+            return null; // no-op: no notification
+        const event = {
+            intent,
+            payload: params?.payload,
+            context: context.cause,
+            // Keys derived from the first path segment of each patch (I97)
+            changedKeys: [...new Set(change.patches.map((patch) => String(patch.path[0])))],
+            patches: [...change.patches],
+            inversePatches: [...change.inversePatches],
+            previousState: change.previous,
+            nextState: change.next,
+            timestamp: Date.now()
+        };
+        context.local(notification, event);
+        return event;
+    };
+}
+/**
+ * The local message by which the DevTools restore the state of an Entity
+ * (ADR-40). Reserved: no component declares it.
+ *
+ * @internal
+ */
+const RESTORE_ENTITY = "bonsai.restoreEntity";
+/**
+ * Restores the state of an Entity as a mutation (I96): rewritten key by key,
+ * only the keys that differ, so that `changedKeys` stays exact (I97) and the
+ * handlers by key run as after any change. The intent is `devtools:restore`;
+ * the schema and the invariants check the result at the end of the unit (A4.a).
+ *
+ * @internal
+ */
+function restoreEntity(context, notification, state) {
+    const next = state;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    entityMutation(context, notification)("devtools:restore", (draft) => {
+        for (const key of Object.keys(draft)) {
+            if (!Object.prototype.hasOwnProperty.call(next, key))
+                delete draft[key];
+        }
+        for (const [key, value] of Object.entries(next)) {
+            if (!same(draft[key], value))
+                draft[key] = JSON.parse(JSON.stringify(value));
+        }
+    });
+}
+
+/**
+ * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
+ *
+ * A `BonsaiError` (ADR-05): codes are stable and meant to be matched by consumers.
+ */
+class BonsaiNamespaceError extends BonsaiError {
+    constructor(code, message, options = {}) {
+        super(code, message, options);
+        this.name = "BonsaiNamespaceError";
+    }
+}
+
 /**
  * Namespaces reserved by the framework — forbidden to application Features.
  *
@@ -14737,29 +15222,15 @@ _Entity_initialState = new WeakMap();
  * constant and propagates through the derived types (I71).
  */
 const RESERVED_NAMESPACES = ["local", "router"];
-/**
- * Typed error for any violation detected at runtime.
- *
- * Belongs to the framework error family (ADR-05). Codes are stable and
- * meant to be matched by consumers.
- */
-class BonsaiNamespaceError extends Error {
-    constructor(code, message) {
-        super(`[Bonsai] ${code}: ${message}`);
-        this.name = "BonsaiNamespaceError";
-        this.code = code;
-    }
-}
-// ─── Runtime safety net ─────────────────────────────────────────────────────
-const CAMEL_CASE_REGEX = /^[a-z][a-zA-Z]*$/;
-// ─── Runtime safety net ─────────────────────────────────────────────────────
+
+const CAMEL_CASE_PATTERN = /^[a-z][a-zA-Z]*$/;
 /** Runtime camelCase format check. */
-function isCamelCaseNamespace(ns) {
-    return CAMEL_CASE_REGEX.test(ns);
+function isCamelCaseNamespace(namespace) {
+    return CAMEL_CASE_PATTERN.test(namespace);
 }
 /** Runtime reserved-name check. */
-function isReservedNamespace(ns) {
-    return RESERVED_NAMESPACES.includes(ns);
+function isReservedNamespace(namespace) {
+    return RESERVED_NAMESPACES.includes(namespace);
 }
 /**
  * Safety net — checks format + reservation at runtime.
@@ -14768,88 +15239,22 @@ function isReservedNamespace(ns) {
  * `Application.start()` (whole-manifest validation). Throws
  * `BonsaiNamespaceError` with a stable code.
  */
-function assertValidNamespace(ns, options) {
-    if (typeof ns !== "string" || ns.length === 0) {
-        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace must be a non-empty string, received: ${String(ns)}`);
+function assertValidNamespace(namespace, options) {
+    if (typeof namespace !== "string" || namespace.length === 0) {
+        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace must be a non-empty string, received: ${String(namespace)}`);
     }
-    if (!isCamelCaseNamespace(ns)) {
-        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace "${ns}" must be camelCase (lowercase first letter, letters only)`);
+    if (!isCamelCaseNamespace(namespace)) {
+        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace "${namespace}" must be camelCase (lowercase first letter, letters only)`);
     }
-    if (isReservedNamespace(ns) && options?.framework !== true) {
-        throw new BonsaiNamespaceError("NAMESPACE_RESERVED", `Namespace "${ns}" is reserved by the framework`);
+    if (isReservedNamespace(namespace) && options?.framework !== true) {
+        throw new BonsaiNamespaceError("NAMESPACE_RESERVED", `Namespace "${namespace}" is reserved by the framework`);
     }
 }
 
-/**
- * @bonsai/feature — Feature base class
- *
- * The 5 capabilities (ADR-01), realised on the kernel (migration lot M6.1):
- *   C1 — ctx.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
- *   C2 — handle(command) through auto-discovered on{Name}Command(payload, ctx) methods
- *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, ctx)
- *   C4 — reply(query) through auto-discovered on{Name}Query(params, ctx) methods
- *   C5 — ctx.query(token, name, params) to declared Channels (typed by the token, ADR-14)
- *
- * Every handler receives a context as second argument: there is no `this.emit`,
- * `this.request` or `this.entity.mutate` any more. A handler runs inside a
- * validation unit of the kernel (G7): its mutations and emissions are
- * applied together or not at all. A Feature never addresses a Command (D17).
- *
- * Invariants:
- *   I1  — A Feature can only emit() on its own Channel, never on another Feature's
- *   I2  — A Feature can listen to Events of declared external Channels
- *   I3  — A Feature can only reply on its own Channel
- *   I6  — An Entity is only accessible to its owning Feature
- *   I21 — Every Feature MUST be registered in the application manifest under
- *         a unique, flat camelCase namespace key (ADR-08)
- *   I22 — namespace ↔ Feature ↔ Entity is a strict 1:1:1 relation
- *   I48 — Handlers are auto-discovered by naming convention
- *   I68 — The namespace is carried by the application manifest, not by a
- *         `static` on the Feature class (ADR-08)
- *   I72 — `TSelfNS` must match exactly the key the Feature is registered
- *         under in the manifest (ADR-08)
- *   I73 — Every concrete Feature MUST expose `static readonly channel:
- *         TChannelToken<TChannelDef, TSelfNS>` — the bridge between the class
- *         and its typed Channel (ADR-14)
- *   I74 — `TChannelDef` is co-located in the domain's `.feature.ts` file
- *         (no separate `.channel.ts`) (ADR-14)
- *   I75 — No `any`/`unknown` in the public surface of Channel/Feature/View;
- *         internal casts are documented and contained (ADR-14)
- *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
- *         typed by `TDef` — key = `keyof TDef[lane]`, never a free `string`
- *         (ADR-14)
- *   I79 — The Feature's `ctx.query` only accepts a typed `TChannelToken`;
- *         `abstract get listens()`/`abstract get queries()` carry these tokens
- *         as instance declarations (ADR-14, ADR-09 — I93)
- *   I93 — `listens` and `queries` are instance `abstract get` on Feature
- *         (ADR-09 — TS2515 when missing on a concrete class)
- *   I94 — The Feature constructor is inert: assertValidNamespace + #namespace
- *         only. No kernel/Entity side effect.
- *   I96 — Entity handlers `on<Key>EntityUpdated`/`onAnyEntityUpdated` are
- *         auto-discovered on the Feature (same mechanism as I48), dispatched
- *         in alphabetical order of `changedKeys`, then the catch-all. Unknown
- *         key → bootstrap error. The notification is a deferred local message
- *         the Feature sends to itself after the mutation (G5, D8): a throwing
- *         handler fails its own unit, never the one that mutated.
- *
- * @packageDocumentation
- */
-var _Feature_instances, _a$1, _Feature_namespace, _Feature_entity, _Feature_methodNames, _Feature_run, _Feature_queryContext, _Feature_featureContext, _Feature_checkEntityHandlers, _Feature_dispatchEntityEvent;
-// ─── Framework description of a Feature ──────────────────────────────────────
-const DESCRIBE$1 = Symbol("bonsai.feature.describe");
+var _Feature_instances, _a$2, _Feature_namespace, _Feature_entity, _Feature_methodNames, _Feature_run, _Feature_queryContext, _Feature_featureContext, _Feature_checkEntityHandlers, _Feature_dispatchEntityEvent;
 /** Name of the local message a Feature sends itself after a mutation (I96). */
 const ENTITY_UPDATED = "entityUpdated";
-/**
- * @internal Framework use only (`Application`).
- *
- * Builds the description the kernel needs to create the Feature as a child of
- * the root: its Channel, subscriptions, local message, Entity and initial
- * Query dependencies (D16, C.1). Creates the Entity (I22).
- */
-function describeFeature(feature) {
-    return feature[DESCRIBE$1]();
-}
-const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
+const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
 // ─── Feature abstract class ──────────────────────────────────────────────────
 /**
  * Feature — business unit parameterised by its Entity class, its Channel
@@ -14857,19 +15262,24 @@ const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
  *
  * Type parameters:
  *   - `TEntity`     : the Entity class (ADR-09 — encodes I22 at type level)
- *   - `TChannelDef` : the contract of its own Channel — command, event and
+ *   - `TChannel` : the contract of its own Channel — command, event and
  *                     request types (ADR-14 — I74, I76). Defaults to
  *                     `TChannelDefinition` (all lanes `Record<string, unknown>`)
  *                     for untyped use.
- *   - `TSelfNS`     : the namespace this Feature expects to be registered
+ *   - `TSelfNamespace` : the namespace this Feature expects to be registered
  *                     under in the application manifest (ADR-08 — I72).
  *                     Defaults to `string` for unparameterised subclasses.
+ *   - `TDependencies`  : the Channels it listens to, queries and depends on at
+ *                     startup (P2, D16 — I2, I17, C.1), declared once as a
+ *                     constant and returned by `get dependencies()`. Every
+ *                     handler context is typed by it: `context.query` accepts
+ *                     only the queried tokens. Defaults to no dependency.
  *
  * **The namespace is not declared on the class** (no `static namespace`,
  * ADR-08 — I68). It is:
  *   - injected by the constructor (immutable from construction)
  *   - derived from the application manifest key (source of truth — I69)
- *   - checked at compile time by `StrictManifest<M>` through `satisfies`
+ *   - checked at compile time by `StrictManifest<TManifest>` through `satisfies`
  *   - checked at runtime by `assertValidNamespace()` (safety net — I71)
  *
  * **The Events a Feature may emit are declared on its `static readonly
@@ -14877,15 +15287,6 @@ const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
  * not declared.
  */
 class Feature {
-    /**
-     * Tokens of the Features this Feature queries **during its own initial
-     * unit** (C.1): the kernel starts the Feature after them, whatever the order
-     * of the Manifest. Optional (none by default). Each must also be declared in
-     * `queries`; a cycle is refused before startup.
-     */
-    get dependsOn() {
-        return [];
-    }
     // ─── Constructor ───────────────────────────────────────────────────────
     /**
      * Creates a Feature bound to the given namespace.
@@ -14900,7 +15301,9 @@ class Feature {
         _Feature_entity.set(this, null);
         // A class provided by the framework (static `framework`, e.g. the router) may take a reserved namespace.
         // The Application manifest still refuses a reserved key: only the Application instantiates it (I71).
-        assertValidNamespace(namespace, { framework: new.target.framework === true });
+        assertValidNamespace(namespace, {
+            framework: new.target.framework === true
+        });
         __classPrivateFieldSet(this, _Feature_namespace, namespace, "f");
     }
     // ─── Public API ────────────────────────────────────────────────────────
@@ -14913,11 +15316,11 @@ class Feature {
     /**
      * Access to the Entity description and read methods (I6 — exclusive owner).
      * `protected`: only the Feature and its subclasses reach it. Its `state` is
-     * readable only inside a handler; mutation goes through `ctx.mutate`.
+     * readable only inside a handler; mutation goes through `context.mutate`.
      */
     get entity() {
         if (__classPrivateFieldGet(this, _Feature_entity, "f") === null) {
-            throw new Error(`[Bonsai Feature] "${__classPrivateFieldGet(this, _Feature_namespace, "f")}": the Entity exists only once the Feature is started by its Application (I94).`);
+            throw new BonsaiError("NOT_STARTED", `"${__classPrivateFieldGet(this, _Feature_namespace, "f")}": the Entity exists only once the Feature is started by its Application (I94).`);
         }
         return __classPrivateFieldGet(this, _Feature_entity, "f");
     }
@@ -14927,15 +15330,21 @@ class Feature {
      * Override it in subclasses. It receives the same context as a handler.
      */
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    onInit(_ctx) {
+    onInit(_context) {
         // Default no-op — subclasses override
     }
     // ─── Framework description (internal) ──────────────────────────────────
-    [(_Feature_namespace = new WeakMap(), _Feature_entity = new WeakMap(), _Feature_instances = new WeakSet(), DESCRIBE$1)]() {
+    /**
+     * @param serverState — the state the server rendered for this namespace
+     *   (ADR-24 H5, ADR-39): it replaces `defineInitialState()` as the initial
+     *   state of the Entity, without any Event; the kernel freezes it and the
+     *   schema and invariants check it at the end of startup (A4.a, G7).
+     */
+    [(_Feature_namespace = new WeakMap(), _Feature_entity = new WeakMap(), _Feature_instances = new WeakSet(), DESCRIBE$1)](serverState) {
         const namespace = __classPrivateFieldGet(this, _Feature_namespace, "f");
         // I22 — 1:1 Entity creation through the Entity getter (ADR-09)
-        const EntityCtor = this.Entity;
-        const entity = new EntityCtor();
+        const EntityClass = this.Entity;
+        const entity = new EntityClass();
         __classPrivateFieldSet(this, _Feature_entity, entity, "f");
         const definition = describeEntity(entity);
         const methods = __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_methodNames).call(this);
@@ -14950,16 +15359,17 @@ class Feature {
         for (const method of methods) {
             let match = method.match(/^on([A-Z][a-zA-Z]*)Command$/);
             if (match) {
-                commands[lowerFirst(match[1])] = (payload, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)));
+                commands[lowerFirst(match[1])] = (payload, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)));
                 continue;
             }
             match = method.match(/^on([A-Z][a-zA-Z]*)Query$/);
             if (match) {
-                queries[lowerFirst(match[1])] = (params, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](params, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, c)));
+                queries[lowerFirst(match[1])] = (params, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](params, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context)));
             }
         }
-        // Subscriptions to the declared external Channels (C3, I2, I48)
-        for (const external of this.listens) {
+        const dependencies = this.dependencies;
+        // Subscriptions to the declared external Channels, Features and adapters (C3, I2, I48)
+        for (const external of [...(dependencies.listens ?? []), ...(dependencies.adapters?.listens ?? [])]) {
             const channelPascal = external.namespace[0].toUpperCase() + external.namespace.slice(1);
             const prefix = `on${channelPascal}`;
             for (const method of methods) {
@@ -14971,71 +15381,76 @@ class Feature {
                 listens.push({
                     namespace: external.namespace,
                     event: lowerFirst(eventPascal),
-                    handler: (payload, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)))
+                    handler: (payload, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
                 });
             }
         }
         return {
             name: namespace,
             channel: { namespace, events, commands, queries },
+            queriedNamespaces: [
+                ...(dependencies.queries ?? []),
+                ...(dependencies.adapters?.queries ?? [])
+            ]
+                .map((token) => token.namespace),
             listens,
             locals: {
-                [ENTITY_UPDATED]: (event, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)))
+                // ADR-40: a restoration of the DevTools, admitted with an unknown antecedent.
+                [RESTORE_ENTITY]: (state, context) => restoreEntity(context, ENTITY_UPDATED, state),
+                [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
             },
-            entity: definition,
-            init: (c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c))),
-            dependsOn: this.dependsOn.map((t) => t.namespace)
+            entity: serverState === undefined
+                ? definition
+                : { ...definition, initial: serverState.state },
+            init: (context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context))),
+            dependsOn: (dependencies.dependsOn ?? []).map((token) => token.namespace)
         };
     }
 }
-_a$1 = Feature, _Feature_methodNames = function _Feature_methodNames() {
+_a$2 = Feature, _Feature_methodNames = function _Feature_methodNames() {
     const names = new Set();
-    for (let proto = Object.getPrototypeOf(this); proto !== null && proto !== _a$1.prototype; proto = Object.getPrototypeOf(proto)) {
-        for (const name of Object.getOwnPropertyNames(proto))
+    for (let prototype = Object.getPrototypeOf(this); prototype !== null && prototype !== _a$2.prototype; prototype = Object.getPrototypeOf(prototype)) {
+        for (const name of Object.getOwnPropertyNames(prototype))
             names.add(name);
     }
     return [...names];
-}, _Feature_run = function _Feature_run(c, fn) {
+}, _Feature_run = function _Feature_run(context, action) {
     const entity = __classPrivateFieldGet(this, _Feature_entity, "f");
-    const restore = bindEntityState(entity, () => c.state());
+    const restore = bindEntityState(entity, () => context.state());
     try {
-        return fn();
+        return action();
     }
     finally {
         restore();
     }
-}, _Feature_queryContext = function _Feature_queryContext(c) {
+}, _Feature_queryContext = function _Feature_queryContext(context) {
+    // The tokens are restricted by the type (P2, I17); the kernel checks the namespace again.
+    const query = (token, name, params) => context.query(token.namespace, name, params);
     return {
-        query: (token, name, params) => c.query(token.namespace, name, params)
+        cause: context.cause,
+        query: query
     };
-}, _Feature_featureContext = function _Feature_featureContext(c) {
-    const mutate = (intent, paramsOrRecipe, maybeRecipe) => {
-        const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
-        const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe;
-        const change = c.mutate(recipe);
-        if (change === null)
-            return null; // no-op: no notification
-        const event = {
-            intent,
-            payload: params?.payload,
-            metas: params?.metas,
-            // Keys derived from the first path segment of each patch (I97)
-            changedKeys: [...new Set(change.patches.map((p) => String(p.path[0])))],
-            patches: [...change.patches],
-            inversePatches: [...change.inversePatches],
-            previousState: change.previous,
-            nextState: change.next,
-            timestamp: Date.now()
-        };
-        // The notification is a deferred local message (G5, D8).
-        c.local(ENTITY_UPDATED, event);
-        return event;
+}, _Feature_featureContext = function _Feature_featureContext(context) {
+    const mutate = entityMutation(context, ENTITY_UPDATED);
+    // The tokens are restricted by the type (ADR-36, D17); checked again here, a
+    // Feature addressing a Command elsewhere than to a declared adapter of the domain.
+    const triggered = new Set((this.dependencies.adapters?.triggers ?? []).map((token) => token.namespace));
+    const trigger = (token, command, payload) => {
+        if (!triggered.has(token.namespace)) {
+            throw new BonsaiError("UNDECLARED_DEPENDENCY", `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" addresses "${token.namespace}:${command}" without declaring it ` +
+                `in \`adapters.triggers\`. A Feature commands only the adapters of the domain it declares (D17).`);
+        }
+        context.trigger(token.namespace, command, payload);
     };
-    return {
-        ...__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, c),
-        emit: (event, payload) => c.emit(event, payload),
+    const featureContext = {
+        ...__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context),
+        emit: (event, payload) => context.emit(event, payload),
         mutate: mutate
     };
+    // Present only when the Feature commands an adapter of the domain: otherwise it commands nothing (D17).
+    return triggered.size > 0
+        ? { ...featureContext, trigger: trigger }
+        : featureContext;
 }, _Feature_checkEntityHandlers = function _Feature_checkEntityHandlers(methods, initial) {
     const stateKeys = new Set(Object.keys(initial));
     for (const method of methods) {
@@ -15043,21 +15458,25 @@ _a$1 = Feature, _Feature_methodNames = function _Feature_methodNames() {
         if (!match || match[1] === "Any")
             continue;
         const key = lowerFirst(match[1]);
-        hardInvariant(stateKeys.has(key), `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`, "I96", __classPrivateFieldGet(this, _Feature_namespace, "f"));
+        hardInvariant(stateKeys.has(key), {
+            message: `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`,
+            invariant: "UNKNOWN_ENTITY_KEY",
+            component: __classPrivateFieldGet(this, _Feature_namespace, "f")
+        });
     }
-}, _Feature_dispatchEntityEvent = function _Feature_dispatchEntityEvent(event, ctx) {
+}, _Feature_dispatchEntityEvent = function _Feature_dispatchEntityEvent(event, context) {
     const self = this;
     for (const key of [...event.changedKeys].sort()) {
         const handlerName = `on${key[0].toUpperCase()}${key.slice(1)}EntityUpdated`;
         if (typeof self[handlerName] !== "function")
             continue;
-        const keyPatches = event.patches.filter((p) => String(p.path[0]) === key);
-        const prev = event.previousState[key];
+        const keyPatches = event.patches.filter((patch) => String(patch.path[0]) === key);
+        const previous = event.previousState[key];
         const next = event.nextState[key];
-        self[handlerName](prev, next, keyPatches, ctx);
+        self[handlerName](previous, next, keyPatches, context);
     }
     if (typeof self["onAnyEntityUpdated"] === "function") {
-        self["onAnyEntityUpdated"](event, ctx);
+        self["onAnyEntityUpdated"](event, context);
     }
 };
 
@@ -15076,7 +15495,7 @@ const BASE = "http://bonsai.invalid";
  */
 function parseLocation(location) {
     if (typeof location !== "string" || !location.startsWith("/") || location.startsWith("//")) {
-        throw new Error(`[Bonsai Router] "${String(location)}" is not a location of the application (expected "/path?query#hash")`);
+        throw new BonsaiError("INVALID_LOCATION", `"${String(location)}" is not a location of the application (expected "/path?query#hash")`);
     }
     const url = new URL(location, BASE);
     const query = {};
@@ -15093,6 +15512,13 @@ function serializeRoute(route) {
 /** Canonical form of a location: parse, then write. Two equal addresses have one form. */
 function canonicalLocation(location) {
     return serializeRoute(parseLocation(location));
+}
+
+/** The navigation state: the parsed address (D15). */
+class RouteEntity extends Entity {
+    defineInitialState() {
+        return { path: "/", query: {}, hash: "" };
+    }
 }
 
 /**
@@ -15113,18 +15539,10 @@ function canonicalLocation(location) {
  * traversal here as `navigate` with the mode `"pop"`, when it is established
  * independent (C.4).
  */
-class RouteEntity extends Entity {
-    defineInitialState() {
-        return { path: "/", query: {}, hash: "" };
-    }
-}
-const routerListens = [];
+const routerFeatureDependencies = {};
 class RouterFeature extends Feature {
-    get listens() {
-        return routerListens;
-    }
-    get queries() {
-        return [];
+    get dependencies() {
+        return routerFeatureDependencies;
     }
     get Entity() {
         return RouteEntity;
@@ -15134,16 +15552,16 @@ class RouterFeature extends Feature {
      * navigation. The Event goes out even when the route is unchanged: a push
      * to the current address is a request for a new entry (B.5).
      */
-    onNavigateCommand(payload, ctx) {
+    onNavigateCommand(payload, context) {
         const route = parseLocation(payload.location);
-        ctx.mutate("navigate", (draft) => {
+        context.mutate("router:setRoute", (draft) => {
             draft.path = route.path;
             draft.query = route.query;
             draft.hash = route.hash;
         });
-        ctx.emit("routeChanged", { route, mode: payload.mode });
+        context.emit("routeChanged", { route, mode: payload.mode });
     }
-    onCurrentRouteQuery(_params, _ctx) {
+    onCurrentRouteQuery(_params, _context) {
         return this.entity.state;
     }
 }
@@ -15159,40 +15577,48 @@ RouterFeature.channel = {
  *
  * A transport error is not a business answer: it interrupts the author and
  * propagates to the outermost validation unit, which then fails (G7).
+ *
+ * Every kernel error derives from `BonsaiError` (ADR-05): stable `code`, and
+ * the causal context where it was born (`context`, ADR-04). `cause` keeps its
+ * standard `Error.cause` meaning: the original error being reported.
  */
-class TransportError extends Error {
+class TransportError extends BonsaiError {
     constructor(code, message, cause) {
-        super(`[${code}] ${message}`);
+        super(code, message, { cause });
         this.name = "TransportError";
-        this.code = code;
-        if (cause !== undefined)
-            this.cause = cause;
     }
 }
 /** Raised by `Root.start()` when the startup unit fails (§2.5, C.1). */
-class StartupError extends Error {
+class StartupError extends BonsaiError {
     constructor(cause) {
-        super("Startup failed: the model under construction was abandoned");
+        super("STARTUP_FAILED", "the model under construction was abandoned (§2.5)", { cause });
         this.name = "StartupError";
-        this.cause = cause;
     }
 }
 /**
  * A business invariant is violated at the end of a validation unit (A4.a).
  * Not a transport error: the unit fails and is rolled back (G7).
  */
-class InvariantError extends Error {
-    constructor(entity, invariant) {
-        super(`Invariant "${invariant}" of entity "${entity}" violated at the end of the validation unit (A4.a)`);
+class InvariantError extends BonsaiError {
+    constructor(entity, invariant, issues = []) {
+        super("INVARIANT_VIOLATED", `invariant "${invariant}" violated at the end of the validation unit (A4.a)${describeIssues(issues)}`, { component: entity });
         this.name = "InvariantError";
         this.entity = entity;
         this.invariant = invariant;
+        this.issues = issues;
     }
 }
+/** `: items.0.quantity — message; total — message` for the error message, or nothing. */
+function describeIssues(issues) {
+    if (issues.length === 0)
+        return "";
+    return `: ${issues.map((issue) => (issue.path === "" ? issue.message : `${issue.path} — ${issue.message}`))
+        .join("; ")}`;
+}
 /** The Manifest cannot be ordered: unknown or cyclic initial dependency (C.1). */
-class ManifestError extends Error {
-    constructor(message) {
-        super(message);
+class ManifestError extends BonsaiError {
+    constructor(code, message) {
+        super(code, message);
         this.name = "ManifestError";
     }
 }
@@ -15242,15 +15668,15 @@ function copy(value, seen) {
     if (source instanceof Map) {
         const target = new Map();
         seen.set(source, target);
-        for (const [k, v] of source)
-            target.set(copy(k, seen), copy(v, seen));
+        for (const [key, value] of source)
+            target.set(copy(key, seen), copy(value, seen));
         return Object.freeze(target);
     }
     if (source instanceof Set) {
         const target = new Set();
         seen.set(source, target);
-        for (const v of source)
-            target.add(copy(v, seen));
+        for (const member of source)
+            target.add(copy(member, seen));
         return Object.freeze(target);
     }
     const prototype = Object.getPrototypeOf(source);
@@ -15259,12 +15685,1474 @@ function copy(value, seen) {
     }
     const target = {};
     seen.set(source, target);
-    for (const key of Object.keys(source))
+    for (const key of Object.keys(source)) {
         target[key] = copy(source[key], seen);
+    }
     return Object.freeze(target);
 }
 function capture(value) {
     return copy(value, new Map());
+}
+
+/**
+ * Describing a component to the kernel (migration lot M6.2).
+ *
+ * Feature, Foundation, Composer and View are classes written by developers;
+ * the kernel works on component descriptions (`TComponentDeclaration`). Each class
+ * knows how to describe itself through the shared `DESCRIBE` symbol, so that
+ * the packages need not import one another at run time (a View declares
+ * Composers, a Composer creates Views).
+ */
+/**
+ * Registered symbol: the same in every package that holds a copy of this module.
+ *
+ * @internal
+ */
+const DESCRIBE = Symbol.for("bonsai.component.describe");
+/**
+ * @internal Framework use only.
+ *
+ * Builds the kernel description of a component instance.
+ *
+ * @throws when the instance is not a Bonsai component.
+ */
+function describeComponent(instance, options) {
+    const describe = instance[DESCRIBE];
+    if (typeof describe !== "function") {
+        throw new BonsaiError("NOT_A_COMPONENT", `[Bonsai] ${instance.constructor.name} is not a Bonsai component and cannot be created by the framework`);
+    }
+    return describe.call(instance, options);
+}
+
+/**
+ * Default technical sink of the trace (O2): reports on the console the failures
+ * that no component receives. Outside the application transport, it admits
+ * nothing.
+ *
+ * Reported:
+ * - a failed unit after startup (a failed startup is thrown by `start()`);
+ * - a failed effect whose owner does not receive it in an `$effects` result
+ *   (C.3), with the effects it left not attempted;
+ * - a message or an admission abandoned at the causal bound (D9).
+ */
+/** Name of the startup unit's owner: its failure is thrown, not reported. */
+const STARTUP_OWNER = "root";
+function reportToConsole(entry, output = console) {
+    switch (entry.type) {
+        case "unit-failed":
+            if (entry.owner === STARTUP_OWNER)
+                return;
+            output.error(`[Bonsai] a treatment of "${entry.owner}" failed and was rolled back (G7)`, entry.error);
+            return;
+        case "effects":
+            entry.report.forEach((line, index) => {
+                if (line.outcome !== "failed" || line.admitted)
+                    return;
+                const skipped = entry.report
+                    .filter((later) => later.closedBy === index)
+                    .map((later) => `"${later.label}" (${later.owner})`);
+                const suffix = skipped.length === 0
+                    ? ""
+                    : `; not attempted because of it: ${skipped.join(", ")}`;
+                output.warn(`[Bonsai] effect "${line.label}" of "${line.owner}" failed (C.3)${suffix}`, line.error);
+            });
+            return;
+        case "delivery-abandoned":
+        case "admission-abandoned":
+            if (entry.reason !== "causal bound")
+                return;
+            output.warn(`[Bonsai] "${entry.name}" abandoned: causal bound reached (D9)`);
+            return;
+        default:
+            return;
+    }
+}
+
+/**
+ * State of one Root, shared by the modules that realise it: registry, queue,
+ * trace and unit in progress (G6: one of each per Root). The `Root` class
+ * holds it in a private field and never hands it out.
+ *
+ * @internal
+ */
+let rootCounter = 0;
+function createRootState(options) {
+    const state = {
+        id: `r${++rootCounter}`,
+        causalBound: options.causalBound,
+        longUnitMs: options.longUnitMs ?? 50,
+        now: options.now ?? (() => performance.now()),
+        document: options.document ?? null,
+        onTrace: options.onTrace,
+        traceLimit: Math.max(1, Math.floor(options.traceLimit ?? 1000)),
+        rights: new Map(),
+        simulating: null,
+        registry: new Map(),
+        subscriptions: [],
+        components: new Map(),
+        resources: new Map(),
+        queue: [],
+        activeComponents: [],
+        trace: [],
+        counter: 0,
+        currentUnit: null,
+        draining: false,
+        lifecycle: "created"
+    };
+    // The root's existence is provided by the host, not admitted (A0.d, 7.4).
+    const rootRecord = {
+        handle: Object.freeze({ occurrence: nextId(state, "c"), name: "root" }),
+        declaration: { name: "root" },
+        parent: null,
+        children: [],
+        status: "ready",
+        channel: null,
+        subscriptions: [],
+        entity: null,
+        resources: [],
+        params: undefined,
+        designation: null
+    };
+    return Object.assign(state, { rootRecord });
+}
+/** Identifier unique within the Root, never reused. */
+function nextId(state, prefix) {
+    return `${state.id}:${prefix}${++state.counter}`;
+}
+function recordTrace(state, entry) {
+    state.trace.push(entry);
+    if (state.trace.length > state.traceLimit)
+        state.trace.shift(); // ADR-40: a ring buffer
+    if (state.onTrace === undefined)
+        return;
+    try {
+        state.onTrace(entry);
+    }
+    catch {
+        // The sink is technical: its failure changes nothing in the model (O2).
+    }
+}
+
+/**
+ * Causal contexts, created by the kernel only (G8): an origin for a fact
+ * that starts a chain, a child for every message submitted within it.
+ *
+ * @internal
+ */
+function originContext(state, kind) {
+    const id = nextId(state, "m");
+    return Object.freeze({ id, parentId: null, originId: id, originKind: kind, depth: 0 });
+}
+function childContext(state, parent) {
+    return Object.freeze({
+        id: nextId(state, "m"),
+        parentId: parent.id,
+        originId: parent.originId,
+        originKind: parent.originKind,
+        depth: parent.depth + 1
+    });
+}
+
+/**
+ * Attaches the causal context where a framework error was born (ADR-04). The
+ * innermost boundary wins: a context already attached is kept. Errors raised
+ * by application code are left untouched — their context is in the trace.
+ */
+function attachContext(error, context) {
+    if (!(error instanceof BonsaiError) || error.context !== undefined)
+        return;
+    Object.defineProperty(error, "context", { value: context, enumerable: true, writable: false, configurable: false });
+}
+
+/**
+ * Failures that the author of a unit cannot recover locally (G7): a refused
+ * submission, a Query error, a value that cannot be captured. The unit is
+ * poisoned, so it fails even if the author intercepts the error.
+ *
+ * @internal
+ */
+/** Poisons the unit with its first such error, then throws `error`. */
+function failUnit(unit, error) {
+    unit.poisoned = unit.poisoned ?? { error };
+    throw error;
+}
+/** Captures `value` by copy (G2); a value that cannot be captured fails the unit. */
+function captureInUnit(unit, value) {
+    try {
+        return capture(value);
+    }
+    catch (error) {
+        return failUnit(unit, error);
+    }
+}
+
+/**
+ * Deferred delivery (G5, D8): the queue is drained one unit at a time, never
+ * reentrantly, and only once the Root has started.
+ *
+ * @internal
+ */
+/** Delivers deferred messages one unit at a time, never reentrantly (G5). */
+function drain(state) {
+    if (state.draining || state.currentUnit !== null || state.lifecycle !== "started")
+        return;
+    state.draining = true;
+    // ADR-35: the queue is drained in one go, without yielding to the host.
+    const startedAt = state.now();
+    const context = state.queue[0]?.context;
+    let units = 0;
+    try {
+        while (state.queue.length > 0) {
+            const delivery = state.queue.shift();
+            deliver(state, delivery);
+            units++;
+        }
+    }
+    finally {
+        state.draining = false;
+        if (context !== undefined) {
+            reportLongRun(state, { type: "long-drain", startedAt, units, context });
+        }
+    }
+}
+function deliver(state, delivery) {
+    let owner;
+    let handler;
+    switch (delivery.kind) {
+        case "command":
+            if (!delivery.channel.alive) {
+                return abandon(state, { reason: "channel destroyed", delivery });
+            }
+            owner = delivery.channel.owner;
+            handler = owner.declaration.channel?.commands?.[delivery.name];
+            break;
+        case "event":
+            if (!delivery.subscription.alive) {
+                return abandon(state, { reason: "subscription destroyed", delivery });
+            }
+            owner = delivery.subscription.owner;
+            handler = delivery.subscription.handler;
+            break;
+        case "local":
+            owner = delivery.target;
+            handler = owner.declaration.locals?.[delivery.name];
+            break;
+    }
+    if (owner.status === "destroyed") {
+        return abandon(state, { reason: "recipient destroyed", delivery });
+    }
+    if (handler === undefined) {
+        return abandon(state, { reason: "no declared handler", delivery });
+    }
+    recordTrace(state, {
+        type: "delivered",
+        kind: delivery.kind,
+        to: owner.handle.name,
+        name: delivery.name,
+        context: delivery.context
+    });
+    const run = handler;
+    // D18: an Event never grants the right; a Command or a local message carries its producer's.
+    if (delivery.kind === "event")
+        state.rights.set(delivery.context.id, false);
+    const right = state.rights.get(delivery.context.id) ?? false;
+    runUnit(state, {
+        owner,
+        cause: delivery.context,
+        body: (context) => run(delivery.payload, context),
+        right
+    });
+}
+function abandon(state, { reason, delivery }) {
+    recordTrace(state, {
+        type: "delivery-abandoned",
+        reason,
+        name: delivery.name,
+        context: delivery.context
+    });
+}
+
+/**
+ * Admission of an occurrence of the host or of an external system (A5.c).
+ *
+ * @internal
+ */
+/**
+ * The preamble mutates nothing: it checks the occurrence of life, qualifies
+ * the context (C.4), captures the payload and queues a local message.
+ */
+function admit(state, { target, local, payload, admission }) {
+    if (state.lifecycle === "abandoned") {
+        recordTrace(state, { type: "admission-abandoned", reason: "root abandoned", name: local });
+        return;
+    }
+    const record = state.components.get(target.occurrence);
+    if (record === undefined || record.status === "destroyed") {
+        recordTrace(state, {
+            type: "admission-abandoned",
+            reason: "occurrence no longer alive",
+            name: local
+        });
+        return;
+    }
+    if (record.declaration.locals?.[local] === undefined) {
+        throw new TransportError("UNDECLARED_MESSAGE", `local "${local}" not declared by ${record.handle.name}`);
+    }
+    let context;
+    if (admission.kind === "correlated") {
+        if (admission.token.occurrence !== record.handle.occurrence) {
+            recordTrace(state, {
+                type: "admission-abandoned",
+                reason: "result routed to another occurrence",
+                name: local
+            });
+            return;
+        }
+        const child = childContext(state, admission.token.context);
+        if (child.depth > state.causalBound) {
+            // Refused at the preamble: no treatment starts, nothing is revoked (D9).
+            recordTrace(state, { type: "admission-abandoned", reason: "causal bound", name: local });
+            return;
+        }
+        context = child;
+        // A correlated result continues the reaction that armed it, with its right (D18).
+        state.rights.set(context.id, state.rights.get(admission.token.context.id) ?? false);
+    }
+    else {
+        context = originContext(state, admission.kind === "independent" ? "spontaneous" : "unknown");
+        // Only an established independent fact grants the right to command (D18, C.4).
+        state.rights.set(context.id, admission.kind === "independent");
+    }
+    state.queue.push({
+        kind: "local",
+        target: record,
+        name: local,
+        payload: capture(payload),
+        context
+    });
+    drain(state);
+}
+
+/**
+ * Ownership of the elements of the host document between attributed parts
+ * (I40, I99, ADR-41). Every part carries `data-bonsai-part`: the element of a
+ * View, and the element of a slot, which is the part of its Composer. A slot
+ * element belongs to the View that holds it, its content to the Composer.
+ *
+ * @internal
+ */
+/** Attribute that marks the element of every attributed part. */
+const PART_MARKER = "data-bonsai-part";
+const PART_SELECTOR = `[${PART_MARKER}]`;
+/** Elements of declared slots, attributed to a Composer (Foundation §3, Composer §1.3). */
+const slots = new WeakSet();
+/** Records the element of a declared slot once attributed to its Composer. */
+function markSlot(element) {
+    slots.add(element);
+}
+/**
+ * Element of the part that owns `element` (I40): the innermost part, except
+ * for a slot element, which belongs to the part that holds it. `null` outside
+ * any part.
+ *
+ * @internal
+ */
+function ownerPartOf(element) {
+    const innermost = element.closest(PART_SELECTOR);
+    if (innermost === element && slots.has(element)) {
+        // A slot is a descendant of its holder's element: it always has a parent.
+        return element.parentElement.closest(PART_SELECTOR);
+    }
+    return innermost;
+}
+/**
+ * First element of the part `part` that matches `selector`, the content of
+ * its slots excluded (I40): an element of a child part is never designated.
+ *
+ * @internal
+ */
+function partElement(part, selector) {
+    return Array.from(part.querySelectorAll(selector)).find((element) => ownerPartOf(element) === part) ?? null;
+}
+/**
+ * Whether removing or rewriting the content of `element` would take away
+ * content attributed to a child part (I32): it is an attributed slot, or it
+ * contains the element of an attributed part.
+ *
+ * @internal
+ */
+function holdsAttributedContent(element) {
+    return slots.has(element) || element.querySelector(PART_SELECTOR) !== null;
+}
+
+/**
+ * Host sources of a part (D10, B.4): registered by Bonsai on the part's
+ * element, admitted by the part's owner only.
+ *
+ * @internal
+ */
+function registerHostSources(state, { record, element }) {
+    for (const [type, declaration] of Object.entries(record.declaration.dom ?? {})) {
+        const local = typeof declaration === "string" ? declaration : declaration.local;
+        const keys = typeof declaration === "string" ? undefined : declaration.keys;
+        const cancelDefault = typeof declaration === "string" ? undefined : declaration.cancelDefault;
+        const captured = typeof declaration === "string" ? undefined : declaration.data;
+        const values = typeof declaration === "string" ? undefined : declaration.values;
+        element.addEventListener(type, (event) => {
+            const target = event.target;
+            if (target === null || ownerPartOf(target) !== element)
+                return; // owning part only (A5.d, I40)
+            let ui = target.getAttribute("data-ui");
+            // Every declared key designating the target, in declaration order: several
+            // names may designate one element (D13); the occurrence is admitted once.
+            const hits = [];
+            if (keys !== undefined) {
+                for (const [key, selector] of Object.entries(keys)) {
+                    const hit = target.closest(selector);
+                    if (hit !== null && element.contains(hit))
+                        hits.push(key);
+                }
+                ui = hits[0] ?? null;
+            }
+            // D20: cancelled at capture by declaration, never by the treatment, whatever its outcome.
+            const designating = keys === undefined ? (ui === null ? [] : [ui]) : hits;
+            if (designating.some((key) => cancelDefault?.includes(key) === true))
+                event.preventDefault();
+            const pending = state.simulating;
+            // Closed world (C.4): an occurrence no instrumented operation could have produced is independent.
+            const admission = pending !== null && pending.element === element && pending.type === type
+                ? { kind: "correlated", token: pending.token }
+                : { kind: "independent" };
+            // C.5: values are captured in the preamble, detached from the host; never re-read at delivery.
+            const capture = (key) => {
+                const data = {};
+                for (const name of (key === null ? undefined : captured?.[key]) ?? []) {
+                    const attribute = `data-${name.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`)}`;
+                    const carrier = target.closest(`[${attribute}]`);
+                    data[name] = carrier !== null && element.contains(carrier)
+                        ? carrier.getAttribute(attribute)
+                        : null;
+                }
+                return data;
+            };
+            // C.5, ADR-44: the values of a form control, read on the element of the key.
+            const read = (key) => {
+                const read = {};
+                const names = key === null ? undefined : values?.[key];
+                if (names === undefined)
+                    return read;
+                // Declared values come with keys: the key designates the target, so its element is found.
+                const control = target.closest(keys[key]);
+                for (const name of names) {
+                    const value = Reflect.get(control, name);
+                    read[name] = name === "checked" ? value === true : typeof value === "string" ? value : "";
+                }
+                return read;
+            };
+            const carried = (key) => captured === undefined ? read(key) : { data: capture(key), ...read(key) };
+            let payload = { type, ui, ...carried(ui) };
+            if (hits.length > 1) {
+                payload = { ...payload, matches: hits.map((key) => ({ ui: key, ...carried(key) })) };
+            }
+            admit(state, { target: record.handle, local, payload, admission });
+        });
+    }
+}
+
+/**
+ * Materialization of an attributed part in the host document: an effect of
+ * the container's owner, engaged after validation (D12, C.3).
+ *
+ * @internal
+ */
+/** Elements of parts adopted from a server rendering (ADR-24 H1, ADR-39). */
+const adopted = new WeakSet();
+/**
+ * Whether the element of a part was adopted from a server rendering rather
+ * than created (ADR-24 H1): its View then locates its nodes with `setup()`
+ * instead of writing its template. Meaningful once the part is materialized,
+ * that is in an engaged projection (C.3).
+ *
+ * @internal
+ */
+function wasAdopted(element) {
+    return adopted.has(element);
+}
+/** Prepares the effect; without a host document there is nothing to materialize. */
+function preparePartMaterialization(state, { record, part, placement, cause, unit }) {
+    if (state.document === null)
+        return;
+    const document = state.document;
+    const container = part.container.resource;
+    const portion = placement.portion;
+    unit.effects.push({
+        owner: record.parent,
+        label: `materialize ${part.handle.label}`,
+        context: cause,
+        target: { part },
+        run: () => {
+            if (!part.alive)
+                return;
+            const host = container.element;
+            if (host === null) {
+                throw new BonsaiError("NOT_MATERIALIZED", `${container.handle.label} is not materialized (9.10)`);
+            }
+            let element;
+            if (placement.host !== undefined) {
+                // A declared slot: exactly one existing element of the container (Foundation §3).
+                const matches = host.querySelectorAll(placement.host);
+                if (matches.length !== 1) {
+                    throw new BonsaiError("SLOT_NOT_UNIQUE", `slot "${placement.host}" matches ${matches.length} elements of ${container.handle.label}, expected exactly one`);
+                }
+                element = matches[0];
+                element.setAttribute("data-bonsai-part", portion);
+                // The slot element stays the holder's; its content is the Composer's (I40).
+                markSlot(element);
+            }
+            else {
+                // H1: a part rendered by the server under the same key, and not occupied yet, is adopted.
+                const occupied = new Set(Array.from(container.portions.values(), (each) => each.element));
+                const rendered = Array.from(host.children).find((child) => child.getAttribute("data-bonsai-part") === portion && !occupied.has(child));
+                if (rendered !== undefined) {
+                    adopted.add(rendered);
+                    part.element = rendered;
+                    registerHostSources(state, { record, element: rendered });
+                    return;
+                }
+                element = document.createElement("div");
+                element.setAttribute("data-bonsai-part", portion);
+                // Order is explicit: before the part named by `before`, otherwise at the end (Composer §1.3).
+                const before = placement.before === undefined
+                    ? null
+                    : container.portions.get(placement.before)?.element ?? null;
+                host.insertBefore(element, before !== null && before.parentNode === host ? before : null);
+            }
+            part.element = element;
+            registerHostSources(state, { record, element });
+        }
+    });
+}
+
+/**
+ * Creation of a component within its creator's unit (§2.5), journaled so
+ * that a failing unit never publishes it (G7, C.7).
+ *
+ * @internal
+ */
+function createComponent(state, scope) {
+    return initializeComponent(state, declareComponent(state, scope), scope);
+}
+/**
+ * Declares a component (C.1): its record, its Channel established, its
+ * subscriptions and its part — not yet ready to consult. A Query towards it
+ * fails as not ready (`TARGET_NOT_READY`) until its initialization succeeds.
+ */
+function declareComponent(state, { parent, declaration, options = {}, cause, unit }) {
+    const record = {
+        handle: Object.freeze({ occurrence: nextId(state, "c"), name: declaration.name }),
+        declaration,
+        parent,
+        children: [],
+        status: "initializing",
+        channel: null,
+        subscriptions: [],
+        entity: null,
+        resources: [],
+        params: undefined,
+        designation: null
+    };
+    if (declaration.entity !== undefined) {
+        // Initial state captured by copy and frozen; checked at the end of the unit (A4.a).
+        record.entity = { definition: declaration.entity, state: capture(declaration.entity.initial) };
+        unit.touched.add(record);
+    }
+    if (declaration.channel !== undefined) {
+        const existing = state.registry.get(declaration.channel.namespace);
+        if (existing !== undefined && existing.alive) {
+            failUnit(unit, new TransportError("DUPLICATE_NAMESPACE", `namespace "${declaration.channel.namespace}" already used in this root`));
+        }
+        // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
+        // including a subscription made before this Channel exists.
+        if (declaration.ui === true) {
+            const foreign = state.subscriptions.find((subscription) => subscription.alive && subscription.namespace === declaration.channel.namespace &&
+                subscription.owner.declaration.ui !== true);
+            if (foreign !== undefined) {
+                failUnit(unit, new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${declaration.channel.namespace}:${foreign.event}" (A4.b)`));
+            }
+        }
+        record.channel = { namespace: declaration.channel.namespace, owner: record, alive: true };
+        state.registry.set(declaration.channel.namespace, record.channel);
+    }
+    // A4.b (reception): only a component of the user interface subscribes to a Channel of the interface.
+    // Checked before any subscription is registered, so a refusal leaves nothing behind.
+    for (const listen of declaration.listens ?? []) {
+        const target = state.registry.get(listen.namespace);
+        if (target !== undefined && target.alive && target.owner.declaration.ui === true &&
+            declaration.ui !== true) {
+            failUnit(unit, new TransportError("NOT_AUTHORIZED", `${declaration.name} is not a component of the user interface: it may not receive "${listen.namespace}:${listen.event}" (A4.b)`));
+        }
+    }
+    for (const listen of declaration.listens ?? []) {
+        const subscription = {
+            owner: record,
+            namespace: listen.namespace,
+            event: listen.event,
+            handler: listen.handler,
+            alive: true
+        };
+        record.subscriptions.push(subscription);
+        state.subscriptions.push(subscription);
+    }
+    record.params = captureInUnit(unit, options.params);
+    if (options.part !== undefined) {
+        attributePart(state, { record, placement: options.part, cause, unit });
+    }
+    parent.children.push(record);
+    state.components.set(record.handle.occurrence, record);
+    unit.undo.push(() => {
+        // An abandoned creation is never published (§2.5, C.7).
+        record.status = "destroyed";
+        if (record.channel !== null) {
+            record.channel.alive = false;
+            if (state.registry.get(record.channel.namespace) === record.channel) {
+                state.registry.delete(record.channel.namespace);
+            }
+        }
+        for (const subscription of record.subscriptions) {
+            subscription.alive = false;
+            const index = state.subscriptions.indexOf(subscription);
+            if (index >= 0)
+                state.subscriptions.splice(index, 1);
+        }
+        const index = parent.children.indexOf(record);
+        if (index >= 0)
+            parent.children.splice(index, 1);
+        state.components.delete(record.handle.occurrence);
+    });
+    return record;
+}
+/**
+ * Initializes a declared component (C.1), in the unit of its creator (§2.5);
+ * on success, it is ready to consult.
+ */
+function initializeComponent(state, record, { cause, unit }) {
+    const { init } = record.declaration;
+    if (init !== undefined) {
+        // The child's initialisation belongs to its creator's unit (§2.5).
+        state.activeComponents.push(record);
+        try {
+            init(createUnitContext(state, { self: record, cause, unit }));
+        }
+        finally {
+            state.activeComponents.pop();
+        }
+    }
+    record.status = "ready";
+    return record.handle;
+}
+/**
+ * Attribution (6.5): only by the container's owner (A1.b), only to a child
+ * (A2.d), never overlapping (T7).
+ */
+function attributePart(state, { record, placement, cause, unit }) {
+    const parent = record.parent;
+    const container = state.resources.get(placement.resource.id);
+    if (container === undefined || !container.alive || container.owner !== parent) {
+        failUnit(unit, new TransportError("NOT_OWNER", `${parent.handle.name} does not own resource ${placement.resource.label} (A1.b)`));
+    }
+    if (container.portions.has(placement.portion)) {
+        failUnit(unit, new TransportError("PORTION_TAKEN", `portion "${placement.portion}" of ${placement.resource.label} is already attributed (T7)`));
+    }
+    const part = {
+        handle: Object.freeze({
+            id: nextId(state, "part"),
+            label: `${container.handle.label}/${placement.portion}`
+        }),
+        owner: record,
+        container: { resource: container, portion: placement.portion },
+        portions: new Map(),
+        alive: true,
+        element: null
+    };
+    container.portions.set(placement.portion, part);
+    preparePartMaterialization(state, { record, part, placement, cause, unit });
+    state.resources.set(part.handle.id, part);
+    record.resources.push(part);
+    record.designation = Object.freeze({
+        resource: container.handle.id,
+        portion: placement.portion,
+        attribution: part.handle.id
+    });
+    unit.undo.push(() => {
+        part.alive = false;
+        if (container.portions.get(placement.portion) === part) {
+            container.portions.delete(placement.portion);
+        }
+        state.resources.delete(part.handle.id);
+    });
+}
+
+/**
+ * Destruction of a component and its descendants: a cascade, bottom-up,
+ * provisional until the unit validates (C.7).
+ *
+ * @internal
+ */
+function destroyComponent(state, { record, cause, unit }) {
+    const order = [];
+    const visit = (node) => {
+        for (const child of node.children)
+            visit(child);
+        order.push(node);
+    };
+    visit(record);
+    const parent = record.parent;
+    const position = parent.children.indexOf(record);
+    const saved = order.map((node) => ({
+        node,
+        status: node.status,
+        channelAlive: node.channel?.alive ?? false,
+        subscriptions: node.subscriptions.map((subscription) => ({
+            subscription,
+            alive: subscription.alive,
+            index: state.subscriptions.indexOf(subscription)
+        }))
+    }));
+    const snapshots = new Map();
+    const ended = [];
+    for (const node of order) {
+        // Bottom-up: each restitution is imputed to the container's owner, still present here (§2.5, T3).
+        for (const resource of node.resources) {
+            if (resource.container !== null &&
+                resource.container.resource.portions.get(resource.container.portion) === resource) {
+                const { resource: container, portion } = resource.container;
+                if (!snapshots.has(container))
+                    snapshots.set(container, [...container.portions.entries()]);
+                container.portions.delete(portion);
+                unit.restitutions.push({
+                    type: "restitution",
+                    portion,
+                    container: container.handle.label,
+                    imputedTo: container.owner.handle.name,
+                    endedOwner: node.handle.name
+                });
+            }
+            if (resource.alive) {
+                resource.alive = false;
+                ended.push(resource);
+            }
+        }
+        node.status = "destroyed";
+        if (node.channel !== null) {
+            node.channel.alive = false;
+            if (state.registry.get(node.channel.namespace) === node.channel) {
+                state.registry.delete(node.channel.namespace);
+            }
+        }
+        for (const subscription of node.subscriptions) {
+            subscription.alive = false;
+            const index = state.subscriptions.indexOf(subscription);
+            if (index >= 0)
+                state.subscriptions.splice(index, 1);
+        }
+    }
+    parent.children.splice(position, 1);
+    // Physical cleanup, post-validation (C.7): only parts whose container survives; nested elements go with them.
+    const destroyed = new Set(order);
+    for (const resource of ended) {
+        if (resource.container === null || destroyed.has(resource.container.resource.owner))
+            continue;
+        unit.effects.push({
+            owner: resource.container.resource.owner,
+            label: `remove ${resource.handle.label}`,
+            context: cause,
+            target: { part: resource },
+            run: () => {
+                resource.element?.remove();
+                resource.element = null;
+            }
+        });
+    }
+    unit.undo.push(() => {
+        // Cancellation keeps the same occurrences, Channels and reservations (C.2).
+        parent.children.splice(position, 0, record);
+        const restored = saved.flatMap((entry) => entry.subscriptions).filter((item) => item.index >= 0)
+            .sort((first, second) => first.index - second.index);
+        for (const entry of saved) {
+            entry.node.status = entry.status;
+            if (entry.node.channel !== null) {
+                entry.node.channel.alive = entry.channelAlive;
+                if (entry.channelAlive) {
+                    state.registry.set(entry.node.channel.namespace, entry.node.channel);
+                }
+            }
+        }
+        for (const { subscription, alive, index } of restored) {
+            subscription.alive = alive;
+            state.subscriptions.splice(index, 0, subscription);
+        }
+        // Same parts and designations as before: neither a new creation nor a transfer (C.7).
+        for (const resource of ended)
+            resource.alive = true;
+        // Exact restoration, order of attribution included.
+        for (const [container, entries] of snapshots) {
+            container.portions.clear();
+            for (const [portion, part] of entries)
+                container.portions.set(portion, part);
+        }
+    });
+}
+
+/**
+ * Synchronous Queries (G5) and the read-only context of their handler (A3.g).
+ *
+ * @internal
+ */
+/**
+ * Answers a Query within the author's unit, refused towards a Channel the
+ * author did not declare, or a target not ready or active; any failure fails
+ * the author's unit (G7).
+ */
+function runQuery(state, { author, namespace, name, params, cause, unit }) {
+    // P2, D16: a component interacts only with what it declared.
+    if (!(author.declaration.queriedNamespaces ?? []).includes(namespace)) {
+        return failUnit(unit, new TransportError("UNDECLARED_DEPENDENCY", `${author.handle.name} does not declare the Channel "${namespace}" among the ones it queries`));
+    }
+    const channel = state.registry.get(namespace);
+    if (channel === undefined || !channel.alive) {
+        return failUnit(unit, new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
+    }
+    const target = channel.owner;
+    const handler = target.declaration.channel?.queries?.[name];
+    if (handler === undefined) {
+        return failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `query "${namespace}:${name}" not declared`));
+    }
+    if (target.status !== "ready") {
+        return failUnit(unit, new TransportError("TARGET_NOT_READY", `${target.handle.name} is not ready (C.1)`));
+    }
+    if (state.activeComponents.includes(target)) {
+        return failUnit(unit, new TransportError("TARGET_ACTIVE", `${target.handle.name} has an execution in progress (G5)`));
+    }
+    const context = childContext(state, cause);
+    if (context.depth > state.causalBound) {
+        return failUnit(unit, new TransportError("CAUSAL_BOUND", `depth ${context.depth} exceeds bound ${state.causalBound}`));
+    }
+    const value = captureInUnit(unit, params);
+    state.activeComponents.push(target);
+    try {
+        const result = handler(value, createReadContext(state, { self: target, cause: context, unit }));
+        return captureInUnit(unit, result);
+    }
+    catch (error) {
+        // Born while answering the Query: it carries the Query's context (ADR-04).
+        attachContext(error, context);
+        // Any Query failure interrupts the author's unit; no local recovery (G7).
+        return failUnit(unit, error);
+    }
+    finally {
+        state.activeComponents.pop();
+    }
+}
+function createReadContext(state, { self, cause, unit }) {
+    const forbidden = (operation) => () => failUnit(unit, new TransportError("READ_ONLY", `${operation} forbidden while answering a Query (A3.g)`));
+    return {
+        self: self.handle,
+        cause,
+        query: (namespace, name, params) => runQuery(state, { author: self, namespace, name, params, cause, unit }),
+        state: () => {
+            if (self.entity === null)
+                return forbidden("state without Entity")();
+            return self.entity.state;
+        },
+        mutate: forbidden("mutate"),
+        params: forbidden("params"),
+        designation: forbidden("designation"),
+        admitDistributable: forbidden("admitDistributable"),
+        resolve: forbidden("resolve"),
+        attributed: forbidden("attributed"),
+        project: forbidden("project"),
+        checkPart: forbidden("checkPart"),
+        simulate: forbidden("simulate"),
+        trigger: forbidden("trigger"),
+        emit: forbidden("emit"),
+        local: forbidden("local"),
+        create: forbidden("create"),
+        destroy: forbidden("destroy"),
+        journal: forbidden("journal"),
+        prepareEffect: forbidden("prepareEffect"),
+        mayCommand: forbidden("mayCommand"),
+        correlate: forbidden("correlate")
+    };
+}
+
+/**
+ * The context a treatment receives (A5.a): every operation is checked against
+ * the unit it belongs to, journaled for G7, and its messages and effects are
+ * held back until the unit validates (G5, C.3).
+ *
+ * @internal
+ */
+enablePatches();
+function createUnitContext(state, { self, cause, unit }) {
+    const guard = () => {
+        if (state.currentUnit !== unit || !unit.open) {
+            throw new TransportError("NO_UNIT", "context used outside its validation unit (A5.a)");
+        }
+    };
+    const submit = () => {
+        const child = childContext(state, cause);
+        if (child.depth > state.causalBound) {
+            failUnit(unit, new TransportError("CAUSAL_BOUND", `depth ${child.depth} exceeds bound ${state.causalBound}`));
+        }
+        state.rights.set(child.id, unit.right);
+        return child;
+    };
+    const ownedResource = (resource, reference) => {
+        const record = state.resources.get(resource.id);
+        if (record === undefined || !record.alive || record.owner !== self) {
+            failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} does not own resource ${resource.label}${reference}`));
+        }
+        return record;
+    };
+    return {
+        self: self.handle,
+        cause,
+        query: (namespace, name, params) => {
+            guard();
+            return runQuery(state, { author: self, namespace, name, params, cause, unit });
+        },
+        trigger: (namespace, command, payload) => {
+            guard();
+            const channel = state.registry.get(namespace);
+            if (channel === undefined || !channel.alive) {
+                failUnit(unit, new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
+            }
+            if (channel.owner.declaration.channel?.commands?.[command] === undefined) {
+                failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `command "${namespace}:${command}" not declared`));
+            }
+            // A4.b: only a component of the user interface addresses a Command to an adapter of the interface.
+            if (channel.owner.declaration.ui === true && self.declaration.ui !== true) {
+                failUnit(unit, new TransportError("NOT_AUTHORIZED", `${self.handle.name} is not a component of the user interface: it may not address "${namespace}:${command}" (A4.b)`));
+            }
+            if (self.declaration.ui === true && !unit.right) {
+                failUnit(unit, new TransportError("NOT_AUTHORIZED", `${self.handle.name} may not command: the trigger of this reaction grants no right (D18)`));
+            }
+            const context = submit();
+            unit.staged.push({
+                kind: "command",
+                channel: channel,
+                name: command,
+                payload: captureInUnit(unit, payload),
+                context
+            });
+        },
+        emit: (event, payload) => {
+            guard();
+            const channel = self.channel;
+            if (channel === null || !channel.alive) {
+                failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} owns no Channel to emit on (A3.e)`));
+            }
+            if (!(self.declaration.channel?.events ?? []).includes(event)) {
+                failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `event "${event}" not declared by ${self.handle.name}`));
+            }
+            const context = submit();
+            const value = captureInUnit(unit, payload);
+            // D8 / C.6: reservations fixed now, on the subscriptions present now.
+            for (const subscription of state.subscriptions) {
+                if (subscription.alive && subscription.namespace === channel.namespace &&
+                    subscription.event === event) {
+                    unit.staged.push({ kind: "event", subscription, name: event, payload: value, context });
+                }
+            }
+        },
+        local: (name, payload) => {
+            guard();
+            if (self.declaration.locals?.[name] === undefined) {
+                failUnit(unit, new TransportError("UNDECLARED_MESSAGE", `local "${name}" not declared`));
+            }
+            const context = submit();
+            unit.staged.push({
+                kind: "local",
+                target: self,
+                name,
+                payload: captureInUnit(unit, payload),
+                context
+            });
+        },
+        create: (declaration, options) => {
+            guard();
+            return createComponent(state, { parent: self, declaration, options, cause, unit });
+        },
+        params: () => self.params,
+        designation: () => self.designation,
+        admitDistributable: (label) => {
+            guard();
+            let element = null;
+            if (state.document !== null) {
+                element = state.document.querySelector(label);
+                if (element === null) {
+                    failUnit(unit, new TransportError("HOST_NOT_FOUND", `no host element matches "${label}" (D3)`));
+                }
+            }
+            const resource = {
+                handle: Object.freeze({ id: nextId(state, "res"), label }),
+                owner: self,
+                container: null,
+                portions: new Map(),
+                alive: true,
+                element
+            };
+            state.resources.set(resource.handle.id, resource);
+            self.resources.push(resource);
+            unit.undo.push(() => {
+                resource.alive = false;
+                state.resources.delete(resource.handle.id);
+                self.resources.splice(self.resources.indexOf(resource), 1);
+            });
+            return resource.handle;
+        },
+        resolve: (designation) => {
+            guard();
+            const part = state.resources.get(designation.attribution);
+            const valid = part !== undefined && part.alive && part.owner === self &&
+                part.container !== null &&
+                part.container.resource.handle.id === designation.resource &&
+                part.container.portion === designation.portion &&
+                part.container.resource.portions.get(designation.portion) === part;
+            if (!valid) {
+                failUnit(unit, new TransportError("INVALID_DESIGNATION", `designation of portion "${designation.portion}" does not resolve to a living part owned by ${self.handle.name} (8.5, 9.10)`));
+            }
+            return part.handle;
+        },
+        project: (resource, label, write) => {
+            guard();
+            const record = ownedResource(resource, " (A1.b)");
+            unit.effects.push({
+                owner: self,
+                label,
+                context: cause,
+                target: { part: record },
+                run: () => {
+                    if (!record.alive)
+                        return;
+                    if (record.element === null) {
+                        throw new BonsaiError("NOT_MATERIALIZED", `${record.handle.label} is not materialized (9.10)`);
+                    }
+                    write(record.element);
+                }
+            });
+        },
+        checkPart: (resource, check) => {
+            guard();
+            const record = ownedResource(resource, " (A1.b)");
+            if (record.alive && record.element !== null)
+                check(record.element);
+        },
+        simulate: (resource, type) => {
+            guard();
+            const record = ownedResource(resource, " (A1.b)");
+            state.rights.set(cause.id, unit.right);
+            const token = Object.freeze({
+                kind: "correlation",
+                occurrence: self.handle.occurrence,
+                context: cause
+            });
+            unit.effects.push({
+                owner: self,
+                label: `simulate ${type}`,
+                context: cause,
+                target: { part: record },
+                run: () => {
+                    const element = record.element;
+                    if (element === null) {
+                        throw new BonsaiError("NOT_MATERIALIZED", `${record.handle.label} is not materialized (9.10)`);
+                    }
+                    state.simulating = { element, type, token };
+                    try {
+                        // dispatchEvent, not element.click(): the drain may run inside the host's own dispatch of a
+                        // click on this element, and the host ignores a nested click() while one is in progress.
+                        const view = element.ownerDocument.defaultView;
+                        const event = type === "click"
+                            ? new view.MouseEvent(type, { bubbles: true })
+                            : new view.Event(type, { bubbles: true });
+                        element.dispatchEvent(event);
+                    }
+                    finally {
+                        state.simulating = null;
+                    }
+                }
+            });
+        },
+        attributed: (resource) => [...ownedResource(resource, "").portions.keys()],
+        destroy: (child) => {
+            guard();
+            const record = state.components.get(child.occurrence);
+            if (record === undefined || record.parent !== self) {
+                failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} is not the parent of ${child.name} (A1.b, T1)`));
+            }
+            destroyComponent(state, { record: record, cause, unit });
+        },
+        state: () => {
+            if (self.entity === null) {
+                failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} owns no Entity`));
+            }
+            return self.entity.state;
+        },
+        mutate: (recipe) => {
+            guard();
+            const entity = self.entity;
+            if (entity === null) {
+                failUnit(unit, new TransportError("NOT_OWNER", `${self.handle.name} owns no Entity (16.2)`));
+            }
+            const previous = entity.state;
+            const [next, patches, inversePatches] = produceWithPatches(previous, recipe);
+            if (next === previous)
+                return null;
+            entity.state = next;
+            // Immutable states: restoring the previous reference is an exact undo (G7).
+            unit.undo.push(() => {
+                entity.state = previous;
+            });
+            unit.touched.add(self);
+            return { previous, next, patches, inversePatches };
+        },
+        journal: (undo) => {
+            guard();
+            unit.undo.push(undo);
+        },
+        mayCommand: () => {
+            guard();
+            return unit.right;
+        },
+        prepareEffect: (label, run, options) => {
+            guard();
+            unit.effects.push({
+                owner: self,
+                label,
+                run,
+                context: cause,
+                target: { owner: self, key: options?.target ?? "" }
+            });
+        },
+        correlate: () => {
+            guard();
+            state.rights.set(cause.id, unit.right);
+            return Object.freeze({
+                kind: "correlation",
+                occurrence: self.handle.occurrence,
+                context: cause
+            });
+        }
+    };
+}
+
+/**
+ * Engagement of the effects a validated unit prepared (C.3).
+ *
+ * @internal
+ */
+/**
+ * Engages in preparation order. A synchronous failure closes the resource the
+ * effect aims at and, for a part, every part below it: later effects aiming at
+ * a closed resource are not attempted, the others are engaged. Sibling parts
+ * are disjoint (T7), so one failing slot does not deprive the others, whatever
+ * their declaration order.
+ */
+function engageEffects(state, effects) {
+    if (effects.length === 0)
+        return;
+    const lines = [];
+    // Closed resources, each with the index of the failed line that closed it.
+    const closedParts = new Map();
+    const closedKeys = new Map();
+    const closedBy = (target) => {
+        if ("part" in target) {
+            for (let part = target.part; part !== null; part = part.container?.resource ?? null) {
+                const index = closedParts.get(part);
+                if (index !== undefined)
+                    return index;
+            }
+            return undefined;
+        }
+        return closedKeys.get(target.owner)?.get(target.key);
+    };
+    const close = (target, index) => {
+        if ("part" in target) {
+            closedParts.set(target.part, index);
+            return;
+        }
+        const keys = closedKeys.get(target.owner) ?? new Map();
+        keys.set(target.key, index);
+        closedKeys.set(target.owner, keys);
+    };
+    for (const effect of effects) {
+        const closingLine = closedBy(effect.target);
+        if (closingLine !== undefined) {
+            lines.push({ effect, outcome: "not-attempted", closedBy: closingLine });
+            continue;
+        }
+        try {
+            effect.run();
+            lines.push({ effect, outcome: "engaged" });
+        }
+        catch (error) {
+            close(effect.target, lines.length);
+            lines.push({ effect, outcome: "failed", error });
+        }
+    }
+    // The engagement report is admitted to each living owner that declares it, as a
+    // correlated result carrying its own lines only (C.3); the trace keeps the whole list.
+    const owners = [...new Set(lines.map((line) => line.effect.owner))];
+    const admitted = new Set();
+    const abandoned = [];
+    for (const owner of owners) {
+        if (owner.status === "destroyed" || owner.declaration.locals?.["$effects"] === undefined) {
+            continue;
+        }
+        const own = lines.filter((line) => line.effect.owner === owner);
+        const child = childContext(state, own[0].effect.context);
+        if (child.depth > state.causalBound) {
+            abandoned.push({ type: "admission-abandoned", reason: "causal bound", name: "$effects" });
+            continue;
+        }
+        admitted.add(owner);
+        state.queue.push({
+            kind: "local",
+            target: owner,
+            name: "$effects",
+            payload: capture(own.map(({ effect, outcome }) => ({ label: effect.label, outcome }))),
+            context: child
+        });
+    }
+    recordTrace(state, {
+        type: "effects",
+        report: lines.map(({ effect, outcome, error, closedBy: closingLine }) => ({
+            owner: effect.owner.handle.name,
+            label: effect.label,
+            outcome,
+            ...(outcome === "failed" ? { error } : {}),
+            ...(closingLine === undefined ? {} : { closedBy: closingLine }),
+            context: effect.context,
+            admitted: admitted.has(effect.owner)
+        }))
+    });
+    for (const entry of abandoned)
+        recordTrace(state, entry);
+}
+
+/**
+ * Validation units (9.13): a treatment runs in one unit, which either
+ * validates, then publishes its deferred messages and engages its effects,
+ * or fails and restores everything it journaled (G7).
+ *
+ * @internal
+ */
+/** Runs `body` in a new unit owned by `owner`; returns the failure, or `null` once validated. */
+function runUnit(state, { owner, cause, body, right = false }) {
+    const startedAt = state.now();
+    const unit = {
+        open: true,
+        staged: [],
+        undo: [],
+        effects: [],
+        touched: new Set(),
+        restitutions: [],
+        right,
+        poisoned: null
+    };
+    state.currentUnit = unit;
+    state.activeComponents.push(owner);
+    let failure = null;
+    try {
+        body(createUnitContext(state, { self: owner, cause, unit }));
+    }
+    catch (error) {
+        failure = { error };
+    }
+    finally {
+        state.activeComponents.pop();
+        unit.open = false;
+        state.currentUnit = null;
+    }
+    // A Query error or a refused submission cannot be recovered locally (G7).
+    if (failure === null && unit.poisoned !== null) {
+        // The author intercepted a Query failure: the unit fails anyway (G7).
+        failure = {
+            error: new TransportError("UNRECOVERABLE", "Query refusée ou en échec : l'unité est annulée et ne peut pas reprendre localement (G7)", unit.poisoned.error)
+        };
+    }
+    if (failure === null)
+        failure = checkInvariants(unit);
+    if (failure !== null) {
+        attachContext(failure.error, cause);
+        // An intercepted refusal reported by UNRECOVERABLE is also dated (ADR-04).
+        if (unit.poisoned !== null)
+            attachContext(unit.poisoned.error, cause);
+        for (let index = unit.undo.length - 1; index >= 0; index--) {
+            try {
+                unit.undo[index]();
+            }
+            catch {
+                // Undo must not throw; a failing undo is a kernel defect.
+            }
+        }
+        recordTrace(state, {
+            type: "unit-failed",
+            owner: owner.handle.name,
+            context: cause,
+            error: failure.error
+        });
+        reportLongRun(state, {
+            type: "long-unit",
+            startedAt,
+            owner: owner.handle.name,
+            context: cause
+        });
+        return failure;
+    }
+    for (const entry of unit.restitutions)
+        recordTrace(state, entry);
+    state.queue.push(...unit.staged);
+    engageEffects(state, unit.effects);
+    reportLongRun(state, { type: "long-unit", startedAt, owner: owner.handle.name, context: cause });
+    return null;
+}
+/** A4.a: business invariants of every Entity touched by the unit. */
+function checkInvariants(unit) {
+    for (const record of unit.touched) {
+        if (record.status === "destroyed" || record.entity === null)
+            continue;
+        const failure = checkEntityState(record.entity.definition, record.entity.state);
+        if (failure !== null)
+            return failure;
+    }
+    return null;
+}
+/**
+ * A4.a: the invariants of an Entity, checked on a state — its own at the end
+ * of a unit, or a candidate before a restoration (ADR-40).
+ */
+function checkEntityState(definition, state) {
+    for (const invariant of definition.invariants ?? []) {
+        let result;
+        try {
+            result = invariant.check(state);
+        }
+        catch (error) {
+            return { error };
+        }
+        const issues = typeof result === "boolean" ? [] : result;
+        if (result === false || issues.length > 0) {
+            return {
+                error: new InvariantError(definition.name, invariant.name, issues)
+            };
+        }
+    }
+    return null;
+}
+/** Reports a unit or a drain longer than the threshold (ADR-35, O2). */
+function reportLongRun(state, report) {
+    const durationMs = state.now() - report.startedAt;
+    if (durationMs <= state.longUnitMs)
+        return;
+    if (report.type === "long-unit") {
+        recordTrace(state, {
+            type: report.type,
+            owner: report.owner,
+            context: report.context,
+            durationMs
+        });
+    }
+    else {
+        recordTrace(state, {
+            type: report.type,
+            units: report.units,
+            context: report.context,
+            durationMs
+        });
+    }
+}
+
+function inspectRoot(state) {
+    const living = () => Array.from(state.registry.values()).filter((channel) => channel.alive);
+    const recordOf = (namespace) => {
+        const channel = state.registry.get(namespace);
+        return channel?.alive === true ? channel.owner : null;
+    };
+    return Object.freeze({
+        channels: () => living().map(({ namespace, owner }) => {
+            var _a;
+            const declaration = owner.declaration.channel;
+            const events = {};
+            for (const event of declaration?.events ?? [])
+                events[event] = [];
+            for (const subscription of state.subscriptions) {
+                if (!subscription.alive || subscription.namespace !== namespace)
+                    continue;
+                (events[_a = subscription.event] ?? (events[_a] = [])).push(subscription.owner.handle.name);
+            }
+            return Object.freeze({
+                namespace,
+                owner: owner.handle.name,
+                commands: Object.freeze(Object.keys(declaration?.commands ?? {})),
+                queries: Object.freeze(Object.keys(declaration?.queries ?? {})),
+                events: Object.freeze(events)
+            });
+        }),
+        entities: () => {
+            const entities = {};
+            for (const { namespace, owner } of living()) {
+                if (owner.entity !== null)
+                    entities[namespace] = owner.entity.state;
+            }
+            return entities;
+        },
+        ownerOf: (namespace) => recordOf(namespace)?.handle ?? null,
+        checkEntity: (namespace, candidate) => {
+            const entity = recordOf(namespace)?.entity ?? null;
+            if (entity === null)
+                throw new Error(`the Channel "${namespace}" has no Entity`);
+            return checkEntityState(entity.definition, candidate);
+        }
+    });
+}
+
+/**
+ * Creation order of the children declared by a Manifest (16.9, D14, C.1).
+ *
+ * @internal
+ */
+/**
+ * Orders the entries so that each comes after its initial Query dependencies;
+ * among entries without remaining dependency, declaration order decides. A
+ * cycle or an unknown dependency is refused before startup (C.1).
+ */
+function orderManifest(entries) {
+    const byNamespace = new Map();
+    for (const entry of entries) {
+        if (entry.channel !== undefined)
+            byNamespace.set(entry.channel.namespace, entry);
+    }
+    for (const entry of entries) {
+        for (const dependency of entry.dependsOn ?? []) {
+            if (!byNamespace.has(dependency)) {
+                throw new ManifestError("UNKNOWN_DEPENDENCY", `${entry.name} depends on unknown namespace "${dependency}" (C.1)`);
+            }
+        }
+    }
+    const ordered = [];
+    const placed = new Set();
+    while (ordered.length < entries.length) {
+        const next = entries.find((entry) => !placed.has(entry) &&
+            (entry.dependsOn ?? []).every((dependency) => placed.has(byNamespace.get(dependency))));
+        if (next === undefined) {
+            const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
+            throw new ManifestError("CYCLIC_DEPENDENCIES", `cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
+        }
+        ordered.push(next);
+        placed.add(next);
+    }
+    return ordered;
 }
 
 /**
@@ -15294,59 +17182,20 @@ function capture(value) {
  * and the host document (M3–M4), closed-world qualification of host sources
  * and D18 (M5).
  */
-var _Root_instances, _Root_id, _Root_bound, _Root_longMs, _Root_now, _Root_document, _Root_onTrace, _Root_rights, _Root_simulating, _Root_registry, _Root_subscriptions, _Root_components, _Root_resources, _Root_queue, _Root_active, _Root_trace, _Root_counter, _Root_unit, _Root_draining, _Root_state, _Root_record, _Root_runUnit, _Root_checkInvariants, _Root_engage, _Root_drain, _Root_measure, _Root_deliver, _Root_abandon, _Root_unitContext, _Root_readContext, _Root_query, _Root_create, _Root_destroy, _Root_capture, _Root_origin, _Root_child, _Root_nextId, _Root_push;
-enablePatches();
-let rootCounter = 0;
-// ── Root ─────────────────────────────────────────────────────────────────────
+var _Root_state;
+/**
+ * One Root per model (G6). The class only starts the model and admits the
+ * facts of the host; the modules of this folder realise the guarantees, on a
+ * state the class keeps private.
+ */
 class Root {
     constructor(options) {
-        _Root_instances.add(this);
-        _Root_id.set(this, void 0);
-        _Root_bound.set(this, void 0);
-        _Root_longMs.set(this, void 0);
-        _Root_now.set(this, void 0);
-        _Root_document.set(this, void 0);
-        _Root_onTrace.set(this, void 0);
-        /** D18: right to command, by message context (the trigger of a treatment). */
-        _Root_rights.set(this, new Map());
-        /** C.4: instrumented simulation in progress, if any. */
-        _Root_simulating.set(this, null);
-        _Root_registry.set(this, new Map());
-        _Root_subscriptions.set(this, []);
-        _Root_components.set(this, new Map());
-        _Root_resources.set(this, new Map());
-        _Root_queue.set(this, []);
-        _Root_active.set(this, []);
-        _Root_trace.set(this, []);
-        _Root_counter.set(this, 0);
-        _Root_unit.set(this, null);
-        _Root_draining.set(this, false);
-        _Root_state.set(this, "created");
-        _Root_record.set(this, void 0);
-        __classPrivateFieldSet(this, _Root_id, `r${++rootCounter}`, "f");
-        __classPrivateFieldSet(this, _Root_bound, options.causalBound, "f");
-        __classPrivateFieldSet(this, _Root_longMs, options.longUnitMs ?? 50, "f");
-        __classPrivateFieldSet(this, _Root_now, options.now ?? (() => performance.now()), "f");
-        __classPrivateFieldSet(this, _Root_document, options.document ?? null, "f");
-        __classPrivateFieldSet(this, _Root_onTrace, options.onTrace, "f");
-        // The root's existence is provided by the host, not admitted (A0.d, 7.4).
-        __classPrivateFieldSet(this, _Root_record, {
-            handle: Object.freeze({ occurrence: __classPrivateFieldGet(this, _Root_instances, "m", _Root_nextId).call(this, "c"), name: "root" }),
-            spec: { name: "root" },
-            parent: null,
-            children: [],
-            status: "ready",
-            channel: null,
-            subscriptions: [],
-            entity: null,
-            resources: [],
-            params: undefined,
-            designation: null
-        }, "f");
+        _Root_state.set(this, void 0);
+        __classPrivateFieldSet(this, _Root_state, createRootState(options), "f");
     }
     /** Technical trace, outside the application transport. */
     get trace() {
-        return __classPrivateFieldGet(this, _Root_trace, "f");
+        return __classPrivateFieldGet(this, _Root_state, "f").trace;
     }
     /**
      * Startup: an exceptional validation unit whose cause is an origin (§2.5).
@@ -15354,54 +17203,45 @@ class Root {
      * abandons the model under construction (C.1).
      */
     start(init) {
-        if (__classPrivateFieldGet(this, _Root_state, "f") !== "created") {
-            throw new TransportError("ROOT_ABANDONED", `root cannot start from state "${__classPrivateFieldGet(this, _Root_state, "f")}"`);
+        const state = __classPrivateFieldGet(this, _Root_state, "f");
+        if (state.lifecycle !== "created") {
+            throw new TransportError("ROOT_ABANDONED", `root cannot start from state "${state.lifecycle}"`);
         }
-        __classPrivateFieldSet(this, _Root_state, "starting", "f");
-        const cause = __classPrivateFieldGet(this, _Root_instances, "m", _Root_origin).call(this, "startup");
-        const error = __classPrivateFieldGet(this, _Root_instances, "m", _Root_runUnit).call(this, __classPrivateFieldGet(this, _Root_record, "f"), cause, (ctx) => init(ctx));
-        if (error !== null) {
-            __classPrivateFieldSet(this, _Root_state, "abandoned", "f");
-            __classPrivateFieldGet(this, _Root_registry, "f").clear();
-            __classPrivateFieldGet(this, _Root_subscriptions, "f").length = 0;
-            __classPrivateFieldGet(this, _Root_queue, "f").length = 0;
-            throw new StartupError(error.error);
+        state.lifecycle = "starting";
+        const cause = originContext(state, "startup");
+        const failure = runUnit(state, {
+            owner: state.rootRecord,
+            cause,
+            body: (context) => init(context)
+        });
+        if (failure !== null) {
+            state.lifecycle = "abandoned";
+            state.registry.clear();
+            state.subscriptions.length = 0;
+            state.queue.length = 0;
+            throw new StartupError(failure.error);
         }
-        __classPrivateFieldSet(this, _Root_state, "started", "f");
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_drain).call(this);
+        state.lifecycle = "started";
+        drain(state);
     }
     /**
-     * Starts from a Manifest (16.9, D14): the root creates its declared children
-     * in an order that respects their initial Query dependencies; among children
+     * Starts from a Manifest (16.9, D14). C.1: the root first declares all its
+     * children and establishes their Channels, then initializes them in an
+     * order that respects their initial Query dependencies; among children
      * without remaining dependency, declaration order decides; a cycle or an
-     * unknown dependency is refused before startup (C.1).
+     * unknown dependency is refused before startup. A Channel established does
+     * not make its target consultable: a Query towards a child not yet
+     * initialized fails as not ready (D14).
      */
     startFromManifest(entries) {
-        const byNamespace = new Map();
-        for (const entry of entries) {
-            if (entry.channel !== undefined)
-                byNamespace.set(entry.channel.namespace, entry);
-        }
-        for (const entry of entries) {
-            for (const dependency of entry.dependsOn ?? []) {
-                if (!byNamespace.has(dependency))
-                    throw new ManifestError(`${entry.name} depends on unknown namespace "${dependency}"`);
+        const ordered = orderManifest(entries);
+        const state = __classPrivateFieldGet(this, _Root_state, "f");
+        this.start((context) => {
+            const scope = { cause: context.cause, unit: state.currentUnit };
+            const declared = ordered.map((declaration) => declareComponent(state, { ...scope, parent: state.rootRecord, declaration }));
+            for (const record of declared) {
+                initializeComponent(state, record, scope);
             }
-        }
-        const ordered = [];
-        const placed = new Set();
-        while (ordered.length < entries.length) {
-            const next = entries.find((entry) => !placed.has(entry) && (entry.dependsOn ?? []).every((d) => placed.has(byNamespace.get(d))));
-            if (next === undefined) {
-                const blocked = entries.filter((entry) => !placed.has(entry)).map((entry) => entry.name);
-                throw new ManifestError(`cyclic initial dependencies between ${blocked.join(", ")} (C.1)`);
-            }
-            ordered.push(next);
-            placed.add(next);
-        }
-        this.start((ctx) => {
-            for (const entry of ordered)
-                ctx.create(entry);
         });
     }
     /**
@@ -15409,880 +17249,911 @@ class Root {
      * The preamble mutates nothing: it checks the occurrence of life, qualifies
      * the context (C.4), captures the payload and queues a local message.
      */
-    admit(target, local, payload, admission) {
-        if (__classPrivateFieldGet(this, _Root_state, "f") === "abandoned") {
-            __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "admission-abandoned", reason: "root abandoned", name: local });
-            return;
-        }
-        const record = __classPrivateFieldGet(this, _Root_components, "f").get(target.occurrence);
-        if (record === undefined || record.status === "destroyed") {
-            __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "admission-abandoned", reason: "occurrence no longer alive", name: local });
-            return;
-        }
-        if (record.spec.locals?.[local] === undefined) {
-            throw new TransportError("UNDECLARED_MESSAGE", `local "${local}" not declared by ${record.handle.name}`);
-        }
-        let context;
-        if (admission.kind === "correlated") {
-            if (admission.token.occurrence !== record.handle.occurrence) {
-                __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "admission-abandoned", reason: "result routed to another occurrence", name: local });
-                return;
-            }
-            const child = __classPrivateFieldGet(this, _Root_instances, "m", _Root_child).call(this, admission.token.context);
-            if (child.depth > __classPrivateFieldGet(this, _Root_bound, "f")) {
-                // Refused at the preamble: no treatment starts, nothing is revoked (D9).
-                __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "admission-abandoned", reason: "causal bound", name: local });
-                return;
-            }
-            context = child;
-            // A correlated result continues the reaction that armed it, with its right (D18).
-            __classPrivateFieldGet(this, _Root_rights, "f").set(context.id, __classPrivateFieldGet(this, _Root_rights, "f").get(admission.token.context.id) ?? false);
-        }
-        else {
-            context = __classPrivateFieldGet(this, _Root_instances, "m", _Root_origin).call(this, admission.kind === "independent" ? "spontaneous" : "unknown");
-            // Only an established independent fact grants the right to command (D18, C.4).
-            __classPrivateFieldGet(this, _Root_rights, "f").set(context.id, admission.kind === "independent");
-        }
-        __classPrivateFieldGet(this, _Root_queue, "f").push({ kind: "local", target: record, name: local, payload: capture(payload), context });
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_drain).call(this);
+    admit(target, { local, payload, admission }) {
+        admit(__classPrivateFieldGet(this, _Root_state, "f"), { target, local, payload, admission });
+    }
+    /**
+     * A reading of the living Channels, their subscribers and the state of the
+     * Entities, for the DevTools (ADR-40). Outside the application transport
+     * (O2): it admits nothing and creates no message.
+     */
+    inspect() {
+        return inspectRoot(__classPrivateFieldGet(this, _Root_state, "f"));
     }
 }
-_Root_id = new WeakMap(), _Root_bound = new WeakMap(), _Root_longMs = new WeakMap(), _Root_now = new WeakMap(), _Root_document = new WeakMap(), _Root_onTrace = new WeakMap(), _Root_rights = new WeakMap(), _Root_simulating = new WeakMap(), _Root_registry = new WeakMap(), _Root_subscriptions = new WeakMap(), _Root_components = new WeakMap(), _Root_resources = new WeakMap(), _Root_queue = new WeakMap(), _Root_active = new WeakMap(), _Root_trace = new WeakMap(), _Root_counter = new WeakMap(), _Root_unit = new WeakMap(), _Root_draining = new WeakMap(), _Root_state = new WeakMap(), _Root_record = new WeakMap(), _Root_instances = new WeakSet(), _Root_runUnit = function _Root_runUnit(owner, cause, body, right = false) {
-    const startedAt = __classPrivateFieldGet(this, _Root_now, "f").call(this);
-    const unit = { open: true, staged: [], undo: [], effects: [], touched: new Set(), restitutions: [], right, poisoned: null };
-    __classPrivateFieldSet(this, _Root_unit, unit, "f");
-    __classPrivateFieldGet(this, _Root_active, "f").push(owner);
-    let failure = null;
-    try {
-        body(__classPrivateFieldGet(this, _Root_instances, "m", _Root_unitContext).call(this, owner, cause, unit));
-    }
-    catch (error) {
-        failure = { error };
-    }
-    finally {
-        __classPrivateFieldGet(this, _Root_active, "f").pop();
-        unit.open = false;
-        __classPrivateFieldSet(this, _Root_unit, null, "f");
-    }
-    // A Query error or a refused submission cannot be recovered locally (G7).
-    if (failure === null && unit.poisoned !== null) {
-        // The author intercepted a Query failure: the unit fails anyway (G7).
-        failure = {
-            error: new TransportError("UNRECOVERABLE", "Query refusée ou en échec : l'unité est annulée et ne peut pas reprendre localement (G7)", unit.poisoned.error)
-        };
-    }
-    if (failure === null)
-        failure = __classPrivateFieldGet(this, _Root_instances, "m", _Root_checkInvariants).call(this, unit);
-    if (failure !== null) {
-        for (let i = unit.undo.length - 1; i >= 0; i--) {
-            try {
-                unit.undo[i]();
-            }
-            catch {
-                // Undo must not throw; a failing undo is a kernel defect.
+_Root_state = new WeakMap();
+
+/**
+ * The adapters of the catalogue are written by Bonsai (B.1); an application
+ * may only specialize them through their extension points (B.4). TypeScript
+ * has no `final`: this registry lets the base refuse, at startup, a subclass
+ * that redefines a reserved member (ADR-36).
+ *
+ * @internal Not exported by `@bonsai/host`: only the modules of the catalogue
+ * (and the tests of the base) register a class.
+ */
+const builtins = new WeakSet();
+/** Members that only a class of the catalogue may define. */
+const RESERVED = ["describe", "dependencies"];
+/** @internal Registers a class of the catalogue. */
+function builtin(adapter) {
+    builtins.add(adapter);
+    return adapter;
+}
+/**
+ * @internal Refuses an instance whose class, below the last class of the
+ * catalogue, redefines a reserved member.
+ *
+ * @throws BonsaiError `RESERVED_OPERATION`
+ */
+function assertReservedMembers(instance, base) {
+    for (let prototype = Object.getPrototypeOf(instance); prototype !== null && prototype !== base; prototype = Object.getPrototypeOf(prototype)) {
+        const owner = prototype.constructor;
+        if (builtins.has(owner))
+            return;
+        for (const member of RESERVED) {
+            if (Object.prototype.hasOwnProperty.call(prototype, member)) {
+                throw new BonsaiError("RESERVED_OPERATION", `${owner.name} redefines "${member}", reserved to the adapters of the catalogue (B.4): ` +
+                    "a specialization only overrides its extension points");
             }
         }
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "unit-failed", owner: owner.handle.name, context: cause, error: failure.error });
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_measure).call(this, "long-unit", startedAt, { owner: owner.handle.name, context: cause });
-        return failure;
     }
-    for (const entry of unit.restitutions)
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, entry);
-    __classPrivateFieldGet(this, _Root_queue, "f").push(...unit.staged);
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_engage).call(this, unit.effects);
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_measure).call(this, "long-unit", startedAt, { owner: owner.handle.name, context: cause });
-    return null;
-}, _Root_checkInvariants = function _Root_checkInvariants(unit) {
-    for (const record of unit.touched) {
-        if (record.status === "destroyed" || record.entity === null)
-            continue;
-        for (const invariant of record.entity.def.invariants ?? []) {
-            let satisfied;
+}
+
+var _ClosedWorld_engaged, _ClosedWorld_host;
+/**
+ * The closed world of one adapter (C.4, B.7): the operations engaged that may
+ * produce a notification of the host, by notification. An occurrence that no
+ * engaged operation could have produced is independent; with exactly one
+ * engaged, it is its result; with several, nothing tells them apart and its
+ * antecedent is unknown. No equality of value and no temporal proximity
+ * proves a parent.
+ */
+class ClosedWorld {
+    constructor(host) {
+        _ClosedWorld_engaged.set(this, new Map());
+        _ClosedWorld_host.set(this, void 0);
+        __classPrivateFieldSet(this, _ClosedWorld_host, host, "f");
+    }
+    /**
+     * Records an operation engaged that may produce `notification`. After
+     * `within` milliseconds without it, the operation is given up and `onTimeout` runs.
+     * Returns how to withdraw it when its effect fails synchronously.
+     */
+    engage(notification, token, within, onTimeout) {
+        const waiting = __classPrivateFieldGet(this, _ClosedWorld_engaged, "f").get(notification) ?? [];
+        __classPrivateFieldGet(this, _ClosedWorld_engaged, "f").set(notification, waiting);
+        const entry = { token, tainted: false, timer: null };
+        waiting.forEach((other) => {
+            other.tainted = true; // several engaged at once: nothing tells them apart
+            entry.tainted = true;
+        });
+        waiting.push(entry);
+        const withdraw = () => {
+            const index = waiting.indexOf(entry);
+            if (index < 0)
+                return false;
+            waiting.splice(index, 1);
+            if (entry.timer !== null)
+                __classPrivateFieldGet(this, _ClosedWorld_host, "f").clearTimeout(entry.timer);
+            return true;
+        };
+        entry.timer = __classPrivateFieldGet(this, _ClosedWorld_host, "f").setTimeout(() => {
+            entry.timer = null;
+            if (withdraw())
+                onTimeout();
+        }, within);
+        return () => void withdraw();
+    }
+    /** Qualifies an occurrence of `notification`, closing the operation it is the result of. */
+    qualify(notification) {
+        const entry = __classPrivateFieldGet(this, _ClosedWorld_engaged, "f").get(notification)?.shift();
+        if (entry === undefined) {
+            return { classification: "independent", admission: { kind: "independent" } };
+        }
+        if (entry.timer !== null)
+            __classPrivateFieldGet(this, _ClosedWorld_host, "f").clearTimeout(entry.timer);
+        if (entry.tainted)
+            return { classification: "unknown", admission: { kind: "unknown" } };
+        return { classification: "correlated", admission: { kind: "correlated", token: entry.token } };
+    }
+    /** Gives up every engaged operation, without result: the root ends (B.2). */
+    close() {
+        for (const waiting of __classPrivateFieldGet(this, _ClosedWorld_engaged, "f").values()) {
+            waiting.splice(0).forEach((entry) => entry.timer !== null && __classPrivateFieldGet(this, _ClosedWorld_host, "f").clearTimeout(entry.timer));
+        }
+    }
+}
+_ClosedWorld_engaged = new WeakMap(), _ClosedWorld_host = new WeakMap();
+
+function notificationListeners(host, closedWorld, admit) {
+    /** Admits one captured occurrence, qualified at the moment of its admission (C.4). */
+    const admitNotification = (name, notification, captured, coalesced) => {
+        const local = `notification.${name}`;
+        if (notification.origin === "unknown") {
+            admit(local, { captured, classification: "unknown", coalesced }, { kind: "unknown" });
+            return;
+        }
+        const { classification, admission } = closedWorld.qualify(name);
+        admit(local, { captured, classification, coalesced }, admission);
+    };
+    /** Frames requested and not yet run, cancelled when the root stops. */
+    const frames = new Set();
+    const listenerOf = (name, notification) => {
+        let pending = null;
+        return (event) => {
+            if (notification.admits !== undefined && !notification.admits(event))
+                return;
+            const captured = notification.capture(event);
+            if (notification.coalesce !== "frame") {
+                admitNotification(name, notification, captured, 0);
+                return;
+            }
+            // D19: the last occurrence of the frame is kept; those before it are abandoned.
+            if (pending !== null) {
+                pending = { captured, coalesced: pending.coalesced + 1 };
+                return;
+            }
+            pending = { captured, coalesced: 0 };
+            const frame = host.requestAnimationFrame(() => {
+                frames.delete(frame);
+                const last = pending;
+                pending = null;
+                admitNotification(name, notification, last.captured, last.coalesced);
+            });
+            frames.add(frame);
+        };
+    };
+    const cancelFrames = () => {
+        for (const frame of frames)
+            host.cancelAnimationFrame(frame);
+        frames.clear();
+    };
+    return { listenerOf, cancelFrames };
+}
+
+const TRUNK_EVENTS = ["refreshed", "failed"];
+function declareAdapter(runtime) {
+    const { description, dependencies, namespace, part, root, signal } = runtime;
+    const host = runtime.window;
+    const operations = description.operations;
+    const notifications = (description.notifications ?? {});
+    let handle = null;
+    let observation = undefined;
+    const closedWorld = new ClosedWorld(host);
+    const holds = new Map();
+    const admit = (local, payload, admission) => {
+        if (handle !== null)
+            root.admit(handle, { local, payload, admission });
+    };
+    const fail = (operation, reason, token) => admit("result", { operation, ok: false, reason }, { kind: "correlated", token });
+    const heldResources = {
+        hold: (key, dispose) => {
+            holds.get(key)?.();
+            holds.set(key, dispose);
+        },
+        release: (key) => {
+            const dispose = holds.get(key);
+            holds.delete(key);
+            dispose?.();
+        }
+    };
+    // ── What a treatment of the adapter may do (B.4: nothing reserved) ──
+    const reactionOf = (context) => {
+        const reaction = {
+            get observation() {
+                return observation;
+            },
+            cause: context.cause,
+            observe: (next) => {
+                const previous = observation;
+                observation = next;
+                context.journal(() => {
+                    observation = previous;
+                });
+            },
+            emit: (event, payload) => context.emit(event, payload),
+            perform: (operation, payload) => perform(context, operation, payload),
+            query: (token, name, params) => context.query(token.namespace, name, params),
+            mayCommand: () => context.mayCommand()
+        };
+        // D17 extended: an adapter of the domain never commands.
+        if (part === "interface") {
+            reaction["trigger"] = (token, command, payload) => context.trigger(token.namespace, command, payload);
+        }
+        return reaction;
+    };
+    // ── An operation: an effect engaged after validation, its result a continuation (C.3, G8) ──
+    const perform = (context, name, requested) => {
+        const operation = operations[name];
+        // Inside the unit: an invalid request fails it before anything is engaged (G7).
+        const payload = operation.prepare === undefined ? requested : operation.prepare(requested);
+        const token = context.correlate();
+        context.prepareEffect(`${namespace}.${name}`, () => {
+            const produces = operation.produces;
+            if (produces === undefined) {
+                let value;
+                try {
+                    value = operation.effect(payload, heldResources);
+                }
+                catch (error) {
+                    fail(name, reasonOf(error), token);
+                    return;
+                }
+                admit("result", { operation: name, ok: true, value }, { kind: "correlated", token });
+                return;
+            }
+            // Closed world (C.4): engaged until the host notifies it or the window closes.
+            const withdraw = closedWorld.engage(produces.notification, token, produces.within, () => fail(name, produces.unnotified, token));
             try {
-                satisfied = invariant.check(record.entity.state);
+                operation.effect(payload, heldResources);
             }
             catch (error) {
-                return { error };
+                withdraw();
+                fail(name, reasonOf(error), token);
             }
-            if (!satisfied)
-                return { error: new InvariantError(record.entity.def.name, invariant.name) };
-        }
-    }
-    return null;
-}, _Root_engage = function _Root_engage(effects) {
-    if (effects.length === 0)
-        return;
-    const lines = [];
-    // Closed resources, each with the index of the failed line that closed it.
-    const closedParts = new Map();
-    const closedKeys = new Map();
-    const closedBy = (target) => {
-        if ("part" in target) {
-            for (let part = target.part; part !== null; part = part.container?.resource ?? null) {
-                const index = closedParts.get(part);
-                if (index !== undefined)
-                    return index;
+        });
+    };
+    // ── A notification of the host: captured, then qualified (C.4) ──
+    const { listenerOf, cancelFrames } = notificationListeners(host, closedWorld, admit);
+    const locals = {
+        result: (payload, context) => {
+            const result = payload;
+            if (result.ok === false) {
+                context.emit("failed", { operation: result.operation, reason: result.reason });
+                return;
             }
-            return undefined;
-        }
-        return closedKeys.get(target.owner)?.get(target.key);
-    };
-    const close = (target, index) => {
-        if ("part" in target) {
-            closedParts.set(target.part, index);
-            return;
-        }
-        const keys = closedKeys.get(target.owner) ?? new Map();
-        keys.set(target.key, index);
-        closedKeys.set(target.owner, keys);
-    };
-    for (const effect of effects) {
-        const by = closedBy(effect.target);
-        if (by !== undefined) {
-            lines.push({ effect, outcome: "not-attempted", closedBy: by });
-            continue;
-        }
-        try {
-            effect.run();
-            lines.push({ effect, outcome: "engaged" });
-        }
-        catch (error) {
-            close(effect.target, lines.length);
-            lines.push({ effect, outcome: "failed", error });
-        }
-    }
-    // The engagement report is admitted to each living owner that declares it, as a
-    // correlated result carrying its own lines only (C.3); the trace keeps the whole list.
-    const owners = [...new Set(lines.map((line) => line.effect.owner))];
-    const admitted = new Set();
-    const abandoned = [];
-    for (const owner of owners) {
-        if (owner.status === "destroyed" || owner.spec.locals?.["$effects"] === undefined)
-            continue;
-        const own = lines.filter((line) => line.effect.owner === owner);
-        const child = __classPrivateFieldGet(this, _Root_instances, "m", _Root_child).call(this, own[0].effect.context);
-        if (child.depth > __classPrivateFieldGet(this, _Root_bound, "f")) {
-            abandoned.push({ type: "admission-abandoned", reason: "causal bound", name: "$effects" });
-            continue;
-        }
-        admitted.add(owner);
-        __classPrivateFieldGet(this, _Root_queue, "f").push({ kind: "local", target: owner, name: "$effects", payload: capture(own.map(({ effect, outcome }) => ({ label: effect.label, outcome }))), context: child });
-    }
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, {
-        type: "effects",
-        report: lines.map(({ effect, outcome, error, closedBy: by }) => ({
-            owner: effect.owner.handle.name,
-            label: effect.label,
-            outcome,
-            ...(outcome === "failed" ? { error } : {}),
-            ...(by === undefined ? {} : { closedBy: by }),
-            context: effect.context,
-            admitted: admitted.has(effect.owner)
-        }))
-    });
-    for (const entry of abandoned)
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, entry);
-}, _Root_drain = function _Root_drain() {
-    if (__classPrivateFieldGet(this, _Root_draining, "f") || __classPrivateFieldGet(this, _Root_unit, "f") !== null || __classPrivateFieldGet(this, _Root_state, "f") !== "started")
-        return;
-    __classPrivateFieldSet(this, _Root_draining, true, "f");
-    // ADR-35: the queue is drained in one go, without yielding to the host.
-    const startedAt = __classPrivateFieldGet(this, _Root_now, "f").call(this);
-    const context = __classPrivateFieldGet(this, _Root_queue, "f")[0]?.context;
-    let units = 0;
-    try {
-        while (__classPrivateFieldGet(this, _Root_queue, "f").length > 0) {
-            const delivery = __classPrivateFieldGet(this, _Root_queue, "f").shift();
-            __classPrivateFieldGet(this, _Root_instances, "m", _Root_deliver).call(this, delivery);
-            units++;
-        }
-    }
-    finally {
-        __classPrivateFieldSet(this, _Root_draining, false, "f");
-        if (context !== undefined)
-            __classPrivateFieldGet(this, _Root_instances, "m", _Root_measure).call(this, "long-drain", startedAt, { units, context });
-    }
-}, _Root_measure = function _Root_measure(type, startedAt, data) {
-    const durationMs = __classPrivateFieldGet(this, _Root_now, "f").call(this) - startedAt;
-    if (durationMs <= __classPrivateFieldGet(this, _Root_longMs, "f"))
-        return;
-    if (type === "long-unit") {
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type, owner: data.owner, context: data.context, durationMs });
-    }
-    else {
-        __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type, units: data.units, context: data.context, durationMs });
-    }
-}, _Root_deliver = function _Root_deliver(delivery) {
-    let owner;
-    let handler;
-    switch (delivery.kind) {
-        case "command":
-            if (!delivery.channel.alive)
-                return __classPrivateFieldGet(this, _Root_instances, "m", _Root_abandon).call(this, "channel destroyed", delivery);
-            owner = delivery.channel.owner;
-            handler = owner.spec.channel?.commands?.[delivery.name];
-            break;
-        case "event":
-            if (!delivery.subscription.alive)
-                return __classPrivateFieldGet(this, _Root_instances, "m", _Root_abandon).call(this, "subscription destroyed", delivery);
-            owner = delivery.subscription.owner;
-            handler = delivery.subscription.handler;
-            break;
-        case "local":
-            owner = delivery.target;
-            handler = owner.spec.locals?.[delivery.name];
-            break;
-    }
-    if (owner.status === "destroyed")
-        return __classPrivateFieldGet(this, _Root_instances, "m", _Root_abandon).call(this, "recipient destroyed", delivery);
-    if (handler === undefined)
-        return __classPrivateFieldGet(this, _Root_instances, "m", _Root_abandon).call(this, "no declared handler", delivery);
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "delivered", kind: delivery.kind, to: owner.handle.name, name: delivery.name, context: delivery.context });
-    const run = handler;
-    // D18: an Event never grants the right; a Command or a local message carries its producer's.
-    if (delivery.kind === "event")
-        __classPrivateFieldGet(this, _Root_rights, "f").set(delivery.context.id, false);
-    const right = __classPrivateFieldGet(this, _Root_rights, "f").get(delivery.context.id) ?? false;
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_runUnit).call(this, owner, delivery.context, (ctx) => run(delivery.payload, ctx), right);
-}, _Root_abandon = function _Root_abandon(reason, delivery) {
-    __classPrivateFieldGet(this, _Root_instances, "m", _Root_push).call(this, { type: "delivery-abandoned", reason, name: delivery.name, context: delivery.context });
-}, _Root_unitContext = function _Root_unitContext(self, cause, unit) {
-    const guard = () => {
-        if (__classPrivateFieldGet(this, _Root_unit, "f") !== unit || !unit.open) {
-            throw new TransportError("NO_UNIT", "context used outside its validation unit (A5.a)");
-        }
-    };
-    const fail = (error) => {
-        unit.poisoned = unit.poisoned ?? { error };
-        throw error;
-    };
-    const submit = () => {
-        const child = __classPrivateFieldGet(this, _Root_instances, "m", _Root_child).call(this, cause);
-        if (child.depth > __classPrivateFieldGet(this, _Root_bound, "f")) {
-            fail(new TransportError("CAUSAL_BOUND", `depth ${child.depth} exceeds bound ${__classPrivateFieldGet(this, _Root_bound, "f")}`));
-        }
-        __classPrivateFieldGet(this, _Root_rights, "f").set(child.id, unit.right);
-        return child;
-    };
-    return {
-        self: self.handle,
-        cause,
-        query: (namespace, name, params) => {
-            guard();
-            return __classPrivateFieldGet(this, _Root_instances, "m", _Root_query).call(this, namespace, name, params, cause, unit);
-        },
-        trigger: (namespace, command, payload) => {
-            guard();
-            const channel = __classPrivateFieldGet(this, _Root_registry, "f").get(namespace);
-            if (channel === undefined || !channel.alive)
-                fail(new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
-            if (channel.owner.spec.channel?.commands?.[command] === undefined)
-                fail(new TransportError("UNDECLARED_MESSAGE", `command "${namespace}:${command}" not declared`));
-            // A4.b: only a component of the user interface addresses a Command to an adapter of the interface.
-            if (channel.owner.spec.ui === true && self.spec.ui !== true) {
-                fail(new TransportError("NOT_AUTHORIZED", `${self.handle.name} is not a component of the user interface: it may not address "${namespace}:${command}" (A4.b)`));
+            if (result.operation === "refresh") {
+                description.refresh.react(result.value, reactionOf(context));
+                context.emit("refreshed", description.refresh.refreshed(result.value, observation));
+                return;
             }
-            if (self.spec.ui === true && !unit.right) {
-                fail(new TransportError("NOT_AUTHORIZED", `${self.handle.name} may not command: the trigger of this reaction grants no right (D18)`));
-            }
-            const context = submit();
-            unit.staged.push({ kind: "command", channel: channel, name: command, payload: __classPrivateFieldGet(this, _Root_instances, "m", _Root_capture).call(this, payload, unit), context });
-        },
-        emit: (event, payload) => {
-            guard();
-            const channel = self.channel;
-            if (channel === null || !channel.alive)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} owns no Channel to emit on (A3.e)`));
-            if (!(self.spec.channel?.events ?? []).includes(event))
-                fail(new TransportError("UNDECLARED_MESSAGE", `event "${event}" not declared by ${self.handle.name}`));
-            const context = submit();
-            const value = __classPrivateFieldGet(this, _Root_instances, "m", _Root_capture).call(this, payload, unit);
-            // D8 / C.6: reservations fixed now, on the subscriptions present now.
-            for (const subscription of __classPrivateFieldGet(this, _Root_subscriptions, "f")) {
-                if (subscription.alive && subscription.namespace === channel.namespace && subscription.event === event) {
-                    unit.staged.push({ kind: "event", subscription, name: event, payload: value, context });
-                }
-            }
-        },
-        local: (name, payload) => {
-            guard();
-            if (self.spec.locals?.[name] === undefined)
-                fail(new TransportError("UNDECLARED_MESSAGE", `local "${name}" not declared`));
-            const context = submit();
-            unit.staged.push({ kind: "local", target: self, name, payload: __classPrivateFieldGet(this, _Root_instances, "m", _Root_capture).call(this, payload, unit), context });
-        },
-        create: (spec, options) => {
-            guard();
-            return __classPrivateFieldGet(this, _Root_instances, "m", _Root_create).call(this, self, spec, cause, unit, options);
-        },
-        params: () => self.params,
-        designation: () => self.designation,
-        admitDistributable: (label) => {
-            guard();
-            let element = null;
-            if (__classPrivateFieldGet(this, _Root_document, "f") !== null) {
-                element = __classPrivateFieldGet(this, _Root_document, "f").querySelector(label);
-                if (element === null)
-                    fail(new TransportError("HOST_NOT_FOUND", `no host element matches "${label}" (D3)`));
-            }
-            const resource = { handle: Object.freeze({ id: __classPrivateFieldGet(this, _Root_instances, "m", _Root_nextId).call(this, "res"), label }), owner: self, container: null, portions: new Map(), alive: true, element };
-            __classPrivateFieldGet(this, _Root_resources, "f").set(resource.handle.id, resource);
-            self.resources.push(resource);
-            unit.undo.push(() => {
-                resource.alive = false;
-                __classPrivateFieldGet(this, _Root_resources, "f").delete(resource.handle.id);
-                self.resources.splice(self.resources.indexOf(resource), 1);
-            });
-            return resource.handle;
-        },
-        resolve: (designation) => {
-            guard();
-            const part = __classPrivateFieldGet(this, _Root_resources, "f").get(designation.attribution);
-            const valid = part !== undefined && part.alive && part.owner === self && part.container !== null
-                && part.container.resource.handle.id === designation.resource && part.container.portion === designation.portion
-                && part.container.resource.portions.get(designation.portion) === part;
-            if (!valid)
-                fail(new TransportError("INVALID_DESIGNATION", `designation of portion "${designation.portion}" does not resolve to a living part owned by ${self.handle.name} (8.5, 9.10)`));
-            return part.handle;
-        },
-        project: (resource, label, write) => {
-            guard();
-            const record = __classPrivateFieldGet(this, _Root_resources, "f").get(resource.id);
-            if (record === undefined || !record.alive || record.owner !== self)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} does not own resource ${resource.label} (A1.b)`));
-            unit.effects.push({
-                owner: self,
-                label,
-                context: cause,
-                target: { part: record },
-                run: () => {
-                    if (!record.alive)
-                        return;
-                    if (record.element === null)
-                        throw new Error(`${record.handle.label} is not materialized (9.10)`);
-                    write(record.element);
-                }
-            });
-        },
-        simulate: (resource, type) => {
-            guard();
-            const record = __classPrivateFieldGet(this, _Root_resources, "f").get(resource.id);
-            if (record === undefined || !record.alive || record.owner !== self)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} does not own resource ${resource.label} (A1.b)`));
-            __classPrivateFieldGet(this, _Root_rights, "f").set(cause.id, unit.right);
-            const token = Object.freeze({ kind: "correlation", occurrence: self.handle.occurrence, context: cause });
-            unit.effects.push({
-                owner: self,
-                label: `simulate ${type}`,
-                context: cause,
-                target: { part: record },
-                run: () => {
-                    const element = record.element;
-                    if (element === null)
-                        throw new Error(`${record.handle.label} is not materialized (9.10)`);
-                    __classPrivateFieldSet(this, _Root_simulating, { element, type, token }, "f");
-                    try {
-                        // dispatchEvent, not element.click(): the drain may run inside the host's own dispatch of a
-                        // click on this element, and the host ignores a nested click() while one is in progress.
-                        const view = element.ownerDocument.defaultView;
-                        const event = type === "click" ? new view.MouseEvent(type, { bubbles: true }) : new view.Event(type, { bubbles: true });
-                        element.dispatchEvent(event);
-                    }
-                    finally {
-                        __classPrivateFieldSet(this, _Root_simulating, null, "f");
-                    }
-                }
-            });
-        },
-        attributed: (resource) => {
-            const record = __classPrivateFieldGet(this, _Root_resources, "f").get(resource.id);
-            if (record === undefined || !record.alive || record.owner !== self)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} does not own resource ${resource.label}`));
-            return [...record.portions.keys()];
-        },
-        destroy: (child) => {
-            guard();
-            const record = __classPrivateFieldGet(this, _Root_components, "f").get(child.occurrence);
-            if (record === undefined || record.parent !== self)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} is not the parent of ${child.name} (A1.b, T1)`));
-            __classPrivateFieldGet(this, _Root_instances, "m", _Root_destroy).call(this, record, unit, cause);
-        },
-        state: () => {
-            if (self.entity === null)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} owns no Entity`));
-            return self.entity.state;
-        },
-        mutate: (recipe) => {
-            guard();
-            const entity = self.entity;
-            if (entity === null)
-                fail(new TransportError("NOT_OWNER", `${self.handle.name} owns no Entity (16.2)`));
-            const previous = entity.state;
-            const [next, patches, inversePatches] = produceWithPatches(previous, recipe);
-            if (next === previous)
-                return null;
-            entity.state = next;
-            // Immutable states: restoring the previous reference is an exact undo (G7).
-            unit.undo.push(() => { entity.state = previous; });
-            unit.touched.add(self);
-            return { previous, next, patches, inversePatches };
-        },
-        journal: (undo) => {
-            guard();
-            unit.undo.push(undo);
-        },
-        mayCommand: () => {
-            guard();
-            return unit.right;
-        },
-        prepareEffect: (label, run, options) => {
-            guard();
-            unit.effects.push({ owner: self, label, run, context: cause, target: { owner: self, key: options?.target ?? "" } });
-        },
-        correlate: () => {
-            guard();
-            __classPrivateFieldGet(this, _Root_rights, "f").set(cause.id, unit.right);
-            return Object.freeze({ kind: "correlation", occurrence: self.handle.occurrence, context: cause });
+            operations[result.operation].react?.(result.value, reactionOf(context));
         }
     };
-}, _Root_readContext = function _Root_readContext(self, cause, unit) {
-    const forbidden = (operation) => () => {
-        const error = new TransportError("READ_ONLY", `${operation} forbidden while answering a Query (A3.g)`);
-        unit.poisoned = unit.poisoned ?? { error };
-        throw error;
-    };
-    return {
-        self: self.handle,
-        cause,
-        query: (namespace, name, params) => __classPrivateFieldGet(this, _Root_instances, "m", _Root_query).call(this, namespace, name, params, cause, unit),
-        state: () => {
-            if (self.entity === null)
-                return forbidden("state without Entity")();
-            return self.entity.state;
-        },
-        mutate: forbidden("mutate"),
-        params: forbidden("params"),
-        designation: forbidden("designation"),
-        admitDistributable: forbidden("admitDistributable"),
-        resolve: forbidden("resolve"),
-        attributed: forbidden("attributed"),
-        project: forbidden("project"),
-        simulate: forbidden("simulate"),
-        trigger: forbidden("trigger"),
-        emit: forbidden("emit"),
-        local: forbidden("local"),
-        create: forbidden("create"),
-        destroy: forbidden("destroy"),
-        journal: forbidden("journal"),
-        prepareEffect: forbidden("prepareEffect"),
-        mayCommand: forbidden("mayCommand"),
-        correlate: forbidden("correlate")
-    };
-}, _Root_query = function _Root_query(namespace, name, params, cause, unit) {
-    const fail = (error) => {
-        unit.poisoned = unit.poisoned ?? { error };
-        throw error;
-    };
-    const channel = __classPrivateFieldGet(this, _Root_registry, "f").get(namespace);
-    if (channel === undefined || !channel.alive)
-        return fail(new TransportError("UNKNOWN_TARGET", `no Channel "${namespace}" in this root`));
-    const target = channel.owner;
-    const handler = target.spec.channel?.queries?.[name];
-    if (handler === undefined)
-        return fail(new TransportError("UNDECLARED_MESSAGE", `query "${namespace}:${name}" not declared`));
-    if (target.status !== "ready")
-        return fail(new TransportError("TARGET_NOT_READY", `${target.handle.name} is not ready (C.1)`));
-    if (__classPrivateFieldGet(this, _Root_active, "f").includes(target))
-        return fail(new TransportError("TARGET_ACTIVE", `${target.handle.name} has an execution in progress (G5)`));
-    const context = __classPrivateFieldGet(this, _Root_instances, "m", _Root_child).call(this, cause);
-    if (context.depth > __classPrivateFieldGet(this, _Root_bound, "f"))
-        return fail(new TransportError("CAUSAL_BOUND", `depth ${context.depth} exceeds bound ${__classPrivateFieldGet(this, _Root_bound, "f")}`));
-    const value = __classPrivateFieldGet(this, _Root_instances, "m", _Root_capture).call(this, params, unit);
-    __classPrivateFieldGet(this, _Root_active, "f").push(target);
-    try {
-        const result = handler(value, __classPrivateFieldGet(this, _Root_instances, "m", _Root_readContext).call(this, target, context, unit));
-        return __classPrivateFieldGet(this, _Root_instances, "m", _Root_capture).call(this, result, unit);
-    }
-    catch (error) {
-        // Any Query failure interrupts the author's unit; no local recovery (G7).
-        unit.poisoned = unit.poisoned ?? { error };
-        throw error;
-    }
-    finally {
-        __classPrivateFieldGet(this, _Root_active, "f").pop();
-    }
-}, _Root_create = function _Root_create(parent, spec, cause, unit, options = {}) {
-    const record = {
-        handle: Object.freeze({ occurrence: __classPrivateFieldGet(this, _Root_instances, "m", _Root_nextId).call(this, "c"), name: spec.name }),
-        spec,
-        parent,
-        children: [],
-        status: "initializing",
-        channel: null,
-        subscriptions: [],
-        entity: null,
-        resources: [],
-        params: undefined,
-        designation: null
-    };
-    if (spec.entity !== undefined) {
-        // Initial state captured by copy and frozen; checked at the end of the unit (A4.a).
-        record.entity = { def: spec.entity, state: capture(spec.entity.initial) };
-        unit.touched.add(record);
-    }
-    if (spec.channel !== undefined) {
-        const existing = __classPrivateFieldGet(this, _Root_registry, "f").get(spec.channel.namespace);
-        if (existing !== undefined && existing.alive) {
-            const error = new TransportError("DUPLICATE_NAMESPACE", `namespace "${spec.channel.namespace}" already used in this root`);
-            unit.poisoned = unit.poisoned ?? { error };
-            throw error;
-        }
-        // A4.b (reception): a Channel of the user interface is not received by a component of the domain,
-        // including a subscription made before this Channel exists.
-        if (spec.ui === true) {
-            const foreign = __classPrivateFieldGet(this, _Root_subscriptions, "f").find((s) => s.alive && s.namespace === spec.channel.namespace && s.owner.spec.ui !== true);
-            if (foreign !== undefined) {
-                const error = new TransportError("NOT_AUTHORIZED", `${foreign.owner.handle.name} is not a component of the user interface: it may not receive "${spec.channel.namespace}:${foreign.event}" (A4.b)`);
-                unit.poisoned = unit.poisoned ?? { error };
-                throw error;
-            }
-        }
-        record.channel = { namespace: spec.channel.namespace, owner: record, alive: true };
-        __classPrivateFieldGet(this, _Root_registry, "f").set(spec.channel.namespace, record.channel);
-    }
-    // A4.b (reception): only a component of the user interface subscribes to a Channel of the interface.
-    // Checked before any subscription is registered, so a refusal leaves nothing behind.
-    for (const listen of spec.listens ?? []) {
-        const target = __classPrivateFieldGet(this, _Root_registry, "f").get(listen.namespace);
-        if (target !== undefined && target.alive && target.owner.spec.ui === true && spec.ui !== true) {
-            const error = new TransportError("NOT_AUTHORIZED", `${spec.name} is not a component of the user interface: it may not receive "${listen.namespace}:${listen.event}" (A4.b)`);
-            unit.poisoned = unit.poisoned ?? { error };
-            throw error;
-        }
-    }
-    for (const listen of spec.listens ?? []) {
-        const subscription = { owner: record, namespace: listen.namespace, event: listen.event, handler: listen.handler, alive: true };
-        record.subscriptions.push(subscription);
-        __classPrivateFieldGet(this, _Root_subscriptions, "f").push(subscription);
-    }
-    record.params = __classPrivateFieldGet(this, _Root_instances, "m", _Root_capture).call(this, options.params, unit);
-    if (options.part !== undefined) {
-        // Attribution (6.5): only by the container's owner (A1.b), only to a child (A2.d), never overlapping (T7).
-        const container = __classPrivateFieldGet(this, _Root_resources, "f").get(options.part.resource.id);
-        const fail = (error) => { unit.poisoned = unit.poisoned ?? { error }; throw error; };
-        if (container === undefined || !container.alive || container.owner !== parent)
-            fail(new TransportError("NOT_OWNER", `${parent.handle.name} does not own resource ${options.part.resource.label} (A1.b)`));
-        if (container.portions.has(options.part.portion))
-            fail(new TransportError("PORTION_TAKEN", `portion "${options.part.portion}" of ${options.part.resource.label} is already attributed (T7)`));
-        const part = {
-            handle: Object.freeze({ id: __classPrivateFieldGet(this, _Root_instances, "m", _Root_nextId).call(this, "part"), label: `${container.handle.label}/${options.part.portion}` }),
-            owner: record,
-            container: { resource: container, portion: options.part.portion },
-            portions: new Map(),
-            alive: true,
-            element: null
+    for (const [name, notification] of Object.entries(notifications)) {
+        locals[`notification.${name}`] = (payload, context) => {
+            const { captured, classification, coalesced } = payload;
+            notification.react(captured, reactionOf(context), classification, coalesced);
         };
-        container.portions.set(options.part.portion, part);
-        // Materialization of the part: an effect of the container's owner, engaged after validation (D12, C.3).
-        if (__classPrivateFieldGet(this, _Root_document, "f") !== null) {
-            const document = __classPrivateFieldGet(this, _Root_document, "f");
-            const portion = options.part.portion;
-            unit.effects.push({
-                owner: parent,
-                label: `materialize ${part.handle.label}`,
-                context: cause,
-                target: { part },
-                run: () => {
-                    if (!part.alive)
-                        return;
-                    const host = container.element;
-                    if (host === null)
-                        throw new Error(`${container.handle.label} is not materialized (9.10)`);
-                    let element;
-                    if (options.part.host !== undefined) {
-                        // A declared slot: exactly one existing element of the container (Foundation §3).
-                        const matches = host.querySelectorAll(options.part.host);
-                        if (matches.length !== 1)
-                            throw new Error(`slot "${options.part.host}" matches ${matches.length} elements of ${container.handle.label}, expected exactly one`);
-                        element = matches[0];
-                        element.setAttribute("data-bonsai-part", portion);
-                    }
-                    else {
-                        element = document.createElement("div");
-                        element.setAttribute("data-bonsai-part", portion);
-                        // Order is explicit: before the part named by `before`, otherwise at the end (Composer §1.3).
-                        const before = options.part.before === undefined ? null : container.portions.get(options.part.before)?.element ?? null;
-                        host.insertBefore(element, before !== null && before.parentNode === host ? before : null);
-                    }
-                    part.element = element;
-                    // Host sources of the part (D10, B.4): registered by Bonsai, admitted by the part's owner only.
-                    for (const [type, admission] of Object.entries(record.spec.dom ?? {})) {
-                        const local = typeof admission === "string" ? admission : admission.local;
-                        const keys = typeof admission === "string" ? undefined : admission.keys;
-                        const cancelDefault = typeof admission === "string" ? undefined : admission.cancelDefault;
-                        element.addEventListener(type, (event) => {
-                            const target = event.target;
-                            if (target === null || target.closest("[data-bonsai-part]") !== element)
-                                return; // innermost part only (A5.d)
-                            let ui = target.getAttribute("data-ui");
-                            if (keys !== undefined) {
-                                ui = null;
-                                for (const [key, selector] of Object.entries(keys)) {
-                                    const hit = target.closest(selector);
-                                    if (hit !== null && element.contains(hit)) {
-                                        ui = key;
-                                        break;
-                                    }
-                                }
-                            }
-                            // D20: cancelled at capture by declaration, never by the treatment, whatever its outcome.
-                            if (ui !== null && cancelDefault?.includes(ui) === true)
-                                event.preventDefault();
-                            const pending = __classPrivateFieldGet(this, _Root_simulating, "f");
-                            // Closed world (C.4): an occurrence no instrumented operation could have produced is independent.
-                            const admission = pending !== null && pending.element === element && pending.type === type
-                                ? { kind: "correlated", token: pending.token }
-                                : { kind: "independent" };
-                            this.admit(record.handle, local, { type, ui }, admission);
-                        });
-                    }
+    }
+    if (description.started !== undefined) {
+        const started = description.started;
+        locals["started"] = (_payload, context) => started(reactionOf(context));
+    }
+    const commands = {
+        // Common trunk: the host is read after validation, the reading integrated by the result.
+        refresh: (_payload, context) => {
+            const token = context.correlate();
+            context.prepareEffect(`${namespace}.refresh`, () => {
+                let value;
+                try {
+                    value = description.read();
+                }
+                catch (error) {
+                    fail("refresh", reasonOf(error), token);
+                    return;
+                }
+                admit("result", { operation: "refresh", ok: true, value }, {
+                    kind: "correlated",
+                    token
+                });
+            });
+        }
+    };
+    for (const name of Object.keys(operations)) {
+        commands[name] = (payload, context) => perform(context, name, payload);
+    }
+    const queries = {};
+    for (const [name, answer] of Object.entries(description.queries)) {
+        queries[name] = (params) => answer(observation, params);
+    }
+    const listens = [];
+    for (const [listened, handlers] of Object.entries(description.listen ?? {})) {
+        for (const [event, handler] of Object.entries((handlers ?? {}))) {
+            if (handler === undefined)
+                continue;
+            listens.push({
+                namespace: listened,
+                event,
+                handler: (payload, context) => handler(payload, reactionOf(context))
+            });
+        }
+    }
+    return {
+        name: runtime.name,
+        ui: part === "interface",
+        channel: {
+            namespace,
+            events: [...Object.keys(description.events), ...TRUNK_EVENTS],
+            commands,
+            queries
+        },
+        queriedNamespaces: (dependencies.queries ?? []).map((token) => token.namespace),
+        listens,
+        locals,
+        init: (context) => {
+            handle = context.self;
+            // The host is read at creation (9.10); the observation is published only if startup validates.
+            observation = description.initial(description.read());
+            context.journal(() => {
+                observation = undefined;
+            });
+            context.prepareEffect(`${namespace}.observe`, () => {
+                const options = { signal };
+                for (const [name, notification] of Object.entries(notifications)) {
+                    const target = notification.target === "window"
+                        ? host
+                        : notification.target === "document"
+                            ? runtime.document
+                            : typeof host.matchMedia === "function"
+                                ? host.matchMedia(notification.target.media)
+                                : null;
+                    if (target === null)
+                        continue;
+                    target.addEventListener(notification.type, listenerOf(name, notification), options);
+                }
+                signal.addEventListener("abort", () => {
+                    cancelFrames();
+                    closedWorld.close();
+                    for (const key of [...holds.keys()])
+                        heldResources.release(key);
+                });
+                if (description.started !== undefined) {
+                    admit("started", null, { kind: "independent" });
                 }
             });
         }
-        __classPrivateFieldGet(this, _Root_resources, "f").set(part.handle.id, part);
-        record.resources.push(part);
-        record.designation = Object.freeze({ resource: container.handle.id, portion: options.part.portion, attribution: part.handle.id });
-        unit.undo.push(() => {
-            part.alive = false;
-            if (container.portions.get(options.part.portion) === part)
-                container.portions.delete(options.part.portion);
-            __classPrivateFieldGet(this, _Root_resources, "f").delete(part.handle.id);
-        });
-    }
-    parent.children.push(record);
-    __classPrivateFieldGet(this, _Root_components, "f").set(record.handle.occurrence, record);
-    unit.undo.push(() => {
-        // An abandoned creation is never published (§2.5, C.7).
-        record.status = "destroyed";
-        if (record.channel !== null) {
-            record.channel.alive = false;
-            if (__classPrivateFieldGet(this, _Root_registry, "f").get(record.channel.namespace) === record.channel)
-                __classPrivateFieldGet(this, _Root_registry, "f").delete(record.channel.namespace);
-        }
-        for (const subscription of record.subscriptions) {
-            subscription.alive = false;
-            const index = __classPrivateFieldGet(this, _Root_subscriptions, "f").indexOf(subscription);
-            if (index >= 0)
-                __classPrivateFieldGet(this, _Root_subscriptions, "f").splice(index, 1);
-        }
-        const index = parent.children.indexOf(record);
-        if (index >= 0)
-            parent.children.splice(index, 1);
-        __classPrivateFieldGet(this, _Root_components, "f").delete(record.handle.occurrence);
-    });
-    if (spec.init !== undefined) {
-        // The child's initialisation belongs to its creator's unit (§2.5).
-        __classPrivateFieldGet(this, _Root_active, "f").push(record);
-        try {
-            spec.init(__classPrivateFieldGet(this, _Root_instances, "m", _Root_unitContext).call(this, record, cause, unit));
-        }
-        finally {
-            __classPrivateFieldGet(this, _Root_active, "f").pop();
-        }
-    }
-    record.status = "ready";
-    return record.handle;
-}, _Root_destroy = function _Root_destroy(record, unit, cause) {
-    const order = [];
-    const visit = (node) => {
-        for (const child of node.children)
-            visit(child);
-        order.push(node);
     };
-    visit(record);
-    const parent = record.parent;
-    const position = parent.children.indexOf(record);
-    const saved = order.map((node) => ({
-        node,
-        status: node.status,
-        channelAlive: node.channel?.alive ?? false,
-        subscriptions: node.subscriptions.map((s) => ({ s, alive: s.alive, index: __classPrivateFieldGet(this, _Root_subscriptions, "f").indexOf(s) }))
-    }));
-    const snapshots = new Map();
-    const ended = [];
-    for (const node of order) {
-        // Bottom-up: each restitution is imputed to the container's owner, still present here (§2.5, T3).
-        for (const resource of node.resources) {
-            if (resource.container !== null && resource.container.resource.portions.get(resource.container.portion) === resource) {
-                const { resource: container, portion } = resource.container;
-                if (!snapshots.has(container))
-                    snapshots.set(container, [...container.portions.entries()]);
-                container.portions.delete(portion);
-                unit.restitutions.push({ type: "restitution", portion, container: container.handle.label, imputedTo: container.owner.handle.name, endedOwner: node.handle.name });
-            }
-            if (resource.alive) {
-                resource.alive = false;
-                ended.push(resource);
-            }
+}
+
+/**
+ * AdapterBase — what every adapter of the host shares (ADR-36, annex B).
+ *
+ * An adapter describes; the base executes. The subclass written by Bonsai
+ * gives `describe` (what it reads, observes, does on the host and answers) and
+ * `dependencies`; the engine (`declareAdapter`) realises everything that B.4
+ * reserves. A specialization written by an application only overrides the
+ * extension points its class exposes (pure functions on detached values,
+ * declared projections): redefining a reserved member is refused at startup.
+ *
+ * Type parameters:
+ *   - `TPart`         : `"interface"` or `"domain"` (11.1, B.3);
+ *   - `TChannel`      : the Channel, with the common trunk (`TAdapterChannel`);
+ *   - `TObservation`  : what the adapter has integrated about its source (C.5);
+ *   - `TReading`      : what one reading of the host captures;
+ *   - `TDependencies` : the Channels it listens to, queries or commands (P2);
+ *   - `TParams`       : its creation parameters.
+ */
+class AdapterBase {
+    /** @internal Description given to the kernel by the Application. */
+    [DESCRIBE](options) {
+        assertReservedMembers(this, AdapterBase.prototype);
+        const constructor = this.constructor;
+        const window = options.document.defaultView;
+        if (window === null) {
+            throw new BonsaiError("HOST_UNAVAILABLE", `the document has no window: the adapter "${constructor.category}" cannot reach its source`);
         }
-        node.status = "destroyed";
-        if (node.channel !== null) {
-            node.channel.alive = false;
-            if (__classPrivateFieldGet(this, _Root_registry, "f").get(node.channel.namespace) === node.channel)
-                __classPrivateFieldGet(this, _Root_registry, "f").delete(node.channel.namespace);
-        }
-        for (const subscription of node.subscriptions) {
-            subscription.alive = false;
-            const index = __classPrivateFieldGet(this, _Root_subscriptions, "f").indexOf(subscription);
-            if (index >= 0)
-                __classPrivateFieldGet(this, _Root_subscriptions, "f").splice(index, 1);
-        }
-    }
-    parent.children.splice(position, 1);
-    // Physical cleanup, post-validation (C.7): only parts whose container survives; nested elements go with them.
-    const destroyed = new Set(order);
-    for (const resource of ended) {
-        if (resource.container === null || destroyed.has(resource.container.resource.owner))
-            continue;
-        unit.effects.push({
-            owner: resource.container.resource.owner,
-            label: `remove ${resource.handle.label}`,
-            context: cause,
-            target: { part: resource },
-            run: () => { resource.element?.remove(); resource.element = null; }
+        const description = this.describe({
+            window,
+            document: options.document,
+            params: options.params
+        });
+        return declareAdapter({
+            name: constructor.name,
+            part: constructor.part,
+            namespace: options.namespace,
+            description,
+            dependencies: this.dependencies,
+            root: options.root,
+            window,
+            document: options.document,
+            signal: options.signal
         });
     }
-    unit.undo.push(() => {
-        // Cancellation keeps the same occurrences, Channels and reservations (C.2).
-        parent.children.splice(position, 0, record);
-        const restored = saved.flatMap((entry) => entry.subscriptions).filter((x) => x.index >= 0).sort((a, b) => a.index - b.index);
-        for (const entry of saved) {
-            entry.node.status = entry.status;
-            if (entry.node.channel !== null) {
-                entry.node.channel.alive = entry.channelAlive;
-                if (entry.channelAlive)
-                    __classPrivateFieldGet(this, _Root_registry, "f").set(entry.node.channel.namespace, entry.node.channel);
+}
+/** One instance per host, whatever the number of roots (B.2): the document, the history. */
+AdapterBase.perHost = false;
+/**
+ * Adapter — a category of single instance per root (the history, the
+ * document, the viewport…). Its namespace is its category; its token is its
+ * `static readonly channel`. `with(params)` gives it creation parameters.
+ */
+class Adapter extends AdapterBase {
+    /** The instance of this category, with creation parameters. */
+    static with(params) {
+        return Object.freeze({
+            adapter: this,
+            namespace: this.channel.namespace,
+            params,
+            channel: this.channel
+            // The instance carries the Channel, namespace and part TypeScript reads from
+            // the class: the record is built from the same values, the type restates them.
+        });
+    }
+}
+/**
+ * ScopedAdapter — a category of several instances per root, with disjoint
+ * perimeters (local and session storage…). Each instance is declared once by
+ * the application with `scope(namespace, params)`; no prefix of one perimeter
+ * may extend another (checked at startup).
+ */
+class ScopedAdapter extends AdapterBase {
+    /** The perimeter of an instance, from its parameters (a key prefix for a storage). */
+    static perimeter(_params) {
+        throw new BonsaiError("MISSING_PERIMETER", `${this.name} does not declare the perimeter of its instances`);
+    }
+    /** Declares one instance: its namespace, its parameters, hence its perimeter. */
+    static scope(namespace, params) {
+        return Object.freeze({
+            adapter: this,
+            namespace,
+            params,
+            channel: Object.freeze({ namespace, part: this.part })
+            // The instance carries the Channel, namespace and part TypeScript reads from
+            // the class: the record is built from the same values, the type restates them.
+        });
+    }
+}
+
+/**
+ * Types a notification so that its capture and its treatment agree, inside a
+ * description (the record of notifications cannot infer each one alone).
+ */
+function notification(description) {
+    return description;
+}
+/** Same as `notification`, for an operation and its result. */
+function operation(description) {
+    return description;
+}
+
+const registry = new WeakMap();
+/**
+ * Reserves the claims of a root on a host, all or none.
+ *
+ * @returns the release of these claims, to call when the root stops.
+ * @throws BonsaiError `HOST_ALREADY_CLAIMED` — a category of one instance per
+ *   host is already active in another root; `OVERLAPPING_PERIMETERS` — a
+ *   perimeter extends one of another root.
+ * @internal
+ */
+function claimHost(host, owner, claims) {
+    const existing = (registry.get(host) ?? []).filter((claim) => claim.owner !== owner);
+    for (const claim of claims) {
+        for (const other of existing) {
+            if (other.category !== claim.category)
+                continue;
+            if (claim.perHost) {
+                throw new BonsaiError("HOST_ALREADY_CLAIMED", `the adapter of the category "${claim.category}" is already active in another root of this host: ` +
+                    `one instance per host (B.2)`);
+            }
+            if (claim.perimeter !== null && other.perimeter !== null &&
+                (other.perimeter.startsWith(claim.perimeter) || claim.perimeter.startsWith(other.perimeter))) {
+                throw new BonsaiError("OVERLAPPING_PERIMETERS", `the perimeter "${claim.perimeter}" (${claim.namespace}) overlaps "${other.perimeter}" (${other.namespace}), ` +
+                    `declared by another root of this host: no prefix may extend another (B.3)`);
             }
         }
-        for (const { s, alive, index } of restored) {
-            s.alive = alive;
-            __classPrivateFieldGet(this, _Root_subscriptions, "f").splice(index, 0, s);
-        }
-        // Same parts and designations as before: neither a new creation nor a transfer (C.7).
-        for (const resource of ended)
-            resource.alive = true;
-        // Exact restoration, order of attribution included.
-        for (const [container, entries] of snapshots) {
-            container.portions.clear();
-            for (const [portion, part] of entries)
-                container.portions.set(portion, part);
-        }
-    });
-}, _Root_capture = function _Root_capture(value, unit) {
-    try {
-        return capture(value);
     }
-    catch (error) {
-        unit.poisoned = unit.poisoned ?? { error };
-        throw error;
-    }
-}, _Root_origin = function _Root_origin(kind) {
-    const id = __classPrivateFieldGet(this, _Root_instances, "m", _Root_nextId).call(this, "m");
-    return Object.freeze({ id, parentId: null, originId: id, originKind: kind, depth: 0 });
-}, _Root_child = function _Root_child(parent) {
-    return Object.freeze({
-        id: __classPrivateFieldGet(this, _Root_instances, "m", _Root_nextId).call(this, "m"),
-        parentId: parent.id,
-        originId: parent.originId,
-        originKind: parent.originKind,
-        depth: parent.depth + 1
-    });
-}, _Root_nextId = function _Root_nextId(prefix) {
-    var _a;
-    return `${__classPrivateFieldGet(this, _Root_id, "f")}:${prefix}${__classPrivateFieldSet(this, _Root_counter, (_a = __classPrivateFieldGet(this, _Root_counter, "f"), ++_a), "f")}`;
-}, _Root_push = function _Root_push(entry) {
-    __classPrivateFieldGet(this, _Root_trace, "f").push(entry);
-    if (__classPrivateFieldGet(this, _Root_onTrace, "f") === undefined)
-        return;
-    try {
-        __classPrivateFieldGet(this, _Root_onTrace, "f").call(this, entry);
-    }
-    catch {
-        // The sink is technical: its failure changes nothing in the model (O2).
-    }
-};
+    registry.set(host, [
+        ...(registry.get(host) ?? []),
+        ...claims.map((claim) => ({ ...claim, owner }))
+    ]);
+    return () => {
+        const remaining = registry.get(host).filter((claim) => claim.owner !== owner);
+        registry.set(host, remaining);
+    };
+}
 
 /**
- * Default technical sink of the trace (O2): reports on the console the failures
- * that no component receives. Outside the application transport, it admits
- * nothing.
+ * ConnectivityAdapter — the network connection as the host reports it (sheet
+ * « connectivité », ADR-38). An adapter of the domain, one per root.
  *
- * Reported:
- * - a failed unit after startup (a failed startup is thrown by `start()`);
- * - a failed effect whose owner does not receive it in an `$effects` result
- *   (C.3), with the effects it left not attempted;
- * - a message or an admission abandoned at the causal bound (D9).
+ * No operation of the model takes the host online or offline: by the closed
+ * world (C.4), each `online` / `offline` notification is an independent fact,
+ * which a Feature may treat as such.
  */
-/** Name of the startup unit's owner: its failure is thrown, not reported. */
-const STARTUP_OWNER = "root";
-function reportToConsole(entry, output = console) {
-    switch (entry.type) {
-        case "unit-failed":
-            if (entry.owner === STARTUP_OWNER)
-                return;
-            output.error(`[Bonsai] a treatment of "${entry.owner}" failed and was rolled back (G7)`, entry.error);
-            return;
-        case "effects":
-            entry.report.forEach((line, index) => {
-                if (line.outcome !== "failed" || line.admitted)
-                    return;
-                const skipped = entry.report
-                    .filter((later) => later.closedBy === index)
-                    .map((later) => `"${later.label}" (${later.owner})`);
-                const suffix = skipped.length === 0 ? "" : `; not attempted because of it: ${skipped.join(", ")}`;
-                output.warn(`[Bonsai] effect "${line.label}" of "${line.owner}" failed (C.3)${suffix}`, line.error);
+class ConnectivityAdapter extends Adapter {
+    get dependencies() {
+        return {};
+    }
+    describe(host) {
+        const { navigator } = host.window;
+        const change = (online) => notification({
+            target: "window",
+            type: online ? "online" : "offline",
+            origin: "closed-world",
+            capture: () => online,
+            react: (now, reaction, classification) => {
+                reaction.observe(Object.freeze({ online: now, sequence: reaction.observation.sequence + 1 }));
+                reaction.emit(now ? "online" : "offline", { classification });
+            }
+        });
+        return {
+            read: () => Object.freeze({ online: typeof navigator.onLine === "boolean" ? navigator.onLine : null }),
+            initial: (reading) => Object.freeze({ ...reading, sequence: 0 }),
+            refresh: {
+                react: (reading, reaction) => reaction.observe(Object.freeze({ ...reaction.observation, ...reading })),
+                refreshed: (reading) => reading
+            },
+            events: { online: true, offline: true },
+            notifications: { online: change(true), offline: change(false) },
+            operations: {},
+            queries: { online: (observation) => observation.online }
+        };
+    }
+}
+ConnectivityAdapter.category = "connectivity";
+ConnectivityAdapter.part = "domain";
+ConnectivityAdapter.channel = Object.freeze({
+    namespace: "connectivity",
+    part: "domain"
+});
+builtin(ConnectivityAdapter);
+
+/**
+ * The `listen` and `started` of a description, from declared projections.
+ *
+ * @throws BonsaiError `UNDECLARED_DEPENDENCY` — an Event projected from a
+ *   Channel not listened to (D16).
+ * @internal
+ */
+function projectionTreatments(adapter, projections, projectorOf) {
+    const { dependencies, on, started } = projections;
+    const listened = new Set((dependencies.listens ?? []).map((token) => token.namespace));
+    const listen = {};
+    for (const [namespace, events] of Object.entries(on)) {
+        if (!listened.has(namespace)) {
+            throw new BonsaiError("UNDECLARED_DEPENDENCY", `${adapter} projects Events of "${namespace}" without listening to it (D16)`, {
+                component: adapter,
+                suggestion: `Add the token of "${namespace}" to projections.dependencies.listens.`
             });
-            return;
-        case "delivery-abandoned":
-        case "admission-abandoned":
-            if (entry.reason !== "causal bound")
-                return;
-            output.warn(`[Bonsai] "${entry.name}" abandoned: causal bound reached (D9)`);
-            return;
-        default:
-            return;
+        }
+        const treatments = {};
+        for (const [event, project] of Object.entries(events)) {
+            const treatment = project;
+            treatments[event] = (payload, reaction) => treatment(payload, projectorOf(reaction));
+        }
+        listen[namespace] = treatments;
     }
+    return {
+        listen,
+        ...(started === undefined
+            ? {}
+            : { started: (reaction) => started(projectorOf(reaction)) })
+    };
 }
 
+const MODIFIERS = new Set(["mod", "ctrl", "meta", "alt", "shift"]);
+/** Single characters compare without case: `K` and `k` are the same key. */
+const keyOf = (key) => key.length === 1 ? key.toLowerCase() : key;
 /**
- * Describing a component to the kernel (migration lot M6.2).
+ * Parses the declared shortcuts. `Mod` becomes Cmd on macOS, Ctrl elsewhere.
  *
- * Feature, Foundation, Composer and View are classes written by developers;
- * the kernel works on component descriptions (`TComponentSpec`). Each class
- * knows how to describe itself through the shared `DESCRIBE` symbol, so that
- * the packages need not import one another at run time (a View declares
- * Composers, a Composer creates Views).
+ * @throws BonsaiError `INVALID_SHORTCUT` — no key, an unknown modifier, or two
+ *   names for the same keys.
  */
-/** Registered symbol: the same in every package that holds a copy of this module. */
-const DESCRIBE = Symbol.for("bonsai.component.describe");
-/**
- * @internal Framework use only.
- *
- * Builds the kernel description of a component instance.
- *
- * @throws when the instance is not a Bonsai component.
- */
-function describeComponent(instance, options) {
-    const describe = instance[DESCRIBE];
-    if (typeof describe !== "function") {
-        throw new Error(`[Bonsai] ${instance.constructor.name} is not a Bonsai component and cannot be created by the framework`);
+function parseShortcuts(declared, mac) {
+    const shortcuts = [];
+    const seen = new Map();
+    for (const [name, declaration] of Object.entries(declared)) {
+        const { keys, cancelDefault = false } = typeof declaration === "string"
+            ? { keys: declaration }
+            : declaration;
+        const parts = keys.split("+").map((part) => part.trim());
+        const key = parts.pop(); // a split always gives at least one part
+        const modifiers = parts.map((part) => part.toLowerCase());
+        const unknown = modifiers.find((modifier) => !MODIFIERS.has(modifier));
+        if (key === "" || unknown !== undefined) {
+            throw new BonsaiError("INVALID_SHORTCUT", `The shortcut "${name}" ("${keys}") is invalid: ` +
+                (key === ""
+                    ? "it has no key"
+                    : `"${unknown}" is not a modifier (Mod, Ctrl, Meta, Alt, Shift)`));
+        }
+        const shortcut = Object.freeze({
+            name,
+            key: keyOf(key),
+            ctrl: modifiers.includes("ctrl") || (modifiers.includes("mod") && !mac),
+            meta: modifiers.includes("meta") || (modifiers.includes("mod") && mac),
+            alt: modifiers.includes("alt"),
+            shift: modifiers.includes("shift"),
+            cancelDefault
+        });
+        const signature = JSON.stringify([
+            shortcut.key,
+            shortcut.ctrl,
+            shortcut.meta,
+            shortcut.alt,
+            shortcut.shift
+        ]);
+        const other = seen.get(signature);
+        if (other !== undefined) {
+            throw new BonsaiError("INVALID_SHORTCUT", `The shortcuts "${other}" and "${name}" declare the same keys ("${keys}")`);
+        }
+        seen.set(signature, name);
+        shortcuts.push(shortcut);
     }
-    return describe.call(instance, options);
+    return Object.freeze(shortcuts);
 }
+/** The declared shortcut a key press is, if any. */
+function matchShortcut(shortcuts, event) {
+    const press = event;
+    if (typeof press.key !== "string")
+        return undefined;
+    const key = keyOf(press.key);
+    return shortcuts.find((shortcut) => shortcut.key === key &&
+        shortcut.ctrl === press.ctrlKey &&
+        shortcut.meta === press.metaKey &&
+        shortcut.alt === press.altKey &&
+        shortcut.shift === press.shiftKey);
+}
+
+const frozenRecord = (entries) => Object.freeze(Object.fromEntries(entries));
+/** A name of meta or attribute: refused empty, so that nothing is written by mistake. */
+const named = (payload) => {
+    if (typeof payload.name !== "string" || payload.name.trim() === "") {
+        throw new Error("a metadata or an attribute of the document needs a name");
+    }
+    return payload;
+};
+class DocumentAdapter extends Adapter {
+    /** Derived from the projections: a subclass declares them there, never here (B.4). */
+    get dependencies() {
+        return this.projections.dependencies;
+    }
+    /**
+     * The only extension point (A4.d, B.5): the Events of the domain the
+     * document projects, with the Channels they need. None by default.
+     *
+     * ```ts
+     * class ShopDocument extends DocumentAdapter {
+     *   protected override get projections() {
+     *     return documentProjections({
+     *       dependencies: { listens: [CartFeature.channel], queries: [CartFeature.channel] },
+     *       on: {
+     *         cart: {
+     *           itemAdded: (_item, document) =>
+     *             document.setTitle(`(${document.query(CartFeature.channel, "count", null)}) Mon panier`)
+     *         }
+     *       }
+     *     });
+     *   }
+     * }
+     * ```
+     */
+    get projections() {
+        return { dependencies: {}, on: {} };
+    }
+    describe(host) {
+        const { window, document } = host;
+        const shortcuts = parseShortcuts(host.params.shortcuts ?? {}, /Mac|iPhone|iPad/.test(window.navigator.platform));
+        const read = () => Object.freeze({
+            title: document.title,
+            metas: frozenRecord(Array.from(document.head.querySelectorAll("meta[name]")).map((meta) => [meta.name, meta.content])),
+            rootAttributes: frozenRecord(Array.from(document.documentElement.attributes).map((attribute) => [attribute.name, attribute.value]))
+        });
+        const projected = (reaction, operation, name, value, observation) => {
+            reaction.observe(observation);
+            reaction.emit("projectionResult", { operation, name, value });
+        };
+        const withEntry = (record, name, value) => {
+            const next = { ...record };
+            if (value === null)
+                delete next[name];
+            else
+                next[name] = value;
+            return Object.freeze(next);
+        };
+        // The projections declared by the application, as treatments of the Events listened to.
+        const projections = this.projections;
+        const relays = projections.shortcuts ?? {};
+        for (const name of Object.keys(relays)) {
+            if (!shortcuts.some((shortcut) => shortcut.name === name)) {
+                throw new BonsaiError("UNDECLARED_SHORTCUT", `${this.constructor.name} relays the shortcut "${name}", which its parameters do not declare`);
+            }
+        }
+        const projectorOf = (reaction) => ({
+            get observation() {
+                return reaction.observation;
+            },
+            setTitle: (title) => reaction.perform("setTitle", { title }),
+            setMeta: (name, content) => reaction.perform("setMeta", { name, content }),
+            setRootAttribute: (name, value) => reaction.perform("setRootAttribute", { name, value }),
+            query: reaction.query
+        });
+        const { listen, started } = projectionTreatments(this.constructor.name, projections, projectorOf);
+        return {
+            read,
+            initial: (reading) => Object.freeze({ ...reading, shortcut: null }),
+            ...(started === undefined ? {} : { started }),
+            refresh: {
+                react: (reading, reaction) => reaction.observe(Object.freeze({ ...reaction.observation, ...reading })),
+                refreshed: (reading) => reading
+            },
+            events: { shortcut: true, projectionResult: true },
+            notifications: {
+                // A declared shortcut: no operation produces it, so it is an independent fact (C.4, D10).
+                keydown: notification({
+                    target: "document",
+                    type: "keydown",
+                    origin: "closed-world",
+                    admits: (event) => matchShortcut(shortcuts, event) !== undefined,
+                    capture: (event) => {
+                        const shortcut = matchShortcut(shortcuts, event);
+                        if (shortcut.cancelDefault)
+                            event.preventDefault(); // declared, as for a View (D20)
+                        return shortcut.name;
+                    },
+                    react: (name, reaction, classification) => {
+                        const sequence = (reaction.observation.shortcut?.sequence ?? 0) + 1;
+                        reaction.observe(Object.freeze({
+                            ...reaction.observation,
+                            shortcut: Object.freeze({ name, sequence })
+                        }));
+                        reaction.emit("shortcut", { name, sequence, classification });
+                        // Relayed to the domain only if the press grants the right to command (D10, D18).
+                        const relay = relays[name];
+                        if (relay !== undefined && reaction.mayCommand()) {
+                            relay({ ...projectorOf(reaction), trigger: reaction.trigger });
+                        }
+                    }
+                })
+            },
+            operations: {
+                setTitle: operation({
+                    prepare: ({ title }) => ({ title: String(title) }),
+                    effect: ({ title }) => {
+                        document.title = title;
+                        return document.title;
+                    },
+                    react: (title, reaction) => projected(reaction, "setTitle", null, title, Object.freeze({ ...reaction.observation, title }))
+                }),
+                setMeta: operation({
+                    prepare: named,
+                    effect: ({ name, content }) => {
+                        let meta = Array.from(document.head.querySelectorAll("meta[name]"))
+                            .find((candidate) => candidate.name === name);
+                        if (content === null) {
+                            meta?.remove();
+                        }
+                        else {
+                            if (meta === undefined) {
+                                meta = document.createElement("meta");
+                                meta.name = name;
+                                document.head.append(meta);
+                            }
+                            meta.content = content;
+                        }
+                        return { name, content };
+                    },
+                    react: ({ name, content }, reaction) => projected(reaction, "setMeta", name, content, Object.freeze({
+                        ...reaction.observation,
+                        metas: withEntry(reaction.observation.metas, name, content)
+                    }))
+                }),
+                setRootAttribute: operation({
+                    prepare: named,
+                    effect: ({ name, value }) => {
+                        if (value === null)
+                            document.documentElement.removeAttribute(name);
+                        else
+                            document.documentElement.setAttribute(name, value);
+                        return { name, value };
+                    },
+                    react: ({ name, value }, reaction) => projected(reaction, "setRootAttribute", name, value, Object.freeze({
+                        ...reaction.observation,
+                        rootAttributes: withEntry(reaction.observation.rootAttributes, name, value)
+                    }))
+                })
+            },
+            queries: {
+                title: (observation) => observation.title,
+                meta: (observation, { name }) => observation.metas[name] ?? null,
+                rootAttribute: (observation, { name }) => observation.rootAttributes[name] ?? null
+            },
+            listen
+        };
+    }
+}
+DocumentAdapter.category = "document";
+DocumentAdapter.part = "interface";
+DocumentAdapter.perHost = true;
+DocumentAdapter.channel = Object
+    .freeze({
+    namespace: "document",
+    part: "interface"
+});
+/** Declares the projections of a document, with their types inferred (ADR-37). */
+function documentProjections(projections) {
+    return projections;
+}
+builtin(DocumentAdapter);
+
+/**
+ * EnvironmentAdapter — languages, time zone and regional format of the user
+ * (sheet « environnement », ADR-38). An adapter of the domain, one per root.
+ *
+ * No operation of the model changes them: by the closed world (C.4), a
+ * `languagechange` notification is an independent fact. Its only extension
+ * point normalizes the language tags (rubric 19).
+ */
+class EnvironmentAdapter extends Adapter {
+    get dependencies() {
+        return {};
+    }
+    /**
+     * Extension point: a language tag of the host, normalized — `null` drops it.
+     * By default, the canonical form of BCP 47 (`en-us` → `en-US`); an invalid
+     * tag is dropped.
+     */
+    normalizeLanguage(tag) {
+        try {
+            return Intl.getCanonicalLocales(tag)[0]; // one valid tag gives one canonical tag
+        }
+        catch {
+            return null;
+        }
+    }
+    describe(host) {
+        const { navigator } = host.window;
+        const languages = () => {
+            const declared = navigator.languages.length > 0 ? navigator.languages : [navigator.language];
+            const normalized = [];
+            for (const tag of declared) {
+                const language = this.normalizeLanguage(tag);
+                if (language !== null && !normalized.includes(language))
+                    normalized.push(language);
+            }
+            return Object.freeze(normalized);
+        };
+        const read = () => {
+            const options = Intl.DateTimeFormat().resolvedOptions();
+            return Object.freeze({
+                languages: languages(),
+                timeZone: options.timeZone ?? null,
+                locale: options.locale ?? null
+            });
+        };
+        return {
+            read,
+            initial: (reading) => reading,
+            refresh: {
+                react: (reading, reaction) => reaction.observe(reading),
+                refreshed: (reading) => reading
+            },
+            events: { languagesChanged: true },
+            notifications: {
+                languagechange: notification({
+                    target: "window",
+                    type: "languagechange",
+                    origin: "closed-world",
+                    capture: languages,
+                    react: (now, reaction, classification) => {
+                        reaction.observe(Object.freeze({ ...reaction.observation, languages: now }));
+                        reaction.emit("languagesChanged", { languages: now, classification });
+                    }
+                })
+            },
+            operations: {},
+            queries: {
+                languages: (observation) => observation.languages,
+                timeZone: (observation) => observation.timeZone,
+                locale: (observation) => observation.locale
+            }
+        };
+    }
+}
+EnvironmentAdapter.category = "environment";
+EnvironmentAdapter.part = "domain";
+EnvironmentAdapter.channel = Object.freeze({
+    namespace: "environment",
+    part: "domain"
+});
+builtin(EnvironmentAdapter);
 
 /**
  * HistoryAdapter — the adapter of the address and of the session history
- * (theory annex A.4, B.3; sheet `docs/adaptateurs/historique.md`).
+ * (theory annex A.4, B.3; sheet `docs/adaptateurs/historique.md`; ADR-36).
  *
  * A built-in component of the user interface, child of the root, namespace
  * `history`. It is the only component that reads or writes the address. The
@@ -16297,294 +18168,1905 @@ function describeComponent(instance, options) {
  * It also projects the domain: on `router:routeChanged` it writes the entry
  * the mode asks for, unless the projection is already satisfied (B.5).
  *
- * Closed world (C.4). The operations of the model that can make the host emit
- * `popstate` are `history:back` and `history:forward`, and both go through
- * here. A `popstate` that no engaged traversal could have produced is an
- * independent fact: origin "spontaneous", which grants the right to command
- * (D18) and is relayed to the router as `router:navigate { mode: "pop" }`.
- * With exactly one traversal engaged, it is the result of that traversal: a
- * continuation, which keeps the right of the reaction that requested it (a
- * click on "back" may command, an Event relayed to the adapter may not). With several engaged, nothing tells them apart: it
- * is an observation with an unknown antecedent, no right, no relay.
+ * Closed world (C.4): `back` and `forward` declare that they produce
+ * `popstate`, so the base qualifies each `popstate` — independent when no
+ * traversal is engaged (it grants the right to command, D18, and is relayed to
+ * the router as `router:navigate { mode: "pop" }`), the result of the single
+ * engaged traversal (a continuation, which keeps the right of the reaction
+ * that requested it), or of unknown antecedent when several are engaged (no
+ * right, no relay).
  *
- * What a subclass may do (B.4): `normalize` a location that is already
- * detached from the host. Nothing else is overridable.
+ * The only extension point (B.4): `normalize`, a pure function on a location
+ * already detached from the host.
  *
- * Known limits: `popstate` is the only host notification listened to
- * (`hashchange` follows it for a change of fragment); the window during which
- * a traversal is considered engaged is closed by the host notification or by
- * `traversalTimeoutMs` (open point of the sheet, rubric 30); `stop()` of the
- * Application removes the host observers.
+ * Known limits: `popstate` is the only notification listened to (`hashchange`
+ * follows it for a change of fragment); a traversal is closed by the host
+ * notification or after `traversalTimeoutMs` (open point of the sheet, rubric 30).
  */
-class HistoryAdapter {
+const historyDependencies = {
+    listens: [RouterFeature.channel],
+    triggers: [RouterFeature.channel]
+};
+/** The next observation: a new location reached by `mode`. */
+const advance = (previous, location, mode) => Object.freeze({ location, mode, sequence: previous.sequence + 1 });
+class HistoryAdapter extends Adapter {
+    get dependencies() {
+        return historyDependencies;
+    }
     /**
      * The only extension point: puts a location, already detached from the
      * host, in the form the application wants (B.4). Applied to every location
-     * that is observed or written; it must be a pure function of its argument.
+     * observed or written; it must be a pure function of its argument.
      */
     normalize(location) {
         return location;
     }
-    /** @internal Description given to the kernel by the Application. */
-    [DESCRIBE](options) {
-        const { root, document: doc, signal } = options;
-        const timeout = options.traversalTimeoutMs ?? 2000;
-        const view = doc.defaultView;
-        if (view === null)
-            throw new Error("[Bonsai HistoryAdapter] the document has no window: the history is not reachable");
-        const host = view;
+    describe(host) {
+        const { window } = host;
+        const within = host.params.traversalTimeoutMs ?? 2000;
         const canonical = (location) => this.normalize(canonicalLocation(location));
-        const readHost = () => canonical(host.location.pathname + host.location.search + host.location.hash);
-        let handle = null;
-        let observation = Object.freeze({ location: "/", mode: "initial", sequence: 0 });
-        const traversals = [];
-        const admit = (local, payload, admission) => {
-            if (handle !== null)
-                root.admit(handle, local, payload, admission);
-        };
-        const observe = (c, location, mode) => {
-            const previous = observation;
-            observation = Object.freeze({ location, mode, sequence: previous.sequence + 1 });
-            c.journal(() => {
-                observation = previous;
-            });
-        };
-        // ── Writing an entry: an effect engaged after validation (C.3), its result a continuation (G8) ──
-        const write = (c, operation, location) => {
-            const target = canonical(location);
-            const token = c.correlate();
-            c.prepareEffect(`history.${operation}`, () => {
-                try {
-                    if (operation === "push")
-                        host.history.pushState(null, "", target);
-                    else
-                        host.history.replaceState(null, "", target);
-                }
-                catch (error) {
-                    admit("result", { operation, ok: false, reason: String(error.message) }, { kind: "correlated", token });
-                    return;
-                }
-                admit("result", { operation, ok: true, location: readHost() }, { kind: "correlated", token });
-            });
-        };
-        // ── A traversal is engaged until the host notifies it or the window closes ──
-        const traverse = (c, operation) => {
-            const token = c.correlate();
-            c.prepareEffect(`history.${operation}`, () => {
-                const entry = { token, operation, tainted: false, timer: null };
-                traversals.forEach((other) => {
-                    other.tainted = true; // several engaged at once: nothing tells them apart (C.4)
-                    entry.tainted = true;
-                });
-                traversals.push(entry);
-                entry.timer = host.setTimeout(() => {
-                    const index = traversals.indexOf(entry);
-                    if (index < 0)
-                        return;
-                    traversals.splice(index, 1);
-                    admit("result", { operation, ok: false, reason: "no traversal was notified by the host" }, { kind: "correlated", token });
-                }, timeout);
-                try {
-                    if (operation === "back")
-                        host.history.back();
-                    else
-                        host.history.forward();
-                }
-                catch (error) {
-                    host.clearTimeout(entry.timer);
-                    traversals.splice(traversals.indexOf(entry), 1);
-                    admit("result", { operation, ok: false, reason: String(error.message) }, { kind: "correlated", token });
-                }
-            });
-        };
-        // ── The host notifies a traversal: classify it by the closed world (C.4) ──
-        const onPopState = () => {
-            const location = readHost();
-            const entry = traversals.shift();
-            if (entry === undefined) {
-                admit("popped", { location, classification: "independent" }, { kind: "independent" });
-                return;
+        const readHost = () => canonical(window.location.pathname + window.location.search + window.location.hash);
+        const write = (method) => operation({
+            prepare: ({ location }) => ({ location: canonical(location) }),
+            effect: ({ location }) => {
+                window.history[method](null, "", location);
+                return readHost();
+            },
+            react: (location, reaction) => {
+                const mode = method === "pushState" ? "push" : "replace";
+                reaction.observe(advance(reaction.observation, location, mode));
+                reaction.emit("requestResult", { operation: mode, location });
             }
-            if (entry.timer !== null)
-                host.clearTimeout(entry.timer);
-            if (entry.tainted) {
-                admit("popped", { location, classification: "unknown" }, { kind: "unknown" });
-                return;
+        });
+        const traverse = (direction) => operation({
+            effect: () => window.history[direction](),
+            produces: {
+                notification: "popstate",
+                within,
+                unnotified: "no traversal was notified by the host"
             }
-            admit("popped", { location, classification: "correlated" }, { kind: "correlated", token: entry.token });
-        };
+        });
         return {
-            name: this.constructor.name,
-            ui: true,
-            channel: {
-                namespace: "history",
-                events: ["navigated", "requestResult", "refreshed", "failed"],
-                commands: {
-                    push: (payload, c) => write(c, "push", payload.location),
-                    replace: (payload, c) => write(c, "replace", payload.location),
-                    back: (_payload, c) => traverse(c, "back"),
-                    forward: (_payload, c) => traverse(c, "forward"),
-                    refresh: (_payload, c) => {
-                        const token = c.correlate();
-                        c.prepareEffect("history.refresh", () => {
-                            admit("result", { operation: "refresh", ok: true, location: readHost() }, { kind: "correlated", token });
-                        });
-                    }
-                },
-                queries: {
-                    location: () => observation
-                }
+            read: readHost,
+            initial: (location) => Object.freeze({ location, mode: "initial", sequence: 1 }),
+            // The address found at startup enters the model as an independent fact (A5.c).
+            started: (reaction) => {
+                const { location } = reaction.observation;
+                reaction.emit("navigated", { location, mode: "initial", classification: "independent" });
+                reaction.trigger(RouterFeature.channel, "navigate", { location, mode: "replace" });
             },
+            refresh: {
+                react: (location, reaction) => {
+                    reaction.observe(advance(reaction.observation, location, reaction.observation.mode));
+                    reaction.emit("requestResult", { operation: "refresh", location });
+                },
+                refreshed: (location) => ({ location })
+            },
+            events: { navigated: true, requestResult: true },
+            notifications: {
+                popstate: notification({
+                    target: "window",
+                    type: "popstate",
+                    origin: "closed-world",
+                    capture: () => readHost(),
+                    react: (location, reaction, classification) => {
+                        reaction.observe(advance(reaction.observation, location, "pop"));
+                        reaction.emit("navigated", { location, mode: "pop", classification });
+                        // Relayed to the domain only if the right to command exists (D18, C.4).
+                        if (reaction.mayCommand()) {
+                            reaction.trigger(RouterFeature.channel, "navigate", { location, mode: "pop" });
+                        }
+                    }
+                })
+            },
+            operations: {
+                push: write("pushState"),
+                replace: write("replaceState"),
+                back: traverse("back"),
+                forward: traverse("forward")
+            },
+            queries: { location: (observation) => observation },
             // Projection of the domain onto the address (A4.d, B.5). An Event grants no right to command (D18).
-            listens: [
-                {
-                    namespace: "router",
-                    event: "routeChanged",
-                    handler: (payload, c) => {
-                        const { route, mode } = payload;
+            listen: {
+                router: {
+                    routeChanged: ({ route, mode }, reaction) => {
                         const desired = canonical(serializeRoute(route));
-                        const satisfied = desired === observation.location;
-                        if (mode === "push")
-                            write(c, "push", desired); // a new entry may be the requested effect, even at the same address
-                        else if (!satisfied)
-                            write(c, "replace", desired); // replace, or a redirection after a traversal
+                        if (mode === "push") {
+                            reaction.perform("push", { location: desired }); // a new entry may be the requested effect
+                        }
+                        else if (desired !== reaction.observation.location) {
+                            reaction.perform("replace", { location: desired }); // replace, or a redirection after a traversal
+                        }
                     }
                 }
-            ],
-            locals: {
-                // The address found at startup enters the model as an independent fact (A5.c).
-                initial: (payload, c) => {
-                    const { location } = payload;
-                    c.emit("navigated", { location, mode: "initial", classification: "independent" });
-                    c.trigger("router", "navigate", { location, mode: "replace" });
-                },
-                // A traversal notified by the host.
-                popped: (payload, c) => {
-                    const { location, classification } = payload;
-                    observe(c, location, "pop");
-                    c.emit("navigated", { location, mode: "pop", classification });
-                    // Relayed to the domain only if the right to command exists (D18, C.4): an independent traversal
-                    // has it, the result of a traversal requested by a reaction that had it continues it, and a
-                    // notification with an unknown antecedent never has it.
-                    if (c.mayCommand())
-                        c.trigger("router", "navigate", { location, mode: "pop" });
-                },
-                // The result of an operation the adapter performed.
-                result: (payload, c) => {
-                    const result = payload;
-                    if (!result.ok) {
-                        c.emit("failed", { operation: result.operation, reason: result.reason ?? "unknown" });
-                        return;
-                    }
-                    if (result.operation === "push" || result.operation === "replace")
-                        observe(c, result.location, result.operation);
-                    else if (result.operation === "refresh")
-                        observe(c, result.location, observation.mode);
-                    c.emit("requestResult", { operation: result.operation, location: result.location ?? observation.location });
-                    if (result.operation === "refresh")
-                        c.emit("refreshed", { location: result.location });
-                }
-            },
-            init: (c) => {
-                handle = c.self;
-                // The address is resolved at creation (9.10); the observation is published only if startup validates.
-                observe(c, readHost(), "initial");
-                c.prepareEffect("history.observe", () => {
-                    host.addEventListener("popstate", onPopState, signal === undefined ? undefined : { signal });
-                    signal?.addEventListener("abort", () => {
-                        traversals.splice(0).forEach((entry) => entry.timer !== null && host.clearTimeout(entry.timer));
-                    });
-                    admit("initial", { location: observation.location }, { kind: "independent" });
-                });
             }
         };
     }
 }
-/** Category of the catalogue (B.3): one adapter per category and per root. */
 HistoryAdapter.category = "history";
-/** Namespaces of Features that must be active for this adapter. */
-HistoryAdapter.requires = ["router"];
+HistoryAdapter.part = "interface";
+HistoryAdapter.perHost = true;
+HistoryAdapter.channel = Object
+    .freeze({
+    namespace: "history",
+    part: "interface"
+});
+builtin(HistoryAdapter);
+
+/** Exit guard of the host: asks the browser to confirm leaving the page. */
+const confirmExit = (event) => {
+    event.preventDefault();
+    event.returnValue = "";
+};
+class LifecycleAdapter extends Adapter {
+    get dependencies() {
+        return {};
+    }
+    describe(host) {
+        const { window, document } = host;
+        const read = () => Object.freeze({
+            visibility: document.visibilityState === "hidden" ? "hidden" : "visible",
+            hasFocus: document.hasFocus()
+        });
+        /** A signal of the host: integrated with what it changes, then announced. */
+        const signal = (target, type, named, admits) => notification({
+            target,
+            type,
+            origin: "unknown",
+            ...(admits === undefined ? {} : { admits }),
+            capture: named,
+            react: (name, reaction, classification) => {
+                const previous = reaction.observation;
+                reaction.observe(Object.freeze({
+                    ...previous,
+                    ...(name === "hidden" || name === "visible" ? { visibility: name } : {}),
+                    ...(name === "focused" || name === "blurred" ? { hasFocus: name === "focused" } : {}),
+                    ...(name === "frozen" || name === "resumed" ? { frozen: name === "frozen" } : {}),
+                    lastSignal: name,
+                    sequence: previous.sequence + 1
+                }));
+                reaction.emit(name, { classification });
+            }
+        });
+        // The focus events of elements do not bubble: only those of the window itself.
+        const ofWindow = (event) => event.target === window;
+        const guard = (exitGuarded) => (_result, reaction) => {
+            reaction.observe(Object.freeze({ ...reaction.observation, exitGuarded }));
+            reaction.emit("guardResult", { exitGuarded });
+        };
+        return {
+            read,
+            initial: (reading) => Object.freeze({
+                ...reading,
+                frozen: false,
+                exitGuarded: false,
+                lastSignal: null,
+                sequence: 0
+            }),
+            refresh: {
+                react: (reading, reaction) => reaction.observe(Object.freeze({ ...reaction.observation, ...reading })),
+                refreshed: (reading) => reading
+            },
+            events: {
+                hidden: true,
+                visible: true,
+                focused: true,
+                blurred: true,
+                frozen: true,
+                resumed: true,
+                restored: true,
+                closing: true,
+                guardResult: true
+            },
+            notifications: {
+                visibilitychange: signal("document", "visibilitychange", () => document.visibilityState === "hidden" ? "hidden" : "visible"),
+                focus: signal("window", "focus", () => "focused", ofWindow),
+                blur: signal("window", "blur", () => "blurred", ofWindow),
+                freeze: signal("document", "freeze", () => "frozen"),
+                resume: signal("document", "resume", () => "resumed"),
+                // Only a page shown again from the back-forward cache is restored.
+                pageshow: signal("window", "pageshow", () => "restored", (event) => event.persisted),
+                pagehide: signal("window", "pagehide", () => "closing")
+            },
+            operations: {
+                guardExit: operation({
+                    effect: (_payload, holds) => {
+                        window.addEventListener("beforeunload", confirmExit);
+                        holds.hold("exitGuard", () => window.removeEventListener("beforeunload", confirmExit));
+                        return null;
+                    },
+                    react: guard(true)
+                }),
+                releaseExit: operation({
+                    effect: (_payload, holds) => {
+                        holds.release("exitGuard");
+                        return null;
+                    },
+                    react: guard(false)
+                })
+            },
+            queries: {
+                visibility: (observation) => observation.visibility,
+                hasFocus: (observation) => observation.hasFocus
+            }
+        };
+    }
+}
+LifecycleAdapter.category = "lifecycle";
+LifecycleAdapter.part = "domain";
+LifecycleAdapter.channel = Object
+    .freeze({
+    namespace: "lifecycle",
+    part: "domain"
+});
+builtin(LifecycleAdapter);
+
+const finite = (value, fallback) => typeof value === "number" && Number.isFinite(value) ? value : fallback;
+class ScrollAdapter extends Adapter {
+    /** Derived from the projections: a subclass declares them there, never here (B.4). */
+    get dependencies() {
+        return this.projections.dependencies;
+    }
+    /** The only extension point (A4.d, ADR-38): the Events of the domain the scrolling projects. */
+    get projections() {
+        return { dependencies: {}, on: {} };
+    }
+    describe(host) {
+        const { window } = host;
+        const position = () => Object.freeze({ x: window.scrollX, y: window.scrollY });
+        const restoration = () => {
+            const mode = window.history?.scrollRestoration;
+            return mode === "auto" || mode === "manual" ? mode : null;
+        };
+        const read = () => Object.freeze({ ...position(), restoration: restoration() });
+        const scrollTo = (requested, behavior, operationName) => {
+            window.scrollTo({ left: requested.x, top: requested.y, behavior });
+            return { operation: operationName, requested, observed: position() };
+        };
+        const requested = (reaction, result) => {
+            reaction.observe(Object.freeze({ ...reaction.observation, ...result.observed }));
+            reaction.emit("requestResult", result);
+        };
+        const projectorOf = (reaction) => ({
+            get observation() {
+                return reaction.observation;
+            },
+            to: (target, behavior) => reaction.perform("to", { ...target, ...(behavior === undefined ? {} : { behavior }) }),
+            toTop: () => reaction.perform("toTop", null),
+            query: reaction.query
+        });
+        const { listen, started } = projectionTreatments(this.constructor.name, this.projections, projectorOf);
+        return {
+            read,
+            initial: (reading) => reading,
+            ...(started === undefined ? {} : { started }),
+            refresh: {
+                react: (reading, reaction) => reaction.observe(reading),
+                refreshed: (reading) => reading
+            },
+            events: { scrolled: true, requestResult: true },
+            notifications: {
+                scroll: notification({
+                    target: "window",
+                    type: "scroll",
+                    origin: "unknown",
+                    coalesce: "frame",
+                    capture: position,
+                    react: (now, reaction, classification, coalesced) => {
+                        reaction.observe(Object.freeze({ ...reaction.observation, ...now }));
+                        reaction.emit("scrolled", { ...now, coalesced, classification });
+                    }
+                })
+            },
+            operations: {
+                to: operation({
+                    // An absent coordinate keeps the observed one; a non-finite one is refused here (G7).
+                    prepare: (payload) => {
+                        for (const axis of ["x", "y"]) {
+                            if (payload[axis] !== undefined && !Number.isFinite(payload[axis])) {
+                                throw new Error(`the ${axis} of a scrolling must be a finite number`);
+                            }
+                        }
+                        return payload;
+                    },
+                    effect: ({ x, y, behavior = "auto" }) => {
+                        const current = position();
+                        return scrollTo({ x: finite(x, current.x), y: finite(y, current.y) }, behavior, "to");
+                    },
+                    react: (result, reaction) => requested(reaction, result)
+                }),
+                toTop: operation({
+                    effect: () => scrollTo({ x: 0, y: 0 }, "auto", "toTop"),
+                    react: (result, reaction) => requested(reaction, result)
+                }),
+                restore: operation({
+                    prepare: (payload) => {
+                        if (payload.restoration !== "auto" && payload.restoration !== "manual") {
+                            throw new Error(`the restoration of the scrolling is "auto" or "manual"`);
+                        }
+                        return payload;
+                    },
+                    effect: ({ restoration: mode }) => {
+                        window.history.scrollRestoration = mode;
+                        return mode;
+                    },
+                    react: (mode, reaction) => {
+                        reaction.observe(Object.freeze({ ...reaction.observation, restoration: mode }));
+                        reaction.emit("requestResult", { operation: "restore", restoration: mode });
+                    }
+                })
+            },
+            queries: {
+                position: ({ x, y }) => Object.freeze({ x, y }),
+                restoration: (observation) => observation.restoration
+            },
+            listen
+        };
+    }
+}
+ScrollAdapter.category = "scroll";
+ScrollAdapter.part = "interface";
+ScrollAdapter.perHost = true;
+ScrollAdapter.channel = Object
+    .freeze({
+    namespace: "scroll",
+    part: "interface"
+});
+/** Declares the projections of the scrolling, with their types inferred (ADR-38). */
+function scrollProjections(projections) {
+    return projections;
+}
+builtin(ScrollAdapter);
+
+/** What is known of a raw value of the host. */
+const parse = (raw) => {
+    try {
+        return Object.freeze({ state: "present", value: JSON.parse(raw) });
+    }
+    catch {
+        return Object.freeze({ state: "unavailable", reason: "the stored value is not JSON" });
+    }
+};
+/** The observation with some entries replaced or removed (`undefined`). */
+const withEntries = (observation, changes) => {
+    const entries = { ...observation.entries };
+    for (const [key, state] of Object.entries(changes)) {
+        if (state === undefined)
+            delete entries[key];
+        else
+            entries[key] = state;
+    }
+    return Object.freeze({ entries: Object.freeze(entries), unavailable: observation.unavailable });
+};
+class StorageAdapter extends ScopedAdapter {
+    /** The perimeter of an instance is its key prefix (B.3). */
+    static perimeter(params) {
+        return params.prefix;
+    }
+    /**
+     * Types the entries of the instances declared next (ADR-37):
+     * `LocalStorageAdapter.entries<TCartEntries>().scope("cartStorage", { prefix: "cart:" })`.
+     * Types only: nothing is checked at runtime.
+     */
+    static entries() {
+        // eslint-disable-next-line @typescript-eslint/no-this-alias
+        const category = this;
+        return Object.freeze({
+            scope: (namespace, params) => category.scope.call(category, namespace, params
+            // The scope of the erased base is retyped with the entries of this category.
+            )
+        });
+    }
+    get dependencies() {
+        return {};
+    }
+    describe(host) {
+        const { window } = host;
+        const { prefix } = host.params;
+        const area = this.constructor.area;
+        const storage = () => window[area];
+        const ownKeys = () => {
+            const keys = [];
+            const source = storage();
+            for (let index = 0; index < source.length; index++) {
+                const key = source.key(index);
+                if (key !== null && key.startsWith(prefix))
+                    keys.push(key);
+            }
+            return keys;
+        };
+        const read = () => {
+            try {
+                const entries = {};
+                for (const key of ownKeys()) {
+                    // Listed just above, in the same synchronous read: the entry is present.
+                    entries[key.slice(prefix.length)] = parse(storage().getItem(key));
+                }
+                return Object.freeze({ entries: Object.freeze(entries), unavailable: null });
+            }
+            catch (error) {
+                return Object.freeze({ entries: Object.freeze({}), unavailable: reasonOf(error) });
+            }
+        };
+        const announce = (reaction, operation, keys) => reaction.emit("changed", { operation, keys: Object.freeze(keys) });
+        return {
+            read,
+            initial: (observation) => observation,
+            refresh: {
+                react: (observation, reaction) => reaction.observe(observation),
+                refreshed: (observation) => ({ count: Object.keys(observation.entries).length })
+            },
+            events: { changed: true, changedElsewhere: true },
+            notifications: {
+                // Only another document changes a storage behind this one: never correlatable (C.4).
+                storage: notification({
+                    target: "window",
+                    type: "storage",
+                    origin: "unknown",
+                    admits: (event) => {
+                        const { key, storageArea } = event;
+                        try {
+                            return storageArea === storage() && (key === null || key.startsWith(prefix));
+                        }
+                        catch {
+                            return false;
+                        }
+                    },
+                    capture: (event) => {
+                        const { key, newValue } = event;
+                        return { key: key === null ? null : key.slice(prefix.length), raw: newValue };
+                    },
+                    react: ({ key, raw }, reaction, classification) => {
+                        const previous = reaction.observation;
+                        // A key of null: the whole storage was cleared elsewhere.
+                        const keys = key === null ? Object.keys(previous.entries) : [key];
+                        const changes = {};
+                        for (const own of keys) {
+                            changes[own] = key === null || raw === null
+                                ? undefined
+                                : parse(raw);
+                        }
+                        reaction.observe(withEntries(previous, changes));
+                        reaction.emit("changedElsewhere", { keys: Object.freeze(keys), classification });
+                    }
+                })
+            },
+            operations: {
+                set: operation({
+                    prepare: ({ key, value }) => {
+                        if (typeof key !== "string" || key === "") {
+                            throw new Error("a storage entry needs a key");
+                        }
+                        const json = JSON.stringify(value);
+                        if (json === undefined)
+                            throw new Error(`the value of "${key}" is not JSON`);
+                        return { key, value: JSON.parse(json) };
+                    },
+                    effect: ({ key, value }) => {
+                        storage().setItem(prefix + key, JSON.stringify(value));
+                        return { key, value };
+                    },
+                    react: ({ key, value }, reaction) => {
+                        reaction.observe(withEntries(reaction.observation, {
+                            [key]: Object.freeze({ state: "present", value })
+                        }));
+                        announce(reaction, "set", [key]);
+                    }
+                }),
+                remove: operation({
+                    prepare: ({ key }) => {
+                        if (typeof key !== "string" || key === "") {
+                            throw new Error("a storage entry needs a key");
+                        }
+                        return { key };
+                    },
+                    effect: ({ key }) => {
+                        storage().removeItem(prefix + key);
+                        return key;
+                    },
+                    react: (key, reaction) => {
+                        reaction.observe(withEntries(reaction.observation, { [key]: undefined }));
+                        announce(reaction, "remove", [key]);
+                    }
+                }),
+                clear: operation({
+                    effect: () => {
+                        const removed = ownKeys();
+                        for (const key of removed)
+                            storage().removeItem(key);
+                        return removed.map((key) => key.slice(prefix.length));
+                    },
+                    react: (keys, reaction) => {
+                        reaction.observe(Object.freeze({
+                            entries: Object.freeze({}),
+                            unavailable: reaction.observation.unavailable
+                        }));
+                        announce(reaction, "clear", keys);
+                    }
+                })
+            },
+            queries: {
+                get: (observation, { key }) => {
+                    if (observation.unavailable !== null) {
+                        return { state: "unavailable", reason: observation.unavailable };
+                    }
+                    return observation.entries[key] ?? { state: "absent" };
+                },
+                keys: (observation) => Object.freeze(Object.keys(observation.entries).sort())
+            }
+        };
+    }
+}
+StorageAdapter.part = "domain";
 
 /**
- * @bonsai/view — View base class (ADR-14, migration lot M6.2)
+ * LocalStorageAdapter — the local storage of the host, one instance per key
+ * prefix (sheet « stockage local », ADR-37). Shared by the documents of the
+ * same origin, kept after the window is closed.
  *
- * A View projects the domain onto the part of the document its Composer
- * attributed to it. It is a child of a Composer only (D11).
+ * ```ts
+ * export const cartStorage = LocalStorageAdapter.entries<TCartEntries>()
+ *   .scope("cartStorage", { prefix: "cart:" });
+ * ```
+ */
+class LocalStorageAdapter extends StorageAdapter {
+}
+LocalStorageAdapter.category = "localStorage";
+LocalStorageAdapter.area = "localStorage";
+/**
+ * SessionStorageAdapter — the session storage of the host, one instance per
+ * key prefix (sheet « stockage de session », ADR-37). Kept for the session of
+ * the window only.
+ */
+class SessionStorageAdapter extends StorageAdapter {
+}
+SessionStorageAdapter.category = "sessionStorage";
+SessionStorageAdapter.area = "sessionStorage";
+builtin(LocalStorageAdapter);
+builtin(SessionStorageAdapter);
+
+const PREFERENCES = {
+    dark: "(prefers-color-scheme: dark)",
+    reducedMotion: "(prefers-reduced-motion: reduce)"
+};
+/**
+ * The breakpoints, ordered by minimal width.
  *
- * Every handler receives a context as its second argument (D18):
- *   - `on{UiKey}{DomEvent}(fact, ctx: TFactContext)` — a fact of the host
- *     admitted in the View's part: `ctx.query` and `ctx.trigger`
- *   - `on{Ns}{Event}Event(payload, ctx: TEventContext)` — an Event of a Feature:
- *     `ctx.query` only. No `trigger`: an Event grants no right to command.
+ * @throws BonsaiError `INVALID_BREAKPOINTS` — a width that is not a finite
+ *   number at least 0, or two breakpoints at the same width.
+ */
+const orderBreakpoints = (declared) => {
+    const ordered = Object.entries(declared).sort(([, a], [, b]) => a - b);
+    for (const [index, [name, width]] of ordered.entries()) {
+        if (!Number.isFinite(width) || width < 0) {
+            throw new BonsaiError("INVALID_BREAKPOINTS", `The breakpoint "${name}" needs a minimal width of at least 0`);
+        }
+        const previous = ordered[index - 1];
+        if (previous !== undefined && previous[1] === width) {
+            throw new BonsaiError("INVALID_BREAKPOINTS", `The breakpoints "${previous[0]}" and "${name}" have the same minimal width (${width})`);
+        }
+    }
+    return ordered;
+};
+class ViewportAdapter extends Adapter {
+    get dependencies() {
+        return {};
+    }
+    describe(host) {
+        const { window } = host;
+        const breakpoints = orderBreakpoints(host.params.breakpoints ?? {});
+        const declaredMedia = host.params.media ?? {};
+        const matches = (query) => typeof window.matchMedia === "function" ? window.matchMedia(query).matches : null;
+        const sizeOf = () => Object.freeze({
+            width: window.innerWidth,
+            height: window.innerHeight,
+            devicePixelRatio: window.devicePixelRatio
+        });
+        const breakpointOf = (width) => {
+            let current = null;
+            for (const [name, minimal] of breakpoints)
+                if (width >= minimal)
+                    current = name;
+            return current;
+        };
+        const orientationOf = ({ width, height }) => height >= width ? "portrait" : "landscape";
+        const read = () => {
+            const size = sizeOf();
+            return Object.freeze({
+                ...size,
+                orientation: orientationOf(size),
+                breakpoint: breakpointOf(size.width),
+                prefersDark: matches(PREFERENCES.dark),
+                prefersReducedMotion: matches(PREFERENCES.reducedMotion),
+                media: Object.freeze(Object.fromEntries(Object.entries(declaredMedia).map(([name, query]) => [name, matches(query)])))
+            });
+        };
+        /** A change of a media query: its new state, captured from the event of its list. */
+        const mediaNotification = (query, react) => notification({
+            target: { media: query },
+            type: "change",
+            origin: "unknown",
+            capture: (event) => event.matches,
+            react
+        });
+        const preference = (name) => mediaNotification(PREFERENCES[name], (now, reaction, classification) => {
+            const key = name === "dark" ? "prefersDark" : "prefersReducedMotion";
+            reaction.observe(Object.freeze({ ...reaction.observation, [key]: now }));
+            reaction.emit("preferenceChanged", { preference: name, matches: now, classification });
+        });
+        // Each notification is typed by its own capture; the record holds them
+        // side by side, hence `as never` on each entry (the engine reads them erased).
+        const notifications = {
+            resize: notification({
+                target: "window",
+                type: "resize",
+                origin: "unknown",
+                coalesce: "frame",
+                capture: sizeOf,
+                react: (size, reaction, classification, coalesced) => {
+                    const previous = reaction.observation;
+                    const orientation = orientationOf(size);
+                    const breakpoint = breakpointOf(size.width);
+                    reaction.observe(Object.freeze({ ...previous, ...size, orientation, breakpoint }));
+                    reaction.emit("resized", { ...size, coalesced, classification });
+                    if (breakpoint !== previous.breakpoint) {
+                        reaction.emit("breakpointChanged", {
+                            breakpoint,
+                            previous: previous.breakpoint,
+                            classification
+                        });
+                    }
+                    if (orientation !== previous.orientation) {
+                        reaction.emit("orientationChanged", { orientation, classification });
+                    }
+                }
+            }),
+            "preference.dark": preference("dark"),
+            "preference.reducedMotion": preference("reducedMotion")
+        };
+        for (const [name, query] of Object.entries(declaredMedia)) {
+            notifications[`media.${name}`] = mediaNotification(query, (now, reaction, classification) => {
+                reaction.observe(Object.freeze({
+                    ...reaction.observation,
+                    media: Object.freeze({ ...reaction.observation.media, [name]: now })
+                }));
+                reaction.emit("mediaChanged", { name, matches: now, classification });
+            });
+        }
+        return {
+            read,
+            initial: (reading) => reading,
+            refresh: {
+                react: (reading, reaction) => reaction.observe(reading),
+                refreshed: (reading) => reading
+            },
+            events: {
+                resized: true,
+                breakpointChanged: true,
+                orientationChanged: true,
+                preferenceChanged: true,
+                mediaChanged: true
+            },
+            notifications,
+            operations: {},
+            queries: {
+                size: ({ width, height, devicePixelRatio }) => Object.freeze({ width, height, devicePixelRatio }),
+                orientation: (observation) => observation.orientation,
+                breakpoint: (observation) => observation.breakpoint,
+                prefersDark: (observation) => observation.prefersDark,
+                prefersReducedMotion: (observation) => observation.prefersReducedMotion,
+                media: (observation, { name }) => observation.media[name] ?? null
+            }
+        };
+    }
+}
+ViewportAdapter.category = "viewport";
+ViewportAdapter.part = "domain";
+ViewportAdapter.channel = Object
+    .freeze({
+    namespace: "viewport",
+    part: "domain"
+});
+builtin(ViewportAdapter);
+
+/** Splits a `"namespace:name"` key; a malformed key is an error (MALFORMED_KEY). */
+function parseNamespacedKey(key) {
+    const separatorIndex = key.indexOf(":");
+    if (separatorIndex <= 0 || separatorIndex === key.length - 1) {
+        throw new BonsaiError("MALFORMED_KEY", `Malformed namespaced key "${key}". Expected "namespace:name".`);
+    }
+    return { namespace: key.slice(0, separatorIndex), name: key.slice(separatorIndex + 1) };
+}
+
+/** What every View handler can do: read the cause, ask Queries. */
+function queryContextOf(context) {
+    return {
+        cause: context.cause,
+        query: (key, parameters) => {
+            const { namespace, name } = parseNamespacedKey(key);
+            return context.query(namespace, name, parameters);
+        }
+    };
+}
+/** Read access to the local state (ADR-17). */
+function withLocalRead(target, local) {
+    return Object.defineProperty(target, "local", {
+        enumerable: true,
+        get: () => local.value
+    });
+}
+/** Read and write access to the local state, when the View declares one (ADR-17). */
+function withLocalAccess(target, context, local) {
+    if (!local.declared)
+        return target;
+    withLocalRead(target, local);
+    target["updateLocal"] = (recipe) => local.update(context, recipe);
+    return target;
+}
+/** Context given to the handler of an Event (D18): the cause and Queries, no `trigger`. */
+function eventContextOf(context, local) {
+    return withLocalAccess(queryContextOf(context), context, local);
+}
+/** Context given to the handler of a host fact: the Event context, plus `trigger`. */
+function factContextOf(context, local) {
+    const target = withLocalAccess(queryContextOf(context), context, local);
+    target["trigger"] = (key, payload) => {
+        const { namespace, name } = parseNamespacedKey(key);
+        context.trigger(namespace, name, payload);
+    };
+    return target;
+}
+/**
+ * Context given to a callback `onLocal{Key}Updated` (ADR-17): reads and Queries
+ * only. Called only on a change, hence for a View that declares a local state.
+ */
+function localContextOf(context, local) {
+    return withLocalRead(queryContextOf(context), local);
+}
+
+/**
+ * Handler names of a View, by the I48 convention. Single place where the
+ * convention is written: the description, the fact dispatch and the error
+ * messages all derive the name from here.
+ */
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+/** I48 UI — handler of a host fact: `on{UiKey}{DomEvent}` (`onAddButtonClick`). */
+function uiHandlerName(uiKey, domEvent) {
+    return `on${capitalize(uiKey)}${capitalize(domEvent)}`;
+}
+/** I48 channel — handler of an external Event: `on{Namespace}{Event}Event` (`onCartItemAddedEvent`). */
+function channelHandlerName(namespace, event) {
+    return `on${capitalize(namespace)}${capitalize(event)}Event`;
+}
+/** ADR-17 — N1 callback of a local state key: `onLocal{Key}Updated` (`onLocalStepUpdated`). */
+function localHandlerName(key) {
+    return `onLocal${capitalize(key)}Updated`;
+}
+/**
+ * Names of the methods an instance inherits from its subclasses, up to (and
+ * excluding) the abstract base: the candidates for I48 handler discovery.
+ */
+function declaredMethodNames(instance, base) {
+    const names = new Set();
+    for (let prototype = Object.getPrototypeOf(instance); prototype !== null && prototype !== base; prototype = Object.getPrototypeOf(prototype)) {
+        for (const name of Object.getOwnPropertyNames(prototype))
+            names.add(name);
+    }
+    return [...names];
+}
+
+var _LocalStateHolder_component, _LocalStateHolder_value, _LocalStateHolder_declared, _LocalStateHolder_notifying;
+/**
+ * Holder of the local state of a View instance (16.5, ADR-17). Every update
+ * is journaled in the unit that makes it, so a failed unit restores the
+ * previous state (G7); the state ends with the instance (T3).
+ */
+class LocalStateHolder {
+    constructor(component) {
+        _LocalStateHolder_component.set(this, void 0);
+        _LocalStateHolder_value.set(this, null);
+        _LocalStateHolder_declared.set(this, false);
+        /** Set while N1 callbacks run: they may read, never update (no loop). */
+        _LocalStateHolder_notifying.set(this, false);
+        __classPrivateFieldSet(this, _LocalStateHolder_component, component, "f");
+    }
+    /** Whether the View declares a local state: its initial state has at least one key. */
+    get declared() {
+        return __classPrivateFieldGet(this, _LocalStateHolder_declared, "f");
+    }
+    /** Current state, frozen; `null` before the View is initialised. */
+    get value() {
+        return __classPrivateFieldGet(this, _LocalStateHolder_value, "f");
+    }
+    /**
+     * Sets the initial state, in the unit that creates the View (§2.5). A
+     * creation that fails never publishes the View, so nothing needs undoing.
+     */
+    start(initial) {
+        if (typeof initial !== "object" || initial === null || Array.isArray(initial)) {
+            throw new BonsaiError("INVALID_LOCAL_STATE", `${__classPrivateFieldGet(this, _LocalStateHolder_component, "f")}.localState must return an object of top-level keys.`, { component: __classPrivateFieldGet(this, _LocalStateHolder_component, "f") });
+        }
+        __classPrivateFieldSet(this, _LocalStateHolder_value, freeze(initial, true), "f");
+        __classPrivateFieldSet(this, _LocalStateHolder_declared, Object.keys(initial).length > 0, "f");
+    }
+    /** Applies an Immer recipe; a recipe that changes nothing records nothing. */
+    update(context, recipe) {
+        if (__classPrivateFieldGet(this, _LocalStateHolder_notifying, "f")) {
+            throw new BonsaiError("LOCAL_UPDATE_IN_CALLBACK", `updateLocal is refused in a callback onLocal…Updated of ${__classPrivateFieldGet(this, _LocalStateHolder_component, "f")} (ADR-17).`, {
+                component: __classPrivateFieldGet(this, _LocalStateHolder_component, "f"),
+                suggestion: "Change the local state in the handler of the fact or of the Event."
+            });
+        }
+        // `updateLocal` is offered only once the View is created with a declared state.
+        const previous = __classPrivateFieldGet(this, _LocalStateHolder_value, "f");
+        const next = produce(previous, recipe);
+        if (next === previous)
+            return;
+        // Journal first: outside a unit it throws, and the state stays untouched (A5.a).
+        context.journal(() => {
+            __classPrivateFieldSet(this, _LocalStateHolder_value, previous, "f");
+        });
+        __classPrivateFieldSet(this, _LocalStateHolder_value, next, "f");
+    }
+    /**
+     * Top-level keys whose value differs from `before`, in the order of the
+     * current state. Handlers run only after creation: both states exist.
+     */
+    changesSince(before) {
+        const after = __classPrivateFieldGet(this, _LocalStateHolder_value, "f");
+        if (before === after)
+            return [];
+        const previous = before;
+        const changes = [];
+        for (const key of Object.keys(after)) {
+            if (!Object.is(previous[key], after[key])) {
+                changes.push({ key, previous: previous[key], actual: after[key] });
+            }
+        }
+        return changes;
+    }
+    /** Runs N1 callbacks; `update` is refused while they run. */
+    notifying(action) {
+        const previous = __classPrivateFieldGet(this, _LocalStateHolder_notifying, "f");
+        __classPrivateFieldSet(this, _LocalStateHolder_notifying, true, "f");
+        try {
+            action();
+        }
+        finally {
+            __classPrivateFieldSet(this, _LocalStateHolder_notifying, previous, "f");
+        }
+    }
+}
+_LocalStateHolder_component = new WeakMap(), _LocalStateHolder_value = new WeakMap(), _LocalStateHolder_declared = new WeakMap(), _LocalStateHolder_notifying = new WeakMap();
+
+/**
+ * Checks the declared `templates` against the contract (O2, ADR-26): keys are
+ * UI keys or a lone `root`, every `query` and every Event of `on` is declared,
+ * a binding with a Query has a non-empty `on` or `local`, a binding without
+ * Query reads the local state or nothing (ADR-17). The keys of `local` are
+ * checked against the local state when the View is created.
+ */
+function checkTemplates(parameters) {
+    const { declared, features, selectors, initial, allowRoot, component } = parameters;
+    if (declared === null)
+        return [];
+    const fail = (code, message, suggestion) => {
+        throw new BonsaiError(code, message, suggestion === undefined ? { component } : { component, suggestion });
+    };
+    const keys = Object.keys(declared);
+    if (keys.includes("root") && !allowRoot) {
+        fail("UNKNOWN_TEMPLATE_KEY", "templates.root is refused: a Behavior has no part, it binds templates on its own UI keys only (ADR-21).");
+    }
+    if (keys.includes("root")) {
+        if (keys.length > 1) {
+            fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((key) => key !== "root").join(", ")}.`);
+        }
+        if (initial !== "") {
+            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
+        }
+    }
+    return keys.map((key) => {
+        const binding = declared[key];
+        if (key !== "root" && selectors[key] === undefined) {
+            fail("UNKNOWN_TEMPLATE_KEY", `templates.${key} is neither a UI key nor "root".`, `Declare "${key}" in uiEvents and uiElements.`);
+        }
+        if (typeof binding.template?.create !== "function") {
+            fail("MISSING_TEMPLATE", `templates.${key} has no template (create/setup/project).`);
+        }
+        const local = (binding.local ?? []);
+        if (!Array.isArray(local) || local.some((name) => typeof name !== "string")) {
+            fail("INVALID_LOCAL_KEYS", `templates.${key}.local must be a list of local state keys.`);
+        }
+        const select = binding.select ?? null;
+        if (binding.query === undefined) {
+            if (binding.on !== undefined || binding.params !== undefined ||
+                (select !== null && local.length === 0)) {
+                fail("MISSING_QUERY", `templates.${key} declares on, select or params without a query nor local keys.`, "Add the Query that feeds it, list in `local` the local state keys it reads, or make it static.");
+            }
+            return { key, template: binding.template, query: null, params: null, on: [], local, select };
+        }
+        const query = parseNamespacedKey(binding.query);
+        if (!features[query.namespace]?.queries.includes(query.name)) {
+            fail("UNDECLARED_QUERY", `templates.${key} reads "${binding.query}", which is not declared.`, `Add "${query.name}" to features.${query.namespace}.queries.`);
+        }
+        const on = (binding.on ?? []);
+        if (on.length === 0 && local.length === 0) {
+            fail("MISSING_ON", `templates.${key} reads "${binding.query}" but no Event nor local key re-runs it.`, "List in `on` the Events that change its result, or in `local` the local state keys it depends on.");
+        }
+        for (const eventKey of on) {
+            const event = parseNamespacedKey(eventKey);
+            if (!features[event.namespace]?.listens.includes(event.name)) {
+                fail("UNDECLARED_LISTEN", `templates.${key} is re-run by "${eventKey}", which is not listened to.`, `Add "${event.name}" to features.${event.namespace}.listens.`);
+            }
+        }
+        return {
+            key,
+            template: binding.template,
+            query: { ...query, key: binding.query },
+            params: binding.params ?? null,
+            on,
+            local,
+            select
+        };
+    });
+}
+
+/**
+ * Elements of a part as its View may reach them (I32, I40, ADR-41): the
+ * content of its slots is the Composers', never designated nor taken away.
  *
- * A handler runs inside a validation unit (G7). Its projections (`getUI(key)`)
- * are *prepared* during the unit and engaged after it validates (C.3); a
- * handler therefore never reads the document.
+ * @internal
+ */
+/**
+ * Element of a UI key in the part, the content of its slots excluded (I40).
+ * Throws `UI_ELEMENT_NOT_FOUND` when no element of the part itself matches.
+ */
+function uiElementOf(parameters) {
+    const { part, key, selector, component } = parameters;
+    const element = partElement(part, selector);
+    if (element !== null)
+        return element;
+    const onlyInSlots = part.querySelector(selector) !== null;
+    throw new BonsaiError("UI_ELEMENT_NOT_FOUND", `UI element "${key}" not found with selector "${selector}" in the part`, {
+        component,
+        suggestion: onlyInSlots
+            ? "The selector matches only inside the content of a slot, which belongs to its Composer (I40): narrow it to the View's own elements."
+            : "Check the selector in uiElements against the template of the View."
+    });
+}
+/**
+ * I32 — refuses a write that would take away content attributed to a child
+ * part: `node` is an attributed slot, or contains the element of a part.
+ */
+function refuseAttributedContent(parameters) {
+    const { node, write, component } = parameters;
+    // By node type rather than `instanceof`: the host document may be another window's.
+    if (node.nodeType !== 1 || !holdsAttributedContent(node))
+        return;
+    throw new BonsaiError("ATTRIBUTED_CONTENT", `${write} would take away the content attributed to a Composer (I32, I40)`, {
+        component,
+        suggestion: "Project an element that does not contain the slot, or move the slot out of it."
+    });
+}
+
+/** Shallow equality of two projected outputs (5-rendu §7bis R4). */
+function shallowEqual(first, second) {
+    if (Object.is(first, second))
+        return true;
+    if (typeof first !== "object" || typeof second !== "object" || first === null || second === null)
+        return false;
+    if (Array.isArray(first) !== Array.isArray(second))
+        return false;
+    const firstKeys = Object.keys(first);
+    const secondKeys = Object.keys(second);
+    if (firstKeys.length !== secondKeys.length)
+        return false;
+    const firstRecord = first;
+    const secondRecord = second;
+    return firstKeys.every((key) => Object.prototype.hasOwnProperty.call(secondRecord, key) &&
+        Object.is(firstRecord[key], secondRecord[key]));
+}
+/** Identity of a Query asked with its parameters, for one pass; `null` when not comparable. */
+function queryIdentity(query, parameters) {
+    try {
+        return `${query}\u0000${String(JSON.stringify(parameters))}`;
+    }
+    catch {
+        return null;
+    }
+}
+/** Records the last projected output of a binding, undone if the unit fails (G7). */
+function remember(context, projected, key, data) {
+    const had = projected.has(key);
+    const previous = projected.get(key);
+    projected.set(key, data);
+    context.journal(() => {
+        if (had)
+            projected.set(key, previous);
+        else
+            projected.delete(key);
+    });
+}
+/** Container of a binding at engagement: the part itself, or its UI key element (I40). */
+function containerOf(root, key, state) {
+    if (key === "root")
+        return root;
+    return uiElementOf({
+        part: root,
+        key,
+        selector: state.selectors[key],
+        component: state.component
+    });
+}
+/**
+ * One pass on bindings (ADR-26): Query (once per Query and parameters),
+ * `select`, skip when shallow-equal to the last projected output, then a
+ * prepared projection (C.3). At creation the content is created instead.
+ * A binding that declares `local` keys reads the local state (ADR-17): as the
+ * second argument of `params` and `select`, or as its data when it has no Query.
+ */
+function projectBindings(parameters) {
+    const { context, bindings, creation, state } = parameters;
+    const part = parameters.part ?? context.resolve(context.designation());
+    const results = new Map();
+    for (const binding of bindings) {
+        let data = undefined;
+        const readsLocal = binding.local.length > 0;
+        const local = readsLocal ? state.local() : undefined;
+        if (binding.query === null) {
+            if (readsLocal)
+                data = binding.select === null ? local : binding.select(local);
+        }
+        else {
+            const { namespace, name, key } = binding.query;
+            const viewParameters = state.params();
+            const queryParameters = typeof binding.params === "function"
+                ? binding.params(...(readsLocal ? [viewParameters, local] : [viewParameters]))
+                : binding.params;
+            const identity = queryIdentity(key, queryParameters);
+            let result;
+            if (identity !== null && results.has(identity)) {
+                result = results.get(identity);
+            }
+            else {
+                result = context.query(namespace, name, queryParameters);
+                if (identity !== null)
+                    results.set(identity, result);
+            }
+            data = binding.select === null
+                ? result
+                : readsLocal
+                    ? binding.select(result, local)
+                    : binding.select(result);
+        }
+        if (!creation && shallowEqual(state.projected.get(binding.key), data))
+            continue;
+        remember(context, state.projected, binding.key, data);
+        const { template } = binding;
+        context.project(part, `templates.${binding.key}`, (root) => {
+            const container = containerOf(root, binding.key, state);
+            if (creation) {
+                // ADR-24 H1, H2, H4: on a part rendered by the server, the nodes are located,
+                // then projected with the same data — no visible change if they did not move.
+                if (wasAdopted(root)) {
+                    const located = template.setup(container);
+                    state.nodes.set(container, located);
+                    template.project(located, data);
+                    return;
+                }
+                container.replaceChildren(template.create(data));
+                state.nodes.set(container, template.setup(container));
+                return;
+            }
+            let nodes = state.nodes.get(container);
+            if (nodes === undefined) {
+                nodes = template.setup(container);
+                state.nodes.set(container, nodes);
+            }
+            template.project(nodes, data);
+        });
+    }
+}
+
+/**
+ * I30, I42 — a View or a Behavior holds no field of its own: what it keeps
+ * between treatments is its local state (ADR-17). Refuses a declared field
+ * (`count = 0`), then makes the instance non-extensible, so that `this.count = 1`
+ * in a handler fails its unit. A `#private` field escapes both.
+ */
+function sealPart(part, component) {
+    const fields = Reflect.ownKeys(part).map(String);
+    if (fields.length > 0) {
+        throw new BonsaiError("AD_HOC_FIELD", `${component} declares the field${fields.length > 1 ? "s" : ""} ${fields.map((field) => `"${field}"`).join(", ")} (I30, I42)`, {
+            component,
+            suggestion: "Keep presentation state in localState, and domain state in an Entity."
+        });
+    }
+    Object.preventExtensions(part);
+}
+
+var _PresentationPart_instances, _PresentationPart_current, _PresentationPart_selectors, _PresentationPart_templated, _PresentationPart_hostRoot, _PresentationPart_projected, _PresentationPart_nodes, _PresentationPart_local, _PresentationPart_bindings, _PresentationPart_projectBindings, _PresentationPart_startLocal, _PresentationPart_notify, _PresentationPart_unit, _PresentationPart_run, _PresentationPart_eventContext, _PresentationPart_factContext;
+/** @internal Reads the declarations of a part and gives the description its runtime. */
+const DESCRIBE_PART = Symbol("bonsai.describePart");
+/** @internal Creation parameters of a part: the View's from its Composer, a Behavior's from `with()`. */
+const PART_PARAMS = Symbol("bonsai.partParams");
+/**
+ * What a View and its Behaviors share (ADR-21): declarations of the same form
+ * (`features`, `uiEvents`, `uiElements`, `localState`, `templates`), projection
+ * on their own keys, a confined part of the local state (ADR-17) and the
+ * handler context machinery. Not exported: a part is either a View or a Behavior.
  *
- * Declarations (read once, when the View is described to the kernel):
- *   1. `get features()`   — Features it listens to, queries and addresses
- *   2. `get uiEvents()`   — UI keys, their element subtype and host events
- *   3. `get uiElements()` — CSS selector of each key, inside the View's part
- *   4. `get template()`   — initial content of the part (HTML string; default empty)
- *   5. `get composers()`  — slots of the part and the Composer of each
+ * @internal
+ */
+class PresentationPart {
+    constructor() {
+        _PresentationPart_instances.add(this);
+        /** The unit context of the handler being run, for `getUI` and `params`. */
+        _PresentationPart_current.set(this, null);
+        _PresentationPart_selectors.set(this, {});
+        /** Keys covered by a template binding (`root` covers the whole part), I41. */
+        _PresentationPart_templated.set(this, new Set());
+        /** The host View covers its whole part with `templates.root`: this part projects nothing. */
+        _PresentationPart_hostRoot.set(this, false);
+        /**
+         * Last output projected by each binding: confined local state of the View
+         * (16.5), journaled so that a failed unit restores it (G7).
+         */
+        _PresentationPart_projected.set(this, new Map());
+        /** Nodes located by `setup()`, per container; read and written only at engagement (C.3). */
+        _PresentationPart_nodes.set(this, new WeakMap());
+        /** This part of the local state of the View (16.5, ADR-17): journaled, ended with the View (T3). */
+        _PresentationPart_local.set(this, new LocalStateHolder(this.constructor.name));
+        _PresentationPart_bindings.set(this, []);
+    }
+    /**
+     * Adapters of the host (ADR-36): same shape as `features`, kept apart so
+     * that the code says which Channels belong to the host. None by default.
+     */
+    get adapters() {
+        return {};
+    }
+    // ─── Optional declarations ──────────────────────────────────────────
+    /**
+     * Template bindings (ADR-26): for each zone, the template, the declared
+     * Query that feeds it and the Events that re-run it. `null` (default): no
+     * template. Projected when the View is created, then after each Event of
+     * an `on`, unless the output is shallow-equal to the last one projected.
+     */
+    get templates() {
+        return null;
+    }
+    /**
+     * Initial local state (ADR-17), typed by `TContract["local"]`. Evaluated
+     * once, when the View is created, in the unit of its creator (§2.5); the
+     * handlers then read it by `context.local` and change it by
+     * `context.updateLocal(recipe)`. Without a `local` in the contract: none.
+     */
+    get localState() {
+        return {};
+    }
+    // ─── Handler-only API ───────────────────────────────────────────────
+    /** Creation parameters, frozen (6.2, A3.d). Only inside a handler. */
+    get params() {
+        return this[PART_PARAMS](__classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_unit).call(this, "params"));
+    }
+    /**
+     * I39 — typed projection on a UI key. Every operation is *prepared*: it is
+     * engaged after the unit validates (C.3). Only inside a handler.
+     */
+    getUI(key) {
+        const context = __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_unit).call(this, `getUI("${key}")`);
+        if (__classPrivateFieldGet(this, _PresentationPart_templated, "f").has(key) || __classPrivateFieldGet(this, _PresentationPart_templated, "f").has("root") || __classPrivateFieldGet(this, _PresentationPart_hostRoot, "f")) {
+            throw new BonsaiError("TEMPLATE_OWNED_KEY", `UI key "${key}" is covered by a template binding; getUI() cannot write there (I41).`, {
+                component: this.constructor.name,
+                suggestion: "Project this zone through its template, or remove the binding."
+            });
+        }
+        const selector = __classPrivateFieldGet(this, _PresentationPart_selectors, "f")[key];
+        if (selector === undefined) {
+            throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(__classPrivateFieldGet(this, _PresentationPart_selectors, "f")).join(", ")}`);
+        }
+        const part = context.resolve(context.designation());
+        const component = this.constructor.name;
+        const write = (label, apply) => {
+            context.project(part, `${key}.${label}`, (root) => apply(uiElementOf({ part: root, key, selector, component })));
+        };
+        return {
+            text: (value) => {
+                const guarded = `ui.${key}.text()`;
+                // I32: refused in the handler when the part is materialized, so that the unit fails (G7).
+                context.checkPart(part, (root) => {
+                    const element = partElement(root, selector);
+                    if (element !== null) {
+                        refuseAttributedContent({ node: element, write: guarded, component });
+                    }
+                });
+                write("text", (element) => {
+                    refuseAttributedContent({ node: element, write: guarded, component });
+                    element.textContent = value;
+                });
+            },
+            attribute: (name, value) => write(`attr:${name}`, (element) => {
+                element.setAttribute(name, value);
+            }),
+            toggleClass: (className, force) => write(`class:${className}`, (element) => {
+                element.classList.toggle(className, force);
+            }),
+            visible: (show) => write("visible", (element) => {
+                element.style.display = show ? "" : "none";
+            }),
+            style: (property, value) => write(`style:${property}`, (element) => {
+                element.style.setProperty(property, value);
+            })
+        };
+    }
+    /** @internal Reads the declarations once (I81) and returns what the description drives. */
+    [(_PresentationPart_current = new WeakMap(), _PresentationPart_selectors = new WeakMap(), _PresentationPart_templated = new WeakMap(), _PresentationPart_hostRoot = new WeakMap(), _PresentationPart_projected = new WeakMap(), _PresentationPart_nodes = new WeakMap(), _PresentationPart_local = new WeakMap(), _PresentationPart_bindings = new WeakMap(), _PresentationPart_instances = new WeakSet(), DESCRIBE_PART)](options, base) {
+        sealPart(this, this.constructor.name);
+        const features = mergeConsumedChannels(this.features, this.adapters, this.constructor.name);
+        const uiEvents = this.uiEvents;
+        const selectors = this.uiElements;
+        __classPrivateFieldSet(this, _PresentationPart_selectors, selectors, "f");
+        __classPrivateFieldSet(this, _PresentationPart_hostRoot, options.hostRoot, "f");
+        const bindings = checkTemplates({
+            declared: this.templates,
+            features,
+            selectors,
+            initial: options.initial,
+            allowRoot: options.allowRoot,
+            component: this.constructor.name
+        });
+        __classPrivateFieldSet(this, _PresentationPart_templated, new Set(bindings.map((binding) => binding.key)), "f");
+        __classPrivateFieldSet(this, _PresentationPart_bindings, bindings, "f");
+        return {
+            name: this.constructor.name,
+            features,
+            uiEvents,
+            selectors,
+            bindings,
+            methods: declaredMethodNames(this, base),
+            receiver: this,
+            run: (context, action) => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_run).call(this, context, action),
+            startLocal: (context) => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_run).call(this, context, () => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_startLocal).call(this)),
+            snapshot: () => __classPrivateFieldGet(this, _PresentationPart_local, "f").value,
+            notify: (context, before) => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_notify).call(this, context, before),
+            project: (context, checked, creation, part) => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_projectBindings).call(this, context, checked, creation, part),
+            eventContext: (context) => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_eventContext).call(this, context),
+            factContext: (context) => __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_factContext).call(this, context)
+        };
+    }
+}
+_PresentationPart_projectBindings = function _PresentationPart_projectBindings(context, bindings, creation, part) {
+    projectBindings({
+        context,
+        bindings,
+        creation,
+        state: {
+            projected: __classPrivateFieldGet(this, _PresentationPart_projected, "f"),
+            nodes: __classPrivateFieldGet(this, _PresentationPart_nodes, "f"),
+            selectors: __classPrivateFieldGet(this, _PresentationPart_selectors, "f"),
+            component: this.constructor.name,
+            local: () => __classPrivateFieldGet(this, _PresentationPart_local, "f").value,
+            params: () => this[PART_PARAMS](context)
+        },
+        ...(part === undefined ? {} : { part })
+    });
+}, _PresentationPart_startLocal = function _PresentationPart_startLocal() {
+    __classPrivateFieldGet(this, _PresentationPart_local, "f").start(this.localState);
+    const keys = Object.keys(__classPrivateFieldGet(this, _PresentationPart_local, "f").value);
+    for (const binding of __classPrivateFieldGet(this, _PresentationPart_bindings, "f")) {
+        const unknown = binding.local.filter((key) => !keys.includes(key));
+        if (unknown.length > 0) {
+            throw new BonsaiError("UNDECLARED_LOCAL_KEY", `templates.${binding.key} is re-run by the local keys ${unknown.join(", ")}, ` +
+                `which localState does not declare.`, {
+                component: this.constructor.name,
+                suggestion: "Declare these keys in localState, or remove them from `local`."
+            });
+        }
+    }
+}, _PresentationPart_notify = function _PresentationPart_notify(context, before) {
+    const changes = __classPrivateFieldGet(this, _PresentationPart_local, "f").changesSince(before);
+    if (changes.length > 0) {
+        const receiver = this;
+        __classPrivateFieldGet(this, _PresentationPart_instances, "m", _PresentationPart_run).call(this, context, () => __classPrivateFieldGet(this, _PresentationPart_local, "f").notifying(() => {
+            for (const { key, previous, actual } of changes) {
+                const callback = receiver[localHandlerName(key)];
+                if (typeof callback === "function") {
+                    callback.call(this, { actual, previous }, localContextOf(context, __classPrivateFieldGet(this, _PresentationPart_local, "f")));
+                }
+            }
+        }));
+    }
+    return new Set(changes.map((change) => change.key));
+}, _PresentationPart_unit = function _PresentationPart_unit(operation) {
+    if (__classPrivateFieldGet(this, _PresentationPart_current, "f") === null) {
+        throw new BonsaiError("OUTSIDE_HANDLER", `${operation} is usable only inside a handler of the View (C.3)`);
+    }
+    return __classPrivateFieldGet(this, _PresentationPart_current, "f");
+}, _PresentationPart_run = function _PresentationPart_run(context, action) {
+    const previous = __classPrivateFieldGet(this, _PresentationPart_current, "f");
+    __classPrivateFieldSet(this, _PresentationPart_current, context, "f");
+    try {
+        return action();
+    }
+    finally {
+        __classPrivateFieldSet(this, _PresentationPart_current, previous, "f");
+    }
+}, _PresentationPart_eventContext = function _PresentationPart_eventContext(context) {
+    return eventContextOf(context, __classPrivateFieldGet(this, _PresentationPart_local, "f"));
+}, _PresentationPart_factContext = function _PresentationPart_factContext(context) {
+    return factContextOf(context, __classPrivateFieldGet(this, _PresentationPart_local, "f"));
+};
+
+var _Behavior_params;
+/** @internal Gives a Behavior instance the parameters its View declared. */
+const GIVE_PARAMS = Symbol("bonsai.giveParams");
+/**
+ * Behavior — reusable, blind part of the code of a View (ADR-21, théorie 16.7).
+ * Same declarations as a View (`features`, `uiEvents`, `uiElements`,
+ * `localState`, `templates` on its own keys) and the same handler contexts;
+ * no `template`, no `composers`, no `behaviors`: it has no part.
  *
- * Removed with this lot: `this.trigger`, `this.request`, `mount()`, `onAttach()`,
- * and `TProjectionNode.element()` (a raw element contradicts I39 and cannot be
- * given before engagement).
+ * ```ts
+ * class TooltipBehavior
+ *   extends Behavior<TTooltipContract>
+ *   implements TBehaviorCallbacks<TTooltipContract>
+ * {
+ *   get features()   { return {}; }
+ *   get uiEvents()   { return tooltipUi; }
+ *   get uiElements() { return { tip: "[data-tip]" }; }
+ *   get localState() { return { shown: 0 }; }
+ *   onTipMouseenter(_fact: TFact, context: TFactContext<TTooltipContract>): void {
+ *     context.updateLocal((draft) => { draft.shown += 1; });
+ *   }
+ * }
  *
- * Invariants:
- *   I4  — A View NEVER has emit() — absent from the type
- *   I36 — A View never composes other Views directly (only declares Composers)
- *   I39 — DOM access only through getUI(key), as prepared effects
- *   I48 — Handlers are auto-discovered by naming convention
- *   I80 — No TChannelToken in the consumer public surface
- *   I81 — `features` / `uiEvents` / `uiElements` are the sources of truth
- *   I82 — Missing handler → compile error through `implements TViewCallbacks`
- *   I84 — A non-empty `events: [E, ...]` requires the matching DOM handlers
- *   I85 — `ui<TEl>()(events)` is the only TUIEntry helper (curried form)
- *   I86 — `events` is always present in TUIEntry (never optional)
- *   I87 — object key ≡ namespace of the referenced Feature
- *   I88 — Contract/Callbacks symmetry
- *   I89–I91 — events belong to TEventsFor<TEl> ⊆ keyof HTMLElementEventMap (ADR-15)
+ * class CartView extends View<TCartContract> {
+ *   get behaviors() { return [TooltipBehavior, TrackingBehavior.with({ category: "cart" })] as const; }
+ * }
+ * ```
  *
- * Known limit (view.md §4.4): a projection receives the whole part, slot
- * contents included; writing there is forbidden by review, not by construction.
+ * Its code designates neither its View nor the View's keys (I44): `getUI`,
+ * `context.local` and `this.params` are its own.
+ */
+class Behavior extends PresentationPart {
+    constructor() {
+        super(...arguments);
+        _Behavior_params.set(this, Object.freeze({}));
+    }
+    /**
+     * Declares this Behavior with its parameters, for `get behaviors()`:
+     * values only, captured and frozen (A3.d). Read by `this.params`.
+     */
+    static with(params) {
+        return Object.freeze({
+            behavior: this,
+            params: capture(params)
+        });
+    }
+    /** @internal */
+    [(_Behavior_params = new WeakMap(), PART_PARAMS)]() {
+        return __classPrivateFieldGet(this, _Behavior_params, "f");
+    }
+    /** @internal */
+    [GIVE_PARAMS](params) {
+        __classPrivateFieldSet(this, _Behavior_params, params, "f");
+    }
+}
+
+/**
+ * ProjectionList — keyed reconciliation of a list of items (ADR-23, 5-rendu §6).
+ *
+ * Used inside a `TProjectionTemplate`: built in `setup()`, reconciled in
+ * `project()`. It therefore runs only when the projection is engaged, after
+ * the unit validates (C.3), and adds no listener: the View's part already
+ * delegates one listener per declared event type, and the item touched is
+ * identified by a value captured with the fact (`data`, C.5).
  *
  * @packageDocumentation
  */
-var _View_instances, _a, _View_current, _View_selectors, _View_unit, _View_run, _View_methodNames, _View_eventContext, _View_factContext;
+var _a$1, _ProjectionList_container, _ProjectionList_options, _ProjectionList_entries, _ProjectionList_duplicate;
 /**
- * Builder of a UI entry (I85 — the only mechanism).
- *
- * Encodes the TEl subtype through the `_el?` phantom and captures the runtime
- * events. The curried form keeps literal inference of `events` while `TEl` is
- * given explicitly (TypeScript limitation: `const T` on a parameter loses the
- * literal when another type parameter is passed explicitly with a default).
- *
- * Constraints (ADR-15):
- *  - `TEvts` ⊆ `TEventsFor<TEl>` — valid names + consistent semantics
- *  - `HasNoDuplicates<TEvts>` — forbids double addEventListener binding
- *
- * @example ui<HTMLButtonElement>()(["click"])           // interactive
- * @example ui<HTMLSpanElement>()([])                    // explicitly non-interactive
- * @example ui<HTMLInputElement>()(["input", "change"])  // 2 required handlers
- * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
+ * Keyed list over the element children of a container. At construction it
+ * adopts the children carrying `keyAttribute` — those `create()` of the template
+ * just produced, or a server rendering (ADR-24) — without recreating them.
  */
-function ui() {
-    return (events, options) => (options === undefined || options.cancelDefault.length === 0
-        ? { events }
-        : { events, cancelDefault: options.cancelDefault });
-}
-// ─── Internal helpers ────────────────────────────────────────────────────────
-const capitalize = (s) => (s.length === 0 ? s : s[0].toUpperCase() + s.slice(1));
-function parseNSKey(key) {
-    const idx = key.indexOf(":");
-    if (idx <= 0 || idx === key.length - 1) {
-        throw new Error(`[Bonsai View] Malformed namespaced key "${key}". Expected "namespace:name".`);
+class ProjectionList {
+    constructor(container, options) {
+        _ProjectionList_container.set(this, void 0);
+        _ProjectionList_options.set(this, void 0);
+        _ProjectionList_entries.set(this, new Map());
+        __classPrivateFieldSet(this, _ProjectionList_container, container, "f");
+        __classPrivateFieldSet(this, _ProjectionList_options, options, "f");
+        for (const child of Array.from(container.children)) {
+            const key = child.getAttribute(options.keyAttribute);
+            if (key === null)
+                continue;
+            if (__classPrivateFieldGet(this, _ProjectionList_entries, "f").has(key))
+                throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionList_duplicate).call(_a$1, key);
+            const element = child;
+            __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(key, { element, nodes: options.setup(element) });
+        }
     }
-    return { namespace: key.slice(0, idx), name: key.slice(idx + 1) };
+    /**
+     * Reconciles the container with `items`, in this order: updates known items,
+     * moves only misplaced ones (`insertBefore`), creates new ones, removes the
+     * elements whose key is gone. O(n) through the map of keys.
+     */
+    reconcile(items) {
+        const { keyAttribute: keyAttribute, key, create, setup, update } = __classPrivateFieldGet(this, _ProjectionList_options, "f");
+        const container = __classPrivateFieldGet(this, _ProjectionList_container, "f");
+        // I32: an item leaving the list must not take away attributed content; checked before anything moves.
+        const wanted = new Set(items.map((item) => key(item)));
+        for (const [itemKey, entry] of __classPrivateFieldGet(this, _ProjectionList_entries, "f")) {
+            if (wanted.has(itemKey))
+                continue;
+            refuseAttributedContent({
+                node: entry.element,
+                write: `the removal of the item "${itemKey}" of a template "each"`,
+                component: "ProjectionList"
+            });
+        }
+        const seen = new Set();
+        let previous = null;
+        items.forEach((item, index) => {
+            const itemKey = key(item);
+            if (seen.has(itemKey))
+                throw __classPrivateFieldGet(_a$1, _a$1, "m", _ProjectionList_duplicate).call(_a$1, itemKey);
+            seen.add(itemKey);
+            let entry = __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(itemKey);
+            if (entry === undefined) {
+                const element = create(item, index);
+                element.setAttribute(keyAttribute, itemKey);
+                entry = { element, nodes: setup(element) };
+                __classPrivateFieldGet(this, _ProjectionList_entries, "f").set(itemKey, entry);
+            }
+            const expected = previous === null
+                ? container.firstElementChild
+                : previous.nextElementSibling;
+            if (entry.element !== expected)
+                container.insertBefore(entry.element, expected);
+            update(entry.nodes, item, index);
+            previous = entry.element;
+        });
+        for (const [itemKey, entry] of __classPrivateFieldGet(this, _ProjectionList_entries, "f")) {
+            if (seen.has(itemKey))
+                continue;
+            entry.element.remove();
+            __classPrivateFieldGet(this, _ProjectionList_entries, "f").delete(itemKey);
+        }
+    }
+    /** Nodes of an item by its key. */
+    nodes(key) {
+        return __classPrivateFieldGet(this, _ProjectionList_entries, "f").get(key)?.nodes;
+    }
 }
-// ─── View abstract class (ADR-14) ─────────────────────────────────────────
+_a$1 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionList_options = new WeakMap(), _ProjectionList_entries = new WeakMap(), _ProjectionList_duplicate = function _ProjectionList_duplicate(key) {
+    return new BonsaiError("DUPLICATE_KEY", `duplicate key "${key}" in a list.`, {
+        component: "ProjectionList",
+        suggestion: "Each item needs a unique key (key / keyAttribute)."
+    });
+};
+
+/**
+ * @bonsai/view — ProjectionSwitch: conditional zone of a template (5-rendu §8.4).
+ *
+ * The compiled form of a Pug `if` / `else if` / `else` chain. The active
+ * branch sits between two comment markers, the start one naming it:
+ *
+ *   <!--bonsai-if:1--> …nodes of branch 1… <!--/bonsai-if-->
+ *
+ * Branch `-1` is "no branch" (an `if` without `else` whose tests all fail).
+ * Like `ProjectionList`, it runs only when the projection is engaged (C.3):
+ * built in `setup()`, switched in `project()`. A branch switch recreates the
+ * nodes of the new branch; keeping the same branch only projects it.
+ *
+ * @packageDocumentation
+ */
+var _ProjectionSwitch_instances, _a, _ProjectionSwitch_start, _ProjectionSwitch_end, _ProjectionSwitch_branch, _ProjectionSwitch_nodes, _ProjectionSwitch_first, _ProjectionSwitch_findEnd, _ProjectionSwitch_mismatch;
+const START = /^bonsai-if:(-?\d+)$/;
+const END = "/bonsai-if";
+class ProjectionSwitch {
+    /** Markers and content of a branch, as `create()` of a template inserts them. */
+    static create(branch, content) {
+        const fragment = document.createDocumentFragment();
+        fragment.append(document.createComment(`bonsai-if:${branch}`));
+        if (content !== null)
+            fragment.append(content);
+        fragment.append(document.createComment(END));
+        return fragment;
+    }
+    /**
+     * Adopts the markers starting at `start` and the branch they enclose —
+     * produced by `create()` of the template or by a server rendering (ADR-24).
+     */
+    constructor(start, setup) {
+        _ProjectionSwitch_instances.add(this);
+        _ProjectionSwitch_start.set(this, void 0);
+        _ProjectionSwitch_end.set(this, void 0);
+        _ProjectionSwitch_branch.set(this, void 0);
+        _ProjectionSwitch_nodes.set(this, void 0);
+        const match = start instanceof Comment ? START.exec(start.data) : null;
+        if (match === null) {
+            throw __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_mismatch).call(_a, "no start marker <!--bonsai-if:N--> where the template expects one");
+        }
+        __classPrivateFieldSet(this, _ProjectionSwitch_start, start, "f");
+        __classPrivateFieldSet(this, _ProjectionSwitch_end, __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_findEnd).call(_a, __classPrivateFieldGet(this, _ProjectionSwitch_start, "f")), "f");
+        __classPrivateFieldSet(this, _ProjectionSwitch_branch, Number(match[1]), "f");
+        __classPrivateFieldSet(this, _ProjectionSwitch_nodes, setup(__classPrivateFieldGet(this, _ProjectionSwitch_branch, "f"), __classPrivateFieldGet(this, _ProjectionSwitch_instances, "m", _ProjectionSwitch_first).call(this)), "f");
+    }
+    /** Index of the active branch, `-1` for none. */
+    get branch() {
+        return __classPrivateFieldGet(this, _ProjectionSwitch_branch, "f");
+    }
+    /** Nodes of the active branch, as its setup located them. */
+    get nodes() {
+        return __classPrivateFieldGet(this, _ProjectionSwitch_nodes, "f");
+    }
+    /** End marker: the node after it is the next sibling of the zone. */
+    get end() {
+        return __classPrivateFieldGet(this, _ProjectionSwitch_end, "f");
+    }
+    /**
+     * Makes `branch` the active one. Same branch: returns its nodes, untouched.
+     * Another branch: removes the current nodes, inserts the created ones,
+     * renames the start marker and locates the new nodes.
+     */
+    project(branch, create, setup) {
+        if (branch === __classPrivateFieldGet(this, _ProjectionSwitch_branch, "f"))
+            return __classPrivateFieldGet(this, _ProjectionSwitch_nodes, "f");
+        // I32: checked before anything moves, so a refused switch leaves the zone intact.
+        for (let node = __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").nextSibling; node !== __classPrivateFieldGet(this, _ProjectionSwitch_end, "f"); node = node.nextSibling) {
+            refuseAttributedContent({
+                node: node,
+                write: `the branch switch of a template "if"`,
+                component: "ProjectionSwitch"
+            });
+        }
+        let node = __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").nextSibling;
+        while (node !== __classPrivateFieldGet(this, _ProjectionSwitch_end, "f")) {
+            const next = node.nextSibling;
+            node.remove();
+            node = next;
+        }
+        const content = create(branch);
+        if (content !== null)
+            __classPrivateFieldGet(this, _ProjectionSwitch_end, "f").before(content);
+        __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").data = `bonsai-if:${branch}`;
+        __classPrivateFieldSet(this, _ProjectionSwitch_branch, branch, "f");
+        __classPrivateFieldSet(this, _ProjectionSwitch_nodes, setup(branch, __classPrivateFieldGet(this, _ProjectionSwitch_instances, "m", _ProjectionSwitch_first).call(this)), "f");
+        return __classPrivateFieldGet(this, _ProjectionSwitch_nodes, "f");
+    }
+}
+_a = ProjectionSwitch, _ProjectionSwitch_start = new WeakMap(), _ProjectionSwitch_end = new WeakMap(), _ProjectionSwitch_branch = new WeakMap(), _ProjectionSwitch_nodes = new WeakMap(), _ProjectionSwitch_instances = new WeakSet(), _ProjectionSwitch_first = function _ProjectionSwitch_first() {
+    const first = __classPrivateFieldGet(this, _ProjectionSwitch_start, "f").nextSibling;
+    return first === __classPrivateFieldGet(this, _ProjectionSwitch_end, "f") ? null : first;
+}, _ProjectionSwitch_findEnd = function _ProjectionSwitch_findEnd(start) {
+    let depth = 0;
+    for (let node = start.nextSibling; node !== null; node = node.nextSibling) {
+        if (!(node instanceof Comment))
+            continue;
+        if (START.test(node.data))
+            depth++;
+        else if (node.data === END) {
+            if (depth === 0)
+                return node;
+            depth--;
+        }
+    }
+    throw __classPrivateFieldGet(_a, _a, "m", _ProjectionSwitch_mismatch).call(_a, "start marker <!--bonsai-if:N--> without its end marker <!--/bonsai-if-->");
+}, _ProjectionSwitch_mismatch = function _ProjectionSwitch_mismatch(detail) {
+    return new BonsaiError("TEMPLATE_MISMATCH", `the DOM does not match the template: ${detail}.`, {
+        component: "ProjectionSwitch",
+        suggestion: "The zone must come from create() of the same template, or from a server rendering of it."
+    });
+};
+
+/**
+ * Reads the `behaviors` of a View once (ADR-21): one instance per entry, given
+ * its parameters, in declaration order. The same Behavior twice is refused.
+ *
+ * @internal
+ */
+function readBehaviors(parameters) {
+    const { entries, component } = parameters;
+    const seen = new Set();
+    return entries.map((entry) => {
+        const declared = typeof entry === "function" ? { behavior: entry, params: {} } : entry;
+        if (typeof declared?.behavior !== "function") {
+            throw new BonsaiError("INVALID_BEHAVIOR", `${component}.behaviors lists something that is neither a Behavior class nor Behavior.with(values).`, { component });
+        }
+        if (seen.has(declared.behavior)) {
+            throw new BonsaiError("DUPLICATE_BEHAVIOR", `${component} declares ${declared.behavior.name} twice (ADR-21).`, {
+                component,
+                suggestion: "For two configurations, declare two subclasses of the Behavior."
+            });
+        }
+        seen.add(declared.behavior);
+        const BehaviorClass = declared.behavior;
+        const instance = new BehaviorClass();
+        instance[GIVE_PARAMS](declared.params);
+        return instance;
+    });
+}
+
+/**
+ * Builds the DOM admissions given to the kernel from the declared `uiEvents`
+ * (I48 UI, I84, D20, ADR-23): one admission per host event type, with the keys
+ * and selectors it covers, the default actions it cancels and the values
+ * captured with its facts. A missing handler or an inconsistent declaration is
+ * an error at description.
+ */
+function admitDomEvents(parameters) {
+    const { uiEvents, selectors, methods, component } = parameters;
+    const domTypes = new Map();
+    const cancelled = new Map();
+    // ADR-23, C.5 — values captured with the facts of a key.
+    const captured = {};
+    // ADR-44, C.5 — values of the form control of a key carried by its facts.
+    const values = {};
+    for (const [uiKey, entry] of Object.entries(uiEvents)) {
+        const data = entry.data ?? [];
+        for (const name of data) {
+            if (!/^[a-z][a-zA-Z]*$/.test(name)) {
+                throw new BonsaiError("MALFORMED_DATA_NAME", `ui.${uiKey} captures "${name}"; a captured name is camelCase letters (itemId → data-item-id).`, { component });
+            }
+        }
+        if (data.length > 0) {
+            if (entry.events.length === 0) {
+                throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${data.join(", ")} but declares no event: no fact would carry them.`, { component });
+            }
+            captured[uiKey] = [...data];
+        }
+        const capture = entry.capture ?? [];
+        for (const name of capture) {
+            if (name !== "value" && name !== "checked") {
+                throw new BonsaiError("INVALID_CAPTURE", `ui.${uiKey} captures "${name}", which is not a value of a form control (ADR-44)`, { component });
+            }
+        }
+        if (capture.length > 0) {
+            if (entry.events.length === 0) {
+                throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${capture.join(", ")} but declares no event: no fact would carry them.`, { component });
+            }
+            values[uiKey] = [...capture];
+        }
+        if (entry.events.length === 0)
+            continue;
+        const selector = selectors[uiKey];
+        if (selector === undefined) {
+            throw new BonsaiError("MISSING_UI_ELEMENT", `UI key "${uiKey}" declared in uiEvents but missing in uiElements.`);
+        }
+        for (const domEvent of entry.events) {
+            const handlerName = uiHandlerName(uiKey, domEvent);
+            if (!methods.includes(handlerName)) {
+                throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}.`, {
+                    suggestion: `Add the method ${handlerName}, or remove "${domEvent}" from uiEvents.${uiKey}.events.`
+                });
+            }
+            const keys = domTypes.get(domEvent) ?? {};
+            keys[uiKey] = selector;
+            domTypes.set(domEvent, keys);
+        }
+        // D20 — the default action is cancelled by declaration only, for a declared event.
+        for (const domEvent of entry.cancelDefault ?? []) {
+            if (!entry.events.includes(domEvent)) {
+                throw new BonsaiError("UNDECLARED_DEFAULT_CANCEL", `ui.${uiKey} cancels the default action of "${domEvent}", which it does not declare in events (D20).`);
+            }
+            const keys = cancelled.get(domEvent) ?? [];
+            keys.push(uiKey);
+            cancelled.set(domEvent, keys);
+        }
+    }
+    const dom = {};
+    for (const [type, keys] of domTypes) {
+        const cancelDefault = cancelled.get(type);
+        dom[type] = cancelDefault === undefined
+            ? { local: "fact", keys, data: captured, values }
+            : { local: "fact", keys, cancelDefault, data: captured, values };
+    }
+    return dom;
+}
+
+/**
+ * Builds the description given to the kernel (I48) for a View and its
+ * Behaviors (ADR-21): the merged DOM admissions, one subscription per Event,
+ * the fact dispatch and the creation of the part. Each part keeps its state;
+ * the description drives it through its runtime (`TPartRuntime`).
+ */
+function describeView(parameters) {
+    const { component, initial, composers, parts } = parameters;
+    const [view] = parts;
+    checkKeys(parts, component);
+    // I48 UI — one handler per declared (key, event) of each part, merged per host event type.
+    const dom = mergeAdmissions(parts.map((part) => admitDomEvents({
+        uiEvents: part.uiEvents,
+        selectors: part.selectors,
+        methods: part.methods,
+        component: part.name
+    })));
+    return {
+        name: component,
+        ui: true,
+        dom,
+        queriedNamespaces: describeQueriedNamespaces(parts),
+        listens: describeListens(parts),
+        locals: {
+            fact: (payload, context) => {
+                const fact = payload;
+                const matches = fact.matches ?? [fact];
+                const reactions = [];
+                for (const part of parts) {
+                    // A3.d / D13: each part receives the fact with its own key, the first that designates the target.
+                    const match = matches.find((candidate) => part.uiEvents[candidate.ui]?.events.includes(fact.type) === true);
+                    if (match === undefined)
+                        continue;
+                    // Each part sees what its own key captures: its data, its control's values (ADR-44).
+                    const { ui: key, ...carried } = match;
+                    const own = { type: fact.type, ui: key, ...carried };
+                    const handler = part.receiver[uiHandlerName(match.ui, fact.type)];
+                    reactions.push({
+                        part,
+                        action: () => handler.call(part.receiver, own, part.factContext(context))
+                    });
+                }
+                treat(context, { parts, reactions, rerun: new Map() });
+            }
+        },
+        init: (context) => {
+            for (const part of parts)
+                part.startLocal(context);
+            view.run(context, () => {
+                const part = context.resolve(context.designation());
+                if (initial !== "") {
+                    context.project(part, "template", (element) => {
+                        // ADR-24 H2: a part adopted from the server already holds its template.
+                        if (wasAdopted(element))
+                            return;
+                        element.innerHTML = initial;
+                    });
+                }
+                for (const each of parts) {
+                    if (each.bindings.length > 0) {
+                        each.run(context, () => each.project(context, each.bindings, true, part));
+                    }
+                }
+                for (const [key, { slot, composer }] of Object.entries(composers())) {
+                    if (key in view.uiEvents) {
+                        throw new BonsaiError("SLOT_KEY_COLLISION", `slot key "${key}" collides with a UI key (D13)`);
+                    }
+                    const owner = parts.find((each) => key in each.uiEvents);
+                    if (owner !== undefined) {
+                        throw new BonsaiError("BEHAVIOR_KEY_COLLISION", `slot key "${key}" of ${component} collides with a UI key of ${owner.name} (D13, I43)`, { component });
+                    }
+                    const ComposerClass = composer;
+                    context.create(describeComponent(new ComposerClass()), {
+                        part: { resource: part, portion: key, host: slot }
+                    });
+                }
+            });
+        }
+    };
+}
+/** I43 — the UI keys of the View and of each of its Behaviors are disjoint, between Behaviors too. */
+function checkKeys(parts, component) {
+    const owners = new Map();
+    for (const part of parts) {
+        for (const key of Object.keys(part.uiEvents)) {
+            const owner = owners.get(key);
+            if (owner !== undefined) {
+                throw new BonsaiError("BEHAVIOR_KEY_COLLISION", `UI key "${key}" is declared by ${owner} and by ${part.name} (D13, I43).`, {
+                    component,
+                    suggestion: "Rename one of the keys; two names may designate the same element."
+                });
+            }
+            owners.set(key, part.name);
+        }
+    }
+}
+/** Merges the admissions of the parts per host event type, the View's keys first. */
+function mergeAdmissions(admissions) {
+    const merged = {};
+    for (const admission of admissions) {
+        for (const [type, entry] of Object.entries(admission)) {
+            const previous = merged[type];
+            if (previous === undefined) {
+                merged[type] = entry;
+                continue;
+            }
+            const cancelDefault = [...(previous.cancelDefault ?? []), ...(entry.cancelDefault ?? [])];
+            merged[type] = {
+                local: "fact",
+                keys: { ...previous.keys, ...entry.keys },
+                data: { ...previous.data, ...entry.data },
+                ...(cancelDefault.length > 0 ? { cancelDefault } : {})
+            };
+        }
+    }
+    return merged;
+}
+/**
+ * P2, D16 — the Channels the View and its Behaviors may query: those whose
+ * `features[namespace].queries` is not empty. The kernel refuses any other.
+ */
+function describeQueriedNamespaces(parts) {
+    const namespaces = new Set();
+    for (const part of parts) {
+        for (const [namespace, entry] of Object.entries(part.features)) {
+            if (entry.queries.length > 0)
+                namespaces.add(namespace);
+        }
+    }
+    return [...namespaces];
+}
+/**
+ * I48 channel — one subscription per listened Event, whatever the number of
+ * parts listening; each part has a handler, or cites the Event in the `on` of
+ * one of its bindings (I82 amended).
+ */
+function describeListens(parts) {
+    const order = [];
+    const byEvent = new Map();
+    for (const part of parts) {
+        for (const [namespace, entry] of Object.entries(part.features)) {
+            for (const event of entry.listens) {
+                const key = `${namespace}:${event}`;
+                const handlerName = channelHandlerName(namespace, event);
+                const rerun = part.bindings.filter((binding) => binding.on.includes(key));
+                const candidate = part.receiver[handlerName];
+                const handler = typeof candidate === "function" ? candidate : null;
+                if (handler === null && rerun.length === 0) {
+                    throw new BonsaiError("MISSING_HANDLER", `Missing handler "${handlerName}" in ${part.name} for declared listen "${key}".`, {
+                        component: part.name,
+                        suggestion: `Add the method ${handlerName}, cite "${key}" in the \`on\` of a template binding, ` +
+                            `or remove "${event}" from features.${namespace}.listens.`
+                    });
+                }
+                if (!byEvent.has(key)) {
+                    byEvent.set(key, []);
+                    order.push({ namespace, event });
+                }
+                byEvent.get(key).push({ part, handler, rerun });
+            }
+        }
+    }
+    return order.map(({ namespace, event }) => {
+        const listeners = byEvent.get(`${namespace}:${event}`);
+        return {
+            namespace,
+            event,
+            handler: (payload, context) => treat(context, {
+                parts,
+                reactions: listeners
+                    .filter((listener) => listener.handler !== null)
+                    .map(({ part, handler }) => ({
+                    part,
+                    action: () => handler.call(part.receiver, payload, part.eventContext(context))
+                })),
+                rerun: new Map(listeners.map(({ part, rerun }) => [part, rerun]))
+            })
+        };
+    });
+}
+/**
+ * One treatment (théorie 16.7, ADR-17): the reactions, the View's first, then
+ * the N1 callbacks of each part whose local state changed, then one pass on
+ * the bindings re-run by the Event or by those changes — all in the same unit.
+ */
+function treat(context, { parts, reactions, rerun }) {
+    const before = parts.map((part) => part.snapshot());
+    for (const { part, action } of reactions)
+        part.run(context, action);
+    const changed = parts.map((part, index) => part.notify(context, before[index]));
+    parts.forEach((part, index) => {
+        const keys = changed[index];
+        const events = rerun.get(part) ?? [];
+        const bindings = part.bindings.filter((binding) => events.includes(binding) || binding.local.some((key) => keys.has(key)));
+        if (bindings.length > 0) {
+            part.run(context, () => part.project(context, bindings, false));
+        }
+    });
+}
+
 /**
  * View — presentation layer parameterised by a single generic: `TViewContract`.
  *
@@ -16598,23 +20080,17 @@ function parseNSKey(key) {
  *   get uiElements() { return cartViewUiElements; }
  *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
- *   onAddButtonClick(_fact: TFact, ctx: TFactContext<TCartViewContract>): void {
- *     ctx.trigger("cart:addItem", { productId: "p1", qty: 1, price: 10 });
+ *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
+ *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
  *   }
- *   onCartItemAddedEvent(payload: { item: TCartItem }, ctx: TEventContext<TCartViewContract>): void {
- *     this.getUI("itemCount").text(String(ctx.query("cart:getItemCount", null)));
+ *   onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartViewContract>): void {
+ *     this.getUI("itemCount").text(String(context.query("cart:itemCount", null)));
  *   }
  * }
  * ```
  */
-class View {
-    constructor() {
-        _View_instances.add(this);
-        /** The unit context of the handler being run, for `getUI` and `params`. */
-        _View_current.set(this, null);
-        _View_selectors.set(this, {});
-    }
-    // ─── Optional declarations ──────────────────────────────────────────
+class View extends PresentationPart {
+    // ─── Optional declarations of the View only ─────────────────────────
     /** Initial content of the part (HTML). Projected when the part exists. */
     get template() {
         return "";
@@ -16627,301 +20103,268 @@ class View {
     get composers() {
         return {};
     }
-    // ─── Handler-only API ───────────────────────────────────────────────
-    /** Creation parameters given by the Composer, frozen (6.2). Only inside a handler. */
-    get params() {
-        return (__classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, "params").params() ?? {});
-    }
     /**
-     * I39 — typed projection on a UI key. Every operation is *prepared*: it is
-     * engaged after the unit validates (C.3). Only inside a handler.
+     * Behaviors of the View (ADR-21), read once: a Behavior class, or
+     * `Behavior.with(values)` for a parameterised one. They react after the
+     * View, in this order, within the same treatment.
      */
-    getUI(key) {
-        const c = __classPrivateFieldGet(this, _View_instances, "m", _View_unit).call(this, `getUI("${key}")`);
-        const selector = __classPrivateFieldGet(this, _View_selectors, "f")[key];
-        if (selector === undefined) {
-            throw new Error(`[Bonsai View] Unknown UI key "${key}". Declared keys: ${Object.keys(__classPrivateFieldGet(this, _View_selectors, "f")).join(", ")}`);
-        }
-        const part = c.resolve(c.designation());
-        const write = (label, apply) => {
-            c.project(part, `${key}.${label}`, (root) => {
-                const el = root.querySelector(selector);
-                if (el === null)
-                    throw new Error(`[Bonsai View] UI element "${key}" not found with selector "${selector}" in the part`);
-                apply(el);
-            });
-        };
-        return {
-            text: (value) => write("text", (el) => { el.textContent = value; }),
-            attr: (name, value) => write(`attr:${name}`, (el) => { el.setAttribute(name, value); }),
-            toggleClass: (className, force) => write(`class:${className}`, (el) => { el.classList.toggle(className, force); }),
-            visible: (show) => write("visible", (el) => { el.style.display = show ? "" : "none"; }),
-            style: (property, value) => write(`style:${property}`, (el) => { el.style.setProperty(property, value); })
-        };
+    get behaviors() {
+        return [];
     }
     // ─── Kernel description (internal) ─────────────────────────────────
+    /** @internal Creation parameters given by the Composer, frozen (6.2). */
+    [PART_PARAMS](context) {
+        return context.params() ?? {};
+    }
     /** @internal Description given to the kernel by the Composer that creates the View. */
-    [(_View_current = new WeakMap(), _View_selectors = new WeakMap(), _View_instances = new WeakSet(), DESCRIBE)]() {
-        const features = this.features;
-        const uiEvents = this.uiEvents;
-        const selectors = this.uiElements;
-        __classPrivateFieldSet(this, _View_selectors, selectors, "f");
-        const methods = __classPrivateFieldGet(this, _View_instances, "m", _View_methodNames).call(this);
-        const self = this;
-        // I48 UI — one handler per declared (key, event); a missing one is a safety net (I84).
-        const domTypes = new Map();
-        const cancelled = new Map();
-        for (const [uiKey, entry] of Object.entries(uiEvents)) {
-            if (entry.events.length === 0)
-                continue;
-            const selector = selectors[uiKey];
-            if (selector === undefined) {
-                throw new Error(`[Bonsai View] UI key "${uiKey}" declared in uiEvents but missing in uiElements.`);
-            }
-            for (const domEvent of entry.events) {
-                const handlerName = `on${capitalize(uiKey)}${capitalize(domEvent)}`;
-                if (!methods.includes(handlerName)) {
-                    throw new Error(`[Bonsai View] Missing handler "${handlerName}" for declared event "${domEvent}" on ui.${uiKey}. ` +
-                        `Add the method or remove "${domEvent}" from uiEvents.${uiKey}.events.`);
-                }
-                const keys = domTypes.get(domEvent) ?? {};
-                keys[uiKey] = selector;
-                domTypes.set(domEvent, keys);
-            }
-            // D20 — the default action is cancelled by declaration only, for a declared event.
-            for (const domEvent of entry.cancelDefault ?? []) {
-                if (!entry.events.includes(domEvent)) {
-                    throw new Error(`[Bonsai View] ui.${uiKey} cancels the default action of "${domEvent}", which it does not declare in events (D20).`);
-                }
-                const keys = cancelled.get(domEvent) ?? [];
-                keys.push(uiKey);
-                cancelled.set(domEvent, keys);
-            }
+    [DESCRIBE]() {
+        const initial = this.template;
+        const view = this[DESCRIBE_PART]({ initial, allowRoot: true, hostRoot: false }, View.prototype);
+        const hostRoot = view.bindings.some((binding) => binding.key === "root");
+        const behaviors = readBehaviors({
+            entries: this.behaviors,
+            component: this.constructor.name
+        }).map((behavior) => behavior[DESCRIBE_PART]({ initial: "", allowRoot: false, hostRoot }, Behavior.prototype));
+        const templated = behaviors.find((behavior) => behavior.bindings.length > 0);
+        if (hostRoot && templated !== undefined) {
+            throw new BonsaiError("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part of ${this.constructor.name}; ` +
+                `its Behavior ${templated.name} cannot bind templates (I41).`, { component: this.constructor.name });
         }
-        const dom = {};
-        for (const [type, keys] of domTypes) {
-            const cancelDefault = cancelled.get(type);
-            dom[type] = cancelDefault === undefined ? { local: "fact", keys } : { local: "fact", keys, cancelDefault };
-        }
-        // I48 channel — on{NS}{Event}Event for each listened Event.
-        const listens = [];
-        for (const [namespace, entry] of Object.entries(features)) {
-            for (const event of entry.listens) {
-                const handlerName = `on${capitalize(namespace)}${capitalize(event)}Event`;
-                if (typeof self[handlerName] !== "function") {
-                    throw new Error(`[Bonsai View] Missing handler "${handlerName}" for declared listen "${namespace}:${event}". ` +
-                        `Add the method or remove "${event}" from features.${namespace}.listens.`);
-                }
-                listens.push({
-                    namespace,
-                    event,
-                    handler: (payload, c) => __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, c, () => self[handlerName](payload, __classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, c)))
-                });
-            }
-        }
-        return {
-            name: this.constructor.name,
-            ui: true,
-            dom,
-            listens,
-            locals: {
-                fact: (payload, c) => {
-                    const fact = payload;
-                    if (fact.ui === null || !uiEvents[fact.ui]?.events.includes(fact.type))
-                        return;
-                    const handlerName = `on${capitalize(fact.ui)}${capitalize(fact.type)}`;
-                    __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, c, () => self[handlerName](fact, __classPrivateFieldGet(this, _View_instances, "m", _View_factContext).call(this, c)));
-                }
-            },
-            init: (c) => {
-                __classPrivateFieldGet(this, _View_instances, "m", _View_run).call(this, c, () => {
-                    const part = c.resolve(c.designation());
-                    const template = this.template;
-                    if (template !== "")
-                        c.project(part, "template", (el) => { el.innerHTML = template; });
-                    for (const [key, { slot, composer }] of Object.entries(this.composers)) {
-                        if (key in uiEvents)
-                            throw new Error(`[Bonsai View] slot key "${key}" collides with a UI key (D13)`);
-                        const ComposerClass = composer;
-                        c.create(describeComponent(new ComposerClass()), { part: { resource: part, portion: key, host: slot } });
-                    }
-                });
-            }
-        };
+        return describeView({
+            component: this.constructor.name,
+            initial,
+            composers: () => this.composers,
+            parts: [view, ...behaviors]
+        });
     }
 }
-_a = View, _View_unit = function _View_unit(operation) {
-    if (__classPrivateFieldGet(this, _View_current, "f") === null) {
-        throw new Error(`[Bonsai View] ${operation} is usable only inside a handler of the View (C.3)`);
-    }
-    return __classPrivateFieldGet(this, _View_current, "f");
-}, _View_run = function _View_run(c, fn) {
-    const previous = __classPrivateFieldGet(this, _View_current, "f");
-    __classPrivateFieldSet(this, _View_current, c, "f");
-    try {
-        return fn();
-    }
-    finally {
-        __classPrivateFieldSet(this, _View_current, previous, "f");
-    }
-}, _View_methodNames = function _View_methodNames() {
-    const names = new Set();
-    for (let proto = Object.getPrototypeOf(this); proto !== null && proto !== _a.prototype; proto = Object.getPrototypeOf(proto)) {
-        for (const name of Object.getOwnPropertyNames(proto))
-            names.add(name);
-    }
-    return [...names];
-}, _View_eventContext = function _View_eventContext(c) {
-    return {
-        query: ((key, params) => {
-            const { namespace, name } = parseNSKey(key);
-            return c.query(namespace, name, params);
-        })
-    };
-}, _View_factContext = function _View_factContext(c) {
-    return {
-        ...__classPrivateFieldGet(this, _View_instances, "m", _View_eventContext).call(this, c),
-        trigger: ((key, payload) => {
-            const { namespace, name } = parseNSKey(key);
-            c.trigger(namespace, name, payload);
-        })
-    };
-};
 
 /**
- * @bonsai/composer — Composer abstract base class (migration lot M6.2)
- *
- * A Composer decides which Views exist in one slot, and in which order. It is
- * a child of a Foundation or of a View; it is the only creator of Views (D11).
- *
- *   - `get features()` — the Channels it listens to and queries (no `triggers`: D12)
- *   - `get views()`    — the finite catalogue of Views it can create
- *   - `resolve(ctx)`   — one pure decision: the ordered composition, from Queries only
- *
- * `resolve` runs twice at most per cause, only by the framework: during the
- * Composer's initialisation (in its creator's validation unit), then in the
- * unit of each Event declared in `features[NS].listens`. It never receives the
- * triggering Event: the composition is recomputed from the domain's state.
- *
- * Reconciliation (T3): same `key` and same View with equal `params` → the
- * instance is kept; otherwise it is destroyed, then created again; a `key`
- * that disappeared is destroyed with its descendants. The array order is the
- * order in the slot, placed explicitly (no dependence on history).
+ * @bonsai/view — `ui()`, the builder of a UI entry (ADR-14, ADR-15)
  *
  * Invariants:
- *   D11  — Views are created and destroyed only by Composers
- *   D12  — no Command, no Channel of its own, no state independent of its Views
- *   I35  — the Composer's structural writes are the attribution of parts
- *   T7   — parts are disjoint
- *
- * Known limit (C.3): a View whose element could not be created is not yet
- * destroyed logically; the failure is reported in the kernel trace (and on
- * the console in development, through `onTrace`).
- *
- * @packageDocumentation
+ *   I85 — `ui<TElement>()(events)` is the only TUIEntry helper (curried form)
+ *   I86 — `events` is always present in TUIEntry (never optional)
  */
-const stable = (value) => JSON.stringify(value ?? null, (_k, v) => v !== null && typeof v === "object" && !Array.isArray(v)
-    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
-    : v);
+/**
+ * Builder of a UI entry (I85 — the only mechanism).
+ *
+ * Encodes the TElement subtype through the `_el?` phantom and captures the runtime
+ * events. The curried form keeps literal inference of `events` while `TElement` is
+ * given explicitly (TypeScript limitation: `const T` on a parameter loses the
+ * literal when another type parameter is passed explicitly with a default).
+ *
+ * Constraints (ADR-15):
+ *  - `TEvents` ⊆ `TEventsFor<TElement>` — valid names + consistent semantics
+ *  - `HasNoDuplicates<TEvents>` — forbids double addEventListener binding
+ *
+ * @example ui<HTMLButtonElement>()(["click"])           // interactive
+ * @example ui<HTMLSpanElement>()([])                    // explicitly non-interactive
+ * @example ui<HTMLInputElement>()(["input", "change"])  // 2 required handlers
+ * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
+ * @example ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })  // fact.data.itemId (ADR-23)
+ * @example ui<HTMLInputElement>()(["input"], { capture: ["value"] })  // fact.value (ADR-44)
+ */
+function ui() {
+    return (events, options) => {
+        const entry = { events };
+        if (options?.cancelDefault !== undefined && options.cancelDefault.length > 0) {
+            entry.cancelDefault = options.cancelDefault;
+        }
+        if (options?.data !== undefined && options.data.length > 0)
+            entry.data = options.data;
+        if (options?.capture !== undefined && options.capture.length > 0) {
+            entry.capture = options.capture;
+        }
+        return entry;
+    };
+}
+
+/**
+ * Typed binding helper (ADR-26): `select` receives the result of the Query,
+ * the template receives the output of `select`, and `on` keeps its literal
+ * keys for `TViewCallbacks`.
+ *
+ * ```ts
+ * const items = bind<TCartViewContract>()({
+ *   template: CartItemsTemplate,
+ *   query: "cart:items",
+ *   on: ["cart:itemAdded", "cart:itemRemoved"],
+ *   select: (items) => items.filter((item) => item.quantity > 0)
+ * });
+ * ```
+ */
+function bind() {
+    return (binding) => binding;
+}
+/**
+ * Typed helper of a binding re-run by the local state (ADR-17): `params` and
+ * `select` receive the local state, the template receives the output of
+ * `select`, or the local state itself for a binding without Query.
+ *
+ * ```ts
+ * const page = bindLocal<TCatalogViewContract>()({
+ *   template: PageTemplate,
+ *   query: "catalog:products",
+ *   params: (_viewParams, local) => ({ page: local.page }),
+ *   local: ["page"],
+ *   select: (products, local) => ({ products, page: local.page })
+ * });
+ * ```
+ */
+function bindLocal() {
+    return (binding) => binding;
+}
+
+const stable = (value) => JSON.stringify(value ?? null, (_key, nested) => nested !== null && typeof nested === "object" && !Array.isArray(nested)
+    ? Object.fromEntries(Object.entries(nested).sort(([left], [right]) => (left < right ? -1 : 1)))
+    : nested);
 class Composer {
+    /**
+     * Adapters of the host it listens to and queries (ADR-36), same shape as
+     * `features`, no `triggers` (D12). None by default.
+     */
+    get adapters() {
+        return {};
+    }
     /** @internal Description given to the kernel by the creator (Foundation or View). */
     [DESCRIBE]() {
-        const features = this.features;
+        const features = mergeConsumedChannels(this.features, this.adapters, this.constructor.name);
         const views = this.views;
         // Views present in the slot, by key — structural bookkeeping, rolled back with the unit (G7).
         const present = new Map();
-        const reconcile = (c) => {
-            const slot = c.resolve(c.designation());
+        const reconcile = (context) => {
+            const slot = context.resolve(context.designation());
             const composition = this.resolve({
+                cause: context.cause,
                 query: ((key, params) => {
-                    const idx = key.indexOf(":");
-                    return c.query(key.slice(0, idx), key.slice(idx + 1), params);
+                    const separatorIndex = key.indexOf(":");
+                    return context.query(key.slice(0, separatorIndex), key.slice(separatorIndex + 1), params);
                 })
             });
             const keys = new Set();
             for (const entry of composition) {
-                if (keys.has(entry.key))
-                    throw new Error(`[Bonsai Composer] duplicate key "${entry.key}" in a composition (T3)`);
+                if (keys.has(entry.key)) {
+                    throw new BonsaiError("DUPLICATE_KEY", `duplicate key "${entry.key}" in a composition (T3)`);
+                }
                 keys.add(entry.key);
-                if (views[entry.view] === undefined)
-                    throw new Error(`[Bonsai Composer] View "${entry.view}" is not in the catalogue of ${this.constructor.name}`);
+                if (views[entry.view] === undefined) {
+                    throw new BonsaiError("UNKNOWN_VIEW", `View "${entry.view}" is not in the catalogue of ${this.constructor.name}`);
+                }
             }
             // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
             const kept = new Set();
             for (const [key, current] of [...present]) {
-                const wanted = composition.find((e) => e.key === key);
-                if (wanted !== undefined && wanted.view === current.view && stable(wanted.params) === current.params) {
+                const wanted = composition.find((composed) => composed.key === key);
+                if (wanted !== undefined && wanted.view === current.view &&
+                    stable(wanted.params) === current.params) {
                     kept.add(key);
                     continue;
                 }
-                c.destroy(current.handle);
+                context.destroy(current.handle);
                 present.delete(key);
-                c.journal(() => { present.set(key, current); });
+                context.journal(() => {
+                    present.set(key, current);
+                });
             }
             // Create what is new, placing each View before the next one that already stays (explicit order).
             composition.forEach((entry, index) => {
                 if (kept.has(entry.key))
                     return;
-                const next = composition.slice(index + 1).find((e) => kept.has(e.key));
+                const next = composition.slice(index + 1).find((composed) => kept.has(composed.key));
                 const ViewClass = views[entry.view];
-                const handle = c.create(describeComponent(new ViewClass()), {
+                const handle = context.create(describeComponent(new ViewClass()), {
                     params: entry.params,
-                    part: { resource: slot, portion: entry.key, ...(next === undefined ? {} : { before: next.key }) }
+                    part: {
+                        resource: slot,
+                        portion: entry.key,
+                        ...(next === undefined ? {} : { before: next.key })
+                    }
                 });
-                const created = { handle, view: entry.view, params: stable(entry.params) };
+                const created = {
+                    handle,
+                    view: entry.view,
+                    params: stable(entry.params),
+                    materialize: `materialize ${slot.label}/${entry.key}`,
+                    createdBy: context.cause.id
+                };
                 present.set(entry.key, created);
-                c.journal(() => { present.delete(entry.key); });
+                context.journal(() => {
+                    present.delete(entry.key);
+                });
+            });
+            return keys;
+        };
+        // ADR-39: at the first composition, the parts the server rendered under a key
+        // that is not composed are removed from the slot; the composed ones are adopted (H1).
+        const pruneServerParts = (context, composed) => {
+            context.project(context.resolve(context.designation()), "prune server parts", (slot) => {
+                for (const child of Array.from(slot.children)) {
+                    const key = child.getAttribute("data-bonsai-part");
+                    if (key !== null && !composed.has(key))
+                        child.remove();
+                }
             });
         };
         const listens = [];
         for (const [namespace, entry] of Object.entries(features)) {
             for (const event of entry.listens) {
-                listens.push({ namespace, event, handler: (_payload, c) => reconcile(c) });
+                listens.push({
+                    namespace,
+                    event,
+                    handler: (_payload, context) => {
+                        reconcile(context);
+                    }
+                });
             }
         }
+        // C.3, D12: a View whose element was not created is destroyed logically, with its
+        // descendants. Only the instance this report is about: a View recreated since
+        // under the same key belongs to a later unit, hence to a later report.
+        const engaged = (lines, context) => {
+            for (const line of lines) {
+                if (line.outcome === "engaged")
+                    continue;
+                for (const [key, current] of [...present]) {
+                    if (current.materialize !== line.label || current.createdBy !== context.cause.parentId) {
+                        continue;
+                    }
+                    context.destroy(current.handle);
+                    present.delete(key);
+                    context.journal(() => {
+                        present.set(key, current);
+                    });
+                }
+            }
+        };
         return {
             name: this.constructor.name,
+            // 11.1: a Composer belongs to the user interface, so it may listen to and
+            // query the adapters of the interface (A4.b). It addresses no Command (D12).
+            ui: true,
+            // P2, D16: only the Channels whose `queries` is not empty may be queried.
+            queriedNamespaces: Object.entries(features)
+                .filter(([, entry]) => entry.queries.length > 0)
+                .map(([namespace]) => namespace),
             listens,
-            init: (c) => reconcile(c)
+            locals: { $effects: engaged },
+            init: (context) => pruneServerParts(context, reconcile(context))
         };
     }
 }
 
-/**
- * @bonsai/foundation — Foundation abstract base class (migration lot M6.2)
- *
- * One Foundation per root (G6). It is a child of the root, which owns its
- * existence. It admits one element of the host as a distributable resource —
- * by default `body` — and attributes the content of its declared slots to
- * Composers. It creates no View (D11) and has no Channel in V1.
- *
- *   - `get composers()` — the slots of the admitted element, each with the
- *     Composer that receives its content. Read once, at startup (I67).
- *
- * A slot is a selector that must match exactly one element inside the admitted
- * element; otherwise its materialisation fails and is reported (Foundation §3).
- *
- * Removed with this lot: the `body` / `html` getters (the Foundation holds no
- * host element: theory D3, Foundation §2) and the `onAttach` / `onDetach`
- * hooks (global DOM listeners are a matter for adapters, D7).
- *
- * Invariants:
- *   I20  — Only Composers create or destroy Views
- *   I67  — Structural stability of the Foundation's first level (ADR-20)
- *
- * @packageDocumentation
- */
-// ─── Foundation abstract class ───────────────────────────────────────────────
 class Foundation {
     /** @internal Description given to the kernel by the Application. */
     [DESCRIBE](options) {
         return {
             name: this.constructor.name,
-            init: (c) => {
-                const anchor = c.admitDistributable(options?.anchor ?? "body");
+            // 11.1, D3: the Foundation belongs to the user interface.
+            ui: true,
+            init: (context) => {
+                const anchor = context.admitDistributable(options?.anchor ?? "body");
                 for (const [key, { slot, composer }] of Object.entries(this.composers)) {
                     const ComposerClass = composer;
-                    c.create(describeComponent(new ComposerClass()), {
+                    context.create(describeComponent(new ComposerClass()), {
                         part: { resource: anchor, portion: key, host: slot }
                     });
                 }
@@ -16930,49 +20373,217 @@ class Foundation {
     }
 }
 
+const isInstance = (adapter) => "adapter" in adapter;
+const isScoped = (adapter) => adapter.prototype instanceof ScopedAdapter;
 /**
- * @bonsai/application — Application class
+ * Resolves the declared adapters and checks the host as a whole.
  *
- * Capabilities (ADR-07, ADR-08, ADR-09):
- *   - constructor({ features, components?, causalBound? }) — declares the application manifest
- *   - start() — phased bootstrap on the communication kernel (migration lot M6.1):
- *       Phase 0a: namespace format validation (assertValidNamespace)
- *       Phase 0b: pure instantiation of the Features (inert ctor — I94)
- *       Phase 0c: read instance.listens/queries/dependsOn — cross-reference validation (I70)
- *       Phase 1: kernel startup — one `Root` per Application (G6); the Features
- *                become its children in an order that respects their initial
- *                initial dependencies (`dependsOn`, C.1); each creates its Entity,
- *                registers its handlers and runs `onInit()` inside the startup
- *                unit (§2.5, I56)
- *       Then the Foundation (if any), which creates its Composers, which
- *       create the Views (lot M6.2)
- *
- * Invariants:
- *   I23  — Application is dormant at runtime (no handle/emit/listen/request)
- *   I21  — The manifest guarantees uniqueness at compile time; Application
- *          validates format, reserved names and `channel` consistency at bootstrap
- *   I33  — An Application without a Foundation cannot render anything
- *          (still not enforced: the Foundation stays optional — a headless
- *          Application is legitimate in tests)
- *   I56  — Every Feature's onInit() runs before the Foundation is created
- *   I68  — The namespace is carried by the manifest, not by a static (ADR-08)
- *   I69  — The manifest is the single source of truth for identity (ADR-08)
- *   I70  — Every reference to an external namespace MUST be validated against
- *          the manifest — read from instance.listens/queries (ADR-09)
- *   I71  — `RESERVED_NAMESPACES` is a framework constant (ADR-08)
- *   I94  — The Feature constructor is inert: it creates no Entity and
- *          touches no kernel; everything happens at startup (ADR-09)
- *
- * Not delivered yet:
- *   - stop()
- *   - SSR (serverState)
- *   - DevTools
- *   - ESM BonsaiRegistry
- *
- * @packageDocumentation
+ * @throws BonsaiError `NOT_AN_ADAPTER` — a class that does not extend the base of `@bonsai/host`
+ * @throws BonsaiError `SCOPE_REQUIRED` — a category of several instances listed without `scope`
+ * @throws BonsaiError `DUPLICATE_ADAPTER` — two instances of a category of single instance (A5.d, D7)
+ * @throws BonsaiError `DUPLICATE_NAMESPACE` — two adapters with the same namespace
+ * @throws BonsaiError `OVERLAPPING_PERIMETERS` — a perimeter extends another of its category (A1)
  */
-var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_adapterOptions, _Application_stop, _Application_started, _Application_root, _Application_featureInstances, _Application_validateManifest;
-// ─── Application class ───────────────────────────────────────────────────────
+function resolveAdapters(adapters) {
+    const resolved = adapters.map((declared) => {
+        const adapter = isInstance(declared) ? declared.adapter : declared;
+        if (!(adapter.prototype instanceof AdapterBase)) {
+            throw new BonsaiError("NOT_AN_ADAPTER", `${adapter.name ?? "this class"} is not an adapter of the host (ADR-36)`);
+        }
+        const scoped = isScoped(adapter);
+        if (scoped && !isInstance(declared)) {
+            throw new BonsaiError("SCOPE_REQUIRED", `the adapters of the category "${adapter.category}" have several instances`, { suggestion: `Declare each with \`${adapter.name}.scope(namespace, params)\`.` });
+        }
+        return {
+            instance: new adapter(),
+            category: adapter.category,
+            namespace: isInstance(declared)
+                ? declared.namespace
+                : adapter.channel.namespace,
+            params: isInstance(declared) ? declared.params : {},
+            scoped
+        };
+    });
+    const categories = new Set();
+    const namespaces = new Set();
+    const perimeters = new Map();
+    for (const { instance, category, namespace, params, scoped } of resolved) {
+        if (!scoped && categories.has(category)) {
+            throw new BonsaiError("DUPLICATE_ADAPTER", `two adapters of the category "${category}": a source of the host is admitted by one instance only (A5.d, D7)`);
+        }
+        categories.add(category);
+        if (namespaces.has(namespace)) {
+            throw new BonsaiError("DUPLICATE_NAMESPACE", `two adapters are declared under the namespace "${namespace}"`);
+        }
+        namespaces.add(namespace);
+        if (!scoped)
+            continue;
+        const perimeter = instance.constructor.perimeter(params);
+        const known = perimeters.get(category) ?? [];
+        const overlapping = known.find((other) => other.perimeter.startsWith(perimeter) || perimeter.startsWith(other.perimeter));
+        if (overlapping !== undefined) {
+            throw new BonsaiError("OVERLAPPING_PERIMETERS", `the perimeters "${overlapping.perimeter}" (${overlapping.namespace}) and "${perimeter}" (${namespace}) ` +
+                `of the category "${category}" overlap: no prefix may extend another (A1)`);
+        }
+        perimeters.set(category, [...known, { namespace, perimeter }]);
+    }
+    return resolved.map(({ instance, category, namespace, params }) => ({
+        instance,
+        category,
+        namespace,
+        params
+    }));
+}
+/**
+ * B.2, B.3, ADR-37 — what a root reserves on its host for its adapters: the
+ * categories of one instance per host, and the perimeters of its instances.
+ */
+function hostClaims(adapters) {
+    return adapters.map(({ instance, category, namespace, params }) => {
+        const adapter = instance.constructor;
+        return {
+            category,
+            namespace,
+            perHost: adapter.perHost,
+            perimeter: isScoped(adapter)
+                ? adapter.perimeter(params)
+                : null
+        };
+    });
+}
+/**
+ * I70 — every dependency of an adapter names a Channel of the root.
+ *
+ * @throws BonsaiNamespaceError `NAMESPACE_UNKNOWN_REFERENCE`
+ */
+function checkAdapterDependencies(adapters, known) {
+    for (const { instance, namespace } of adapters) {
+        const { listens = [], queries = [], triggers = [] } = instance
+            .dependencies;
+        for (const token of [...listens, ...queries, ...triggers]) {
+            if (!known.has(token.namespace)) {
+                throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Adapter "${namespace}" declares unknown channel "${token.namespace}". ` +
+                    `Known namespaces: ${[...known].join(", ")}`);
+            }
+        }
+    }
+}
+/**
+ * ADR-36, A4.b — a Feature reaches adapters only under `adapters`, and only
+ * adapters of the domain; a Feature's Channel is never under `adapters`.
+ * Rechecked here: a cast could defeat the types (I66).
+ *
+ * @throws BonsaiError `ADAPTER_OUTSIDE_ADAPTERS`, `NOT_A_DOMAIN_ADAPTER`
+ */
+function checkFeatureAdapterReferences(feature, dependencies, adapters) {
+    const parts = new Map(adapters.map(({ instance, namespace }) => [namespace, instance.constructor.part]));
+    const { listens = [], queries = [], adapters: declared = {} } = dependencies;
+    for (const token of [...listens, ...queries]) {
+        if (parts.has(token.namespace)) {
+            throw new BonsaiError("ADAPTER_OUTSIDE_ADAPTERS", `Feature "${feature}" declares the adapter "${token.namespace}" outside \`adapters\`.`, { component: feature });
+        }
+    }
+    const { listens: heard = [], queries: asked = [], triggers = [] } = declared;
+    for (const token of [...heard, ...asked, ...triggers]) {
+        const part = parts.get(token.namespace);
+        if (part !== undefined && part !== "domain") {
+            throw new BonsaiError("NOT_A_DOMAIN_ADAPTER", `Feature "${feature}" declares "${token.namespace}", an adapter of the user interface. ` +
+                `A Feature reaches only the adapters of the domain (A4.b).`);
+        }
+        if (part === undefined) {
+            throw new BonsaiError("NOT_A_DOMAIN_ADAPTER", `Feature "${feature}" declares "${token.namespace}" under \`adapters\`, which is not an adapter of this application.`);
+        }
+    }
+}
+
+/** The DevTools, and the sink through which the Application feeds their listeners. */
+function createDevTools(rootOf) {
+    const listeners = new Set();
+    const started = () => {
+        const root = rootOf();
+        if (root === null) {
+            throw new BonsaiError("NOT_STARTED", "the DevTools need a started Application");
+        }
+        return root;
+    };
+    const refuse = (reason, cause) => {
+        throw new BonsaiError("INVALID_SNAPSHOT", `the snapshot cannot be restored: ${reason}`, { cause });
+    };
+    const devTools = Object.freeze({
+        onTrace: (listener) => {
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+        getChannelRegistry: () => started().inspect().channels(),
+        getCausalChain: (contextId) => {
+            const chain = new Set([contextId]);
+            return started().trace.filter((entry) => {
+                if (!("context" in entry))
+                    return false;
+                const { id, parentId } = entry.context;
+                if (chain.has(id) || (parentId !== null && chain.has(parentId))) {
+                    chain.add(id);
+                    return true;
+                }
+                return false;
+            });
+        },
+        getErrors: (code) => started().trace.filter((entry) => entry.type === "unit-failed" &&
+            (code === undefined || entry.error?.code === code)),
+        getSnapshot: () => Object.freeze({ entities: Object.freeze(started().inspect().entities()) }),
+        restoreSnapshot: (snapshot) => {
+            const root = started();
+            const inspection = root.inspect();
+            const entities = snapshot?.entities;
+            if (entities === null || typeof entities !== "object")
+                refuse("it has no `entities`");
+            const living = inspection.entities();
+            const restorations = Object.entries(entities).map(([namespace, state]) => {
+                const owner = inspection.ownerOf(namespace);
+                if (owner === null || !(namespace in living)) {
+                    refuse(`"${namespace}" names no Entity of this root`);
+                }
+                let json;
+                try {
+                    json = JSON.stringify(state);
+                }
+                catch (error) {
+                    refuse(`the state of "${namespace}" is not JSON`, error);
+                }
+                if (json === undefined)
+                    refuse(`the state of "${namespace}" is not JSON`);
+                const failure = inspection.checkEntity(namespace, state);
+                if (failure !== null) {
+                    refuse(`the state of "${namespace}" breaks its Entity`, failure.error);
+                }
+                return { owner: owner, state: JSON.parse(json) };
+            });
+            // Checked whole: now admitted, each in the unit of its Feature (G7).
+            for (const { owner, state } of restorations) {
+                root.admit(owner, {
+                    local: RESTORE_ENTITY,
+                    payload: state,
+                    admission: { kind: "unknown" }
+                });
+            }
+        }
+    });
+    const sink = (entry) => {
+        for (const listener of listeners) {
+            try {
+                listener(entry);
+            }
+            catch {
+                // A listener is technical: its failure changes nothing in the model (O2).
+            }
+        }
+    };
+    return { devTools, sink };
+}
+
+var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_release, _Application_started, _Application_root, _Application_featureInstances, _Application_serverState, _Application_traceLimit, _Application_devTools, _Application_startRoot, _Application_traceSink, _Application_validateManifest;
 class Application {
     constructor(options) {
         _Application_instances.add(this);
@@ -16985,38 +20596,35 @@ class Application {
         _Application_anchor.set(this, void 0);
         _Application_router.set(this, void 0);
         _Application_adapters.set(this, void 0);
-        _Application_adapterOptions.set(this, void 0);
         _Application_stop.set(this, new AbortController());
+        /** Releases what this root reserved on its host (B.2, B.3); nothing before start(). */
+        _Application_release.set(this, () => undefined);
         _Application_started.set(this, false);
         _Application_root.set(this, null);
         _Application_featureInstances.set(this, []);
+        /** The state rendered by the server, by namespace (ADR-24 H5); only during start(). */
+        _Application_serverState.set(this, null);
+        _Application_traceLimit.set(this, void 0);
+        /** The DevTools and the sink of their listeners, if enabled (ADR-40). */
+        _Application_devTools.set(this, void 0);
         __classPrivateFieldSet(this, _Application_manifest, options?.features ?? {}, "f");
         __classPrivateFieldSet(this, _Application_components, options?.components ?? [], "f");
         __classPrivateFieldSet(this, _Application_causalBound, options?.causalBound ?? 50, "f");
-        __classPrivateFieldSet(this, _Application_onTrace, options?.onTrace === undefined ? ((entry) => reportToConsole(entry) ) : options.onTrace, "f");
+        __classPrivateFieldSet(this, _Application_onTrace, options?.onTrace === undefined
+            ? ((entry) => reportToConsole(entry) )
+            : options.onTrace, "f");
+        __classPrivateFieldSet(this, _Application_traceLimit, options?.traceLimit, "f");
+        __classPrivateFieldSet(this, _Application_devTools, options?.devTools === true ? createDevTools(() => __classPrivateFieldGet(this, _Application_root, "f")) : null, "f");
         __classPrivateFieldSet(this, _Application_foundation, options?.foundation ?? null, "f");
         __classPrivateFieldSet(this, _Application_document, options?.document, "f");
         __classPrivateFieldSet(this, _Application_anchor, options?.anchor, "f");
         __classPrivateFieldSet(this, _Application_router, options?.router ?? false, "f");
-        __classPrivateFieldSet(this, _Application_adapters, options?.adapters ?? [], "f");
-        __classPrivateFieldSet(this, _Application_adapterOptions, options?.adapterOptions ?? {}, "f");
+        __classPrivateFieldSet(this, _Application_adapters, resolveAdapters(options?.adapters ?? []), "f");
         if (__classPrivateFieldGet(this, _Application_foundation, "f") !== null && __classPrivateFieldGet(this, _Application_document, "f") === undefined) {
-            throw new Error("[Bonsai Application] a `foundation` needs the host `document` it renders in");
+            throw new BonsaiError("MISSING_DOCUMENT", "a `foundation` needs the host `document` it renders in");
         }
         if (__classPrivateFieldGet(this, _Application_adapters, "f").length > 0 && __classPrivateFieldGet(this, _Application_document, "f") === undefined) {
-            throw new Error("[Bonsai Application] `adapters` need the host `document` they observe");
-        }
-        const categories = new Set();
-        for (const adapter of __classPrivateFieldGet(this, _Application_adapters, "f")) {
-            if (categories.has(adapter.category)) {
-                throw new Error(`[Bonsai Application] two adapters of the category "${adapter.category}": a source of the host is admitted by one instance only (A5.d, D7)`);
-            }
-            categories.add(adapter.category);
-            for (const needed of adapter.requires ?? []) {
-                if (needed === "router" && !__classPrivateFieldGet(this, _Application_router, "f")) {
-                    throw new Error(`[Bonsai Application] the adapter "${adapter.category}" needs the Feature "${needed}": activate it with \`router: true\``);
-                }
-            }
+            throw new BonsaiError("MISSING_DOCUMENT", "`adapters` need the host `document` they observe");
         }
     }
     // ─── Public API ────────────────────────────────────────────────────────
@@ -17026,15 +20634,16 @@ class Application {
      * @throws when called twice (no re-bootstrap)
      * @throws `BonsaiNamespaceError` when the manifest breaks the invariants
      *   (runtime safety net — compile time should already have caught it
-     *   through `StrictManifest<M>`).
+     *   through `StrictManifest<TManifest>`).
      * @throws `ManifestError` when the initial Query dependencies are cyclic (C.1).
      * @throws `StartupError` when a Feature fails during startup: the model
      *   under construction is abandoned (§2.5).
      */
-    start() {
+    start(options = {}) {
         if (__classPrivateFieldGet(this, _Application_started, "f")) {
-            throw new Error("[Bonsai Application] Cannot start() — already started");
+            throw new BonsaiError("ALREADY_STARTED", "Cannot start() — already started");
         }
+        __classPrivateFieldSet(this, _Application_serverState, options.serverState ?? null, "f");
         // ── Phase 0a — format + channel validation (ADR-08 — I70/I71/I73) ───
         __classPrivateFieldGet(this, _Application_instances, "m", _Application_validateManifest).call(this);
         __classPrivateFieldSet(this, _Application_started, true, "f");
@@ -17045,55 +20654,69 @@ class Application {
             __classPrivateFieldGet(this, _Application_featureInstances, "f").push(new FeatureClass(namespace));
         }
         // ── Phase 0c — cross-reference validation from the instances (I70) ───
-        const known = new Set(entries.map(([ns]) => ns));
+        const known = new Set(entries.map(([namespace]) => namespace));
         if (__classPrivateFieldGet(this, _Application_router, "f"))
             known.add("router");
-        for (let i = 0; i < entries.length; i++) {
-            const [ownNs] = entries[i];
-            const instance = __classPrivateFieldGet(this, _Application_featureInstances, "f")[i];
-            const queried = new Set(instance.queries.map((t) => t.namespace));
-            for (const dependency of instance.dependsOn) {
+        for (const { namespace } of __classPrivateFieldGet(this, _Application_adapters, "f"))
+            known.add(namespace);
+        checkAdapterDependencies(__classPrivateFieldGet(this, _Application_adapters, "f"), known);
+        for (const [index, [ownNamespace]] of entries.entries()) {
+            const dependencies = __classPrivateFieldGet(this, _Application_featureInstances, "f")[index].dependencies;
+            const { listens = [], queries = [], dependsOn = [], adapters = {} } = dependencies;
+            checkFeatureAdapterReferences(ownNamespace, dependencies, __classPrivateFieldGet(this, _Application_adapters, "f"));
+            // C.1, ADR-37: a Feature may wait for a queried Feature or a queried adapter of the domain.
+            const queried = new Set([...queries, ...(adapters.queries ?? [])].map((token) => token.namespace));
+            for (const dependency of dependsOn) {
                 // C.1: an initial dependency is a Query made at startup, so it must be a declared one.
                 if (!queried.has(dependency.namespace)) {
-                    throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNs}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\`.`);
+                    throw new BonsaiNamespaceError("FEATURE_DEPENDENCY_NOT_QUERIED", `Feature "${ownNamespace}" depends on "${dependency.namespace}" for its startup but does not declare it in \`queries\` or \`adapters.queries\`.`);
                 }
             }
-            const refs = [...instance.listens, ...instance.queries, ...instance.dependsOn].map((t) => t.namespace);
-            for (const ref of refs) {
-                if (!known.has(ref)) {
-                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNs}" declares unknown channel "${ref}". ` +
+            const references = [
+                ...listens,
+                ...queries,
+                ...dependsOn,
+                ...(adapters.listens ?? []),
+                ...(adapters.queries ?? []),
+                ...(adapters.triggers ?? [])
+            ].map((token) => token.namespace);
+            for (const reference of references) {
+                if (!known.has(reference)) {
+                    throw new BonsaiNamespaceError("NAMESPACE_UNKNOWN_REFERENCE", `Feature "${ownNamespace}" declares unknown channel "${reference}". ` +
                         `Known namespaces: ${[...known].join(", ")}`);
                 }
             }
         }
         // The Feature of navigation is provided by the framework, outside the manifest (D15, I71).
         const framework = __classPrivateFieldGet(this, _Application_router, "f") ? [new RouterFeature("router")] : [];
-        // ── Phase 1 — kernel startup (§2.5, C.1) ─────────────────────────────
-        __classPrivateFieldSet(this, _Application_root, new Root({
-            causalBound: __classPrivateFieldGet(this, _Application_causalBound, "f"),
-            ...(__classPrivateFieldGet(this, _Application_onTrace, "f") === null ? {} : { onTrace: __classPrivateFieldGet(this, _Application_onTrace, "f") }),
-            ...(__classPrivateFieldGet(this, _Application_document, "f") === undefined ? {} : { document: __classPrivateFieldGet(this, _Application_document, "f") })
-        }), "f");
-        // Features first (I56), then the adapters of the host, then the Foundation, then the other components.
-        const adapters = __classPrivateFieldGet(this, _Application_adapters, "f").map((Adapter) => describeComponent(new Adapter(), {
-            ...__classPrivateFieldGet(this, _Application_adapterOptions, "f")[Adapter.category],
-            root: __classPrivateFieldGet(this, _Application_root, "f"),
-            document: __classPrivateFieldGet(this, _Application_document, "f"),
-            signal: __classPrivateFieldGet(this, _Application_stop, "f").signal
-        }));
-        const foundation = __classPrivateFieldGet(this, _Application_foundation, "f") === null
-            ? []
-            : [describeComponent(new (__classPrivateFieldGet(this, _Application_foundation, "f"))(), { anchor: __classPrivateFieldGet(this, _Application_anchor, "f") })];
-        __classPrivateFieldGet(this, _Application_root, "f").startFromManifest([
-            ...[...__classPrivateFieldGet(this, _Application_featureInstances, "f"), ...framework].map((instance) => describeFeature(instance)),
-            ...adapters,
-            ...foundation,
-            ...__classPrivateFieldGet(this, _Application_components, "f")
-        ]);
+        // ADR-39: a state for a namespace that names no Feature is a mistake, not a silent no-op.
+        if (__classPrivateFieldGet(this, _Application_serverState, "f") !== null) {
+            const known = new Set([...__classPrivateFieldGet(this, _Application_featureInstances, "f"), ...framework].map((instance) => instance.namespace));
+            const unknown = Object.keys(__classPrivateFieldGet(this, _Application_serverState, "f")).filter((namespace) => !known.has(namespace));
+            if (unknown.length > 0) {
+                throw new BonsaiError("UNKNOWN_SERVER_STATE", `serverState names no Feature: ${unknown.map((name) => `"${name}"`).join(", ")} (ADR-24 H5)`);
+            }
+        }
+        // B.2, B.3, ADR-37: the categories of one instance per host and the perimeters
+        // are reserved against the other roots of the host, before any effect.
+        if (__classPrivateFieldGet(this, _Application_document, "f") !== undefined && __classPrivateFieldGet(this, _Application_adapters, "f").length > 0) {
+            __classPrivateFieldSet(this, _Application_release, claimHost(__classPrivateFieldGet(this, _Application_document, "f"), this, hostClaims(__classPrivateFieldGet(this, _Application_adapters, "f"))), "f");
+        }
+        try {
+            __classPrivateFieldGet(this, _Application_instances, "m", _Application_startRoot).call(this, framework);
+        }
+        catch (error) {
+            __classPrivateFieldGet(this, _Application_release, "f").call(this); // a root abandoned at startup reserves nothing (§2.5)
+            throw error;
+        }
     }
     /** The communication root (one per Application, G6); `null` before start(). */
     get root() {
         return __classPrivateFieldGet(this, _Application_root, "f");
+    }
+    /** The DevTools (ADR-40): with the option `devTools`, `null` otherwise. */
+    get devTools() {
+        return __classPrivateFieldGet(this, _Application_devTools, "f")?.devTools ?? null;
     }
     /**
      * Removes the observers that Bonsai registered on the host (B.2). The model
@@ -17101,32 +20724,78 @@ class Application {
      */
     stop() {
         __classPrivateFieldGet(this, _Application_stop, "f").abort();
+        __classPrivateFieldGet(this, _Application_release, "f").call(this);
     }
     /** Whether the application has started. */
     get started() {
         return __classPrivateFieldGet(this, _Application_started, "f");
     }
 }
-_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_adapterOptions = new WeakMap(), _Application_stop = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_instances = new WeakSet(), _Application_validateManifest = function _Application_validateManifest() {
+_Application_manifest = new WeakMap(), _Application_components = new WeakMap(), _Application_causalBound = new WeakMap(), _Application_onTrace = new WeakMap(), _Application_foundation = new WeakMap(), _Application_document = new WeakMap(), _Application_anchor = new WeakMap(), _Application_router = new WeakMap(), _Application_adapters = new WeakMap(), _Application_stop = new WeakMap(), _Application_release = new WeakMap(), _Application_started = new WeakMap(), _Application_root = new WeakMap(), _Application_featureInstances = new WeakMap(), _Application_serverState = new WeakMap(), _Application_traceLimit = new WeakMap(), _Application_devTools = new WeakMap(), _Application_instances = new WeakSet(), _Application_startRoot = function _Application_startRoot(framework) {
+    __classPrivateFieldSet(this, _Application_root, new Root({
+        causalBound: __classPrivateFieldGet(this, _Application_causalBound, "f"),
+        ...__classPrivateFieldGet(this, _Application_instances, "m", _Application_traceSink).call(this),
+        ...(__classPrivateFieldGet(this, _Application_traceLimit, "f") === undefined ? {} : { traceLimit: __classPrivateFieldGet(this, _Application_traceLimit, "f") }),
+        ...(__classPrivateFieldGet(this, _Application_document, "f") === undefined ? {} : { document: __classPrivateFieldGet(this, _Application_document, "f") })
+    }), "f");
+    // Features first (I56), then the adapters of the host, then the Foundation, then the other components.
+    const adapters = __classPrivateFieldGet(this, _Application_adapters, "f").map(({ instance, namespace, params }) => describeComponent(instance, {
+        namespace,
+        params,
+        root: __classPrivateFieldGet(this, _Application_root, "f"),
+        document: __classPrivateFieldGet(this, _Application_document, "f"),
+        signal: __classPrivateFieldGet(this, _Application_stop, "f").signal
+    }));
+    const foundation = __classPrivateFieldGet(this, _Application_foundation, "f") === null
+        ? []
+        : [describeComponent(new (__classPrivateFieldGet(this, _Application_foundation, "f"))(), { anchor: __classPrivateFieldGet(this, _Application_anchor, "f") })];
+    __classPrivateFieldGet(this, _Application_root, "f").startFromManifest([
+        ...[...__classPrivateFieldGet(this, _Application_featureInstances, "f"), ...framework].map((instance) => {
+            const serverState = __classPrivateFieldGet(this, _Application_serverState, "f");
+            return serverState !== null &&
+                Object.prototype.hasOwnProperty.call(serverState, instance.namespace)
+                ? describeFeature(instance, { state: serverState[instance.namespace] })
+                : describeFeature(instance);
+        }),
+        ...adapters,
+        ...foundation,
+        ...__classPrivateFieldGet(this, _Application_components, "f")
+    ]);
+}, _Application_traceSink = function _Application_traceSink() {
+    const own = __classPrivateFieldGet(this, _Application_onTrace, "f");
+    const devTools = __classPrivateFieldGet(this, _Application_devTools, "f")?.sink ?? null;
+    if (devTools === null)
+        return own === null ? {} : { onTrace: own };
+    return {
+        onTrace: (entry) => {
+            try {
+                own?.(entry);
+            }
+            finally {
+                devTools(entry);
+            }
+        }
+    };
+}, _Application_validateManifest = function _Application_validateManifest() {
     const namespaces = Object.keys(__classPrivateFieldGet(this, _Application_manifest, "f"));
     // I21/I57/I71 — delegates to assertValidNamespace
-    for (const ns of namespaces) {
-        assertValidNamespace(ns);
+    for (const namespace of namespaces) {
+        assertValidNamespace(namespace);
     }
-    for (const [ownNs, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
-        const cls = FeatureClass;
-        const token = cls.channel;
+    for (const [ownNamespace, FeatureClass] of Object.entries(__classPrivateFieldGet(this, _Application_manifest, "f"))) {
+        const featureClass = FeatureClass;
+        const token = featureClass.channel;
         if (token === undefined ||
             token === null ||
             typeof token !== "object" ||
             typeof token.namespace !== "string") {
-            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNs}" does not declare \`static readonly channel: ` +
-                `TChannelToken<TDef, "${ownNs}">\` (I73 — ADR-14). Add ` +
-                `\`static readonly channel = { namespace: "${ownNs}" }\` ` +
-                `to the class.`);
+            throw new BonsaiNamespaceError("FEATURE_MISSING_CHANNEL", `Feature "${ownNamespace}" does not declare \`static readonly channel: ` +
+                `TChannelToken<TChannel, "${ownNamespace}">\` (I73 — ADR-14)`, {
+                suggestion: `Add \`static readonly channel = { namespace: "${ownNamespace}" }\` to the class.`
+            });
         }
-        if (token.namespace !== ownNs) {
-            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNs}" declares ` +
+        if (token.namespace !== ownNamespace) {
+            throw new BonsaiNamespaceError("FEATURE_CHANNEL_NAMESPACE_MISMATCH", `Feature registered under "${ownNamespace}" declares ` +
                 `channel.namespace="${token.namespace}" — must match the manifest ` +
                 `key (I22, I73). The channel token namespace and the manifest key ` +
                 `are the authoritative identity of the Feature.`);
@@ -17134,4 +20803,4 @@ _Application_manifest = new WeakMap(), _Application_components = new WeakMap(), 
     }
 };
 
-export { Application, BehaviorError, BonsaiError, BonsaiNamespaceError, BroadcastError, CommandError, Composer, DuplicateHandlerError, Entity, EntityReentrancyError, Feature, Foundation, HistoryAdapter, immer$1 as Immer, ListenerError, MutationError, NoHandlerError, RESERVED_NAMESPACES, index$1 as RXJS, RenderError, RequestError, RouteEntity, RouterFeature, index as Valibot, View, assertValidNamespace, bindEntityState, canonicalLocation, describeEntity, describeFeature, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, parseLocation, serializeRoute, ui, warning };
+export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, ERROR_CATALOGUE, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, immer$1 as Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RESTORE_ENTITY, index$1 as RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, index as Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, reasonOf, scrollProjections, serializeRoute, ui, warning };

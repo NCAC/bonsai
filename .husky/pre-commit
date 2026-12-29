@@ -13,10 +13,37 @@ pnpm tsc:check:tests || {
   exit 1
 }
 
+echo "🔍 Type-checking strict du code applicatif (tsconfig.strict.json)..."
+pnpm tsc:check:strict || {
+  echo "❌ Le code applicatif ne compile pas sous strict (ADR-14). Commit annulé."
+  exit 1
+}
+
+# ── Catalogue des erreurs ─────────────────────────────────
+echo "🔍 Error catalogue (pnpm errors:check)..."
+pnpm errors:check || {
+  echo "❌ Catalogue des erreurs incohérent ou page générée périmée (lancer pnpm errors). Commit annulé."
+  exit 1
+}
+
 # ── Registre des invariants ───────────────────────────────
 echo "🔍 Invariants registry (pnpm invariants:check)..."
 pnpm invariants:check || {
   echo "❌ Registre des invariants incohérent ou vues générées périmées (lancer pnpm invariants). Commit annulé."
+  exit 1
+}
+
+# ── Templates Pug compilés à jour ─────────────────────────
+echo "🔍 Compiled Pug templates (pnpm pug:check)..."
+pnpm pug:check || {
+  echo "❌ Module généré périmé (lancer pnpm pug). Commit annulé."
+  exit 1
+}
+
+# ── Mise en forme (dprint, S8 et S9) ───────────────────
+echo "🔍 Formatting (pnpm format:check)..."
+pnpm format:check || {
+  echo "❌ Code non mis en forme (lancer pnpm format). Commit annulé."
   exit 1
 }
 
@@ -29,6 +56,6 @@ pnpm test:regression || {
 
 # ── Informatif : statut Tested des ADRs (ADR-32) ────────
 # Non-bloquant — purement indicatif.
-npx tsx lib/check-adr-tested-status.ts || true
+npx tsx lib/adr-tested-status.cli.ts || true
 
 echo "✅ Pre-commit checks passed."

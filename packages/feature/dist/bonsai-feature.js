@@ -1,10 +1,59 @@
 /**
- * @bonsai/feature - Version 0.2.0
+ * @bonsai/feature - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
- * Date: 2026-11-04T12:45:20.394Z
+ * Date: 2026-12-28T18:57:49.121Z
  */
+import { BonsaiError, hardInvariant } from '@bonsai/error';
 import { describeEntity, bindEntityState } from '@bonsai/entity';
-import { hardInvariant } from '@bonsai/error';
+
+/**
+ * Joins the `features` and the `adapters` a View, a Behavior or a Composer
+ * declares (ADR-36): both reach a Channel the same way (A3), so the rest of
+ * the description reads them as one table.
+ *
+ * Refuses a namespace declared in both: the flat keys (`"history:back"`)
+ * would no longer say which Channel they name.
+ *
+ * @internal
+ */
+function mergeConsumedChannels(features, adapters, component) {
+    for (const [key, entry] of [...Object.entries(features), ...Object.entries(adapters)]) {
+        checkEntry(key, entry, component);
+    }
+    const merged = { ...features };
+    for (const [namespace, entry] of Object.entries(adapters)) {
+        if (Object.prototype.hasOwnProperty.call(features, namespace)) {
+            throw new BonsaiError("DUPLICATE_CHANNEL", `${component} declares "${namespace}" both in \`features\` and in \`adapters\`. ` +
+                `A namespace names one Channel: keep a single declaration.`);
+        }
+        merged[namespace] = entry;
+    }
+    return merged;
+}
+/**
+ * I87 — the key of an entry is the namespace of the Channel it references,
+ * which the types check only where a message is used; and D16 — every listened
+ * Event is one the owner declares, so that a typo does not silently listen to
+ * nothing.
+ */
+function checkEntry(key, entry, component) {
+    // Every entry references a Feature or an adapter, whose class carries its token (I73, ADR-36).
+    const token = (entry.feature ?? entry.adapter).channel;
+    if (token.namespace !== key) {
+        throw new BonsaiError("CONTRACT_KEY_MISMATCH", `${component} declares under "${key}" the Channel "${token.namespace}" (I87)`, { component, suggestion: `Rename the key "${key}" to "${token.namespace}".` });
+    }
+    const declared = token.events;
+    if (declared === undefined)
+        return;
+    for (const event of entry.listens) {
+        if (!declared.includes(event)) {
+            throw new BonsaiError("UNDECLARED_MESSAGE", `${component} listens to "${key}:${event}", which "${key}" does not emit (D16)`, {
+                component,
+                suggestion: `Listen to one of the Events of "${key}": ${declared.join(", ")}.`
+            });
+        }
+    }
+}
 
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
@@ -41,44 +90,92 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
     return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
 };
 
+/** Key of the method through which a Feature describes itself to the kernel. */
+const DESCRIBE = Symbol("bonsai.feature.describe");
 /**
- * @bonsai/feature — Types & runtime helpers
+ * @internal Framework use only (`Application`).
  *
- * Implements:
- *   - ADR-08: authority, uniqueness and conformity of Feature namespaces.
- *   - ADR-14: modular consumer contract — Feature-grouped `TFeatureContract`
- *     + flattening helpers (`TFlatListens`, `TFlatTriggers`, `TFlatQueries`)
- *     + payload extractors (`TEventPayloadFor`, `TCommandPayloadFor`,
- *     `TQueryParamsFor`, `TQueryResultFor`) + `TChannelCallbacks`
- *     (required handlers derived from the contract).
- *
- * This module has three roles:
- *   1. Compile-time types (`CamelCaseNamespace<S>`, `StrictManifest<M>`,
- *      `ValidatedManifest<M>`) encoding invariants I68–I72.
- *   2. The framework constant `RESERVED_NAMESPACES` (I71) — not configurable
- *      by the application.
- *   3. A runtime safety net (`assertValidNamespace`, `BonsaiNamespaceError`)
- *      for when compile-time checks are bypassed (`as any` cast, plain JS,
- *      dynamic manifest).
- *
- * Invariants covered:
- *   I21          — unique, flat camelCase namespace; Application re-validates
- *                  format + reserved names at bootstrap
- *   I57          — `local` is reserved (ADR-17)
- *   I68          — the namespace is carried by the manifest, not by a `static`
- *   I69          — the manifest is the single source of truth for identity
- *   I70          — every reference to an external namespace MUST be validated
- *   I71          — `RESERVED_NAMESPACES` is a framework constant
- *   I72          — `TSelfNS` must match the manifest key
- *   I81 (ADR-14) — `get features()` is the runtime source of truth
- *   I82 (ADR-14) — `implements TViewCallbacks<TVC>` enforces the handlers
- *   I83 (ADR-14) — reusable modular `T{Component}Contract` pattern
- *   I87 (ADR-14) — object key ≡ namespace of the referenced Feature
- *   I88 (ADR-14) — Contract/Callbacks symmetry
- *
- * @packageDocumentation
+ * Builds the description the kernel needs to create the Feature as a child of
+ * the root: its Channel, subscriptions, local message, Entity and initial
+ * Query dependencies (D16, C.1). Creates the Entity (I22).
  */
-// ─── Reserved words (I71, ADR-17) ─────────────────────────────────────────
+function describeFeature(feature, serverState) {
+    return feature[DESCRIBE](serverState);
+}
+
+/**
+ * `context.mutate` of a Feature (ADR-10): the recipe is applied by the kernel
+ * to the Entity it owns; a change is described as a `TEntityEvent` and
+ * notified by a deferred local message (G5, D8). A recipe that changes nothing
+ * notifies nothing.
+ *
+ * @internal
+ */
+function entityMutation(context, notification) {
+    return (intent, paramsOrRecipe, maybeRecipe) => {
+        const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
+        const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe;
+        const change = context.mutate(recipe);
+        if (change === null)
+            return null; // no-op: no notification
+        const event = {
+            intent,
+            payload: params?.payload,
+            context: context.cause,
+            // Keys derived from the first path segment of each patch (I97)
+            changedKeys: [...new Set(change.patches.map((patch) => String(patch.path[0])))],
+            patches: [...change.patches],
+            inversePatches: [...change.inversePatches],
+            previousState: change.previous,
+            nextState: change.next,
+            timestamp: Date.now()
+        };
+        context.local(notification, event);
+        return event;
+    };
+}
+/**
+ * The local message by which the DevTools restore the state of an Entity
+ * (ADR-40). Reserved: no component declares it.
+ *
+ * @internal
+ */
+const RESTORE_ENTITY = "bonsai.restoreEntity";
+/**
+ * Restores the state of an Entity as a mutation (I96): rewritten key by key,
+ * only the keys that differ, so that `changedKeys` stays exact (I97) and the
+ * handlers by key run as after any change. The intent is `devtools:restore`;
+ * the schema and the invariants check the result at the end of the unit (A4.a).
+ *
+ * @internal
+ */
+function restoreEntity(context, notification, state) {
+    const next = state;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    entityMutation(context, notification)("devtools:restore", (draft) => {
+        for (const key of Object.keys(draft)) {
+            if (!Object.prototype.hasOwnProperty.call(next, key))
+                delete draft[key];
+        }
+        for (const [key, value] of Object.entries(next)) {
+            if (!same(draft[key], value))
+                draft[key] = JSON.parse(JSON.stringify(value));
+        }
+    });
+}
+
+/**
+ * Manifest violation detected at runtime (phases 0a–0c, ADR-08).
+ *
+ * A `BonsaiError` (ADR-05): codes are stable and meant to be matched by consumers.
+ */
+class BonsaiNamespaceError extends BonsaiError {
+    constructor(code, message, options = {}) {
+        super(code, message, options);
+        this.name = "BonsaiNamespaceError";
+    }
+}
+
 /**
  * Namespaces reserved by the framework — forbidden to application Features.
  *
@@ -89,29 +186,15 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
  * constant and propagates through the derived types (I71).
  */
 const RESERVED_NAMESPACES = ["local", "router"];
-/**
- * Typed error for any violation detected at runtime.
- *
- * Belongs to the framework error family (ADR-05). Codes are stable and
- * meant to be matched by consumers.
- */
-class BonsaiNamespaceError extends Error {
-    constructor(code, message) {
-        super(`[Bonsai] ${code}: ${message}`);
-        this.name = "BonsaiNamespaceError";
-        this.code = code;
-    }
-}
-// ─── Runtime safety net ─────────────────────────────────────────────────────
-const CAMEL_CASE_REGEX = /^[a-z][a-zA-Z]*$/;
-// ─── Runtime safety net ─────────────────────────────────────────────────────
+
+const CAMEL_CASE_PATTERN = /^[a-z][a-zA-Z]*$/;
 /** Runtime camelCase format check. */
-function isCamelCaseNamespace(ns) {
-    return CAMEL_CASE_REGEX.test(ns);
+function isCamelCaseNamespace(namespace) {
+    return CAMEL_CASE_PATTERN.test(namespace);
 }
 /** Runtime reserved-name check. */
-function isReservedNamespace(ns) {
-    return RESERVED_NAMESPACES.includes(ns);
+function isReservedNamespace(namespace) {
+    return RESERVED_NAMESPACES.includes(namespace);
 }
 /**
  * Safety net — checks format + reservation at runtime.
@@ -120,88 +203,22 @@ function isReservedNamespace(ns) {
  * `Application.start()` (whole-manifest validation). Throws
  * `BonsaiNamespaceError` with a stable code.
  */
-function assertValidNamespace(ns, options) {
-    if (typeof ns !== "string" || ns.length === 0) {
-        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace must be a non-empty string, received: ${String(ns)}`);
+function assertValidNamespace(namespace, options) {
+    if (typeof namespace !== "string" || namespace.length === 0) {
+        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace must be a non-empty string, received: ${String(namespace)}`);
     }
-    if (!isCamelCaseNamespace(ns)) {
-        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace "${ns}" must be camelCase (lowercase first letter, letters only)`);
+    if (!isCamelCaseNamespace(namespace)) {
+        throw new BonsaiNamespaceError("NAMESPACE_INVALID_FORMAT", `Namespace "${namespace}" must be camelCase (lowercase first letter, letters only)`);
     }
-    if (isReservedNamespace(ns) && options?.framework !== true) {
-        throw new BonsaiNamespaceError("NAMESPACE_RESERVED", `Namespace "${ns}" is reserved by the framework`);
+    if (isReservedNamespace(namespace) && options?.framework !== true) {
+        throw new BonsaiNamespaceError("NAMESPACE_RESERVED", `Namespace "${namespace}" is reserved by the framework`);
     }
 }
 
-/**
- * @bonsai/feature — Feature base class
- *
- * The 5 capabilities (ADR-01), realised on the kernel (migration lot M6.1):
- *   C1 — ctx.emit(event, payload) on its own Channel (typed by TChannelDef, ADR-14)
- *   C2 — handle(command) through auto-discovered on{Name}Command(payload, ctx) methods
- *   C3 — listen(event) on declared external Channels through on{Channel}{EventName}Event(payload, ctx)
- *   C4 — reply(query) through auto-discovered on{Name}Query(params, ctx) methods
- *   C5 — ctx.query(token, name, params) to declared Channels (typed by the token, ADR-14)
- *
- * Every handler receives a context as second argument: there is no `this.emit`,
- * `this.request` or `this.entity.mutate` any more. A handler runs inside a
- * validation unit of the kernel (G7): its mutations and emissions are
- * applied together or not at all. A Feature never addresses a Command (D17).
- *
- * Invariants:
- *   I1  — A Feature can only emit() on its own Channel, never on another Feature's
- *   I2  — A Feature can listen to Events of declared external Channels
- *   I3  — A Feature can only reply on its own Channel
- *   I6  — An Entity is only accessible to its owning Feature
- *   I21 — Every Feature MUST be registered in the application manifest under
- *         a unique, flat camelCase namespace key (ADR-08)
- *   I22 — namespace ↔ Feature ↔ Entity is a strict 1:1:1 relation
- *   I48 — Handlers are auto-discovered by naming convention
- *   I68 — The namespace is carried by the application manifest, not by a
- *         `static` on the Feature class (ADR-08)
- *   I72 — `TSelfNS` must match exactly the key the Feature is registered
- *         under in the manifest (ADR-08)
- *   I73 — Every concrete Feature MUST expose `static readonly channel:
- *         TChannelToken<TChannelDef, TSelfNS>` — the bridge between the class
- *         and its typed Channel (ADR-14)
- *   I74 — `TChannelDef` is co-located in the domain's `.feature.ts` file
- *         (no separate `.channel.ts`) (ADR-14)
- *   I75 — No `any`/`unknown` in the public surface of Channel/Feature/View;
- *         internal casts are documented and contained (ADR-14)
- *   I76 — The handler contexts (`emit`, `query`, `mutate`) are strictly
- *         typed by `TDef` — key = `keyof TDef[lane]`, never a free `string`
- *         (ADR-14)
- *   I79 — The Feature's `ctx.query` only accepts a typed `TChannelToken`;
- *         `abstract get listens()`/`abstract get queries()` carry these tokens
- *         as instance declarations (ADR-14, ADR-09 — I93)
- *   I93 — `listens` and `queries` are instance `abstract get` on Feature
- *         (ADR-09 — TS2515 when missing on a concrete class)
- *   I94 — The Feature constructor is inert: assertValidNamespace + #namespace
- *         only. No kernel/Entity side effect.
- *   I96 — Entity handlers `on<Key>EntityUpdated`/`onAnyEntityUpdated` are
- *         auto-discovered on the Feature (same mechanism as I48), dispatched
- *         in alphabetical order of `changedKeys`, then the catch-all. Unknown
- *         key → bootstrap error. The notification is a deferred local message
- *         the Feature sends to itself after the mutation (G5, D8): a throwing
- *         handler fails its own unit, never the one that mutated.
- *
- * @packageDocumentation
- */
 var _Feature_instances, _a, _Feature_namespace, _Feature_entity, _Feature_methodNames, _Feature_run, _Feature_queryContext, _Feature_featureContext, _Feature_checkEntityHandlers, _Feature_dispatchEntityEvent;
-// ─── Framework description of a Feature ──────────────────────────────────────
-const DESCRIBE = Symbol("bonsai.feature.describe");
 /** Name of the local message a Feature sends itself after a mutation (I96). */
 const ENTITY_UPDATED = "entityUpdated";
-/**
- * @internal Framework use only (`Application`).
- *
- * Builds the description the kernel needs to create the Feature as a child of
- * the root: its Channel, subscriptions, local message, Entity and initial
- * Query dependencies (D16, C.1). Creates the Entity (I22).
- */
-function describeFeature(feature) {
-    return feature[DESCRIBE]();
-}
-const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
+const lowerFirst = (text) => text[0].toLowerCase() + text.slice(1);
 // ─── Feature abstract class ──────────────────────────────────────────────────
 /**
  * Feature — business unit parameterised by its Entity class, its Channel
@@ -209,19 +226,24 @@ const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
  *
  * Type parameters:
  *   - `TEntity`     : the Entity class (ADR-09 — encodes I22 at type level)
- *   - `TChannelDef` : the contract of its own Channel — command, event and
+ *   - `TChannel` : the contract of its own Channel — command, event and
  *                     request types (ADR-14 — I74, I76). Defaults to
  *                     `TChannelDefinition` (all lanes `Record<string, unknown>`)
  *                     for untyped use.
- *   - `TSelfNS`     : the namespace this Feature expects to be registered
+ *   - `TSelfNamespace` : the namespace this Feature expects to be registered
  *                     under in the application manifest (ADR-08 — I72).
  *                     Defaults to `string` for unparameterised subclasses.
+ *   - `TDependencies`  : the Channels it listens to, queries and depends on at
+ *                     startup (P2, D16 — I2, I17, C.1), declared once as a
+ *                     constant and returned by `get dependencies()`. Every
+ *                     handler context is typed by it: `context.query` accepts
+ *                     only the queried tokens. Defaults to no dependency.
  *
  * **The namespace is not declared on the class** (no `static namespace`,
  * ADR-08 — I68). It is:
  *   - injected by the constructor (immutable from construction)
  *   - derived from the application manifest key (source of truth — I69)
- *   - checked at compile time by `StrictManifest<M>` through `satisfies`
+ *   - checked at compile time by `StrictManifest<TManifest>` through `satisfies`
  *   - checked at runtime by `assertValidNamespace()` (safety net — I71)
  *
  * **The Events a Feature may emit are declared on its `static readonly
@@ -229,15 +251,6 @@ const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
  * not declared.
  */
 class Feature {
-    /**
-     * Tokens of the Features this Feature queries **during its own initial
-     * unit** (C.1): the kernel starts the Feature after them, whatever the order
-     * of the Manifest. Optional (none by default). Each must also be declared in
-     * `queries`; a cycle is refused before startup.
-     */
-    get dependsOn() {
-        return [];
-    }
     // ─── Constructor ───────────────────────────────────────────────────────
     /**
      * Creates a Feature bound to the given namespace.
@@ -252,7 +265,9 @@ class Feature {
         _Feature_entity.set(this, null);
         // A class provided by the framework (static `framework`, e.g. the router) may take a reserved namespace.
         // The Application manifest still refuses a reserved key: only the Application instantiates it (I71).
-        assertValidNamespace(namespace, { framework: new.target.framework === true });
+        assertValidNamespace(namespace, {
+            framework: new.target.framework === true
+        });
         __classPrivateFieldSet(this, _Feature_namespace, namespace, "f");
     }
     // ─── Public API ────────────────────────────────────────────────────────
@@ -265,11 +280,11 @@ class Feature {
     /**
      * Access to the Entity description and read methods (I6 — exclusive owner).
      * `protected`: only the Feature and its subclasses reach it. Its `state` is
-     * readable only inside a handler; mutation goes through `ctx.mutate`.
+     * readable only inside a handler; mutation goes through `context.mutate`.
      */
     get entity() {
         if (__classPrivateFieldGet(this, _Feature_entity, "f") === null) {
-            throw new Error(`[Bonsai Feature] "${__classPrivateFieldGet(this, _Feature_namespace, "f")}": the Entity exists only once the Feature is started by its Application (I94).`);
+            throw new BonsaiError("NOT_STARTED", `"${__classPrivateFieldGet(this, _Feature_namespace, "f")}": the Entity exists only once the Feature is started by its Application (I94).`);
         }
         return __classPrivateFieldGet(this, _Feature_entity, "f");
     }
@@ -279,15 +294,21 @@ class Feature {
      * Override it in subclasses. It receives the same context as a handler.
      */
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    onInit(_ctx) {
+    onInit(_context) {
         // Default no-op — subclasses override
     }
     // ─── Framework description (internal) ──────────────────────────────────
-    [(_Feature_namespace = new WeakMap(), _Feature_entity = new WeakMap(), _Feature_instances = new WeakSet(), DESCRIBE)]() {
+    /**
+     * @param serverState — the state the server rendered for this namespace
+     *   (ADR-24 H5, ADR-39): it replaces `defineInitialState()` as the initial
+     *   state of the Entity, without any Event; the kernel freezes it and the
+     *   schema and invariants check it at the end of startup (A4.a, G7).
+     */
+    [(_Feature_namespace = new WeakMap(), _Feature_entity = new WeakMap(), _Feature_instances = new WeakSet(), DESCRIBE)](serverState) {
         const namespace = __classPrivateFieldGet(this, _Feature_namespace, "f");
         // I22 — 1:1 Entity creation through the Entity getter (ADR-09)
-        const EntityCtor = this.Entity;
-        const entity = new EntityCtor();
+        const EntityClass = this.Entity;
+        const entity = new EntityClass();
         __classPrivateFieldSet(this, _Feature_entity, entity, "f");
         const definition = describeEntity(entity);
         const methods = __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_methodNames).call(this);
@@ -302,16 +323,17 @@ class Feature {
         for (const method of methods) {
             let match = method.match(/^on([A-Z][a-zA-Z]*)Command$/);
             if (match) {
-                commands[lowerFirst(match[1])] = (payload, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)));
+                commands[lowerFirst(match[1])] = (payload, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)));
                 continue;
             }
             match = method.match(/^on([A-Z][a-zA-Z]*)Query$/);
             if (match) {
-                queries[lowerFirst(match[1])] = (params, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](params, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, c)));
+                queries[lowerFirst(match[1])] = (params, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](params, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context)));
             }
         }
-        // Subscriptions to the declared external Channels (C3, I2, I48)
-        for (const external of this.listens) {
+        const dependencies = this.dependencies;
+        // Subscriptions to the declared external Channels, Features and adapters (C3, I2, I48)
+        for (const external of [...(dependencies.listens ?? []), ...(dependencies.adapters?.listens ?? [])]) {
             const channelPascal = external.namespace[0].toUpperCase() + external.namespace.slice(1);
             const prefix = `on${channelPascal}`;
             for (const method of methods) {
@@ -323,71 +345,76 @@ class Feature {
                 listens.push({
                     namespace: external.namespace,
                     event: lowerFirst(eventPascal),
-                    handler: (payload, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)))
+                    handler: (payload, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => self[method](payload, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
                 });
             }
         }
         return {
             name: namespace,
             channel: { namespace, events, commands, queries },
+            queriedNamespaces: [
+                ...(dependencies.queries ?? []),
+                ...(dependencies.adapters?.queries ?? [])
+            ]
+                .map((token) => token.namespace),
             listens,
             locals: {
-                [ENTITY_UPDATED]: (event, c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c)))
+                // ADR-40: a restoration of the DevTools, admitted with an unknown antecedent.
+                [RESTORE_ENTITY]: (state, context) => restoreEntity(context, ENTITY_UPDATED, state),
+                [ENTITY_UPDATED]: (event, context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_dispatchEntityEvent).call(this, event, __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context)))
             },
-            entity: definition,
-            init: (c) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, c, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, c))),
-            dependsOn: this.dependsOn.map((t) => t.namespace)
+            entity: serverState === undefined
+                ? definition
+                : { ...definition, initial: serverState.state },
+            init: (context) => __classPrivateFieldGet(this, _Feature_instances, "m", _Feature_run).call(this, context, () => this.onInit(__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_featureContext).call(this, context))),
+            dependsOn: (dependencies.dependsOn ?? []).map((token) => token.namespace)
         };
     }
 }
 _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
     const names = new Set();
-    for (let proto = Object.getPrototypeOf(this); proto !== null && proto !== _a.prototype; proto = Object.getPrototypeOf(proto)) {
-        for (const name of Object.getOwnPropertyNames(proto))
+    for (let prototype = Object.getPrototypeOf(this); prototype !== null && prototype !== _a.prototype; prototype = Object.getPrototypeOf(prototype)) {
+        for (const name of Object.getOwnPropertyNames(prototype))
             names.add(name);
     }
     return [...names];
-}, _Feature_run = function _Feature_run(c, fn) {
+}, _Feature_run = function _Feature_run(context, action) {
     const entity = __classPrivateFieldGet(this, _Feature_entity, "f");
-    const restore = bindEntityState(entity, () => c.state());
+    const restore = bindEntityState(entity, () => context.state());
     try {
-        return fn();
+        return action();
     }
     finally {
         restore();
     }
-}, _Feature_queryContext = function _Feature_queryContext(c) {
+}, _Feature_queryContext = function _Feature_queryContext(context) {
+    // The tokens are restricted by the type (P2, I17); the kernel checks the namespace again.
+    const query = (token, name, params) => context.query(token.namespace, name, params);
     return {
-        query: (token, name, params) => c.query(token.namespace, name, params)
+        cause: context.cause,
+        query: query
     };
-}, _Feature_featureContext = function _Feature_featureContext(c) {
-    const mutate = (intent, paramsOrRecipe, maybeRecipe) => {
-        const params = typeof paramsOrRecipe === "function" ? null : paramsOrRecipe;
-        const recipe = typeof paramsOrRecipe === "function" ? paramsOrRecipe : maybeRecipe;
-        const change = c.mutate(recipe);
-        if (change === null)
-            return null; // no-op: no notification
-        const event = {
-            intent,
-            payload: params?.payload,
-            metas: params?.metas,
-            // Keys derived from the first path segment of each patch (I97)
-            changedKeys: [...new Set(change.patches.map((p) => String(p.path[0])))],
-            patches: [...change.patches],
-            inversePatches: [...change.inversePatches],
-            previousState: change.previous,
-            nextState: change.next,
-            timestamp: Date.now()
-        };
-        // The notification is a deferred local message (G5, D8).
-        c.local(ENTITY_UPDATED, event);
-        return event;
+}, _Feature_featureContext = function _Feature_featureContext(context) {
+    const mutate = entityMutation(context, ENTITY_UPDATED);
+    // The tokens are restricted by the type (ADR-36, D17); checked again here, a
+    // Feature addressing a Command elsewhere than to a declared adapter of the domain.
+    const triggered = new Set((this.dependencies.adapters?.triggers ?? []).map((token) => token.namespace));
+    const trigger = (token, command, payload) => {
+        if (!triggered.has(token.namespace)) {
+            throw new BonsaiError("UNDECLARED_DEPENDENCY", `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" addresses "${token.namespace}:${command}" without declaring it ` +
+                `in \`adapters.triggers\`. A Feature commands only the adapters of the domain it declares (D17).`);
+        }
+        context.trigger(token.namespace, command, payload);
     };
-    return {
-        ...__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, c),
-        emit: (event, payload) => c.emit(event, payload),
+    const featureContext = {
+        ...__classPrivateFieldGet(this, _Feature_instances, "m", _Feature_queryContext).call(this, context),
+        emit: (event, payload) => context.emit(event, payload),
         mutate: mutate
     };
+    // Present only when the Feature commands an adapter of the domain: otherwise it commands nothing (D17).
+    return triggered.size > 0
+        ? { ...featureContext, trigger: trigger }
+        : featureContext;
 }, _Feature_checkEntityHandlers = function _Feature_checkEntityHandlers(methods, initial) {
     const stateKeys = new Set(Object.keys(initial));
     for (const method of methods) {
@@ -395,22 +422,26 @@ _a = Feature, _Feature_methodNames = function _Feature_methodNames() {
         if (!match || match[1] === "Any")
             continue;
         const key = lowerFirst(match[1]);
-        hardInvariant(stateKeys.has(key), `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`, "I96", __classPrivateFieldGet(this, _Feature_namespace, "f"));
+        hardInvariant(stateKeys.has(key), {
+            message: `Feature "${__classPrivateFieldGet(this, _Feature_namespace, "f")}" declares entity handler "${method}" for unknown key "${key}"`,
+            invariant: "UNKNOWN_ENTITY_KEY",
+            component: __classPrivateFieldGet(this, _Feature_namespace, "f")
+        });
     }
-}, _Feature_dispatchEntityEvent = function _Feature_dispatchEntityEvent(event, ctx) {
+}, _Feature_dispatchEntityEvent = function _Feature_dispatchEntityEvent(event, context) {
     const self = this;
     for (const key of [...event.changedKeys].sort()) {
         const handlerName = `on${key[0].toUpperCase()}${key.slice(1)}EntityUpdated`;
         if (typeof self[handlerName] !== "function")
             continue;
-        const keyPatches = event.patches.filter((p) => String(p.path[0]) === key);
-        const prev = event.previousState[key];
+        const keyPatches = event.patches.filter((patch) => String(patch.path[0]) === key);
+        const previous = event.previousState[key];
         const next = event.nextState[key];
-        self[handlerName](prev, next, keyPatches, ctx);
+        self[handlerName](previous, next, keyPatches, context);
     }
     if (typeof self["onAnyEntityUpdated"] === "function") {
-        self["onAnyEntityUpdated"](event, ctx);
+        self["onAnyEntityUpdated"](event, context);
     }
 };
 
-export { BonsaiNamespaceError, Feature, RESERVED_NAMESPACES, assertValidNamespace, describeFeature, isCamelCaseNamespace, isReservedNamespace };
+export { BonsaiNamespaceError, Feature, RESERVED_NAMESPACES, RESTORE_ENTITY, assertValidNamespace, describeFeature, isCamelCaseNamespace, isReservedNamespace, mergeConsumedChannels };

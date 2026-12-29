@@ -3,7 +3,7 @@
 | Champ | Valeur |
 | --- | --- |
 | **Statut** | 🟢 Accepted |
-| **Livré** | ✅ branches, hooks, CI · ✅ numérotation recalée au jalon `v0.2.0` (le jalon strate 0 avait été tagué `v0.1.0-strate-0`), `package.json` du workspace alignés sur le tag · ⚠️ gate de régression limitée à 6 fichiers unitaires (noyau `kernel/root`, Entity, Feature, View, Composer, Foundation — pas Application) |
+| **Livré** | ✅ branches, hooks, CI · ✅ numérotation recalée au jalon `v0.2.0` (le jalon strate 0 avait été tagué `v0.1.0-strate-0`) · ✅ jalon `v1.0.0-rc.1` (29 décembre 2026) · `package.json` du workspace alignés sur le tag · ⚠️ gate de régression limitée à 6 fichiers unitaires (noyau `kernel/root`, Entity, Feature, View, Composer, Foundation — pas Application) |
 | **Spec** | [CONTRIBUTING.md](../../CONTRIBUTING.md) · [CHANGELOG.md](../../CHANGELOG.md) |
 
 ## Contexte
@@ -21,7 +21,10 @@ jalons seulement. `main` ne porte que des états validés et tagués.
 
 **SemVer `0.x.y` avant la v1** : **MINOR = fin de strate** (`0.2.0` strate 0,
 `0.3.0` strate 1, `0.4.0` strate 2), PATCH = correction intra-strate, `1.0.0` =
-API publique stable. Historique dans `CHANGELOG.md` (Keep a Changelog).
+API publique stable. *Écart assumé* : les strates 1 à 3 ont été livrées sur
+`develop` sans jalon intermédiaire ; le jalon suivant `0.2.0` est
+`1.0.0-rc.1`, release candidate de la v1 complète. Elle devient `1.0.0` une fois
+l'API éprouvée ; un changement cassant d'ici là passe par `1.0.0-rc.N`. Historique dans `CHANGELOG.md` (Keep a Changelog).
 
 **Messages de commit Conventional Commits** : `type(scope)?: description`.
 

@@ -11,7 +11,7 @@
 #     I11, I27, I29, I55, I97 → hors du champ de P9, prouvées par les tests ;
 #   - règle structurelle vérifiée trop tard : I20 → écart à P9, à remonter au compile-time.
 #   I37 était mal qualifié (garanti par construction) : requalifié en mode `type`.
-#   I54 requalifié en mode `type` le 30/09 : metas requises partout + type opaque (brand).
+#   I54 : requalifié en mode `type` le 30/09, puis rendu au mode `run` (ADR-04 : `context.cause` gelé, pas de type opaque).
 
 - id: I66
   nature: E
@@ -20,7 +20,7 @@
   enonce: Le bootstrap est la frontière de confiance — après `app.start()` les garanties sont vérifiées, avant, aucun `trigger`/`emit`/`request` n'est accepté.
   mode: boot
   # Aucun contexte n'existe hors d'une unité de la racine démarrée ; un contexte conservé et utilisé après son unité
-  # est refusé (NO_UNIT, root.test.ts, « A5.a, I66 »).
+  # est refusé (NO_UNIT, root.unit-lifecycle.test.ts, « A5.a, I66 »).
   etat: livre
 
 - id: I102
@@ -32,25 +32,28 @@
     À l'exécution, on ne peut plus empêcher la violation, seulement la détecter : échouer tout de
     suite, avec le contexte (intent, correlationId, profondeur), réduit au minimum la distance entre
     la faute et son diagnostic. Une dégradation silencieuse repousserait le symptôme loin de sa cause.
-  # Livré : I98 (EntityReentrancyError). Partiel : I65 (console.error, ErrorReporter ⏳).
-  # Cible : I8, I9 (metas, strate 1b).
+  # Réalisé : toute erreur du framework est une `BonsaiError` à code stable, levée à la première violation et datée
+  # par le contexte causal de son unité (`context`, ADR-04, ADR-05) ; I65 : échec signalé dans la trace, hors transport
+  # (composer.reconciliation.test.ts, « ADR-05, I102 » ; root.refusals.test.ts, « ADR-04, I54 »).
   mode: run
-  etat: partiel
+  etat: livre
 
 - id: I75
   nature: C
   parents: [P9]
   roles: [Channel, Feature, View]
   enonce: Aucun `any` ni `unknown` dans les signatures publiques de `Channel`, `Feature` ou `View`.
-  # Tests de type seulement ; aucune configuration ESLint dans le dépôt.
   mode: revue
+  # Mode revue : les tests de type couvrent la surface (view-contract.channels.types.test.ts) ; aucune règle de lint
+  # outillée. `unknown` reste légitime pour une donnée non typée par le contrat (paramètres de création génériques) :
+  # l'invariant vise `any` et `unknown` non justifiés. Écart connu de la v1.
   etat: partiel
 
 - id: I76
   nature: C
   parents: [P9, P3]
   roles: [Channel]
-  enonce: Les méthodes de `Channel` sont typées par `TDef` — un nom de message est une clé de la voie, jamais une `string` libre.
+  enonce: Les méthodes de `Channel` sont typées par `TChannel` — un nom de message est une clé de la voie, jamais une `string` libre.
   mode: type
   etat: livre
 
@@ -65,12 +68,26 @@
     (`onAddItemCommand`), où seul le `camelCase` plat donne un identifiant valide et lisible ; et
     elle appartient au vocabulaire du domaine — une action, un fait, une question —, fait de noms
     et de verbes où un chiffre n'a pas de sens métier.
-  # Écart relevé le 30/09 : `CamelCase<S>` ne contraint que les clés du manifest ; une clé
-  # `addItem2` ou `add_item` dans un Channel compile aujourd'hui sans erreur. Mécanisme visé :
-  # appliquer `CamelCase<K>` aux clés de `TChannelDefinition`. La grammaire des noms
-  # (verbNoun, nounVerbed, nominal) reste une convention de style, hors de cette ligne.
   mode: type
-  etat: cible
+  # ADR-43 : Feature<TEntity, TChannel extends TChannelDefinition & TCamelCaseChannel<TChannel>> — une clé de
+  # Command, d'Event ou de Query hors camelCase plat ne compile pas (channel-keys.types.test.ts). Les adaptateurs
+  # du catalogue suivent la règle par construction.
+  etat: livre
+
+- id: I104
+  nature: D
+  parents: [I76, I6]
+  roles: [Entity, Feature]
+  enonce: "L'intent de `context.mutate()` appartient à la liste fermée que déclare l'Entity (`Entity<TStructure, TIntent>`), de forme `ns:verbe`, et son préfixe est le namespace de la Feature propriétaire."
+  pourquoi: >
+    Même symétrie que I76 : un discriminant d'API est une clé déclarée, jamais une `string` libre.
+    L'intent est la clé de l'audit, des DevTools et de l'undo (ADR-10) ; une faute de frappe ne
+    casse rien à l'exécution, elle fausse la trace. L'Entity ignore son namespace (I22) : elle ne
+    vérifie que la forme, la Feature, qui le connaît, vérifie le préfixe (ADR-12).
+  # Type seul : un cast contourne la liste, aucun contrôle à l'exécution. La grammaire verbNoun
+  # reste une convention de revue. Une Entity jamais mutée déclare `never`.
+  mode: type
+  etat: livre
 
 - id: I77
   nature: C
@@ -92,7 +109,7 @@
   nature: C
   parents: [P9, P2]
   roles: [Feature]
-  enonce: "Le `ctx.query` d'une Feature n'accepte qu'un `TChannelToken` typé, jamais un namespace `string` libre."
+  enonce: "Le `context.query` d'une Feature n'accepte qu'un `TChannelToken` typé déclaré dans les `queries` de ses dépendances, jamais un namespace `string` libre."
   mode: type
   etat: livre
 
@@ -124,7 +141,7 @@
   nature: D
   parents: [I88]
   roles: [Feature]
-  enonce: Toute Feature concrète `implements TFeatureCallbacks<TDef, TListens>` ; un handler absent ou mal signé est une erreur de compilation.
+  enonce: Toute Feature concrète `implements TFeatureCallbacks<TChannel, TEntity, TDependencies>` ; un handler absent ou mal signé est une erreur de compilation.
   pourquoi: >
     `listens` ne porte que des tokens de Channel : aucun filet runtime ne peut détecter un handler
     d'Event manquant, la garantie est donc exclusivement compile-time, asymétrie assumée avec I82 (ADR-09).
@@ -135,11 +152,15 @@
   nature: D
   parents: [I88]
   roles: [View]
-  enonce: "`implements TViewCallbacks<TVC>` rend obligatoires les handlers d'Event et les handlers DOM déclarés ; un filet, quand la View est décrite au noyau, couvre les contournements."
+  enonce: "`implements TViewCallbacks<TContract>` rend obligatoires les handlers d'Event et les handlers DOM déclarés, sauf pour un Event référencé par le `on` d'un binding de template, dont le handler est facultatif ; un filet, quand la View est décrite au noyau, couvre les contournements."
   pourquoi: >
     La déclaration est l'engagement : un Event ou un événement DOM déclaré sans handler est refusé
     à la compilation, et quand la View est décrite au noyau pour le code JS ou casté (ADR-14).
+    Un Event qui relance un template a déjà son traitement déclaré : le `on` du binding (ADR-26).
   mode: type+boot
+  # Livré : handler exigé pour chaque Event écouté et chaque événement DOM déclaré ; facultatif pour un Event
+  # d'un `on` via `TViewCallbacks<TContract, typeof templates>` et le filet de description (ADR-26 ;
+  # view-templates.types.test.ts, view-templates.projection.test.ts, « I82 »).
   etat: livre
 
 - id: I84
@@ -180,10 +201,11 @@
   nature: D
   parents: [P9]
   roles: [Feature]
-  enonce: "`listens` et `queries` sont des `abstract get` d'instance que toute Feature concrète implémente."
+  enonce: "Les dépendances d'une Feature (`listens`, `queries`, `dependsOn`, `adapters`) sont un `abstract get dependencies()` d'instance, typé par son quatrième paramètre de type, que toute Feature concrète implémente."
   pourquoi: >
-    Des getters d'instance, lus après un constructeur inerte (I94), permettent de valider les
-    références au bootstrap (I70) tout en étant imposés au compile-time (ADR-09).
+    Un getter d'instance, lu après un constructeur inerte (I94), permet de valider les références
+    au bootstrap (I70) tout en étant imposé au compile-time (ADR-09). Un seul objet, lié au paramètre
+    de type, empêche de déclarer une dépendance dans les types et d'en renvoyer une autre.
   mode: type
   etat: livre
 
@@ -196,7 +218,7 @@
     Une lecture unique fige les dépendances déclarées au moment du montage : un composant ne peut
     pas élargir ses canaux en cours d'exécution (ADR-14).
   mode: boot
-  # Lecture unique dans la description de la View (view.test.ts, « I81 »).
+  # Lecture unique dans la description de la View (view.facts-and-projections.test.ts, « I81 »).
   etat: livre
 
 - id: I83
@@ -214,9 +236,9 @@
   nature: D
   parents: [P9]
   roles: [View]
-  enonce: "`ui<TEl>()(events)` est le helper officiel pour construire une `TUIEntry`."
+  enonce: "`ui<TElement>()(events)` est le helper officiel pour construire une `TUIEntry`."
   pourquoi: >
-    La forme curryfiée préserve l'inférence littérale de `events` et le sous-type d'élément `TEl`,
+    La forme curryfiée préserve l'inférence littérale de `events` et le sous-type d'élément `TElement`,
     que l'écriture directe perd (ADR-14).
   mode: revue
   etat: convention
@@ -236,12 +258,14 @@
   nature: D
   parents: [I85, P2]
   roles: [View]
-  enonce: Tout événement déclaré dans `events` appartient à `TEventsFor<TEl>` ; les `CustomEvent` arbitraires sont exclus.
+  enonce: Tout événement déclaré dans `events` appartient à `TEventsFor<TElement>` ; les `CustomEvent` arbitraires sont exclus.
   pourquoi: >
     La communication entre composants passe par les Channels : autoriser des `CustomEvent` DOM
     ouvrirait un canal non déclaré (P2) (ADR-15).
   mode: type
-  etat: partiel
+  # ADR-15 : `ui<TElement>()` contraint les événements à TEventsFor<TElement> ; TUIContract réunit les entrées
+  # de tous les éléments (TAnyUIEntry) : input, change, submit, toggle, média (view-contract.ui-events.types.test.ts).
+  etat: livre
 
 - id: I90
   nature: C
@@ -255,9 +279,11 @@
   nature: D
   parents: [I85]
   roles: [View]
-  enonce: "`TEventsFor<TEl>` est la table officielle entre sous-types d'éléments HTML et événements DOM cohérents."
+  enonce: "`TEventsFor<TElement>` est la table officielle entre sous-types d'éléments HTML et événements DOM cohérents."
   pourquoi: >
     Une table maintenue par le framework rend les événements autorisés dépendants du type d'élément,
     plutôt que d'accepter tout `HTMLElementEventMap` (ADR-15).
   mode: type
-  etat: partiel
+  # ADR-15 : table par élément ; conteneurs (div, listes, tables) : base et défilement ; HTMLElement générique et
+  # éléments non listés : union large (view-contract.ui-events.types.test.ts).
+  etat: livre

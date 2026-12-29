@@ -46,7 +46,7 @@ Avant de parler de règles, il faut savoir **de quoi** elles parlent. Bonsai dis
 - **L'infrastructure de communication**, c'est le service postal : elle achemine les messages entre composants. Elle ne fait pas partie du modèle non plus : elle n'est propriétaire de rien et ne prend part à aucune conversation.
 - **Les systèmes extérieurs** sont les services avec lesquels l'application échange des informations : une API de paiement, un serveur de données. Ils ne fournissent pas à l'application ses conditions d'existence, comme l'hôte, et ne transportent pas ses messages, comme l'infrastructure de communication.
 
-**Attention : l'infrastructure de communication n'est pas la seule racine du noyau (`Root`).** Le nom est volontairement celui d'un ensemble : c'est **toute la logique de communication qui n'appartient pas à l'API publique** : la racine du noyau, qui en est la pièce centrale, mais aussi la tuyauterie interne des classes de base, celle qui se cache derrière `trigger()`, `query()`, `emit()` ou l'abonnement aux Events. Quand une View écrit `ctx.trigger("cart:addItem", …)`, elle ne voit jamais la racine du noyau : c'est la classe de base `View`, fournie par Bonsai, qui prend le message en charge, y attache son contexte causal et le fait acheminer. Cette tuyauterie fait partie de l'infrastructure de communication.
+**Attention : l'infrastructure de communication n'est pas la seule racine du noyau (`Root`).** Le nom est volontairement celui d'un ensemble : c'est **toute la logique de communication qui n'appartient pas à l'API publique** : la racine du noyau, qui en est la pièce centrale, mais aussi la tuyauterie interne des classes de base, celle qui se cache derrière `trigger()`, `query()`, `emit()` ou l'abonnement aux Events. Quand une View écrit `context.trigger("cart:addItem", …)`, elle ne voit jamais la racine du noyau : c'est la classe de base `View`, fournie par Bonsai, qui prend le message en charge, y attache son contexte causal et le fait acheminer. Cette tuyauterie fait partie de l'infrastructure de communication.
 
 La frontière est simple : **ce que le développeur écrit appartient au modèle ; ce que Bonsai fait pour transporter ses messages appartient à l'infrastructure de communication.** Le développeur ne peut ni la contourner ni la modifier, et c'est ce qui lui permet de tenir ses garanties.
 
@@ -398,6 +398,8 @@ Tout ce qui vient du navigateur hors du corps de la page (titre, taille de la fe
 
 **Le catalogue des adaptateurs (annexe B).** Bonsai fournit une liste fermée de catégories pour le navigateur : document, Viewport, défilement, historique, stockages (local, session, base indexée, cache, cookies), cycle de vie, connectivité, environnement (langue, fuseau) et presse-papiers. Tu actives ceux dont tu as besoin ; une spécialisation agit sur des valeurs déjà admises, jamais sur la connexion à l'hôte ni sur la causalité. En V1, sélectionner la dernière notification **déjà contextualisée** conserve sa qualification et son contexte et abandonne les autres ; cela ne répare pas une causalité perdue par l'hôte. Une agrégation nécessitant plusieurs parents est hors V1 (D19, B.4). Une API absente du catalogue et non prévue par B.6, comme la caméra, n'est pas conforme en V1. Les fiches sont dans [adaptateurs/](adaptateurs/).
 
+**En pratique (`@bonsai/host`, ADR-36).** Tu déclares les adaptateurs dans l'`Application` : `adapters: [HistoryAdapter, LocalStorageAdapter.scope("cartStorage", { prefix: "cart:" })]`. Un adaptateur à instance unique se donne par sa classe, ou par `with(paramètres)` ; une catégorie à instances multiples exige `scope(namespace, paramètres)`, qui donne à chaque instance son nom et son périmètre. Une View, un Behavior ou un Composer les atteint par `get adapters()`, à côté de `get features()` : la clé distincte dit dans le code quels Channels appartiennent au navigateur, et un bouton « retour » s'écrit `context.trigger("history:back", null)`, vérifié à la compilation. Une Feature, elle, ne déclare que des adaptateurs du **domaine**, sous la clé `adapters` de ses dépendances, et peut leur donner des ordres : `context.trigger(cartStorage.channel, "set", { … })`. L'historique, adaptateur de l'interface, lui est refusé dès la compilation (A4.b).
+
 **Une seule écriture physique coordonnée (B.2/B.3).** Document, historique, **défilement et presse-papiers** sont chacun limités à une instance par hôte, toutes racines Bonsai coordonnées confondues. Les périmètres des stockages sont disjoints aussi **entre racines** : préfixes de clés, noms de bases, caches ou cookies. L'exclusivité porte sur le périmètre physique piloté, pas seulement sur les noms des Channels. Elle ne prétend pas contrôler les scripts ou onglets non coordonnés, dont les modifications restent des faits extérieurs.
 
 **Le routeur.** Bonsai fournit une Feature `router` (D15), activable au Manifest ; l'application peut aussi déclarer la projection de sa propre Feature de navigation. Elle garde l'état de navigation et émet `router:routeChanged { route, mode }`, sans toucher à l'adresse, support de l'interface tenu par l'adaptateur historique. En réaction à un clic, fait indépendant établi, une View adresse `router:navigate { location: /products/42, mode: push }` ; le routeur met à jour son état et émet `routeChanged` ; l'adaptateur prépare l'ajout d'entrée, engagé après validation ; `ProductFeature` charge le produit ; la View affiche le résultat. Dans une réaction autorisée, la View peut aussi demander `history:back` : le routeur ne le peut pas, car le domaine n'adresse rien à l'interface (A4).
@@ -426,6 +428,8 @@ Un composant du domaine. Elle est propriétaire d'un nom attribué par l'Applica
 
 *Choix de Bonsai :* elle déclare à l'avance ce qu'elle écoute et interroge, et ses traitements en sont dérivés (D16) ; elle ne donne jamais d'ordre à une autre Feature, mais peut en donner aux adaptateurs du domaine (D17).
 
+Concrètement, ces déclarations forment un seul objet, ses **dépendances** : les Channels qu'elle écoute (`listens`), ceux qu'elle interroge (`queries`) et ceux qu'elle doit consulter dès son démarrage (`dependsOn`). Tu l'écris une fois, à côté de la classe, et tu le rends par `get dependencies()`. Tout le reste en découle : TypeScript exige un traitement par Event écouté, et `context.query` n'accepte que les Channels de `queries`. Interroger un Channel non déclaré, c'est créer une dépendance cachée, exactement ce que la médiation (A3) interdit : le code ne compile pas, et s'il échappe aux types, l'infrastructure de communication refuse la Query et fait échouer le traitement.
+
 ### Entity
 
 L'état métier d'une Feature, avec les opérations qui le modifient. **Une Entity n'est pas un composant** : elle n'a ni nom, ni Channel, ni existence propre. C'est une ressource de sa Feature. Quand l'Entity exécute `mutate()`, c'est en réalité la Feature qui agit. Ses invariants métier sont écrits par toi et vérifiés à la fin du démarrage et à la fin des unités de validation (A4, §2.5), pas à chaque Query imbriquée de sa Feature.
@@ -440,14 +444,15 @@ Cette restriction des sources générales n'interdit pas les **résultats instru
 
 Un composant de l'interface qui **décide quelle View afficher** dans une zone de la page. Il est propriétaire d'une part de la page, son *slot*, attribuée par son parent (la Foundation, ou une View qui déclare un emplacement). Il est le parent des Views qu'il affiche, et lui seul l'est : une View ne crée jamais une autre View (D11). Comme la View, il n'a ni nom ni Channel : on ne lui adresse rien, il reçoit des Events et peut poser des Queries (D6).
 
-Son travail tient en une fonction : `resolve`. Bonsai l'appelle à sa création, puis chaque fois qu'il reçoit un des Events qu'il a déclarés. Elle répond à une seule question : « quelle(s) View(s) doivent occuper mon slot maintenant ? », avec une View, plusieurs, ou aucune. Elle ne reçoit pas l'Event qui l'a déclenchée : elle consulte le domaine, si bien qu'un même état donne toujours le même écran (API cible, pas encore livrée) :
+Son travail tient en une fonction : `resolve`. Bonsai l'appelle à sa création, puis chaque fois qu'il reçoit un des Events qu'il a déclarés. Elle répond à une seule question : « quelle(s) View(s) doivent occuper mon slot maintenant ? », avec une View, plusieurs, ou aucune. Elle ne reçoit pas l'Event qui l'a déclenchée : elle consulte le domaine, si bien qu'un même état donne toujours le même écran. La route livrée n'a pas encore de motifs nommés (`/product/:id`, ADR-13) : on lit son chemin.
 
 ```typescript
-resolve(ctx) {
-  if (!ctx.query("auth:session", {}).loggedIn) return [{ view: "login", key: "login" }];
-  const route = ctx.query("router:currentRoute", {});
-  if (route.name === "product") return [{ view: "product", key: `product:${route.params.id}`, params: { productId: route.params.id } }];
-  return route.name === "cart" ? [{ view: "cart", key: "cart" }] : [];
+resolve(context) {
+  if (!context.query("auth:session", null).loggedIn) return [{ view: "login", key: "login" }];
+  const route = context.query("router:currentRoute", null);
+  const product = /^\/product\/([\w-]+)$/.exec(route.path);
+  if (product) return [{ view: "product", key: `product:${product[1]}`, params: { productId: product[1] } }];
+  return route.path === "/cart" ? [{ view: "cart", key: "cart" }] : [];
 }
 ```
 
@@ -489,17 +494,17 @@ Un morceau de code de View **réutilisable**, que tu greffes sur des Views sans 
 
 C'est ce qui rend le tracking juste. Pour un clic utilisateur sur « Ajouter au panier » (`data-track`), la View et son `TrackingBehavior` réagissent au même fait admis **une seule fois** par la View. Dans cette réaction autorisée, les deux Commands (`cart:addItem` et `analytics:trackInteraction`) partagent la même origine : le tracking peut apparaître dans la chaîne de l'ajout au panier. Le Behavior ne crée aucune permission supplémentaire de commander.
 
-Voici à quoi il ressemblera (API cible, pas encore livrée) :
+Voici à quoi il ressemble (livré en strate 2b) :
 
 ```typescript
 class TrackingBehavior extends Behavior<TTrackingContract> implements TBehaviorCallbacks<TTrackingContract> {
-  get features()   { return { analytics: { feature: AnalyticsFeature, listens: [], triggers: ["trackInteraction"], queries: [] } }; }
+  get features()   { return { analytics: { feature: AnalyticsFeature, listens: [], triggers: ["trackInteraction"], queries: [] } } satisfies TFeatureContract; }
   get uiEvents()   { return { tracked: ui<HTMLElement>()(["click"]) }; }
   get uiElements() { return { tracked: "[data-track]" }; }
 
   // un clic est un fait de l'hôte : le contexte permet d'adresser une Command
-  onTrackedClick(event: MouseEvent, ctx: TFactContext<TTrackingContract>): void {
-    ctx.trigger("analytics:trackInteraction", { category: this.params.category });
+  onTrackedClick(fact: TFact, context: TFactContext<TTrackingContract>): void {
+    context.trigger("analytics:trackInteraction", { category: this.params.category });
   }
 }
 
@@ -574,6 +579,7 @@ Les **gardes** sont les mécanismes qui détectent ou empêchent une violation d
 | Racine du noyau non exportée, pas de constructeur de Channel | construction | A3.b, A3.e : seul le propriétaire d'un Channel le désigne, y traite et y émet |
 | `emit` absent du type de la View | compilation | D6 et A3.e : sans Channel, une View n'a rien sur quoi émettre |
 | Handlers manquants détectés par `implements` | compilation | D16 : un traitement par message ou fait déclaré, et aucun autre |
+| Query vers un Channel non déclaré refusée | compilation, puis exécution en filet | D16 et A3 : un composant n'interagit qu'avec ce qu'il a déclaré, aucune dépendance cachée |
 | Namespaces vérifiés au bootstrap | démarrage | A2.a, A2.d et D1 : les identités sont attribuées à partir du manifest |
 | Éléments des Foundations distincts et non emboîtés ; désignation d'une View bornée à sa part vivante | démarrage, puis exécution pour les attributions futures | D3, A2.d et A3.c : pas d'accès à une part étrangère ni de réutilisation d'une attribution périmée |
 | Query vers une cible en cours de traitement refusée | exécution | G5 : pas de consultation réentrante, aucune lecture d'un état intermédiaire |

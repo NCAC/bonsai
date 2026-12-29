@@ -11,8 +11,10 @@ Ces sujets ont un ADR accepté ; seule la livraison est reportée.
 | Sujet | ADR | Ce qui manque |
 | --- | --- | --- |
 | Listes virtualisées | [ADR-23](adr/ADR-23-listes.md) | `VirtualizedList` (viewport, scroll, placeholders) |
+| Animations de liste | [ADR-23](adr/ADR-23-listes.md) | Callbacks `onInsert`/`onMove`/`onRemove` de `ProjectionList` ; une sortie animée (Promise) doit s'articuler avec l'engagement des effets (C.3) |
 | FormBehavior complet | [ADR-25](adr/ADR-25-formulaires.md) | Behavior réutilisable de formulaire (dirty tracking, validation Valibot) |
 | Mode ESM modulaire | [ADR-27](adr/ADR-27-mode-esm-modulaire.md) | `BonsaiRegistry`, modules `*.esm.js`, CLI `bonsai build` |
+| Directive `@ui` des templates | [ADR-22](adr/ADR-22-pdr.md) | Vérifier au build que chaque clé UI d'une View a son marqueur `@ui` dans le template, et réciproquement : compiler le template avec le contrat de la View |
 
 ## Pistes à instruire
 
@@ -20,10 +22,23 @@ Ces sujets ont un ADR accepté ; seule la livraison est reportée.
 
 *Origine : ADR-0006.* Un package de test officiel pour les applications :
 `createTestFeature()` (Channels déclarés simulés, accès au state),
-`createTestView()` (DOM simulé, assertions sur les `trigger`), `MockChannel`,
-et un `contractTest()` déclaratif, compatibles Jest et Vitest. Le framework se
+`createTestView()` (DOM simulé, assertions sur les `trigger`), `createTestBehavior()`
+(un Behavior seul sur un fragment DOM portant ses clés, promesse d'origine d'ADR-21),
+`MockChannel`, et un `contractTest()` déclaratif, compatibles Jest et Vitest. Le framework se
 teste déjà sans eux ; la question est l'ergonomie côté application, à trancher
 quand l'API publique sera stable.
+
+### Réduire la cérémonie de déclaration
+
+*Origine : relecture d'avant release v1 (X4).* Dans l'aperçu du README, le
+namespace `"cart"` s'écrit cinq fois (générique de la Feature, type et valeur du
+token, clé du manifest, intents) et l'objet des dépendances trois fois
+(générique, `implements`, getter). Les contrôles à la compilation garantissent
+leur cohérence : le risque n'est pas l'erreur mais la première impression.
+Pistes : dériver le type du token de sa valeur, déduire le générique des
+dépendances du getter. À arbitrer contre le principe « pas de magie » : chaque
+répétition supprimée doit rester une déclaration explicite et lisible, jamais
+une convention implicite.
 
 ### Event sourcing et historique des mutations
 
@@ -42,9 +57,9 @@ Foundation serait le seul composant à accéder à `document`, `window`,
 `<html>`, `<body>` et `<head>`. Recommandations non actées :
 
 - événements globaux déclarés comme une View (contrat UI pré-rempli, auto-discovery) ;
-- lecture de données serveur initiales : `readServerData<T>(id)` ;
+- lecture de données serveur initiales : `readServerData<TData>(id)` ;
 - hook `onShutdown()` pour les tests et le rechargement à chaud ;
-- extensions : `getMedia()`, `onError` global relié au rapport d'erreurs (ADR-05), `getHead()`/`setTitle()` ; `onIdle` plus tard.
+- extensions : `getMedia()`, `getHead()`/`setTitle()` ; `onIdle` plus tard (un `onError` est écarté par l'ADR-05 : les échecs passent par `onTrace`).
 
 À articuler avec `serverState` (ADR-24), qui couvre déjà une partie du besoin
 de données serveur.
@@ -75,3 +90,5 @@ namespaces en notation pointée proposée pour les plugins contredit ADR-08
 | Rendu serveur Node.js, streaming SSR | la v1 ne fait que l'hydratation côté client (ADR-24) |
 | Plusieurs Applications par page (micro-apps) | Foundation scopée, Router optionnel (la racine du noyau est déjà propre à chaque Application, G6) |
 | Transactions distribuées | hors champ |
+| Schéma valibot facultatif des `params` d'une View | les `params` sont typés par le contrat (`TViewContract<TFeatures, TUI, TParams>`, strate 1d) sans vérification à l'exécution ; un schéma ajouterait des contraintes de forme (longueur, format) sans changer le contrat |
+| Compilateur Pug : `case`/`when`, `each … else`, éléments SVG (espace de noms), plugin Rollup/Vite | refusés ou absents au lot 4 de la strate 1c ([5-rendu §8](spec/5-rendu.md)) ; `case` et `each … else` se réécrivent en `if` |

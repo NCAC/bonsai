@@ -1,6 +1,6 @@
 # Rendu — PDR, compilateur Pug, ProjectionList
 
-> 🟠 **Conception cible (strate 1c), relue contre la théorie V0.9.5 et l'API livrée (4 novembre 2026).** Seules les primitives N1 de `getUI()` sont livrées ([view.md](4-couche-concrete/view.md)). Les exemples utilisent les contextes de handler livrés (`ctx.trigger`, `ctx.mutate`, `TFact`) ; tout le reste (templates, `ProjectionList`, selectors, hydratation) est cible. Toute réalisation devra respecter trois contraintes de la théorie : une projection, y compris `template.project()`, est un **effet** engagé après la validation de l'unité (C.3) ; la View n'observe le domaine que par les Events qu'elle reçoit et par Query, dans une unité (G5, A5.a) ; elle ne lit jamais le DOM (I39), les données d'un fait étant capturées avec lui (C.5). En cas d'écart, la [théorie](../theorie.md) prévaut ([règle de confiance](../README.md#règle-de-confiance-et-dalignement)).
+> 🟢 **Livré en strate 1c (5 novembre 2026), relu contre la théorie V0.9.5.** Templates alimentés par Query (lot 2, ADR-26), `ProjectionList` et capture (lot 3, ADR-23), compilateur Pug `tools/pug-compiler` et `ProjectionSwitch` (lot 4, ADR-22). Restent cibles : l'hydratation d'un rendu serveur (strate 2c), la directive `@ui`, les animations de liste et `VirtualizedList` ([roadmap](../ROADMAP.md)). Toute réalisation devra respecter trois contraintes de la théorie : une projection, y compris `template.project()`, est un **effet** engagé après la validation de l'unité (C.3) ; la View n'observe le domaine que par les Events qu'elle reçoit et par Query, dans une unité (G5, A5.a) ; elle ne lit jamais le DOM (I39), les données d'un fait étant capturées avec lui (C.5). En cas d'écart, la [théorie](../theorie.md) prévaut ([règle de confiance](../README.md#règle-de-confiance-et-dalignement)).
 
 > ## TL;DR
 >
@@ -15,7 +15,7 @@
 | **Statut** | 🟢 Stable |
 | **Prérequis** | [1-philosophie.md](1-philosophie.md), [view.md §4](4-couche-concrete/view.md#4-projection--getui) |
 | **ADR** | [ADR-22](../adr/ADR-22-pdr.md) PDR · [ADR-23](../adr/ADR-23-listes.md) listes · [ADR-24](../adr/ADR-24-hydratation-ssr.md) hydratation · [ADR-26](../adr/ADR-26-souscription-view.md) souscription (🟡) |
-| **Prototype** | `tools/pug-to-ts-template` génère du VDOM, l'option rejetée par ADR-22 : à réécrire |
+| **Compilateur** | `tools/pug-compiler` — `pnpm pug` compile chaque `*.template.pug` en `*.template.ts` (§5) |
 
 > ### Statut normatif
 >
@@ -26,19 +26,15 @@
 
 ---
 
-> ### ⏳ Périmètre d'implémentation
+> ### Périmètre d'implémentation
 >
-> Ce document décrit le **contrat cible** du rendu. **Aucun mécanisme de ce document n'est encore implémenté**, hormis les primitives N1 de `getUI()` décrites dans [view.md](4-couche-concrete/view.md) :
->
-> | Élément | Strate cible | Sections concernées |
+> | Élément | État | Sections concernées |
 > | --- | --- | --- |
-> | Compilateur Pug → PDR (`setup`/`project`/`create`), `ProjectionList`, réconciliation keyed | Strate 1c | §4, §5, §6, §8 |
-> | Templates réactifs, selectors, abonnement `any`, Render Contract | Strate 1c | §2, §7, §7bis |
-> | Hydratation SSR (H1–H5) | Strate 2c | §7bis.3 |
-> | Callbacks d'animation de liste (ADR-22) | Strate 1c | §11 |
-> | `VirtualizedList` (ADR-23) | Hors v1 ([roadmap](../ROADMAP.md)) | §11 |
->
-> Seul un prototype de compilation existe (`tools/pug-to-ts-template`). Le modèle d'abonnement des Views décrit ici (ADR-26 : `any` + state complet) diffère de la surface livrée par ADR-14 (handlers `on{NS}{Event}Event` sur les Events granulaires) : l'articulation des deux reste **à trancher** avant la strate 1c.
+> | Templates réactifs (Query déclarée, `on`, `select`), Render Contract | ✅ Strate 1c, lot 2 | §2, §7, §7bis |
+> | `ProjectionList`, réconciliation keyed, capture de l'item | ✅ Strate 1c, lot 3 | §6 |
+> | Compilateur Pug → PDR (`create`/`setup`/`project`), `ProjectionSwitch` | ✅ Strate 1c, lot 4 | §4, §5, §8, §10 |
+> | Hydratation SSR (H1–H5) | ✅ Strate 2c-1 ([ADR-39](../adr/ADR-39-hydratation-mise-en-oeuvre.md)) | §7bis.3 |
+> | Directive `@ui`, callbacks d'animation de liste, `VirtualizedList` | Hors v1 ([roadmap](../ROADMAP.md)) | §8.2, §11 |
 
 ## 1. Résumé exécutif
 
@@ -110,8 +106,9 @@ class CartView extends View {
 ### 2.3 Le template est réactif par déclaration — dans la View
 
 Le template est **pur** (pas de métadonnées de réactivité).
-La **View** déclare la réactivité dans `get templates()` via un **selector**
-qui filtre les clés de state **namespacées** par Channel.
+La **View** déclare la réactivité dans `get templates()` : chaque binding nomme
+la **Query** qui l'alimente, les **Events** qui la relancent et un `select`
+facultatif ([ADR-26](../adr/ADR-26-souscription-view.md)).
 
 ```pug
 //- cart-items.template.pug
@@ -124,37 +121,35 @@ ul.Cart-items
 ```
 
 ```typescript
-// La View déclare la réactivité via un selector namespacé
 class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartViewContract> {
-  get features()   { return cartViewFeatures; }
+  get features()   { return cartViewFeatures; }   // cart : listens itemAdded/itemRemoved, queries items
   get uiEvents()   { return cartViewUiEvents; }
   get uiElements() { return cartViewUiElements; }
-  
+
   get templates() {
     return {
       items: {
         template: CartItemsTemplate,
-        select: (data) => data.cart?.items,  // Namespace 'cart'
+        query: "cart:items",
+        on: ["cart:itemAdded", "cart:itemRemoved"]
       }
     };
   }
 }
 ```
 
-**Fonctionnement** (⏳ strate 1c ; modèle d'abonnement en question ouverte, [ADR-26](../adr/ADR-26-souscription-view.md)) :
+**Fonctionnement** (✅ strate 1c, lot 2) :
 
-1. Le Channel émet `any` automatiquement après chaque Event granulaire — **livré**
-2. `select()` reçoit le **state complet** de chaque namespace écouté, par référence gelée, pas seulement les clés changées (§7.1)
-3. Le framework **namespace** le payload par le Channel source
-4. Le selector filtre les données pertinentes (ex: `data.cart?.items`)
-5. Si les données ont changé (shallow equal), le template est re-projeté
+1. À la création de la View, le framework exécute `cart:items`, applique `select` et prépare la projection initiale.
+2. Quand `cart:itemAdded` est délivré à la View, après son handler s'il existe, le framework relance `cart:items` dans l'unité de l'Event.
+3. Si la sortie de `select` est `shallowEqual` à la dernière projetée, rien n'est préparé ; sinon le template est re-projeté, en effet engagé après validation (C.3).
 
 **Avantages** :
 
-- ✅ Un seul abonnement par Channel (événement `any`)
+- ✅ L'état se lit par Query, comme partout ailleurs (G5) : la View n'a aucun accès à l'Entity (I6)
 - ✅ Le template reste du Pug pur, portable
-- ✅ Le selector filtre par clé de state, pas par nom d'Event
-- ✅ Ajout d'un nouvel Event → View fonctionne sans modification
+- ✅ Les dépendances d'un binding sont explicites et vérifiées à la description de la View (O2)
+- ✅ Pas de handler vide : un Event référencé par un `on` n'exige plus de handler (I82 amendé)
 
 > **Note** : Le projet [pugx](../pugx/) explore une extension de Pug avec typage natif,
 > mais c'est **hors scope** de Bonsai. Cette spec suppose des templates Pug standard.
@@ -174,28 +169,18 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 | `TProjectionTemplate` type | ✅ Défini | view.md §4 |
 | 3 modes de rendu (A, B, C) | ✅ Défini | view.md §4 |
 
-### 3.2 Ce qui manque
+### 3.2 Ce que la strate 1c a ajouté
 
-| Concept | Statut | Besoin |
+| Concept | Livré | Section |
 | --- | --- | --- |
-| Compilateur Pug → PDR | ❌ | Comment génère-t-on `setup/project/create` ? |
-| `each` → reconcile | ❌ | Comment `each item in items` devient du keyed reconcile ? |
-| `ProjectionList` API | ❌ | Interface complète et algorithme |
-| Auto-réactivité template | ❌ | Comment le template se branche aux Events ? |
+| Compilateur Pug → PDR | ✅ lot 4 | §5, §8 |
+| `each` → reconcile | ✅ lot 4 (`ProjectionList`, lot 3) | §4.3, §8.1 |
+| `if` → zone conditionnelle | ✅ lot 4 (`ProjectionSwitch`) | §8.4 |
+| Auto-réactivité template | ✅ lot 2 | §7 |
 
 ### 3.3 Héritage du prototype Pug → VDOM
 
-Un compilateur Pug → VDOM (Snabbdom) avait été protétypé en amont. L'architecture de pipeline reste pertinente :
-
-```text
-.pug → Lexer → Parser → AST → Compiler → .ts (VDOM functions)
-```
-
-**Ce qui change pour Bonsai** :
-
-- VDOM → PDR (mutations directes, pas de diff d'arbre)
-- `VNode` → `TProjectionNode` / `ProjectionList`
-- Réactivité implicite (pas d'appel manuel à `render()`)
+Un compilateur Pug → VDOM (Snabbdom) avait été prototypé en amont (`tools/pug-to-ts-template`, supprimé au lot 4). Son lexer et son parser, un fork TypeScript de `pug-lexer`/`pug-parser`, sont repris dans `tools/pug-compiler/src/pug/`. La génération est réécrite : elle produit `create`/`setup`/`project` au lieu de VNodes.
 
 ### 3.4 Le edge case des listes longues
 
@@ -264,361 +249,176 @@ Cela garantit :
 
 ### 4.3 Keyed reconcile par défaut pour `each`
 
-Toute boucle `each` **DOIT** avoir une clé explicite ou inférée :
+Toute boucle `each` **DOIT** avoir une clé, portée par l'élément racine de son corps (§8.1) :
 
 ```pug
-//- Clé explicite via data-key
-each product in items
-  li(data-key=product.id) #{product.name}
-
-//- Clé inférée via data-item-id (convention)
+//- Clé par data-item-id (convention, lue aussi par la capture `itemId`, ADR-23)
 each product in items
   li(data-item-id=product.id) #{product.name}
 
-//- ❌ Erreur de compilation si pas de clé
+//- Clé par data-key
 each product in items
-  li #{product.name}  //- Error: List requires a key for reconciliation
+  li(data-key=product.id) #{product.name}
+
+//- ❌ Erreur de compilation PUG:EACH_KEY
+each product in items
+  li #{product.name}
 ```
 
 ### 4.4 Pas d'appel manuel à `project()` — Auto-réactivité
 
-La View déclare un `select` dans `get templates()`. Le framework s'abonne à `any`
-et dispatch automatiquement via les selectors.
+La View déclare `query`, `on` et `select` dans `get templates()` ; le framework
+relance la Query après les Events listés et projette (§7). Le code applicatif
+n'appelle jamais `project()`.
 
-> Pseudo-code de conception, antérieur au noyau : la création d'une View est
-> aujourd'hui une matérialisation de part par la racine (`Root`), et le
-> `setup()` d'un template y deviendrait un effet de la View, engagé après
-> validation (C.3).
-
-```typescript
-// INTERNE FRAMEWORK — dans attachView() (simplifié, voir §7bis.4 pour la version normative)
-for (const channel of view.listen) {
-  channel.on('any', ({ event, changes }) => {
-    // ADR-26 : state complet par référence live (pas juste les changes)
-    const namespacedData = { [channel.namespace]: channel.entity.state };
-    
-    for (const [uiKey, binding] of Object.entries(view.templates)) {
-      if (!binding.select) continue;
-      
-      const data = binding.select(namespacedData);
-      if (data === undefined) continue;
-      if (shallowEqual(view._cache[uiKey], data)) continue;
-      
-      view._cache[uiKey] = data;
-      binding.template.project(view.nodes[uiKey], data);
-    }
-  });
-}
-```
-
-**Conséquence** : la View n'a **jamais** de handler manuel pour une clé de state dont un template s'occupe.
+**Conséquence** : la View n'a **jamais** de handler manuel pour une clé dont un template s'occupe (I41).
 
 ---
 
 ## 5. Architecture du compilateur
 
-> Inspiré du prototype Pug → VDOM interne, adapté à PDR (pas VDOM).
+> Livré au lot 4 de la strate 1c : `tools/pug-compiler/`. Le compilateur tourne au build, jamais au runtime.
 
 ### 5.1 Pipeline de compilation
 
 ```text
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│  .pug file  │────▶│  Pug AST    │────▶│  IR Bonsai  │────▶│  .ts file   │
-└─────────────┘     └─────────────┘     └─────────────┘     └─────────────┘
-       │                  │                   │                    │
-   Source Pug        pug-lexer           Analyse des          Génération
-   idiomatique       pug-parser          directives           TypeScript
-                                         @listen, @data       setup/project/create
-                                         each, @ui
+.template.pug ──▶ lexer + parser ──▶ AST Pug ──▶ IR (fragments) ──▶ .template.ts
+                  src/pug/ (fork)       pug-compiler.representation   pug-compiler.generate
 ```
 
-**Composants du prototype Pug → VDOM** (à adapter) :
+- `src/pug/` — lexer et parser forkés de Pug (TypeScript), erreurs `PugError` avec code `PUG:*`, position et extrait du source.
+- `src/pug-compiler.expression.ts` — analyse des expressions JavaScript avec le parser de TypeScript : identifiants libres et renommage.
+- `src/representation/` — AST → représentation intermédiaire, et toutes les vérifications du §10.1 : `pug-compiler.representation.ts` (point d'entrée, `//- @data` et définitions de mixins) parcourt les nœuds (`representation-walk`), les éléments (`representation-element`), les `if` et `each` (`representation-control-flow`) et les appels de mixins (`representation-mixins`) ; `pug-compiler.representation-state.ts` porte l'état d'une compilation. Les types de la représentation, partagés avec `generate/`, sont dans `src/pug-compiler.representation.types.ts`.
+- `src/generate/` — IR → module TypeScript : `pug-compiler.generate.ts` (point d'entrée, en-tête et export) enchaîne les évaluateurs (`generate-evaluate`), les fonctions de création (`generate-create`), de localisation (`generate-setup`) et de projection (`generate-project`) ; `pug-compiler.code-writer.class.ts` écrit les lignes et donne les noms locaux, `pug-compiler.generate-calls.ts` les appels entre fragments.
+- `src/pug-compiler.compile.ts` — `compilePug` : enchaîne les étapes ; point d'entrée du compilateur.
+- `pug-compiler.cli.ts` — `pnpm pug [chemins]` écrit `x.template.ts` à côté de chaque `x.template.pug` ; `pnpm pug:check` échoue si un module généré est périmé (pre-commit et CI).
 
-- `lexer.ts` / `lexer.types.ts` — Tokenization
-- `parser.ts` / `token-stream.ts` — AST construction
-- `base-compiler.class.ts` — Visiteur d'AST
-- `template-compiler.class.ts` — Génération de code
-- `writer.class.ts` — Buffer d'écriture de code
-
-**Différences clés avec le prototype VDOM** :
-
-| Aspect | Prototype VDOM | Bonsai |
-| --- | --- | --- |
-| Output | VDOM (Snabbdom `VNode`) | PDR (`TProjectionNode`, `ProjectionList`) |
-| Réactivité | Manuelle (`render()`) | Déclarée dans View (`listen`, `dataPath`) |
-| Diff | Runtime (VDOM diff) | Build-time (keyed reconcile généré) |
-| Events | Dans le template (`VNodeOn`) | Délégation (séparé du template) |
-| Métadonnées | Dans le template | Dans la View (TypeScript typé) |
+Le module généré est versionné à côté de son template et vérifié par `tsc` comme le reste du code : les expressions du template sont typées contre le type déclaré par `//- @data` (§8).
 
 ### 5.2 Représentation intermédiaire (IR)
 
-L'IR Bonsai capture les informations nécessaires à la génération.
-**Note** : l'IR ne contient **pas** de métadonnées de réactivité (elles sont dans la View).
+L'IR découpe le template en **fragments** : la racine, le corps de chaque `each` (un par item) et chaque branche d'un `if`. Un fragment reçoit `$data` et les variables de portée de son parent (variable et index de boucle, paramètres de mixin, renommés en noms uniques).
 
 ```typescript
-type TBonsaiIR = {
-  // Éléments statiques (HTML pur)
-  staticNodes: StaticNode[];
-  
-  // Zones dynamiques (interpolations, bindings)
-  dynamicBindings: DynamicBinding[];
-  
-  // Listes (each)
-  lists: TListDirective[];
-  
-  // Références @ui (optionnel, pour validation)
-  uiRefs: UIRef[];
-}
-
-type TListDirective = {
-  // Variable d'itération
-  itemVar: string;        // 'product'
-  
-  // Expression source
-  sourceExpr: string;     // 'items'
-  
-  // Clé pour reconcile
-  keyExpr: string;        // 'product.id'
-  
-  // Template de l'item
-  itemTemplate: TBonsaiIR;
-}
+type TFragment = {
+  kind: "root" | "item" | "branch";
+  params: TVar[];        // variables reçues du fragment parent
+  locals: TLocal[];      // paramètres des mixins appelés dans ce fragment
+  slots: TSlot[];        // valeurs dynamiques : texte, attribut, test d'un if, source d'un each
+  nodes: TNode[];        // element | text | dyntext | switch | list
+  key: TKey | null;      // pour un item : sa clé, calculée sans l'index
+};
 ```
+
+Les mixins sont **inlinés** à la compilation : leurs paramètres deviennent des locaux du fragment appelant, leur `block` est compilé dans la portée de l'appelant.
 
 ### 5.3 Génération de code
 
-Pour chaque template, le compilateur génère **uniquement** la mécanique de projection
-(pas de métadonnées de réactivité — elles sont dans la View) :
+Pour chaque fragment `F`, le module contient cinq fonctions :
+
+| Fonction | Rôle |
+| --- | --- |
+| `$eF(...)` | évaluateur : toutes les valeurs dynamiques de F, fonction pure de ses paramètres |
+| `$cF(...)` | `create` : construit le DOM de F par l'API DOM (`createElement`, `textContent`, jamais `innerHTML`) |
+| `$sF(…)` | `setup` : localise les nœuds dynamiques de F dans un DOM existant, par parcours des frères |
+| `$pF(n, …)` | `project` : mutations gardées (`if (n.x.textContent !== v) …`) |
+| `$kF(...)` | pour un item : sa clé, sans l'index |
+
+Le type de chaque variable de boucle est **inféré** par TypeScript depuis l'évaluateur du parent (`$Item<ReturnType<typeof $e0>["s1"]>`) : un item imbriqué est typé sans annotation. Extrait généré depuis `tests/fixtures/templates/todo-list.template.pug` :
 
 ```typescript
-// Généré automatiquement depuis cart-items.template.pug
-export const CartItemsTemplate: TProjectionTemplate<CartItemsNodes, CartItem[]> = {
-  /**
-   * Localise les nœuds dynamiques dans le conteneur existant (SSR/hydratation)
-   */
-  setup(container: HTMLElement): CartItemsNodes {
-    return {
-      list: new ProjectionList(container, {
-        keyAttr: 'data-item-id',
-        itemSetup: (el) => ({
-          name: el.querySelector('.name')!,
-          qty: el.querySelector('.qty')!,
-        })
-      })
-    };
-  },
-  
-  /**
-   * Projette les données sur les nœuds (mise à jour)
-   */
-  project(nodes: CartItemsNodes, items: CartItem[]): void {
-    nodes.list.reconcile(items, {
-      key: item => item.id,
-      update: (itemNodes, item) => {
-        if (itemNodes.name.textContent !== item.name) {
-          itemNodes.name.textContent = item.name;
-        }
-        if (itemNodes.qty.textContent !== String(item.quantity)) {
-          itemNodes.qty.textContent = String(item.quantity);
-        }
-      }
-    });
-  },
-  
-  /**
-   * Crée le DOM complet (mode SPA, pas de SSR)
-   */
-  create(items: CartItem[]): HTMLElement {
-    const ul = document.createElement('ul');
-    ul.className = 'Cart-items';
-    
-    for (const item of items) {
-      ul.appendChild(this.createItem(item));
-    }
-    
-    return ul;
-  },
-  
-  // Helper interne pour créer un item
-  createItem(item: CartItem): HTMLElement {
-    const li = document.createElement('li');
-    li.className = 'Cart-item';
-    li.dataset.itemId = item.id;
-    li.innerHTML = `
-      <span class="name">${escapeHtml(item.name)}</span>
-      <span class="qty">${item.quantity}</span>
-    `;
-    return li;
-  }
+export type TTodoListTemplateData = import("./todo.types").TTodoListData;
+
+const $e0 = ($data: TData) => {
+  const { todos } = $data;
+  return { s0: todos.length, s1: todos };
+};
+
+function $p0($n: ReturnType<typeof $s0>, $data: TData): void {
+  const $v = $e0($data);
+  $attr($n.n1, "data-count", $v.s0);
+  $n.l1.$ = [$data];
+  $n.l1.list.reconcile($v.s1);       // ProjectionList, clé data-item-id
+}
+
+export const TodoListTemplate: TProjectionTemplate<TData, ReturnType<typeof $s0>> = {
+  create: (data) => $c0(data),
+  setup: (container) => $s0(container),
+  project: (nodes, data) => $p0(nodes, data)
 };
 ```
+
+Le code généré n'importe que `ProjectionList`, `ProjectionSwitch` et `TProjectionTemplate` de `@bonsai/view` (option `--runtime` pour un autre module) ; il compile en mode `strict`.
 
 ---
 
 ## 6. API ProjectionList
 
-### 6.1 Interface
+> Décision : [ADR-23](../adr/ADR-23-listes.md). ✅ strate 1c, lot 3.
 
-````typescript
-/**
- * Gestionnaire de liste dynamique avec réconciliation keyed.
- * Utilisé en interne par les templates compilés.
- */
-class ProjectionList<TItem, TItemNodes> {
-  constructor(
-    container: HTMLElement,
-    options: TProjectionListOptions<TItem, TItemNodes>
-  );
-  
-  /**
-   * Réconcilie la liste avec les nouvelles données.
-   * Algorithme O(n) avec map de clés.
-   */
-  reconcile(
-    items: TItem[],
-    handlers: TReconcileHandlers<TItem, TItemNodes>
-  ): void;
-  
-  /**
-   * Retourne les nœuds d'un item par sa clé.
-   */
-  getItemNodes(key: string): TItemNodes | undefined;
-  
-  /**
-   * Détruit proprement (cleanup listeners, références)
-   */
-  dispose(): void;
-}
+### 6.1 Interface (`@bonsai/view`)
 
+```typescript
 type TProjectionListOptions<TItem, TItemNodes> = {
-  // Attribut contenant la clé (ex: 'data-item-id')
-  keyAttr: string;
-  
-  // Setup des nœuds internes d'un item
-  itemSetup: (el: HTMLElement) => TItemNodes;
-  
-  // Factory pour créer un nouvel élément (mode SPA)
-  itemCreate?: (item: TItem) => HTMLElement;
-}
-
-type TReconcileHandlers<TItem, TItemNodes> = {
-  // Fonction de clé — extrait l'identifiant unique d'un item
-  key: (item: TItem) => string;
-  
+  /** Attribut qui porte la clé de chaque élément d'item, ex. "data-item-id". */
+  readonly keyAttribute: string;
+  /** Clé unique d'un item. */
+  readonly key: (item: TItem) => string;
+  /** Crée l'élément d'un nouvel item ; la liste y pose `keyAttribute`. */
+  readonly create: (item: TItem) => HTMLElement;
+  /** Localise les nœuds dynamiques d'un élément d'item. */
+  readonly setup: (element: HTMLElement) => TItemNodes;
   /**
-   * Met à jour les nœuds DOM d'un item existant avec les nouvelles données.
-   *
-   * **Contrat normatif** :
-   * - Appelé pour **chaque** item présent dans la liste, qu'il ait changé ou non.
-   * - L'implémentation **DOIT** inclure des guards per-nœud pour éviter les
-   *   mutations DOM inutiles (ex: `if (node.textContent !== val)`).
-   * - Les guards sont la responsabilité du **code généré par le compilateur**,
-   *   pas du développeur (le dev écrit du Pug, le compilateur émet les guards).
-   * - Ne doit **jamais** créer/supprimer des nœuds DOM — seulement muter
-   *   le contenu (textContent, attributs, classes) des nœuds existants.
-   *
-   * @param nodes  — Les références DOM de l'item (retournées par `itemSetup`)
-   * @param item   — Les nouvelles données de l'item
-   * @param index  — L'index de l'item dans la liste (0-based)
-   *
-   * @example
-   * ```typescript
-   * update: (nodes, item, index) => {
-   *   // Guard per-nœud : ne mute que si la valeur a changé
-   *   if (nodes.name.textContent !== item.name)
-   *     nodes.name.textContent = item.name;
-   *   if (nodes.price.textContent !== formatPrice(item.price))
-   *     nodes.price.textContent = formatPrice(item.price);
-   * }
-   * ```
+   * Met à jour les nœuds d'un item, appelé pour chaque item à chaque
+   * réconciliation, qu'il ait changé ou non : gardé par nœud
+   * (`if (node.textContent !== value)`), ne crée ni ne supprime de nœud (R5).
    */
-  update: (nodes: TItemNodes, item: TItem, index: number) => void;
-  
-  // Callbacks optionnels (lifecycle de réconciliation)
-  onInsert?: (el: HTMLElement, item: TItem, index: number) => void;
-  onRemove?: (el: HTMLElement, item: TItem) => void | Promise<void>;
-  onMove?: (el: HTMLElement, item: TItem, fromIndex: number, toIndex: number) => void;
+  readonly update: (
+    nodes: TItemNodes,
+    item: TItem,
+    index: number
+  ) => void;
+};
+
+class ProjectionList<TItem, TItemNodes> {
+  /** Adopte les enfants du conteneur qui portent `keyAttribute` (rendu de `create()` ou serveur). */
+  constructor(container: HTMLElement, options: TProjectionListOptions<TItem, TItemNodes>);
+  /** Réconcilie le conteneur avec `items`, dans cet ordre. */
+  reconcile(items: readonly TItem[]): void;
+  /** Nœuds d'un item par sa clé. */
+  nodes(key: string): TItemNodes | undefined;
 }
-````
+```
+
+La liste s'emploie dans un `TProjectionTemplate` (§7) : construite dans
+`setup()`, réconciliée dans `project()`. Elle ne s'exécute donc qu'à
+l'engagement, après validation (C.3), et ne pose aucun écouteur : la part de la
+View délègue déjà un écouteur par type d'événement déclaré (§6.4).
+
+```typescript
+const CartItemsTemplate: TProjectionTemplate<readonly TCartItem[], ProjectionList<TCartItem, TRowNodes>> = {
+  create: (items) => { const ul = document.createElement("ul"); for (const i of items) ul.append(row(i)); return ul; },
+  setup: (container) => new ProjectionList(container.querySelector("ul")!, rowOptions),
+  project: (list, items) => list.reconcile(items)
+};
+```
 
 ### 6.2 Algorithme de réconciliation
 
-```typescript
-reconcile(items: TItem[], handlers: TReconcileHandlers<TItem, TItemNodes>): void {
-  const { key, update, onInsert, onRemove, onMove } = handlers;
-  
-  // 1. Construire la map des éléments existants par clé
-  const existing = new Map<string, { el: HTMLElement; nodes: TItemNodes; index: number }>();
-  let idx = 0;
-  for (const child of this.container.children) {
-    const k = (child as HTMLElement).dataset[this.keyAttrName];
-    if (k && this.itemNodesMap.has(k)) {
-      existing.set(k, { el: child as HTMLElement, nodes: this.itemNodesMap.get(k)!, index: idx });
-    }
-    idx++;
-  }
-  
-  // 2. Traiter les nouveaux items dans l'ordre
-  let prevEl: HTMLElement | null = null;
-  const seen = new Set<string>();
-  
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const k = key(item);
-    seen.add(k);
-    
-    const entry = existing.get(k);
-    
-    if (entry) {
-      // Item existant — mettre à jour
-      update(entry.nodes, item, i);
-      
-      // Déplacer si nécessaire
-      const expectedNext = prevEl ? prevEl.nextElementSibling : this.container.firstElementChild;
-      if (entry.el !== expectedNext) {
-        this.container.insertBefore(entry.el, expectedNext);
-        onMove?.(entry.el, item, entry.index, i);
-      }
-      
-      prevEl = entry.el;
-    } else {
-      // Nouvel item — créer et insérer
-      const newEl = this.options.itemCreate!(item);
-      newEl.dataset[this.keyAttrName] = k;
-      
-      const nodes = this.options.itemSetup(newEl);
-      this.itemNodesMap.set(k, nodes);
-      
-      const insertBefore = prevEl ? prevEl.nextSibling : this.container.firstChild;
-      this.container.insertBefore(newEl, insertBefore);
-      
-      update(nodes, item, i);
-      onInsert?.(newEl, item, i);
-      
-      prevEl = newEl;
-    }
-  }
-  
-  // 3. Supprimer les éléments qui n'existent plus
-  for (const [k, entry] of existing) {
-    if (!seen.has(k)) {
-      onRemove?.(entry.el, /* item */);
-      entry.el.remove();
-      this.itemNodesMap.delete(k);
-    }
-  }
-}
-```
+1. Pour chaque item, dans l'ordre : clé dupliquée → erreur (`DUPLICATE_KEY`) ; item connu → `update`, puis déplacement par `insertBefore` s'il n'est pas à sa place ; item nouveau → `create`, `keyAttribute` posé, `setup`, insertion à sa place, `update`.
+2. Les éléments dont la clé a disparu sont retirés, avec leurs nœuds.
+
+Seuls les items mal placés reçoivent un `insertBefore` ; les nœuds texte entre
+éléments sont ignorés. Une erreur pendant la réconciliation est une erreur
+d'engagement : elle ferme la ressource de la View pour la suite de la liste
+d'effets (C.3), sans revenir sur la validation.
 
 ### 6.3 Complexité
 
 | Opération | Complexité |
 | --- | --- |
 | Réconciliation complète | O(n) |
-| Insertion d'un item | O(1) amortie |
-| Suppression d'un item | O(1) |
-| Mise à jour d'un item | O(1) |
-| Déplacement d'un item | O(1) |
+| Insertion, suppression, mise à jour, déplacement d'un item | O(1) |
 
 ### 6.4 Collection patterns — ProjectionList + Event Delegation
 
@@ -648,24 +448,22 @@ jamais via des listeners individuels sur chaque élément.
 import { View, ui, type TUIContract, type TUIElements } from "@bonsai/view";
 
 // ── Module 2 — TUIContract : contrat structurel de la CartView (ADR-14) ──
-// Chaque clé = un nœud d'interaction ; `ui<TEl>()(events)` déclare le
+// Chaque clé = un nœud d'interaction ; `ui<TElement>()(events)` déclare le
 // sous-type HTML ET les events DOM (I85). Le framework auto-dérive les
 // handlers depuis cette déclaration (ADR-15).
 const cartViewUiEvents = {
   items:              ui<HTMLUListElement>()([]),           // Conteneur liste — non-interactif (I86)
-  removeButton:       ui<HTMLButtonElement>()(["click"]),   // → onRemoveButtonClick
-  increaseQtyButton:  ui<HTMLButtonElement>()(["click"]),   // → onIncreaseQtyButtonClick
-  decreaseQtyButton:  ui<HTMLButtonElement>()(["click"]),   // → onDecreaseQtyButtonClick
-  qtyInput:           ui<HTMLInputElement>()(["input"]),    // → onQtyInputInput
+  removeButton:       ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onRemoveButtonClick
+  increaseQuantityButton:  ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onIncreaseQuantityButtonClick
+  decreaseQuantityButton:  ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onDecreaseQuantityButtonClick
 } satisfies TUIContract;
 
 // ── Module 3 — TUIElements : sélecteurs CSS, 1:1 avec uiEvents ──
 const cartViewUiElements = {
   items:              "[data-ui='items']",
   removeButton:       "[data-ui='removeButton']",
-  increaseQtyButton:  "[data-ui='increaseQtyButton']",
-  decreaseQtyButton:  "[data-ui='decreaseQtyButton']",
-  qtyInput:           "[data-ui='qtyInput']",
+  increaseQuantityButton:  "[data-ui='increaseQuantityButton']",
+  decreaseQuantityButton:  "[data-ui='decreaseQuantityButton']",
 } satisfies TUIElements<typeof cartViewUiEvents>;
 
 class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartViewContract> {
@@ -678,20 +476,22 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   // N'EST PAS la map manuelle nom→handler que ADR-15 supprimait à l'origine.
   // Le framework introspecte `TUIContract` et découvre les handlers par
   // convention :
-  //   clé 'increaseQtyButton' + event 'click'
+  //   clé 'increaseQuantityButton' + event 'click'
   //   → cherche méthode on${Capitalize<key>}${Capitalize<event>}
-  //   → onIncreaseQtyButtonClick
+  //   → onIncreaseQuantityButtonClick
   //
   // La délégation est automatique : le framework attache UN listener 'click'
-  // sur this.el et dispatche via closest() vers le bon @ui.
+  // sur la part de la View et dispatche via closest() vers le bon @ui.
   // ══════════════════════════════════════════════════════════════════
 
   get templates() {
     return {
-      items: {
+      items: bind<TCartViewContract>()({
         template: CartItemsTemplate,
-        select: (data) => data.cart?.items,
-      },
+        query: "cart:items",
+        params: null,
+        on: ["cart:itemAdded", "cart:itemRemoved", "cart:qtyChanged"]
+      })
     };
   }
 
@@ -702,42 +502,29 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   // ────────────────────────────────────────────────────────────────────
 
   // removeButton + click → onRemoveButtonClick
-  onRemoveButtonClick(fact: TFact, ctx: TFactContext<TCartViewContract>): void {
-    const itemId = this.getItemData(fact, 'data-item-id'); // ⏳ donnée capturée avec le fait (C.5)
-    if (itemId) {
-      ctx.trigger('cart:removeItem', { itemId });
-    }
+  onRemoveButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
+    const { itemId } = fact.data; // capturé à l'admission sur l'ancêtre data-item-id (C.5)
+    if (itemId !== null) context.trigger('cart:removeItem', { itemId });
   }
 
-  // decreaseQtyButton + click → onDecreaseQtyButtonClick
-  onDecreaseQtyButtonClick(fact: TFact, ctx: TFactContext<TCartViewContract>): void {
-    const itemId = this.getItemData(fact, 'data-item-id'); // ⏳ donnée capturée avec le fait (C.5)
-    if (itemId) {
-      ctx.trigger('cart:decreaseQty', { itemId });
-    }
+  // decreaseQuantityButton + click → onDecreaseQuantityButtonClick
+  onDecreaseQuantityButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
+    const { itemId } = fact.data; // capturé à l'admission sur l'ancêtre data-item-id (C.5)
+    if (itemId !== null) context.trigger('cart:decreaseQuantity', { itemId });
   }
 
-  // increaseQtyButton + click → onIncreaseQtyButtonClick
-  onIncreaseQtyButtonClick(fact: TFact, ctx: TFactContext<TCartViewContract>): void {
-    const itemId = this.getItemData(fact, 'data-item-id'); // ⏳ donnée capturée avec le fait (C.5)
-    if (itemId) {
-      ctx.trigger('cart:increaseQty', { itemId });
-    }
-  }
-
-  // qtyInput + input → onQtyInputInput
-  onQtyInputInput(fact: TFact, ctx: TFactContext<TCartViewContract>): void {
-    const itemId = this.getItemData(fact, 'data-item-id'); // ⏳ C.5
-    if (itemId) {
-      ctx.trigger('cart:setQty', { itemId, qty: Number(fact.value) }); // ⏳ valeur capturée (C.5)
-    }
+  // increaseQuantityButton + click → onIncreaseQuantityButtonClick
+  onIncreaseQuantityButtonClick(fact: TFact<"itemId">, context: TFactContext<TCartViewContract>): void {
+    const { itemId } = fact.data; // capturé à l'admission sur l'ancêtre data-item-id (C.5)
+    if (itemId !== null) context.trigger('cart:increaseQuantity', { itemId });
   }
 }
 ```
 
 ```pug
 //- cart-items.template.pug
-ul.Cart-items(@ui="items")
+//- @data import("./cart.types").TCartItemsData
+ul.Cart-items
   each item in items
     li.Cart-item(data-item-id=item.id)
       img(src=item.imageUrl alt=item.name)
@@ -745,9 +532,8 @@ ul.Cart-items(@ui="items")
         h3 #{item.name}
         p.price #{item.price} €
       .actions
-        button.CartItem-decreaseQty -
-        input.CartItem-qtyInput(type="number" value=item.quantity)
-        button.CartItem-increaseQty +
+        button.CartItem-decreaseQuantity -
+        button.CartItem-increaseQuantity +
         button.CartItem-remove ×
 ```
 
@@ -756,7 +542,7 @@ ul.Cart-items(@ui="items")
 ```typescript
 // ❌ INTERDIT — un listener par item (n'existe pas dans Bonsai)
 items.forEach(item => {
-  item.el.addEventListener('click', () => this.onRemove(item.id));
+  item.element.addEventListener('click', () => this.onRemove(item.id));
 });
 
 // ❌ OBSOLÈTE — mapping manuel nom→handler (abandonné, ADR-15)
@@ -778,7 +564,7 @@ const cartViewUiEvents = {
   removeButton: ui<HTMLButtonElement>()(["click"]),
   //                                      ^^^^^^^
   // Le framework dérive : onRemoveButtonClick(event: MouseEvent)
-  // et attache via délégation sur this.el + closest(@ui.removeButton)
+  // et attache via délégation sur la part de la View + closest(@ui.removeButton)
 } satisfies TUIContract;
 ```
 
@@ -798,8 +584,8 @@ const cartViewUiEvents = {
 
 ```typescript
 // ❌ MAUVAIS — Muter les items dans l'Entity
-onFilterByPopularityCommand(payload: null, ctx: TFeatureContext<TProductsDef, ProductsEntity>) {
-  ctx.mutate('products:filterByPopularity', (draft) => {
+onFilterByPopularityCommand(payload: null, context: TFeatureContext<TProductsDef, ProductsEntity>) {
+  context.mutate('products:filterByPopularity', (draft) => {
     draft.items.sort((a, b) => b.popularity - a.popularity);
   });
 }
@@ -828,8 +614,8 @@ type TProductsState = {
   filters: TFilterCriteria;      // Filtres actifs
 };
 
-onFilterByPopularityCommand(payload: null, ctx: TFeatureContext<TProductsDef, ProductsEntity>) {
-  ctx.mutate('products:setSortCriteria', (draft) => {
+onFilterByPopularityCommand(payload: null, context: TFeatureContext<TProductsDef, ProductsEntity>) {
+  context.mutate('products:setSortCriteria', (draft) => {
     draft.sortCriteria = { field: 'popularity', order: 'desc' };
   });
 }
@@ -925,9 +711,9 @@ class WidgetComposer extends Composer<TWidgetComposerContract> {
   get features() { return widgetComposerFeatures; } // dashboard : listens ["widgetsChanged"], queries ["widgets"]
   get views() { return widgetComposerViews; }
 
-  resolve(ctx: TComposeContext<TWidgetComposerContract>): TComposition<TWidgetComposerContract> {
+  resolve(context: TComposeContext<TWidgetComposerContract>): TComposition<TWidgetComposerContract> {
     // Le type de chaque widget vient du domaine, pas d'un attribut du DOM.
-    return ctx.query('dashboard:widgets', null).map((w) => ({
+    return context.query('dashboard:widgets', null).map((w) => ({
       view: w.type,              // "chart" | "table" | "kpi"
       key: w.id,
       params: { widgetId: w.id }
@@ -946,279 +732,174 @@ class WidgetComposer extends Composer<TWidgetComposerContract> {
 | ProjectionList + Event Delegation (§6.4) | Listes simples, items template-only | Faible (1 listener par type) |
 | Slot × Composer (§6.7) | Items complexes avec leur propre View | Élevé (n Views) |
 
-### 6.8 Helper `getItemData()`
+### 6.8 Identifier l'item : capture déclarée dans le fait
 
-> ⏳ **Cible.** Aujourd'hui un fait ne porte que `{ type, ui }` (`TFact`), où `ui`
-> est la clé d'interface dont un ancêtre de la cible correspond au sélecteur.
+> Décision : [ADR-23](../adr/ADR-23-listes.md). ✅ strate 1c, lot 3.
 
-Avec la délégation d'événements, la View doit savoir **quel item** a été touché.
-Elle ne lit pas le DOM (I39) : l'attribut de l'item (`data-item-id`) doit être
-**capturé avec le fait** au moment de son admission (C.5), puis lu par le helper.
+Avec la délégation, le traitement doit savoir **quel item** a été touché. Il
+ne lit pas le DOM (I39) : la valeur est **capturée avec le fait**, au préambule
+de son admission (C.5), puis portée comme donnée.
+
+Une clé UI déclare les noms à capturer (`data`, camelCase). Pour chaque nom, le
+noyau lit l'attribut `data-*` correspondant (`itemId` → `data-item-id`) sur
+l'ancêtre le plus proche de la cible qui le porte, dans la part ; à défaut, la
+valeur est `null`. Le fait est `{ type, ui, data }`.
 
 ```typescript
-class View {
-  /**
-   * ⏳ Lit une donnée capturée avec le fait : la valeur d'un attribut data de
-   * l'ancêtre le plus proche qui le porte. Forme de capture non fixée.
-   */
-  protected getItemData(fact: TFact, attribute: string = 'data-item-id'): string | null;
+const uiEvents = {
+  rows:   ui<HTMLUListElement>()([]),
+  remove: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }),
+  cell:   ui<HTMLTableCellElement>()(["click"], { data: ["rowId", "colId"] })
+} satisfies TUIContract;
+
+onCellClick(fact: TFact<"rowId" | "colId">, context: TFactContext<TTableViewContract>): void {
+  const { rowId, colId } = fact.data;
+  if (rowId !== null && colId !== null) context.trigger("table:selectCell", { rowId, colId });
 }
 ```
 
-**Usage idiomatique :**
-
-```typescript
-// Convention Bonsai : data-item-id sur chaque élément de liste
-onRemoveClick(fact: TFact, ctx: TFactContext<TCartViewContract>): void {
-  const itemId = this.getItemData(fact, 'data-item-id');
-  if (itemId) ctx.trigger('cart:removeItem', { itemId });
-}
-
-// Avec des attributs propres
-onCellClick(fact: TFact, ctx: TFactContext<TTableViewContract>): void {
-  const rowId = this.getItemData(fact, 'data-row-id');
-  const colId = this.getItemData(fact, 'data-col-id');
-  if (rowId && colId) ctx.trigger('table:selectCell', { rowId, colId });
-}
-```
-
-> Le déclarateur de la capture (quels attributs, sur quelles clés) relève du
-> contrat de la View (D16) ; il reste à concevoir avec le compilateur.
+Un nom capturé sur une clé sans événement déclaré, ou qui n'est pas en
+camelCase de lettres, est refusé quand la View est décrite (O2). La valeur d'une
+saisie suit le même canal : `capture: ["value"]` ou `["checked"]` sur la clé du
+contrôle, et le fait porte `fact.value` ou `fact.checked`
+([ADR-44](../adr/ADR-44-capture-des-saisies.md)).
 
 ---
 
 ## 7. Intégration avec la View
 
-> ⚠️ **Question ouverte — [ADR-26](../adr/ADR-26-souscription-view.md) (🟡 Proposed).** Le contrat **livré** pour la couche View (ADR-31 strate 0/1a) est celui d'[ADR-14](../adr/ADR-14-contrats-types.md) : des handlers **granulaires** `on{NS}{Event}Event` par Event déclaré dans `features[ns].listens` — l'exact opposé de l'abonnement unique `any` + selector décrit ci-dessous. Aucune View ne s'abonne à `any` aujourd'hui. Ce §7 documente une proposition **cible strate 1c** dont l'articulation avec ADR-14 reste à trancher par un ADR dédié.
->
-> **Cible, non actée (ADR-26)** : les Views s'abonneraient à un événement `any`
-> qu'émettrait le noyau après chaque Event (il n'existe pas). Les Events granulaires sont destinés
-> à la communication inter-Feature. Les selectors des templates filtrent les clés
-> de state pertinentes dans le payload **namespacé**.
+> Décision : [ADR-26](../adr/ADR-26-souscription-view.md). Théorie : A4.d (une information présentée vient d'un message ou d'une réponse du domaine), G5 (l'état se lit par Query), C.3 (effets engagés après validation), D18 (une réaction à un Event n'ouvre aucun droit de commander).
 
-### 7.1 Principe : Abonnement `any` + State complet par référence
+### 7.1 Principe : une Query déclarée par binding, relancée par des Events explicites
 
-> **Cible, non actée (ADR-26 — state complet)** — [ADR-22](../adr/ADR-22-pdr.md)
->
-> Le selector de la View reçoit le **state complet** de chaque Channel écouté,
-> pas seulement les clés changées par le dernier Event. Le framework passe une
-> **référence live** vers le state frozen (Immer) de l'Entity — zéro copie,
-> zéro coût. Le payload `any` continue d'exister en interne pour l'optimisation
-> (`shallowEqual` sur la **sortie** du selector, pas sur l'input).
+Un binding de template déclare :
 
-La View déclare les Channels qu'elle écoute. Le framework s'abonne **une seule fois**
-à l'événement `any` de chaque Channel.
+| Champ | Rôle |
+| --- | --- |
+| `template` | Template compilé (`setup()`/`create()`/`project()`). |
+| `query` | Clé `"ns:query"` d'une Query déclarée dans `features[ns].queries`. Absent : template statique, projeté une fois sans données, ou alimenté par l'état local si `local` est déclaré. |
+| `params` | Facultatif : valeur fixe, ou fonction des paramètres de création de la View (capturés, A3.d) et, si `local` est déclaré, de l'état local. |
+| `on` | Clés `"ns:event"` d'Events déclarés dans `features[ns].listens`. Avec `query`, `on` ou `local` est déclaré et non vide. |
+| `local` | Strate 2a (ADR-17), avec `bindLocal<TContract>()`. Clés de l'état local de la View qui rejouent le binding en fin de handler ; `params` et `select` reçoivent alors l'état local. Obligatoire sans `query` pour un binding alimenté par l'état local ([view.md annexe B.5](4-couche-concrete/view.md#annexe-b--localstate-cible)). |
+| `select` | Facultatif, pur : dérivation de présentation du résultat (tri, filtre, format), sans autorité métier (A4.d). Par défaut, l'identité. |
 
-**Contrat `NamespacedData`** :
+La Feature expose une Query par vue de ses données dont un template a besoin ;
+les données dérivées ne sont jamais stockées dans l'Entity (§6.5, §6.6).
 
-- Contient le **state complet** de chaque Channel écouté, par référence (frozen)
-- Est **namespacé** par le Channel source (ex: `data.cart`, `data.promo`)
-- Inclut le namespace réservé `local` pour le localState (I57, ADR-17)
+### 7.2 Exemple complet, deux namespaces
 
 ```typescript
-// Quand CartFeature mute { items, total }, le Channel émet 'any'.
-// Le framework construit NamespacedData avec le STATE COMPLET :
-
-// data = {
-//   cart: { items: [...], total: 42, sortCriteria: {...}, filters: {...} }
-//         └────────────── state complet de l'Entity Cart (ref live) ──────────────┘
-// }
-
-// Le selector peut accéder à TOUT le state :
-select: (data) => {
-  const catalog = data.catalog; // State complet de l'Entity Catalog
-  if (!catalog) return undefined;
-  // Calcul dérivé : filtre + tri sur données brutes + critères
-  return deriveVisibleProducts(catalog);
-}
-```
-
-### 7.2 Exemple complet avec namespace
-
-```typescript
-// orderSummaryViewFeatures : cart et promo (deux namespaces)
-// orderSummaryViewUiEvents : items, summary, header
+// orderSummaryViewFeatures :
+//   cart  : listens itemAdded, itemRemoved ; queries items, total
+//   promo : listens discountApplied ; queries discount
 class OrderSummaryView extends View<TOrderSummaryViewContract> implements TViewCallbacks<TOrderSummaryViewContract> {
   get features()   { return orderSummaryViewFeatures; }
   get uiEvents()   { return orderSummaryViewUiEvents; }
   get uiElements() { return orderSummaryViewUiElements; }
-  
+
   get templates() {
     return {
-      // ══════════════════════════════════════════════════════════════
-      // SELECTOR avec namespace — accède à cart.items
-      // ══════════════════════════════════════════════════════════════
       items: {
         template: CartItemsTemplate,
-        select: (data) => data.cart?.items,  // Namespace 'cart'
+        query: "cart:items",
+        on: ["cart:itemAdded", "cart:itemRemoved"],
+        select: (items) => [...items].sort((a, b) => a.name.localeCompare(b.name))
       },
-      
-      // ══════════════════════════════════════════════════════════════
-      // SELECTOR multi-namespace — combine cart + promo
-      // Le framework skip automatiquement si toutes les valeurs sont undefined
-      // ══════════════════════════════════════════════════════════════
-      summary: {
-        template: OrderSummaryTemplate,
-        select: (data) => ({
-          total: data.cart?.total,
-          discount: data.promo?.discount,
-        }),
-        // Pas besoin de guard — le framework gère :
-        // { total: undefined, discount: undefined } → skip automatique
+      total: {
+        template: TotalTemplate,
+        query: "cart:total",
+        on: ["cart:itemAdded", "cart:itemRemoved"]
       },
-      
-      // ══════════════════════════════════════════════════════════════
-      // TEMPLATE STATIQUE — Pas de réactivité auto
-      // ══════════════════════════════════════════════════════════════
-      header: {
-        template: OrderHeaderTemplate,
-        // Pas de select → projection initiale seulement
+      discount: {
+        template: DiscountTemplate,
+        query: "promo:discount",
+        on: ["promo:discountApplied"]
       },
+      header: { template: OrderHeaderTemplate } // statique
     };
+  }
+
+  // Facultatif : un handler reste possible pour un effet N1 ponctuel (sur une clé sans template)
+  onCartItemAddedEvent(payload: { item: TItem }, context: TEventContext<TOrderSummaryViewContract>): void {
+    this.getUI("flash").text(`${payload.item.name} ajouté`);
   }
 }
 ```
 
-### 7.3 Template Pug avec données namespacées
+Un binding combine les données d'un seul namespace ; une présentation qui
+croise deux namespaces se découpe en deux clés, ou s'appuie sur une Query de la
+Feature qui fait autorité sur le calcul (A4.d).
 
-Le template reçoit les données déjà extraites par le selector.
-Les variables dans le template correspondent au retour du selector :
+### 7.3 Template Pug
 
-```pug
-//- order-summary.template.pug
-//- Reçoit { total, discount } depuis le selector
-
-.Order-summary
-  .total Total: #{total} €
-  if discount
-    .discount Réduction: -#{discount} €
-    .final Final: #{total - discount} €
-```
+Le template reçoit la sortie de `select` (ou le résultat de la Query) :
 
 ```pug
 //- cart-items.template.pug
-//- Reçoit items[] depuis le selector (data.cart.items)
-
 ul.Cart-items
   each item in items
     li.Cart-item(data-item-id=item.id)
       span.name #{item.name}
-      span.qty ×#{item.qty}
+      span.quantity ×#{item.quantity}
 ```
 
-### 7.4 Types TypeScript
-
-> ⚠️ **Nom réel et faisabilité structurelle** : le type livré s'appelle
-> `TAnyEventPayload` (`packages/kernel/src/channel-types.ts`), pas
-> `TChannelAnyPayload` — et son champ `changes` est le **payload de l'Event
-> granulaire tel quel**, pas des « clés changées » (cf.
-> [communication.md §7](2-architecture/communication.md), corrigé). Par
-> ailleurs, un Channel n'est qu'un contrat typé : son token (`TChannelToken`)
-> ne porte que le `namespace` et la liste des Events, pas de `.state` — **le
-> Channel ne connaît pas l'Entity** (I6, I80). `NamespacedData` telle qu'esquissée
-> ci-dessous n'est donc pas seulement non livrée : sa lecture `C['state']`
-> est **structurellement impossible** avec l'encapsulation actuelle sans
-> changer où vit la référence au state (cf. la question ouverte
-> [ADR-26](../adr/ADR-26-souscription-view.md) et le bandeau en tête de ce
-> document).
+### 7.4 Types TypeScript (`@bonsai/view`)
 
 ```typescript
-// Payload de l'événement 'any' — nom réel TAnyEventPayload, cf. note ci-dessus
-type TAnyEventPayload = {
-  event: string;                  // Nom de l'Event granulaire
-  changes: Record<string, unknown>; // Payload de l'Event tel quel (PAS les clés changées)
-}
+type TProjectionTemplate<TData = unknown, TNodes = unknown> = {
+  create(data: TData): Node;                 // contenu de la zone (SPA)
+  setup(container: HTMLElement): TNodes;     // localise les nœuds dynamiques
+  project(nodes: TNodes, data: TData): void; // mutations gardées par nœud (R5)
+};
 
-// Données reçues par le selector (après namespace par le framework)
-// ADR-26 (FULL-STATE-SELECTOR) : le state serait COMPLET, pas juste les changes.
-// ⏳ Suppose une référence live vers le state frozen de l'Entity — mécanisme
-// non spécifié (cf. note ci-dessus : Channel n'a pas accès à l'Entity).
-// Inclut le namespace réservé 'local' pour le localState (I57, ADR-17)
-type NamespacedData<TChannels extends Channel[], TLocal = never> = 
-  & { [C in TChannels[number] as C['name']]?: unknown /* état de l'Entity — voie d'accès non spécifiée */ }
-  & ([TLocal] extends [never] ? {} : { local?: Partial<TLocal> });
+type TQueryBinding<TContract, TKey extends TFlatQueries<TContract["features"]> & string, TData, TOn> = {
+  readonly template: TProjectionTemplate<TData>;
+  readonly query: TKey;
+  readonly params?: TQueryParamsFor<TContract["features"], TKey>
+    | ((viewParams: Readonly<Record<string, unknown>>) => TQueryParamsFor<TContract["features"], TKey>);
+  readonly on: TOn;                          // readonly [TFlatListens, ...TFlatListens[]]
+  readonly select?: (result: TQueryResultFor<TContract["features"], TKey>) => TData;
+};
 
-// Note : le namespace 'local' est réservé par le framework (I57).
-// Aucun Channel développeur ne peut utiliser 'local' comme namespace.
-// Le framework injecte { local: changedKeys } après chaque updateLocal().
+type TStaticBinding = { readonly template: TProjectionTemplate<undefined> };
 
-// Template binding
-type TTemplateBindingStatic = {
-  template: TProjectionTemplate<any, any>;
-}
-
-type TTemplateBindingReactive<TData> = TTemplateBindingStatic & {
-  /**
-   * Extrait les données du payload namespacé.
-   * @param data - Payload namespacé par Channel + localState
-   *               (ex: { cart: {...}, promo: {...}, local: {...} })
-   * @returns Données pour le template, ou undefined pour skip
-   */
-  select: (data: NamespacedData<any, any>) => TData | undefined;
-}
-
-type TViewTemplateBinding<TData = unknown> = {
-  template: TProjectionTemplate<any, TData>;
-  select?: (data: NamespacedData<any, any>) => TData | undefined;
-}
-
-type TViewTemplates<TUI extends TUIContract> =
-  | null
-  | { root: TViewTemplateBinding }
-  | { [K in keyof TUI & string]?: TViewTemplateBinding };
+type TViewTemplates<TContract extends TViewContract> =
+  | null                                                   // mode A
+  | { readonly root: TTemplateBinding<TContract> }               // mode B
+  | { readonly [Key in keyof TContract["ui"] & string]?: TTemplateBinding<TContract> }; // mode C
 ```
 
-### 7.5 Auto-branchement par le framework
+`bind<TContract>()({ ... })` construit un `TQueryBinding` en inférant `K`, `TOn`
+(littéral) et `TData` : `select` est typé par le résultat de la Query, le
+template par la sortie de `select`. `TViewCallbacks<TContract, typeof templates>`
+rend facultatif le handler de chaque Event cité dans un `on` (I82 amendé).
+Sans `params`, la Query reçoit `null`.
 
-> **Implémentation normative** : voir **§7bis.4** pour le code complet de `attachView()`
-> intégrant ADR-26 (FULL-STATE-SELECTOR), les 4 couches de protection (L1–L4),
-> et les helpers `isAllUndefined()` / `shallowEqual()`.
+### 7.5 Exécution par le framework
 
-**Résumé du mécanisme** :
+1. **Description de la View** (O2) : les clés sont des clés UI, ou `root` seule (sans `template` initial) ; chaque `query` et chaque Event de `on` sont déclarés dans le contrat ; un binding avec `query` déclare `on` ou `local` non vide. Codes : `UNKNOWN_TEMPLATE_KEY`, `ROOT_TEMPLATE_EXCLUSIVE`, `MISSING_TEMPLATE`, `MISSING_QUERY`, `UNDECLARED_QUERY`, `MISSING_ON`, `UNDECLARED_LISTEN`. Un appel de `getUI()` sur une clé couverte (toutes sous `root`) fait échouer l'unité (`TEMPLATE_OWNED_KEY`, I41).
+2. **Création** : dans l'unité qui crée la View, pour chaque binding, Query → `select` (rien pour un binding statique) → effet préparé qui insère `create(data)` dans la zone puis y appelle `setup()`. L'adoption d'une part pré-rendue par `setup()` seul relève de la strate 2c (ADR-24).
+3. **Event délivré** : handler `on{NS}{Event}Event` s'il existe, puis **une passe** sur les bindings dont `on` contient cet Event : Query (une seule exécution par couple Query/paramètres dans la passe) → `select` → `shallowEqual` avec la dernière sortie projetée → projection préparée si différente.
+4. **Validation** : les projections sont engagées après la validation de l'unité (C.3) ; si l'unité échoue, elles ne le sont pas et la mémoire des dernières sorties est restaurée (G7).
 
-1. Le framework appelle `template.setup(container)` pour localiser les nœuds dynamiques
-2. Un **seul** abonnement `any` par Channel (pas un listener par Event)
-3. Le framework namespace le state complet par Channel (ADR-26 : référence live, zéro copie)
-4. Chaque selector filtre les données pertinentes → `shallowEqual` → `project()` si changé
-
-> **Note** : Le développeur écrit simplement `select: (data) => ({ total: data.cart?.total })`.
-> Le framework gère automatiquement le skip quand toutes les valeurs sont `undefined`.
->
-> **localState et selectors** (I57, ADR-17) : Le même pipeline de selectors est utilisé pour le
-> localState. Après un `updateLocal()`, le framework injecte `{ local: changedPartial }` dans le
-> `namespacedData` et dispatch aux templates via leurs selectors. Le développeur écrit
-> `select: (data) => data.local?.currentStep` — même syntaxe que pour les Channels.
-> Les callbacks N1 (`onLocal{Key}Updated`) sont gérés séparément (voir ADR-17).
+Une Query refusée ou en échec fait échouer l'unité, comme toute Query (G7, `UNRECOVERABLE`) ; la projection n'ouvre aucun droit de commander (D18).
 
 ### 7.6 Séparation des audiences
 
-| Audience | Écoute | Payload | Cas d'usage |
-| --- | --- | --- | --- |
-| **Features** | Events granulaires (`itemAdded`) | Payload métier | Réactions inter-Feature |
-| **Views** | ⏳ Event `any` (proposé, ADR-26) ; livré : Events granulaires | `{ changes }` namespacé | Réactivité UI |
-
-```text
-Feature.emit('itemAdded', payload)
-        │
-        ▼
-    Channel
-        ├─► emit('itemAdded', payload)       → Autres Features
-        │
-        └─► emit('any', { event, changes })  → Views (selector filtre)
-```
-
-> **Avantage clé** : Si la Feature ajoute un nouvel Event (`itemQuantityChanged`),
-> la View **fonctionne toujours** sans modification — le selector filtre sur les clés,
-> pas sur les noms d'Events.
+| Audience | Reçoit | Pour |
+| --- | --- | --- |
+| **Features** | Events granulaires, payload métier | Réactions inter-Feature |
+| **Handlers de View** | Events granulaires, payload | Effets N1 ponctuels (`getUI()`) |
+| **Templates** | Résultat d'une Query, relancée par les Events de `on` | Projection N2/N3 |
 
 ### 7.7 Résumé des responsabilités
 
 | Qui | Responsabilité |
 | --- | --- |
-| **Noyau** | ⏳ Émettrait `any` après chaque Event granulaire (ADR-26) |
-| **View** | Déclare `listen` (Channels) et `templates` avec selectors |
-| **Selector** | Extrait / dérive les données pertinentes depuis le state complet (ADR-26) |
-| **Framework** | Namespace le state, appelle les selectors, skip si unchanged |
+| **Feature** | Expose les Queries dont les templates ont besoin ; émet les Events qui signalent leurs changements |
+| **View** | Déclare `templates` : `query`, `params`, `on`, `select` |
+| **Selector** | Dérivation de présentation pure du résultat de Query (A4.d) |
+| **Framework** | Relance les Queries après les Events de `on`, saute si `shallowEqual`, prépare la projection |
 | **Template** | Projette les données reçues sur le DOM via `project()` |
 | **Guards per-nœud** | Évitent les mutations DOM inutiles (compilés dans `update()`) |
 
@@ -1227,7 +908,7 @@ Feature.emit('itemAdded', payload)
 ## 7bis. Render Contract complet — How Rendering Works
 
 > **Section normative** — Source de vérité pour le cycle de rendu PDR de bout en bout.
-> Décisions associées : [ADR-22](../adr/ADR-22-pdr.md) (PDR), [ADR-26](../adr/ADR-26-souscription-view.md) (souscription, 🟡), ADR-10 (pas de state dérivé).
+> Décisions associées : [ADR-22](../adr/ADR-22-pdr.md) (PDR), [ADR-26](../adr/ADR-26-souscription-view.md) (données d'un template), ADR-10 (pas de state dérivé).
 
 Bonsai utilise la **Projection DOM Réactive (PDR)** : mutations chirurgicales sur le DOM
 existant, sans arbre virtuel intermédiaire (pas de VDOM). Cette section décrit le cycle
@@ -1238,20 +919,18 @@ complet, du changement de données à la mutation DOM finale.
 ```text
 ┌────────────────── Pipeline de rendu PDR ───────────────────┐
 │                                                          │
-│  1. MUTATION     ctx.mutate() modifie le state (unité)    │
+│  1. MUTATION     context.mutate() modifie le state (unité)    │
 │       │                                                   │
 │       ▼                                                   │
-│  2. EMISSION     ctx.emit(event, payload), différé (G5)   │
-│       │          ⏳ 'any' { event, changes } (ADR-26)     │
+│  2. EMISSION     context.emit(event, payload), différé (G5)   │
+│       │                                                   │
 │       ▼                                                   │
-│  3. NAMESPACE    Framework construit NamespacedData :      │
-│       │          { [channel.namespace]: entity.state }    │
-│       │          (ADR-26 : state complet par réf live)       │
-│       ▼                                                   │
-│  4. SELECTOR     Pour chaque template avec select() :     │
-│       │          data = binding.select(namespacedData)     │
-│       │          └─ undefined → SKIP (pas concerné)        │
-│       │          └─ shallowEqual(cache, data) → SKIP       │
+│  3. QUERY        Event délivré à la View : pour chaque     │
+│       │          binding dont `on` le contient,            │
+│       │          result = query(binding.query, params)     │
+│       ▼          (ADR-26, une exécution par passe)         │
+│  4. SELECTOR     data = binding.select(result)            │
+│       │          └─ shallowEqual(dernière, data) → SKIP    │
 │       ▼          └─ différent → continuer               │
 │  5. PROJECT      template.project(nodes, data)             │
 │       │          ├─ scalaires : guards per-nœud            │
@@ -1272,8 +951,8 @@ agit comme un filtre — seules les mutations réellement nécessaires atteignen
 
 | Couche | Nom | Où | Ce qu'elle filtre | Exemple |
 | --- | --- | --- | --- | --- |
-| **L1** | **Selector** | `select()` dans `get templates()` | Rejette les Events non pertinents pour ce template | `data.catalog?.items` retourne `undefined` quand seul `promo` a changé → skip |
-| **L2** | **shallowEqual** | Framework, après le selector | Rejette les projections quand les données n'ont pas changé | Premier `any` après SSR : données identiques → skip complet (ADR-24 H4) |
+| **L1** | **`on`** | `get templates()` | Ne relance que les bindings concernés par l'Event délivré | `promo:discountApplied` ne relance pas `cart:items` |
+| **L2** | **shallowEqual** | Framework, après le selector | Rejette les projections quand les données n'ont pas changé | Première projection après SSR : données identiques → skip complet (ADR-24 H4) |
 | **L3** | **Guards per-nœud** | `update()` dans `project()` (compilé) | Rejette les mutations de contenu quand la valeur est identique | `if (node.textContent !== item.name)` — évite le re-layout navigateur |
 | **L4** | **Keyed reconcile** | `ProjectionList.reconcile()` | Ne déplace/crée/supprime que les items nécessaires | Tri : seuls les items mal positionnés reçoivent un `insertBefore` |
 
@@ -1289,11 +968,11 @@ agit comme un filtre — seules les mutations réellement nécessaires atteignen
 
 | Règle | Nom | Énoncé |
 | --- | --- | --- |
-| **H1** | Détection par nœud | ⏳ À la matérialisation de la part d'une View, le noyau chercherait dans le slot un élément pré-rendu de sa clé (`keyAttr`) → **trouvé** = adopté (mode SSR, `setup()`), **absent** = créé (`<div data-bonsai-part>`, livré). La détection est **par nœud**, pas globale. |
-| **H2** | `setup()` = hydratation | `setup()` localise les nœuds dynamiques dans un DOM existant. Il n'y a **pas** de procédure d'hydratation séparée — `setup()` EST l'hydratation. Pas de branche `if (SSR)` dans le code applicatif. |
-| **H3** | ProjectionList par `keyAttr` | `ProjectionList.setup()` indexe les items existants par `keyAttr` (`data-item-id` / `data-key`). Les items sont adoptés, jamais recréés. Résultat : `Map<key, { el, nodes }>` — zéro création DOM. |
-| **H4** | Première projection = no-op | Après la création de la View, la première projection passe dans le pipeline L1→L2. Le selector retourne des données identiques au DOM servi → `shallowEqual` → **SKIP**. Zéro mutation DOM après bootstrap. |
-| **H5** | `serverState` unique | `TBootstrapOptions.serverState` est le **seul** mécanisme d'état sérialisé du framework. Le framework ne lit **jamais** le DOM pour extraire du state (esprit I39). Le développeur contrôle l'injection (JSON inline, fetch, localStorage, etc.). |
+| **H1** | Détection par part | À la matérialisation de la part d'une View, le noyau cherche parmi les enfants directs du slot un élément `data-bonsai-part="<clé>"` qu'aucune part n'occupe → **trouvé** = adopté (mode SSR, `setup()`), **absent** = créé (`<div data-bonsai-part>`). La détection est **par part**, pas globale : SSR et SPA coexistent dans un slot. À sa première composition, le Composer retire les parts rendues sous une clé qu'il ne compose plus ([ADR-39](../adr/ADR-39-hydratation-mise-en-oeuvre.md)). |
+| **H2** | `setup()` = hydratation | Sur une part adoptée, la View n'écrit pas son `template` ; chaque template lié à une Query appelle `setup()` sur le DOM existant puis `project()`, au lieu de `create()`. Il n'y a **pas** de procédure d'hydratation séparée. Pas de branche `if (SSR)` dans le code applicatif. |
+| **H3** | ProjectionList par `keyAttribute` | `ProjectionList.setup()` indexe les items existants par `keyAttribute` (`data-item-id` / `data-key`). Les items sont adoptés, jamais recréés. Résultat : `Map<key, { el, nodes }>` — zéro création DOM. |
+| **H4** | Première projection sans effet visible | Sur une part adoptée, la première projection appelle `project()` avec les données du domaine : si elles sont celles que le serveur a rendues, un `project()` qui compare avant d'écrire ne change rien au DOM (les nœuds gardent leur identité). Si elles diffèrent, le domaine l'emporte. |
+| **H5** | `serverState` unique | `app.start({ serverState })` (`TStartOptions`) est le **seul** mécanisme d'état sérialisé du framework : chaque part, rangée sous le namespace d'une Feature, devient l'état initial de son Entity, sans Event, avant `onInit` ; schéma et invariants la vérifient au démarrage (G7) ; une clé qui ne nomme aucune Feature est refusée. Le framework ne lit **jamais** le DOM pour extraire du state (esprit I39). Le développeur contrôle l'injection (JSON inline, fetch, localStorage, etc.). |
 
 ```text
 T0 ─── SSR ──────────────────────────────────────────────────────────────
@@ -1303,85 +982,44 @@ T0 ─── SSR ─────────────────────
 T1 ─── Bootstrap (setup) ───────────────────────────────────────────────
        élément pré-rendu de la part → TROUVÉ → adopté, mode SSR (H1)
        template.setup(container) → localise nœuds dynamiques (H2)
-       ProjectionList.setup() → indexe items existants par keyAttr (H3)
-       Résultat : Map<key, { el, nodes }> — zéro création DOM
+       ProjectionList.setup() → indexe items existants par keyAttribute (H3)
+       Résultat : Map<key, { element, nodes }> — zéro création DOM
 
 T2 ─── Première projection ─────────────────────────────────────────────
-       Feature.onInit(ctx) → ctx.query / Entity peuplée → Event délivré après le démarrage
+       Feature.onInit(context) → context.query / Entity peuplée → Event délivré après le démarrage
        Selector → données identiques au DOM → shallowEqual → SKIP (H4)
        ✅ Zéro mutation DOM après bootstrap
 
 T3 ─── Interaction utilisateur (ex: tri) ────────────────────────────────
-       ctx.trigger(command) → Feature → ctx.mutate(critères) → ctx.emit(event)
-       Selector → deriveVisibleProducts(fullState) → liste réordonnée
+       context.trigger(command) → Feature → context.mutate(critères) → context.emit(event)
+       Query catalog:products → select (tri) → liste réordonnée
        shallowEqual → différent → project()
        ProjectionList.reconcile(items) → déplacements + guards
        ✅ Seuls les nœuds nécessaires sont déplacés/mutés
 ```
 
-### 7bis.4 Implémentation framework : `attachView()` avec ADR-26
+### 7bis.4 Implémentation framework (schéma du livré, `View.#projectBindings`)
 
 ```typescript
-// INTERNE FRAMEWORK — dans attachView()
-// Mise à jour normative intégrant ADR-26 (FULL-STATE-SELECTOR)
-
-function attachView(view: View): void {
-  // ... part matérialisée par le noyau, uiElements, délégation ...
-
-  const templates = view.templates;
-
-  // Setup des nodes selon le mode de rendu (H1, H2)
-  if (templates === null) {
-    view.nodes = {};
-  } else if ('root' in templates) {
-    view.nodes = {
-      root: templates.root.template.setup(view.el),
-    };
-  } else {
-    for (const [uiKey, binding] of Object.entries(templates)) {
-      if (!binding) continue;
-      const container = view._resolveUIElement(uiKey);
-      view.nodes[uiKey] = binding.template.setup(container);
-    }
-  }
-  
-  // ⚠️ Pseudocode illustratif, noms non alignés sur l'API réelle : la View
-  // n'a pas de propriété `listen` (le contrat réel est `get features()`,
-  // ADR-14) ; `Channel` n'a pas de méthode `.on()` (l'API réelle est
-  // `listenAny(listener)`) ni de champ `.namespace` (`.name`) ; `channel.entity`
-  // n'existe pas — le Channel ne connaît pas l'Entity (I6, I80), cf. la note
-  // de §7.4 sur la faisabilité structurelle de cette lecture.
-
-  // UN SEUL abonnement par Channel — événement 'any'
-  for (const channel of view.listen) {
-    channel.on('any', ({ event, changes }) => {
-      
-      // ADR-26 : Namespace le STATE COMPLET (réf live, pas copie)
-      const namespacedData = {
-        [channel.namespace]: channel.entity.state   // Ref frozen (Immer)
-      };
-      
-      // Dispatch à chaque template via son selector
-      if (templates === null || 'root' in templates) return;
-
-      for (const [uiKey, binding] of Object.entries(templates)) {
-        if (!binding) continue;
-        if (!('select' in binding)) continue;
-        
-        // L1 — Selector : extrait / dérive les données pertinentes
-        const data = binding.select(namespacedData);
-        if (data === undefined) continue;               // L1 skip
-        if (isAllUndefined(data)) continue;              // L1 skip multi-ns
-        
-        // L2 — shallowEqual : skip si données identiques
-        if (shallowEqual(view._dataCache[uiKey], data)) continue;
-        
-        // Mise à jour du cache + projection
-        view._dataCache[uiKey] = data;
-        binding.template.project(view.nodes[uiKey], data);
-        // L3 (guards) et L4 (reconcile) opèrent à l'intérieur de project()
-      }
-    });
+// INTERNE FRAMEWORK — pendant le traitement d'un Event délivré à la View (ADR-26)
+function refreshTemplates(
+  view: View,
+  event: string,
+  context: TUnitContext
+): void {
+  const results = new Map<string, unknown>(); // une Query par couple query/params dans la passe
+  for (const [uiKey, binding] of view.bindingsListening(event)) {
+    const params = view.paramsOf(binding);
+    const id = `${binding.query} ${stableKey(params)}`;
+    if (!results.has(id)) results.set(id, context.query(binding.query, params));
+    const data = (binding.select ?? identity)(results.get(id));
+    if (shallowEqual(view.lastProjected(uiKey), data)) continue; // L2
+    view.rememberProjected(
+      uiKey,
+      data,
+      context
+    ); // journalisé : défait avec l'unité (G7)
+    context.prepareEffect(view.part, () => binding.template.project(view.nodes[uiKey], data)); // engagé après validation (C.3)
   }
 }
 ```
@@ -1391,7 +1029,7 @@ function attachView(view: View): void {
 | # | Règle | Source |
 | --- | --- | --- |
 | **R1** | PDR est la stratégie de rendu **unique** de Bonsai. Pas de VDOM. | ADR-22 |
-| **R2** | Le selector reçoit le **state complet** de chaque Channel par référence live (frozen). | ADR-26 |
+| **R2** | Un template tire ses données d'une Query déclarée, relancée par les Events de son `on` ; jamais d'accès direct à l'Entity. | ADR-26 |
 | **R3** | Les données dérivées (filtre, tri) sont calculées dans le selector, **jamais** stockées dans l'Entity. | ADR-10 |
 | **R4** | `shallowEqual` compare la **sortie** du selector (pas l'input). Si identique, la projection est skippée. | §7bis.4 |
 | **R5** | `update()` dans `project()` **DOIT** inclure des guards per-nœud (`if (val !== newVal)`). | §6.1 |
@@ -1401,111 +1039,100 @@ function attachView(view: View): void {
 
 ---
 
-## 8. Syntaxe Pug (standard)
+## 8. Syntaxe Pug
 
-> Le template Pug reste **100% standard** — aucune extension de syntaxe.
-> La réactivité est déclarée dans la View (TypeScript).
+> Pug standard, réduit à ce qui se projette chirurgicalement, plus une déclaration de type en commentaire.
+> La réactivité (Query, `on`, `select`) est déclarée dans la View (§7) ; le template ne porte que la structure.
 
-### 8.1 Directive `each` avec clé (inférée)
-
-Le compilateur Bonsai **infère la clé** depuis un attribut de l'élément racine de la boucle.
-Cela reste du Pug standard tout en garantissant une réconciliation performante.
-
-**Attributs reconnus** (par ordre de priorité) :
-
-1. `data-item-id` — Convention Bonsai (sémantique)
-2. `data-key` — Alternative générique
-3. `id` — Fallback si unique par item
+**Type des données.** Un commentaire non rendu en tête déclare le type TypeScript des données : la sortie de `select`, ou le résultat de la Query. Les noms libres des expressions sont les champs de ce type (les *locals* de Pug) ; les globales ECMAScript (`Math`, `JSON`, `String`…) restent des globales.
 
 ```pug
-//- ✅ Clé via data-item-id (recommandé)
-each product in items
-  li.Cart-item(data-item-id=product.id)
-    span.name #{product.name}
-
-//- ✅ Clé via data-key (alternative)
-each product in items
-  li.Cart-item(data-key=product.id)
-    span.name #{product.name}
-
-//- ✅ Clé via id (si unique par item)
-each product in items
-  li.Cart-item(id="product-" + product.id)
-    span.name #{product.name}
-
-//- ❌ Erreur de compilation — pas de clé détectable
-each product in items
-  li.Cart-item
-    span.name #{product.name}
-//- Error: List requires a key. Add 'data-item-id' or 'data-key' attribute.
+//- @data import("./cart.types").TCartItemsData
+ul.Cart-items
+  each item in items
+    li(data-item-id=item.id) #{item.name.toUpperCase()}
 ```
 
-> **Note** : Contrairement à d'autres frameworks qui acceptent un `key=` dans la boucle,
-> Bonsai utilise uniquement des attributs HTML standards pour rester compatible Pug.
+Le compilateur recopie ce type dans le module généré (`export type TCartItemsTemplateData`) ; `tsc` vérifie chaque expression contre lui, et `bind<TContract>()` vérifie la sortie de `select` contre lui. Sans `select`, le résultat de la Query doit être ce type (`select` devient obligatoire sinon). Un template sans `@data` ne lit aucune donnée (`PUG:NO_DATA_TYPE` sinon).
 
-### 8.2 Directive `@ui` (obligatoire)
+**Périmètre.**
 
-Chaque élément référencé dans `uiElements` de la View **doit** avoir un attribut `@ui`
-correspondant dans le template. Cela garantit la synchronisation Template ↔ View au build time.
-
-```pug
-//- ✅ Chaque uiElement a son @ui correspondant
-.Cart
-  ul.Cart-items(@ui="items")
-    each product in items
-      li.Cart-item(data-item-id=product.id)
-        span.name #{product.name}
-  
-  span.Cart-total(@ui="total") #{total} €
-```
-
-```typescript
-// La View déclare les mêmes clés dans son contrat UI (ADR-14)
-const cartViewUiEvents = {
-  items: ui<HTMLUListElement>()([]),
-  total: ui<HTMLSpanElement>()([]),
-} satisfies TUIContract;
-
-const cartViewUiElements = {
-  items: '@ui',   // sentinelle : résolu via @ui="items" dans le template
-  total: '@ui',   // sentinelle : résolu via @ui="total" dans le template
-} satisfies TUIElements<typeof cartViewUiEvents>;
-
-class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartViewContract> {
-  get features()   { return cartViewFeatures; }
-  get uiEvents()   { return cartViewUiEvents; }
-  get uiElements() { return cartViewUiElements; }
-}
-```
-
-> **Note** : La valeur `'@ui'` est une **valeur sentinelle** (pas un sélecteur CSS).
-> Elle indique au framework de résoudre l'élément via l'attribut `@ui` correspondant
-> dans le template Pug, plutôt que via `querySelector()`. Les `uiElements` dont la valeur
-> est un sélecteur CSS classique (ex: `'.Cart-total'`) restent valides pour les Views
-> sans template (Mode A, N1).
-
-**Erreurs de compilation** :
-
-| Cas | Message |
+| Construction | Support |
 | --- | --- |
-| `@ui` dans Pug sans `uiElement` | `Error: @ui 'foo' in template but not declared in uiElements` |
-| `uiElement` sans `@ui` dans Pug | `Error: uiElement 'bar' requires @ui="bar" in template` |
+| Tags, `.classe`, `#id`, attributs statiques, texte, `\|`, `#[…]` | ✅ |
+| `= expr`, `#{expr}`, `attr=expr` : expressions JavaScript libres, typées | ✅ |
+| `each x, i in expr` à clé, imbriqué | ✅ §8.1 |
+| `if` / `else if` / `else`, `unless` | ✅ §8.4 |
+| `mixin`, `+appel(args)`, `block` | ✅ §8.5 |
+| Commentaires `//` et `//-` | ignorés (aucun nœud créé) |
+| `class=expr` dynamique | ❌ `PUG:DYNAMIC_CLASS` : une classe est un rôle stable, l'état passe par `data-*` |
+| `!=`, `!{}`, HTML brut dans le texte | ❌ un template projette du texte, jamais du HTML |
+| `- code`, `case`, `while`, `include`, `extends`/`block` nommé, `&attributes`, `each … else`, `svg`/`math` | ❌ erreur de compilation (§10.1) |
 
-> **Philosophie** : Un petit effort de discipline (ajouter `@ui`) pour une garantie forte
-> de synchronisation. Les erreurs de typo/refactoring sont détectées au build, pas en production.
+Une valeur d'attribut contenant des espaces s'écrit entre parenthèses : `data-state=(done ? "done" : "open")`.
 
-### 8.3 Bindings conditionnels
+### 8.1 `each` avec clé
+
+Le corps d'un `each` est **un seul élément**, la racine de l'item, qui porte sa clé dans `data-item-id` (convention, lue aussi par la capture `itemId`, ADR-23) ou `data-key`. La clé dépend de l'item, jamais de l'index. Le `each` est le **seul contenu** de son élément parent (le conteneur de la `ProjectionList`), ou du template entier.
 
 ```pug
-//- Classe conditionnelle
-li.Cart-item(class={'is-selected': product.selected})
+//- ✅
+ul
+  each product, i in items
+    li.Cart-item(data-item-id=product.id data-pos=i)
+      span.name #{product.name}
 
-//- Attribut conditionnel
-button.remove(disabled=product.locked)
+//- ❌ PUG:EACH_KEY — pas de clé
+//- ❌ PUG:KEY_USES_INDEX — data-key=i
+//- ❌ PUG:EACH_SINGLE_ROOT — deux éléments dans le corps
+//- ❌ PUG:EACH_NOT_ALONE — un frère du each dans le même parent
+```
+
+> **Note** : `id` n'est pas une clé d'item : un `id` est un ancrage stable de la page (conventions DOM).
+
+### 8.2 Directive `@ui` (non livrée)
+
+La vérification au build de la correspondance entre les clés UI de la View et des marqueurs `@ui` du template demande de compiler le template avec le contrat de la View. Elle est reportée ([roadmap](../ROADMAP.md)) : les clés UI restent résolues par les sélecteurs de `uiElements`. Un attribut `@ui` est refusé (`PUG:ATTRIBUTE_NAME`).
+
+### 8.3 Attributs
+
+```pug
+//- Attribut d'état : true → présent vide, false/null/undefined → absent, sinon String(valeur)
+li.Cart-item(data-state=product.state disabled=product.locked)
 
 //- Visibilité
 .error-message(hidden=!hasError) #{errorMessage}
 ```
+
+### 8.4 `if` / `else` — zone conditionnelle
+
+Une chaîne `if` / `else if` / `else` devient une `ProjectionSwitch` (`@bonsai/view`) : la branche active est encadrée par deux commentaires, `<!--bonsai-if:N-->` (N = index de la branche, `-1` pour aucune) et `<!--/bonsai-if-->`. Garder la même branche ne fait que la projeter ; en changer recrée les nœuds de la nouvelle branche. `setup()` lit l'index de branche dans le marqueur ; un DOM sans ces marqueurs est une erreur `TEMPLATE_MISMATCH`.
+
+```pug
+if cart.items.length === 0
+  p.empty Panier vide
+else
+  ul
+    each item in cart.items
+      li(data-item-id=item.id)= item.name
+```
+
+Un `each` sous un `if` doit avoir un élément parent dans la branche (`PUG:EACH_IN_BRANCH`).
+
+### 8.5 Mixins
+
+Inlinés à la compilation. Les paramètres sont des noms simples, évalués dans la portée de l'appelant ; `block` insère le contenu de l'appel, compilé dans la portée de l'appelant. Un paramètre peut porter la clé d'un item :
+
+```pug
+mixin row(it)
+  li(data-item-id=it.id)= it.name
+
+ul
+  each item in items
+    +row(item)
+```
+
+Refusés : définition hors du niveau racine, récursion, paramètre par défaut ou *rest*, attributs sur l'appel.
 
 ---
 
@@ -1536,18 +1163,27 @@ if (nodes.name.textContent !== item.name) {
 
 ### 10.1 Erreurs de compilation
 
-| Erreur | Message |
+Toute erreur est une `PugError` : code `PUG:*`, ligne, colonne et extrait du template avec un curseur. Les erreurs de type des expressions sont celles de `tsc` sur le module généré.
+
+| Code | Cause |
 | --- | --- |
-| `each` sans clé | `Error: List directive requires a key. Add 'key=expr' or use 'data-item-id' / 'data-key' attribute.` |
-| @ui non résolu | `Error: @ui 'foo' referenced but not found in uiElements declaration.` |
-| Syntaxe invalide | `Error: Invalid Pug syntax at line X.` |
+| `EACH_KEY` | `each` sans `data-item-id` / `data-key` dynamique sur la racine de l'item |
+| `KEY_USES_INDEX` | clé d'item dépendant de l'index (directement ou par un paramètre de mixin) |
+| `EACH_SINGLE_ROOT` · `EACH_NOT_ALONE` · `EACH_IN_BRANCH` · `EACH_ELSE` | forme d'un `each` (§8.1, §8.4) |
+| `NO_DATA_TYPE` · `DUPLICATE_DATA` · `EMPTY_DATA` | déclaration `//- @data` absente alors que le template lit des données, double, ou vide |
+| `CODE` · `UNESCAPED` · `INLINE_HTML` · `ENTITY` | code non bufferisé, sortie non échappée, HTML brut, entité HTML inconnue |
+| `DYNAMIC_CLASS` · `ATTRIBUTE_NAME` · `DUPLICATE_ATTRIBUTE` · `TAG_NAME` | attributs et balises |
+| `UNKNOWN_MIXIN` · `RECURSIVE_MIXIN` · `DUPLICATE_MIXIN` · `NESTED_MIXIN` · `MIXIN_PARAMS` · `MIXIN_ARGUMENTS` · `MIXIN_ATTRIBUTES` | mixins (§8.5) |
+| `EXPRESSION` | expression JavaScript invalide |
+| `UNSUPPORTED` | construction hors périmètre (`case`, `while`, `include`, `extends`, `doctype`…) |
+| codes du lexer/parser | syntaxe Pug invalide (`UNEXPECTED_TEXT`, `BLOCK_OUTSIDE_MIXIN`…) |
 
 ### 10.2 Erreurs runtime
 
 | Erreur | Cause | Message |
 | --- | --- | --- |
-| Clé dupliquée | Deux items avec la même clé | `Warning: Duplicate key 'X' in list. Reconciliation may be incorrect.` |
-| Élément manquant | DOM modifié hors framework | `Error: Expected element with key 'X' not found.` |
+| Clé dupliquée | Deux items avec la même clé | `[DUPLICATE_KEY] ProjectionList — duplicate key "X"` : erreur d'engagement (C.3) |
+| DOM non conforme | Zone conditionnelle sans ses marqueurs (DOM modifié hors framework, rendu serveur différent) | `[TEMPLATE_MISMATCH] ProjectionSwitch — the DOM does not match the template` |
 
 ---
 
@@ -1574,7 +1210,9 @@ if (nodes.name.textContent !== item.name) {
 
 ### 11.2 Animations de liste — callbacks + CSS
 
-**Décision** : Les animations sont gérées via les callbacks `onInsert`, `onRemove`, `onMove`
+> ⏳ **Reporté après la v1** ([ROADMAP](../ROADMAP.md), ADR-23) : `ProjectionList` ne livre pas ces callbacks au lot 3. Une sortie animée laisse l'élément dans le DOM après l'engagement ; son articulation avec C.3 reste à concevoir. La suite de cette section décrit la piste, non un contrat.
+
+**Piste** : Les animations sont gérées via les callbacks `onInsert`, `onRemove`, `onMove`
 de `TReconcileHandlers`, combinés avec des transitions CSS natives.
 
 #### Signatures
@@ -1582,13 +1220,26 @@ de `TReconcileHandlers`, combinés avec des transitions CSS natives.
 ```typescript
 type TReconcileHandlers<TItem, TItemNodes> = {
   key: (item: TItem) => string;
-  update: (nodes: TItemNodes, item: TItem, index: number) => void;
-  
+  update: (
+    nodes: TItemNodes,
+    item: TItem,
+    index: number
+  ) => void;
+
   // Callbacks d'animation (optionnels)
-  onInsert?: (el: HTMLElement, item: TItem, index: number) => void;
-  onRemove?: (el: HTMLElement, item: TItem) => void | Promise<void>;  // Promise pour async
-  onMove?: (el: HTMLElement, item: TItem, fromIndex: number, toIndex: number) => void;
-}
+  onInsert?: (
+    element: HTMLElement,
+    item: TItem,
+    index: number
+  ) => void;
+  onRemove?: (element: HTMLElement, item: TItem) => void | Promise<void>; // Promise pour async
+  onMove?: (
+    element: HTMLElement,
+    item: TItem,
+    fromIndex: number,
+    toIndex: number
+  ) => void;
+};
 ```
 
 #### Exemple d'utilisation
@@ -1602,18 +1253,23 @@ class CartView extends View {
         select: (data) => data.cart?.items,
         // Callbacks d'animation passés au reconcile
         reconcileOptions: {
-          onInsert: (el) => {
-            el.dataset.transition = 'entering';
-            void el.offsetHeight;  // Force reflow
-            el.dataset.transition = 'entered';
+          onInsert: (element) => {
+            element.dataset.transition = "entering";
+            void element.offsetHeight; // Force reflow
+            element.dataset.transition = "entered";
           },
-          onRemove: (el) => new Promise((resolve) => {
-            el.dataset.transition = 'leaving';
-            el.addEventListener('transitionend', resolve, { once: true });
-            setTimeout(resolve, 300);  // Fallback
-          }),
-        },
-      },
+          onRemove: (element) =>
+            new Promise((resolve) => {
+              element.dataset.transition = "leaving";
+              element.addEventListener(
+                "transitionend",
+                resolve,
+                { once: true }
+              );
+              setTimeout(resolve, 300); // Fallback
+            })
+        }
+      }
     };
   }
 }
@@ -1628,16 +1284,16 @@ class CartView extends View {
 .Cart-item[data-transition="leaving"]  { opacity: 0; transform: translateX(20px); }
 ```
 
-#### Clarification : `el` = l'item individuel
+#### Clarification : `element` = l'item individuel
 
 ```text
 ┌─────────────────────────────────────────────────────────────┐
-│  ul.Cart-items (@ui="items")     ← Conteneur (View.nodes)  │
+│  ul.Cart-items                   ← Conteneur de la liste   │
 │  ┌─────────────────────────────────────────────────────┐   │
-│  │  li.Cart-item (data-item-id="1")  ← el dans onInsert│   │
+│  │  li.Cart-item (data-item-id="1") ← element, onInsert│   │
 │  └─────────────────────────────────────────────────────┘   │
 │  ┌─────────────────────────────────────────────────────┐   │
-│  │  li.Cart-item (data-item-id="2")  ← el dans onRemove│   │
+│  │  li.Cart-item (data-item-id="2") ← element, onRemove│   │
 │  └─────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -1662,7 +1318,7 @@ each x in data                  //- ✅ OK (peu lisible)
 
 ```typescript
 // Callback — reçoit l'objet data (pas le nom de variable)
-onInsert: (el, item: CartItem) => { /* item = { id, name, qty } */ }
+onInsert: (element, item: CartItem) => { /* item = { id, name, quantity } */ }
 ```
 
 **Le contrat est la structure des données (`CartItem`), pas le nommage.**
@@ -1680,12 +1336,12 @@ onInsert: (el, item: CartItem) => { /* item = { id, name, qty } */ }
 
 ```pug
 //- Liste simple (défaut)
-ul.Cart-items(@ui="items")
+ul.Cart-items
   each item in items
     li.Cart-item(data-item-id=item.id)
 
-//- Liste virtualisée (opt-in)
-ul.Feed-posts(@ui="posts" @virtualized)
+//- Liste virtualisée (opt-in, hors v1 : syntaxe à définir)
+ul.Feed-posts
   each post in posts
     li.Feed-post(data-item-id=post.id)
 ```
@@ -1698,36 +1354,28 @@ Chaque niveau génère une `ProjectionList` imbriquée avec réconciliation keye
 #### Exemple
 
 ```pug
-//- Template avec each imbriqué
+//- @data { categories: readonly TCategory[] }
 each category in categories
   .Product-category(data-item-id=category.id)
     h2 #{category.name}
-    each product in category.products
-      .Product-item(data-item-id=product.id) #{product.name}
+    .Product-items
+      each product in category.products
+        .Product-item(data-item-id=product.id) #{category.name} / #{product.name}
 ```
 
 #### Code généré
 
+Chaque niveau a sa `ProjectionList`, construite dans le `setup` de l'item parent. Ses
+callbacks reçoivent la portée englobante (`$data`, l'item parent) par une cellule que le
+`project` du parent renseigne avant `reconcile` : l'item interne lit l'item externe.
+
 ```typescript
-// Le compilateur génère des ProjectionList imbriquées
-export const CatalogTemplate: TProjectionTemplate<CatalogNodes, Category[]> = {
-  project(nodes, categories) {
-    nodes.categoryList.reconcile(categories, {
-      key: cat => cat.id,
-      update: (catNodes, category) => {
-        catNodes.name.textContent = category.name;
-        
-        // ProjectionList imbriquée pour les produits
-        catNodes.productList.reconcile(category.products, {
-          key: prod => prod.id,
-          update: (prodNodes, product) => {
-            prodNodes.name.textContent = product.name;
-          }
-        });
-      }
-    });
-  }
-};
+function $p1($n: ReturnType<typeof $s1>, $data: TData, category$1: $Item<ReturnType<typeof $e0>["s0"]>, index$2: number): void {
+  const $v = $e1($data, category$1, index$2);
+  if ($n.n1.textContent !== $v.s2) $n.n1.textContent = $v.s2;
+  $n.l3.$ = [$data, category$1, index$2];   // portée transmise aux items internes
+  $n.l3.list.reconcile($v.s3);              // category.products
+}
 ```
 
 #### Contrainte : Clé à chaque niveau
@@ -1739,12 +1387,11 @@ each category in categories
     each product in category.products
       .Product(data-item-id=product.id)
 
-//- ❌ Erreur de compilation — clé manquante au niveau 2
+//- ❌ PUG:EACH_KEY — clé manquante au niveau 2
 each category in categories
   .Category(data-item-id=category.id)
     each product in category.products
       .Product #{product.name}
-//- Error: Nested list requires a key. Add 'data-item-id' or 'data-key' attribute.
 ```
 
 #### Cas d'usage

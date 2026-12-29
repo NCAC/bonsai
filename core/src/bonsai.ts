@@ -1,70 +1,5 @@
 // @bonsai/types — utility types (re-exported at top level)
-export * from "@bonsai/types";
-
-// Export all types from @bonsai/types at top-level (flat)
-export type {
-  TInstanceOrT,
-  IfEquals,
-  IsEqual,
-  UnionToIntersection,
-  LastOf,
-  Push,
-  TuplifyUnion,
-  StrictArrayOfValues,
-  StrictArrayOfKeys,
-  ValuesType,
-  ElementType,
-  KeysOfUnion,
-  StringDigit,
-  Whitespace,
-  TObjectKeys,
-  TPrimitive,
-  TJsonPrimitive,
-  TFalsy,
-  TNullish,
-  TPropertyName,
-  TNonUndefined,
-  TDictionary,
-  TJsonDictionary,
-  TNumericDictionary,
-  TNumericJsonDictionary,
-  StringHash,
-  TJsonObject,
-  TJsonArray,
-  TJsonValue,
-  TDictionaryArray,
-  TDictionaryValue,
-  TNonEmptyString,
-  TOneLetter,
-  ArrayEntry,
-  TMapEntry,
-  TObjectEntry,
-  TSetEntry,
-  Entry,
-  TEntries,
-  EmptyObject,
-  IsEmptyObject,
-  TPropertyNameByType,
-  RequiredFieldsOnly,
-  TPropertyNameByNotType,
-  TFunctionPropertyNames,
-  TNonFunctionPropertyNames,
-  TPropertyNames,
-  TExcludeKeys,
-  TExcludeValues,
-  TLookup,
-  MutableKeys,
-  RequiredKeys,
-  OptionalKeys,
-  ExcludeOptionalKeys,
-  PickByValue,
-  PickByValueExact,
-  TClass,
-  TConstructor,
-  AnyFunction,
-  TParameters,
-  AlwaysParameters
-} from "@bonsai/types";
+export type * from "@bonsai/types";
 
 // @bonsai/rxjs — Tier 3 opaque (ADR-29)
 // RxJS types are wrapped in the `RXJS` namespace and are not part of the
@@ -83,12 +18,7 @@ export * from "@bonsai/immer";
 // @bonsai/kernel — contract types only. The communication kernel (`Root`) stays
 // internal to the framework (I15, I80): exported by `@bonsai/kernel` for
 // cross-package use, never re-exported in the application-facing surface.
-export type {
-  TChannelDefinition,
-  TChannelToken,
-  TTokenDef,
-  TAnyEventPayload
-} from "@bonsai/kernel";
+export type { TChannelDefinition, TChannelToken, TTokenChannel } from "@bonsai/kernel";
 
 // @bonsai/error — BonsaiError hierarchy, invariant helpers
 export * from "@bonsai/error";
@@ -99,8 +29,11 @@ export * from "@bonsai/entity";
 // @bonsai/feature — Feature base class, BonsaiNamespaceError, TFeatureContract, etc.
 export * from "@bonsai/feature";
 
-// @bonsai/router — navigation Feature (D15) and history adapter (D7)
+// @bonsai/router — navigation Feature (D15)
 export * from "@bonsai/router";
+
+// @bonsai/host — adapters of the host (D7, ADR-36), including the history adapter
+export * from "@bonsai/host";
 
 // @bonsai/view — View base class
 export * from "@bonsai/view";

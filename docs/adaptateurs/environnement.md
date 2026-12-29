@@ -2,6 +2,8 @@
 
 *V0.9.4 — 30 octobre 2026. Fiche non normative ; la [théorie](../theorie.md), notamment l’annexe C et A5, fait autorité. Les [contrats communs](README.md) s'appliquent aux 30 rubriques : disponibilité/publication, valeurs capturées sans alias mutable, effets post-validation, occurrences de vie et causalité observable. « Disponible » désigne le catalogue, non une implémentation vérifiée.*
 
+> **Implémentation (strate 3c, décembre 2026).** `EnvironmentAdapter` de `@bonsai/host` ([ADR-38](../adr/ADR-38-catalogue-synchrone.md)) : Queries `languages` (normalisées par `Intl.getCanonicalLocales`, point d'extension `normalizeLanguage`), `timeZone`, `locale` ; Events `languagesChanged` (fait indépendant), `refreshed`, `failed`. Fuseau et format régional relus par `refresh` seulement : l'hôte ne notifie pas leur changement.
+
 | # | Rubrique | Contenu |
 | --- | --- | --- |
 | 1 | Nom canonique | Adaptateur de l'environnement. |
