@@ -124,7 +124,17 @@ export type TDomAdmission = {
    * present, the payload carries `data` (empty for a key without names).
    */
   readonly data?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Values of a form control captured with the fact, per UI key (C.5, ADR-44):
+   * read on the element of the key in the preamble, detached from the host —
+   * `value` as a string (empty for an element without one), `checked` as a
+   * boolean. The payload carries each name it lists, next to `ui`.
+   */
+  readonly values?: Readonly<Record<string, readonly TCapturedValue[]>>;
 };
+
+/** A value of a form control that a fact may carry (ADR-44). */
+export type TCapturedValue = "value" | "checked";
 
 /** Entry of a Manifest: a child of the root and its initial Query dependencies (C.1). */
 export type TManifestEntry = TComponentDeclaration & {

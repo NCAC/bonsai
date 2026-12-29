@@ -123,9 +123,14 @@ export const VIEW_ERRORS = {
     when: "A captured data name is not camelCase letters.",
     remedy: "Name captured data in camelCase letters (itemId reads data-item-id)."
   },
+  INVALID_CAPTURE: {
+    rule: "ADR-44, C.5",
+    when: "A UI key captures a name that is not a value of a form control.",
+    remedy: "Capture `value` (input, textarea, select) or `checked` (input)."
+  },
   DATA_WITHOUT_EVENT: {
     rule: "ADR-23, C.5",
-    when: "A UI key captures data but declares no event.",
+    when: "A UI key captures data or values but declares no event.",
     remedy: "Declare the events that carry the data, or remove the capture."
   },
   MISSING_UI_ELEMENT: {

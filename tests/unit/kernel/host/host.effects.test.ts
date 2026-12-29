@@ -409,4 +409,46 @@ describe("A5.d — a fact designated by its target's data-ui, the declaration gi
     root.admit(field, { local: "press", payload: {}, admission: click });
     expect(seen).toEqual([{ type: "focus", ui: "box" }]);
   });
+
+  it("ADR-44 — the values of an element that is not a form control are empty: an empty value, not checked", () => {
+    const root = new Root({ causalBound: 10, document });
+    const seen: unknown[] = [];
+    let box!: TComponentHandle;
+    root.start((context) => {
+      context.create({
+        name: "foundation",
+        init: (foundationContext) => {
+          const app = foundationContext.admitDistributable("#app");
+          box = foundationContext.create({
+            name: "box",
+            ui: true,
+            dom: {
+              input: {
+                local: "typed",
+                keys: { box: ".box" },
+                values: { box: ["value", "checked"] }
+              }
+            },
+            init: (boxContext) => {
+              boxContext.project(
+                boxContext.resolve(boxContext.designation()!),
+                "class",
+                (element) => element.classList.add("box")
+              );
+            },
+            locals: {
+              press: (_payload, boxContext) => {
+                boxContext.simulate(boxContext.resolve(boxContext.designation()!), "input");
+              },
+              typed: (payload) => {
+                seen.push(payload);
+              }
+            }
+          }, { part: { resource: app, portion: "box" } });
+        }
+      });
+    });
+    root.admit(box, { local: "press", payload: {}, admission: click });
+    expect(seen).toEqual([{ type: "input", ui: "box", value: "", checked: false }]);
+  });
 });

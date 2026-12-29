@@ -16,9 +16,18 @@ import { admitDomEvents } from "./view.dom-admission";
 /** One reaction of a treatment: a part, and what its handler does. */
 type TReaction = { readonly part: TPartRuntime; readonly action: () => void };
 
+/** What the kernel captures for one key: its `data`, and the values of its form control (ADR-44). */
+type TKeyCapture = {
+  readonly ui: string | null;
+  readonly data?: TFact<string>["data"];
+  readonly value?: string;
+  readonly checked?: boolean;
+};
+
 /** A fact as the kernel admits it: one key, or `matches` when several designate the target. */
-type TAdmittedFact = TFact<string> & {
-  readonly matches?: ReadonlyArray<{ readonly ui: string; readonly data?: TFact<string>["data"] }>;
+type TAdmittedFact = TKeyCapture & {
+  readonly type: string;
+  readonly matches?: ReadonlyArray<TKeyCapture>;
 };
 
 /**
@@ -57,9 +66,7 @@ export function describeView(parameters: {
     locals: {
       fact: (payload, context) => {
         const fact = payload as TAdmittedFact;
-        const matches: ReadonlyArray<
-          { readonly ui: string | null; readonly data?: TFact<string>["data"] }
-        > = fact.matches ?? [fact];
+        const matches: ReadonlyArray<TKeyCapture> = fact.matches ?? [fact];
         const reactions: TReaction[] = [];
         for (const part of parts) {
           // A3.d / D13: each part receives the fact with its own key, the first that designates the target.
@@ -67,7 +74,9 @@ export function describeView(parameters: {
             part.uiEvents[candidate.ui!]?.events.includes(fact.type as never) === true
           );
           if (match === undefined) continue;
-          const own = { type: fact.type, ui: match.ui, data: match.data } as TFact<string>;
+          // Each part sees what its own key captures: its data, its control's values (ADR-44).
+          const { ui: key, ...carried } = match;
+          const own = { type: fact.type, ui: key, ...carried } as TFact<string>;
           const handler = part.receiver[uiHandlerName(match.ui!, fact.type)]!;
           reactions.push({
             part,

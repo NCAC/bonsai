@@ -142,6 +142,29 @@ const _field_element: TEquals<ExtractElement<TFormContract["ui"]["field"]>, HTML
   true;
 const _form_element: TEquals<ExtractElement<TFormContract["ui"]["form"]>, HTMLFormElement> = true;
 
+// ─── ADR-44 — capture des valeurs d'un contrôle de formulaire ───────────────
+
+const captureEvents = {
+  name: ui<HTMLInputElement>()(["input"], { capture: ["value"] }),
+  terms: ui<HTMLInputElement>()(["change"], { capture: ["checked"] }),
+  plain: ui<HTMLInputElement>()(["input"])
+} satisfies TUIContract;
+type TCaptureContract = TViewContract<{}, typeof captureEvents>;
+type TNameHandler = TViewCallbacks<TCaptureContract>["onNameInput"];
+type TTermsHandler = TViewCallbacks<TCaptureContract>["onTermsChange"];
+type TPlainHandler = TViewCallbacks<TCaptureContract>["onPlainInput"];
+
+// ✅ Le fait porte, typées, les valeurs que sa clé capture.
+const _value: TEquals<Parameters<TNameHandler>[0]["value"], string> = true;
+const _checked: TEquals<Parameters<TTermsHandler>[0]["checked"], boolean> = true;
+// @ts-expect-error — sans capture, le fait ne porte pas de valeur (ADR-44).
+type _no_value = Parameters<TPlainHandler>[0]["value"];
+
+// @ts-expect-error — un div n'a pas de valeur à capturer (TCaptureFor).
+const _capture_div = ui<HTMLDivElement>()(["click"], { capture: ["value"] });
+// @ts-expect-error — un select n'a pas d'état coché.
+const _capture_select = ui<HTMLSelectElement>()(["change"], { capture: ["checked"] });
+
 // @ts-expect-error — un conteneur (div) n'a pas de valeur : "input" lui reste refusé (I91).
 const _container_ko = ui<HTMLDivElement>()(["input"]);
 
@@ -159,6 +182,10 @@ describe("View contract — compile-time enforcement (ADR-14)", () => {
     void _container_ko;
     void _field_element;
     void _form_element;
+    void _value;
+    void _checked;
+    void _capture_div;
+    void _capture_select;
   });
 
   it("D20 : cancelDefault limité aux événements déclarés de la clé", () => {

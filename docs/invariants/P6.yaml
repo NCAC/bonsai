@@ -177,6 +177,8 @@
   # La View n'expose que `getUI(key)` ; ni `el`, ni `querySelector`, ni `element()` (view.declaration-checks.test.ts, « I4, I39 »).
   # Templates et `ProjectionList` ne s'exécutent qu'à l'engagement (ADR-26) ; l'item touché arrive dans
   # `fact.data`, capturé au préambule (ADR-23, C.5 ; view-list.test.ts, « C.5, I39 »).
+  # La valeur d'un contrôle de formulaire arrive dans `fact.value` / `fact.checked`, capturée au préambule
+  # (ADR-44 ; view.form-capture.test.ts, « C.5, I39 ») : aucune lecture du DOM par `getUI`.
   etat: livre
 
 - id: I45

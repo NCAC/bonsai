@@ -75,6 +75,7 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | [ADR-41](ADR-41-exclusion-des-slots.md) | Exclusion du contenu des slots : résolution dans la part, écriture destructrice refusée dans le handler, élément de slot à la View | 🟢 ✅ |
 | [ADR-42](ADR-42-catalogue-des-erreurs.md) | Catalogue des erreurs : code typé par un registre central, suggestion jamais vide, page générée et vérifiée | 🟢 ✅ |
 | [ADR-43](ADR-43-controles-de-declaration.md) | Contrôles de déclaration fermés avant la v1 : contrat d'interface de tous les éléments, clés de contrat, parts scellées, clés de message en camelCase | 🟢 ✅ |
+| [ADR-44](ADR-44-capture-des-saisies.md) | Capture des valeurs d'un contrôle de formulaire : `capture: ["value" \| "checked"]` par clé, lue au préambule, typée dans le fait ; `TProjectionRead` abandonné | 🟢 ✅ |
 
 ### Rendu
 

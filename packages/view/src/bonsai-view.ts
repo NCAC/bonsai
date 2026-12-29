@@ -97,10 +97,12 @@ export type {
 } from "./handlers/view.handlers.types";
 export { ui } from "./ui/view.ui-builder";
 export type {
+  ExtractCapture,
   ExtractData,
   ExtractElement as ExtractElement,
   HasNoDuplicates,
   TAnyUIEntry,
+  TCaptureFor,
   TUIContract,
   TUIElements,
   TUIEntry,
