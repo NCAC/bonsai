@@ -102,8 +102,8 @@ La liste complète des codes, avec ce qui les lève, leur remède, leur règle e
 | Aspect | Position v1 |
 | --- | --- |
 | **Slots** | Un slot désigne un élément existant de l'ancre ou du template de la View : il est réutilisé, jamais recréé |
-| **Part d'une View** | Toujours un élément créé par le noyau (`<div data-bonsai-part>`) et rempli par le `template` ; un DOM pré-rendu n'est pas adopté (⏳ strate 2c, [ADR-24](../../adr/ADR-24-hydratation-ssr.md)) |
-| **Rendu serveur** | Hors scope v1 |
+| **Part d'une View** | Un élément créé par le noyau (`<div data-bonsai-part>`) et rempli par le `template`, ou un élément pré-rendu par le serveur et adopté sans être réécrit ([ADR-39](../../adr/ADR-39-hydratation-mise-en-oeuvre.md)) |
+| **Rendu serveur** | Le serveur rend le HTML ; Bonsai l'adopte (`data-bonsai-part`) et pré-peuple les Features par `start({ serverState })` (ADR-24, ADR-39) |
 | **DOM modifié hors framework** | Non garanti : un élément d'interface absent fait échouer sa projection (effet), pas l'unité |
 | **Streaming** | Hors scope v1 |
 

@@ -39,7 +39,7 @@ La logique métier (abstraite) survit aux changements d'interface (concrète). T
 | **Foundation** | Admet son ancre (`<body>` par défaut, option `anchor`) et y déclare les slots de ses Composers ; ni Channel ni Query | [foundation.md](../4-couche-concrete/foundation.md) |
 | **Composer** | Décide la composition d'un slot : `resolve(context)` → Views ordonnées par clé ; interroge, ne commande ni n'émet (D12) | [composer.md](../4-couche-concrete/composer.md) |
 | **View** | Projette le domaine sur sa part (`getUI`), admet les faits du DOM, commande depuis le handler d'un fait (D18) ; aucun état du domaine | [view.md](../4-couche-concrete/view.md) |
-| **Behavior** | ⏳ strate 2 : code réutilisable inclus dans le traitement de sa View, sans existence propre (ADR-21) | [behavior.md](../4-couche-concrete/behavior.md) |
+| **Behavior** | Livré (strate 2b) : code réutilisable inclus dans le traitement de sa View, sans existence propre (ADR-21) | [behavior.md](../4-couche-concrete/behavior.md) |
 
 > Pour le détail (responsabilités, limites, ownership, relations), suivre les liens
 > vers la [couche abstraite](../3-couche-abstraite/README.md) et la

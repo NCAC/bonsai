@@ -146,7 +146,7 @@ contexte causal de l'unité (G8), et signalé sur la console en développement
 | **Compile-time** | `tsc` | Contrats de Channel, `get features()`/`get dependencies()` (Queries limitées aux jetons déclarés, I17), payloads, handlers requis (I92), droit de commander (D18) | Erreur de compilation |
 | **Démarrage** | `app.start()`, une fois | Format et unicité du namespace, `static channel` (phase 0a), références inconnues (I70, phase 0c), cycle de dépendances (C.1), handlers déclarés d'une View (I82, I84) | `BonsaiNamespaceError`, `ManifestError`, `StartupError` : rien n'est publié |
 | **Unité** | Chaque traitement | Refus du noyau (§2.1), invariant d'Entity en fin d'unité (`InvariantError`) | L'unité échoue et est défaite, en développement comme en production |
-| **⏳ Non livré** | — | Schéma d'Entity (ADR-11), `warning()` sur handlers orphelins | — |
+| **⏳ Non livré** | — | `warning()` sur handlers orphelins | — |
 
 ---
 

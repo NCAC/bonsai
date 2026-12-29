@@ -1,6 +1,6 @@
 # Conventions de typage
 
-> 🟢 **Aligné sur le code livré (4 novembre 2026).** Les types cités sont ceux de `packages/*/src`. En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
+> 🟢 **Aligné sur le code livré, statuts relus contre la théorie V0.9.5 (29 décembre 2026).** Les types cités sont ceux de `packages/*/src`. En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
 
 
 > **Préfixes, contraintes, patterns TypeScript fondamentaux du framework Bonsai**
@@ -328,7 +328,7 @@ type TCartState = TEntityState<CartEntity>;
 | **I51** | Les mutations de l'Entity déclenchent des notifications auto-découvertes `on<Key>EntityUpdated` (per-key) et/ou `onAnyEntityUpdated` (catch-all) sur la Feature propriétaire — le framework les câble automatiquement (ADR-09). Mécanisme livré et détaillé par **I96** (`reference/invariants.md`) — dispatch, ordre, isolation des erreurs. | → [Entity §4](../3-couche-abstraite/entity.md), [reference/invariants.md I96](../reference/invariants.md) |
 | **I52** | L'Entity peut exposer des **méthodes query** (lecture seule, pures) pour servir les handlers de Query de la Feature — ces méthodes ne modifient jamais `this.state` (ADR-10) | → [Entity §5](../3-couche-abstraite/entity.md) |
 | **I53** | Un handler `on<Key>EntityUpdated` où `<Key>` ne correspond pas à une clé de `TStructure` est une erreur. **La détection compile-time via `TEntityKeyHandlers<TStructure>` n'existe pas** (type jamais exporté) — seule la détection **runtime au bootstrap** est livrée (`hardInvariant`, voir **I96** dans `reference/invariants.md`). | → [Entity §6](../3-couche-abstraite/entity.md), [reference/invariants.md I96](../reference/invariants.md) |
-| **I54** | **⚠️ Partiel.** L’infrastructure établit et dérive les contextes causaux (livré, G8 : le noyau les crée, les gèle et les conserve pour un résultat corrélé ; une Query rend à l’auteur son contexte) ; le code applicatif les recevrait et les propagerait sans les fabriquer (`context.metas`, ⏳ strate 1b, ADR-04). | → [Registre P4](../../invariants/P4.yaml), [Metas](../2-architecture/metas.md) |
+| **I54** | **✅ Livré.** Le noyau établit, dérive et gèle les contextes causaux (G8), les conserve pour un résultat corrélé, et une Query rend à l’auteur son contexte ; le code applicatif les reçoit par `context.cause` et les propage sans les fabriquer (strate 1b, ADR-04). | → [Registre P4](../../invariants/P4.yaml), [Metas](../2-architecture/metas.md) |
 | **I55** | **✅ Livré (G7).** L’erreur technique d’une Query se propage à son auteur ; l’unité englobante échoue, sans réponse de substitution ni récupération locale (`UNRECOVERABLE`). `null` reste possible uniquement comme résultat métier déclaré (I29). | → [Registre P3](../../invariants/P3.yaml), [Théorie G7](../../theorie.md#13-garanties-de-linfrastructure-de-communication) |
 | **I56** | `onInit()` de chaque Feature est appelé avant la création des Foundations — la couche abstraite est intégralement active avant la couche concrète (ADR-07, principe d'ordre de bootstrap) | → [Lifecycle](../2-architecture/lifecycle.md) |
 

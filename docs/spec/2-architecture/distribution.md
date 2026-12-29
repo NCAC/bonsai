@@ -1,6 +1,6 @@
 # Distribution : mode IIFE et mode ESM modulaire
 
-> 🟢 **Aligné sur le code livré (4 novembre 2026)** pour les bundles et la topologie (§2, §4) ; le mode ESM modulaire (§3) est une cible strate 2+. En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
+> 🟢 **Aligné sur le code livré, statuts relus contre la théorie V0.9.5 (29 décembre 2026)** pour les bundles et la topologie (§2, §4) ; le mode ESM modulaire (§3) est une cible strate 2+. En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
 
 > **Deux modes de distribution, `BonsaiRegistry`, topologie des packages**
 

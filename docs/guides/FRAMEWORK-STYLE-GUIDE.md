@@ -68,7 +68,7 @@ Bonsai repose sur un pattern universel, applicable à **chaque composant** du fr
 │  2. COMPOSER LE CONTRAT DU COMPOSANT (un alias type)            │
 │     View      → type TXxxContract = TViewContract<TFeatures, TUI>         │
 │     Composer  → type TXxxContract = TComposerContract<TFeatures, TViews> │
-│     Behavior  → ⏳ TBehaviorContract<TFeatures, TUI> (strate 2)  │
+│     Behavior  → TBehaviorContract<TFeatures, TUI>                │
 │                                                                  │
 │  3. IMPLÉMENTER LA CLASSE — un générique, un implements (C2/C3) │
 │     class XxxView                                               │
@@ -109,7 +109,7 @@ Bonsai repose sur un pattern universel, applicable à **chaque composant** du fr
 | **View** | `TViewContract<TFeatures, TUI, TParams?>` (`TParams` : paramètres de création, ADR-18) | `TViewCallbacks<TContract>` | ✅ |
 | **Composer** | `TComposerContract<TFeatures, TViews>` | — (un seul point de décision : `resolve(context)`, imposé par la classe abstraite) | ✅ |
 | **Foundation** | — (`get composers()` seulement) | — | ✅ |
-| **Behavior** | `TBehaviorContract<TFeatures, TUI>` | `TBehaviorCallbacks<TContract>` | ⏳ strate 2 |
+| **Behavior** | `TBehaviorContract<TFeatures, TUI>` | `TBehaviorCallbacks<TContract>` | ✅ strate 2b |
 
 La règle vaut là où le composant a des handlers dérivés de son contrat : Feature, View, et plus tard Behavior. Un Composer n'a qu'un point de décision et une Foundation aucun.
 
