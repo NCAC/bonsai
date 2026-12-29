@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-28T18:57:59.084Z
+ * Date: 2026-12-29T06:59:31.374Z
  */
 import { holdsAttributedContent, partElement, wasAdopted, capture, describeComponent, DESCRIBE } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';
@@ -1882,6 +1882,8 @@ function admitDomEvents(parameters) {
     const cancelled = new Map();
     // ADR-23, C.5 — values captured with the facts of a key.
     const captured = {};
+    // ADR-44, C.5 — values of the form control of a key carried by its facts.
+    const values = {};
     for (const [uiKey, entry] of Object.entries(uiEvents)) {
         const data = entry.data ?? [];
         for (const name of data) {
@@ -1894,6 +1896,18 @@ function admitDomEvents(parameters) {
                 throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${data.join(", ")} but declares no event: no fact would carry them.`, { component });
             }
             captured[uiKey] = [...data];
+        }
+        const capture = entry.capture ?? [];
+        for (const name of capture) {
+            if (name !== "value" && name !== "checked") {
+                throw new BonsaiError("INVALID_CAPTURE", `ui.${uiKey} captures "${name}", which is not a value of a form control (ADR-44)`, { component });
+            }
+        }
+        if (capture.length > 0) {
+            if (entry.events.length === 0) {
+                throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${capture.join(", ")} but declares no event: no fact would carry them.`, { component });
+            }
+            values[uiKey] = [...capture];
         }
         if (entry.events.length === 0)
             continue;
@@ -1926,8 +1940,8 @@ function admitDomEvents(parameters) {
     for (const [type, keys] of domTypes) {
         const cancelDefault = cancelled.get(type);
         dom[type] = cancelDefault === undefined
-            ? { local: "fact", keys, data: captured }
-            : { local: "fact", keys, cancelDefault, data: captured };
+            ? { local: "fact", keys, data: captured, values }
+            : { local: "fact", keys, cancelDefault, data: captured, values };
     }
     return dom;
 }
@@ -1965,7 +1979,9 @@ function describeView(parameters) {
                     const match = matches.find((candidate) => part.uiEvents[candidate.ui]?.events.includes(fact.type) === true);
                     if (match === undefined)
                         continue;
-                    const own = { type: fact.type, ui: match.ui, data: match.data };
+                    // Each part sees what its own key captures: its data, its control's values (ADR-44).
+                    const { ui: key, ...carried } = match;
+                    const own = { type: fact.type, ui: key, ...carried };
                     const handler = part.receiver[uiHandlerName(match.ui, fact.type)];
                     reactions.push({
                         part,
@@ -2226,6 +2242,7 @@ class View extends PresentationPart {
  * @example ui<HTMLInputElement>()(["input", "change"])  // 2 required handlers
  * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
  * @example ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })  // fact.data.itemId (ADR-23)
+ * @example ui<HTMLInputElement>()(["input"], { capture: ["value"] })  // fact.value (ADR-44)
  */
 function ui() {
     return (events, options) => {
@@ -2235,6 +2252,9 @@ function ui() {
         }
         if (options?.data !== undefined && options.data.length > 0)
             entry.data = options.data;
+        if (options?.capture !== undefined && options.capture.length > 0) {
+            entry.capture = options.capture;
+        }
         return entry;
     };
 }

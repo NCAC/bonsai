@@ -24196,7 +24196,16 @@ type TDomAdmission = {
      * present, the payload carries `data` (empty for a key without names).
      */
     readonly data?: Readonly<Record<string, readonly string[]>>;
+    /**
+     * Values of a form control captured with the fact, per UI key (C.5, ADR-44):
+     * read on the element of the key in the preamble, detached from the host —
+     * `value` as a string (empty for an element without one), `checked` as a
+     * boolean. The payload carries each name it lists, next to `ui`.
+     */
+    readonly values?: Readonly<Record<string, readonly TCapturedValue[]>>;
 };
+/** A value of a form control that a fact may carry (ADR-44). */
+type TCapturedValue = "value" | "checked";
 /** Entry of a Manifest: a child of the root and its initial Query dependencies (C.1). */
 type TManifestEntry = TComponentDeclaration & {
     /** Namespaces this child queries during its initialisation. */
@@ -24438,9 +24447,14 @@ declare const ERROR_CATALOGUE: {
         readonly when: "A captured data name is not camelCase letters.";
         readonly remedy: "Name captured data in camelCase letters (itemId reads data-item-id).";
     };
+    readonly INVALID_CAPTURE: {
+        readonly rule: "ADR-44, C.5";
+        readonly when: "A UI key captures a name that is not a value of a form control.";
+        readonly remedy: "Capture `value` (input, textarea, select) or `checked` (input).";
+    };
     readonly DATA_WITHOUT_EVENT: {
         readonly rule: "ADR-23, C.5";
-        readonly when: "A UI key captures data but declares no event.";
+        readonly when: "A UI key captures data or values but declares no event.";
         readonly remedy: "Declare the events that carry the data, or remove the capture.";
     };
     readonly MISSING_UI_ELEMENT: {
@@ -27365,7 +27379,7 @@ type TEventsFor<TElement extends HTMLElement> = TElement extends HTMLInputElemen
  * @bonsai/view — UI contract types (ADR-14)
  *
  * What a View declares about its UI keys: a typed entry per key (`events`,
- * `cancelDefault`, `data`), the contract that gathers them and the selectors
+ * `cancelDefault`, `data`, `capture`), the contract that gathers them and the selectors
  * module that must cover every key. Types only: the builder is `ui()`.
  *
  * Invariants:
@@ -27381,6 +27395,12 @@ type TEventsFor<TElement extends HTMLElement> = TElement extends HTMLInputElemen
  */
 type HasNoDuplicates<TItems extends readonly unknown[], TSeen extends readonly unknown[] = readonly []> = TItems extends readonly [infer Head, ...infer Rest extends readonly unknown[]] ? Head extends TSeen[number] ? false : HasNoDuplicates<Rest, readonly [Head, ...TSeen]> : true;
 /**
+ * Values of a form control a fact may carry, by element (C.5, ADR-44): the
+ * `value` of an input, a textarea or a select, the `checked` of an input.
+ * Any other element captures none.
+ */
+type TCaptureFor<TElement extends HTMLElement> = TElement extends HTMLInputElement ? "value" | "checked" : TElement extends HTMLTextAreaElement | HTMLSelectElement ? "value" : never;
+/**
  * Typed UI entry.
  *
  * - `events`: declared DOM events (REQUIRED — I86)
@@ -27391,15 +27411,18 @@ type HasNoDuplicates<TItems extends readonly unknown[], TSeen extends readonly u
  *             handler and whatever the unit's outcome (D20). Absent = none.
  * - `data?`  : names of values captured with a fact of the key (ADR-23, C.5):
  *             `itemId` reads `data-item-id` on the closest carrying ancestor.
+ * - `capture?`: values of the form control of the key captured with its facts
+ *             (ADR-44, C.5): `fact.value`, `fact.checked`.
  * - `_el?`  : phantom TElement (compile time only, never allocated at runtime).
  *             Types the events of the key (`TEventsFor<TElement>`).
  *
  * NO CSS selector here — it lives in `get uiElements()` (overridable, ADR-21).
  */
-type TUIEntry<TElement extends HTMLElement = HTMLElement, TEvents extends ReadonlyArray<TEventsFor<TElement>> = ReadonlyArray<TEventsFor<TElement>>, TData extends string = string> = {
+type TUIEntry<TElement extends HTMLElement = HTMLElement, TEvents extends ReadonlyArray<TEventsFor<TElement>> = ReadonlyArray<TEventsFor<TElement>>, TData extends string = string, TCapture extends TCaptureFor<TElement> = never> = {
     readonly events: TEvents;
     readonly cancelDefault?: ReadonlyArray<TEvents[number]>;
     readonly data?: ReadonlyArray<TData>;
+    readonly capture?: ReadonlyArray<TCapture>;
     readonly _element?: TElement;
 };
 /**
@@ -27408,10 +27431,12 @@ type TUIEntry<TElement extends HTMLElement = HTMLElement, TEvents extends Readon
  *   is cancelled (D20): the handler never decides it, since it receives a fact
  *   as data, not the host event (A3.c).
  * - `data` names the values captured with each fact of the key (ADR-23, C.5).
+ * - `capture` names the values of its form control carried by each fact (ADR-44).
  */
-type TUIEntryOptions<TEvent extends string, TData extends string = never> = {
+type TUIEntryOptions<TEvent extends string, TData extends string = never, TCapture extends string = never> = {
     readonly cancelDefault?: ReadonlyArray<TEvent>;
     readonly data?: ReadonlyArray<TData>;
+    readonly capture?: ReadonlyArray<TCapture>;
 };
 /**
  * Any entry `ui<TElement>()` builds, whatever its element. Its events stay
@@ -27422,6 +27447,7 @@ type TAnyUIEntry = {
     readonly events: ReadonlyArray<keyof HTMLElementEventMap>;
     readonly cancelDefault?: ReadonlyArray<keyof HTMLElementEventMap>;
     readonly data?: ReadonlyArray<string>;
+    readonly capture?: ReadonlyArray<TCaptureFor<HTMLInputElement>>;
     readonly _element?: HTMLElement;
 };
 /**
@@ -27446,6 +27472,8 @@ type ExtractElement<TEntry extends TAnyUIEntry> = TEntry extends {
 type ExtractData<TEntry extends TAnyUIEntry> = TEntry extends {
     readonly data?: ReadonlyArray<infer TData>;
 } ? (string extends TData ? never : TData & string) : never;
+/** Values of its form control a UI entry captures with its facts (ADR-44). */
+type ExtractCapture<TEntry extends TAnyUIEntry> = NonNullable<TEntry["capture"]>[number] & string;
 
 /**
  * @bonsai/view — Behavior contract types (ADR-21, behavior.md §2.0)
@@ -27640,8 +27668,19 @@ type TLocalKeyHandlerName<TKey extends string> = `onLocal${Capitalize<TKey>}Upda
  *   I88 — Contract/Callbacks symmetry
  */
 
-/** A fact of the host admitted in the View's part, as data (A3.d). */
-type TFact<TData extends string = never> = {
+/**
+ * A fact of the host admitted in the View's part, as data (A3.d): with the
+ * values of its form control the key captures (ADR-44), `value` and `checked`.
+ */
+type TFact<TData extends string = never, TCapture extends string = never> = TFactData<TData> & ("value" extends TCapture ? {
+    /** `value` of the form control of the key, captured at admission (C.5, ADR-44). */
+    readonly value: string;
+} : unknown) & ("checked" extends TCapture ? {
+    /** `checked` of the input of the key, captured at admission (C.5, ADR-44). */
+    readonly checked: boolean;
+} : unknown);
+/** What every fact carries: its type, its key, its captured `data`. */
+type TFactData<TData extends string> = {
     /** Host event type, e.g. `"click"`. */
     readonly type: string;
     /** UI key the target belongs to, `null` when none. */
@@ -27697,7 +27736,7 @@ type TDOMEventFor<TEventName extends string> = TEventName extends keyof HTMLElem
 type TUIEntryHandlers<TKey extends string, TEntry extends TAnyUIEntry, TContract extends TViewContract = TViewContract> = TEntry extends {
     readonly events: ReadonlyArray<infer TEvent>;
 } ? {
-    [EventName in TEvent as `on${Capitalize<TKey>}${Capitalize<EventName & string>}`]: (fact: TFact<ExtractData<TEntry>>, context: TFactContext<TContract>) => void;
+    [EventName in TEvent as `on${Capitalize<TKey>}${Capitalize<EventName & string>}`]: (fact: TFact<ExtractData<TEntry>, ExtractCapture<TEntry>>, context: TFactContext<TContract>) => void;
 } : never;
 /**
  * Intersection of every DOM handler required by a `TUIContract`.
@@ -28133,8 +28172,9 @@ declare class ProjectionSwitch<TNodes = unknown> {
  * @example ui<HTMLInputElement>()(["input", "change"])  // 2 required handlers
  * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
  * @example ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })  // fact.data.itemId (ADR-23)
+ * @example ui<HTMLInputElement>()(["input"], { capture: ["value"] })  // fact.value (ADR-44)
  */
-declare function ui<TElement extends HTMLElement = HTMLElement>(): <const TEvents extends ReadonlyArray<TEventsFor<TElement>>, const TData extends string = never>(events: HasNoDuplicates<TEvents> extends true ? TEvents : never, options?: TUIEntryOptions<NoInfer<TEvents[number]>, TData>) => TUIEntry<TElement, TEvents, TData>;
+declare function ui<TElement extends HTMLElement = HTMLElement>(): <const TEvents extends ReadonlyArray<TEventsFor<TElement>>, const TData extends string = never, const TCapture extends TCaptureFor<TElement> = never>(events: HasNoDuplicates<TEvents> extends true ? TEvents : never, options?: TUIEntryOptions<NoInfer<TEvents[number]>, TData, TCapture>) => TUIEntry<TElement, TEvents, NoInfer<TData>, NoInfer<TCapture>>;
 
 /**
  * Typed binding helper (ADR-26): `select` receives the result of the Query,
@@ -28336,4 +28376,4 @@ declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifes
 }
 
 export { Adapter, AdapterBase, Application, Behavior, BonsaiError, BonsaiNamespaceError, Composer, ConnectivityAdapter, DocumentAdapter, ERROR_CATALOGUE, Entity, EnvironmentAdapter, Feature, Foundation, HistoryAdapter, Immer, LifecycleAdapter, LocalStorageAdapter, ProjectionList, ProjectionSwitch, RESERVED_NAMESPACES, RESTORE_ENTITY, RXJS, RouteEntity, RouterFeature, ScopedAdapter, ScrollAdapter, SessionStorageAdapter, StorageAdapter, Valibot, View, ViewportAdapter, assertValidNamespace, bind, bindEntityState, bindLocal, canonicalLocation, claimHost, describeEntity, describeFeature, documentProjections, hardInvariant, invariant, isCamelCaseNamespace, isDev, isReservedNamespace, mergeConsumedChannels, notification, operation, parseLocation, reasonOf, scrollProjections, serializeRoute, ui, warning };
-export type { CamelCase, CamelCaseNamespace, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterChannel, TAdapterChannelDefinition, TAdapterChannelOf, TAdapterClass, TAdapterContract, TAdapterDependencies, TAdapterDescribeOptions, TAdapterDescription, TAdapterEntries, TAdapterFailure, TAdapterHolds, TAdapterHost, TAdapterInstance, TAdapterParams, TAdapterParamsOf, TAdapterPartOf, TAdapterReaction, TAdapterReference, TAnyEntity, TAnyUIEntry, TApplicationAdapter, TApplicationOptions, TApplicationSnapshot, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiDevTools, TBonsaiErrorCode, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConnectivityChannel, TConnectivityObservation, TConnectivityReading, TConsumedChannel, TConsumedChannels, TContractChannels, TDOMEventFor, TDependencyToken, TDocumentChannel, TDocumentObservation, TDocumentOperation, TDocumentParams, TDocumentProjectionDependencies, TDocumentProjections, TDocumentProjector, TDocumentReading, TDocumentRelay, TDomainAdapterToken, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEnvironmentChannel, TEnvironmentReading, TErrorEntry, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureAdapterDependencies, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryChannel, THistoryObservation, THistoryOperation, THistoryParams, THostClaim, TIntentForm, TInvariantDetails, TJsonSerializable, TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TLifecycleSignal, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoAdapterDependencies, TNoFeatureDependencies, TNotificationClassification, TNotificationDescription, TOperationDescription, TOperationName, TOriginKind, TOwnEventName, TProjectionDependencies, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TProjections, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TQueryableAdapterContract, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TScrollChannel, TScrollPosition, TScrollProjections, TScrollProjector, TScrollReading, TScrollRequestResult, TScrollRestoration, TShortcutDeclaration, TSlotDeclaration, TStartOptions, TStaticBinding, TStorageChannel, TStorageEntries, TStorageEntryState, TStorageObservation, TStorageOperation, TStorageParams, TStorageRead, TStorageValue, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TTriggeredToken, TTriggeredTokens, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidAdapterDependencies, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, TViewportChannel, TViewportParams, TViewportPreference, TViewportReading, TViewportSize, UnionToIntersection, ValidatedManifest };
+export type { CamelCase, CamelCaseNamespace, ExtractCapture, ExtractData, ExtractElement, HasNoDuplicates, ReservedNamespace, StrictManifest, TAdapterChannel, TAdapterChannelDefinition, TAdapterChannelOf, TAdapterClass, TAdapterContract, TAdapterDependencies, TAdapterDescribeOptions, TAdapterDescription, TAdapterEntries, TAdapterFailure, TAdapterHolds, TAdapterHost, TAdapterInstance, TAdapterParams, TAdapterParamsOf, TAdapterPartOf, TAdapterReaction, TAdapterReference, TAnyEntity, TAnyUIEntry, TApplicationAdapter, TApplicationOptions, TApplicationSnapshot, TBehaviorCallbacks, TBehaviorClass, TBehaviorContract, TBehaviorEntry, TBehaviorParamsOf, TBehaviorWith, TBind, TBindLocal, TBindingEvents, TBindingLocalKeys, TBonsaiDevTools, TBonsaiErrorCode, TBonsaiErrorOptions, TBonsaiNamespaceErrorCode, TCaptureFor, TCausalContext, TChannelCallbacks, TChannelDefinition, TChannelHandlerName, TChannelToken, TCommandCallbacks, TCommandPayloadFor, TComposeContext, TComposed, TComposerClass, TComposerContract, TComposerFeatures, TComposition, TConnectivityChannel, TConnectivityObservation, TConnectivityReading, TConsumedChannel, TConsumedChannels, TContractChannels, TDOMEventFor, TDependencyToken, TDocumentChannel, TDocumentObservation, TDocumentOperation, TDocumentParams, TDocumentProjectionDependencies, TDocumentProjections, TDocumentProjector, TDocumentReading, TDocumentRelay, TDomainAdapterToken, TEntityEvent, TEntityIntent, TEntityInvariant, TEntityRecipe, TEntitySchema, TEntityState, TEnvironmentChannel, TEnvironmentReading, TErrorEntry, TEventCallbacks, TEventContext, TEventPayloadFor, TEventsFor, TFact, TFactContext, TFeatureAdapterDependencies, TFeatureCallbacks, TFeatureClass, TFeatureContext, TFeatureContract, TFeatureDependencies, TFeatureQueryContext, TFeatureReference, TFeatureReferenceForNamespace, TFeaturesManifest, TFlatListens, TFlatQueries, TFlatTriggers, TFoundationOptions, TFoundationSlots, THasLocal, THistoryChannel, THistoryObservation, THistoryOperation, THistoryParams, THostClaim, TIntentForm, TInvariantDetails, TJsonSerializable, TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TLifecycleSignal, TListenCallbacks, TListenedTokens, TLocalAccess, TLocalBinding, TLocalCallbacks, TLocalContext, TLocalKey, TLocalKeyHandlerName, TLocalRead, TLocalState, TLocalUpdate, TLocalValue, TMutationParams, TNavigationMode, TNoAdapterDependencies, TNoFeatureDependencies, TNotificationClassification, TNotificationDescription, TOperationDescription, TOperationName, TOriginKind, TOwnEventName, TProjectionDependencies, TProjectionListOptions, TProjectionNode, TProjectionTemplate, TProjections, TQueriedToken, TQueriedTokens, TQueryBinding, TQueryCallbacks, TQueryContext, TQueryLocalBinding, TQueryParamsFor, TQueryResultFor, TQueryableAdapterContract, TRoute, TRouterChannel, TSchemaIssue, TSchemaResult, TScrollChannel, TScrollPosition, TScrollProjections, TScrollProjector, TScrollReading, TScrollRequestResult, TScrollRestoration, TShortcutDeclaration, TSlotDeclaration, TStartOptions, TStaticBinding, TStorageChannel, TStorageEntries, TStorageEntryState, TStorageObservation, TStorageOperation, TStorageParams, TStorageRead, TStorageValue, TStrictFeatureClass, TSwitchCreate, TSwitchSetup, TTemplateBinding, TTemplateEvents, TTokenChannel, TTriggeredToken, TTriggeredTokens, TUIAnimationEvents, TUIBaseEvents, TUICallbacks, TUIClipboardEvents, TUIContract, TUIDragEvents, TUIElements, TUIEntry, TUIEntryHandlers, TUIEntryOptions, TUIFocusEvents, TUIFormContainerEvents, TUIFormValueEvents, TUIKeyboardEvents, TUIMediaEvents, TUIPointerEvents, TUIScrollEvents, TUIToggleEvents, TValidAdapterDependencies, TValidFeatureDependencies, TViewCallbacks, TViewCatalog, TViewClass, TViewContract, TViewParams, TViewParamsOf, TViewSlotDeclaration, TViewTemplates, TViewportChannel, TViewportParams, TViewportPreference, TViewportReading, TViewportSize, UnionToIntersection, ValidatedManifest };

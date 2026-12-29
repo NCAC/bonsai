@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-28T16:57:10.502Z
+ * Date: 2026-12-29T06:59:17.670Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -566,6 +566,7 @@ function registerHostSources(state, { record, element }) {
         const keys = typeof declaration === "string" ? undefined : declaration.keys;
         const cancelDefault = typeof declaration === "string" ? undefined : declaration.cancelDefault;
         const captured = typeof declaration === "string" ? undefined : declaration.data;
+        const values = typeof declaration === "string" ? undefined : declaration.values;
         element.addEventListener(type, (event) => {
             const target = event.target;
             if (target === null || ownerPartOf(target) !== element)
@@ -603,11 +604,24 @@ function registerHostSources(state, { record, element }) {
                 }
                 return data;
             };
-            let payload = captured === undefined
-                ? { type, ui }
-                : { type, ui, data: capture(ui) };
+            // C.5, ADR-44: the values of a form control, read on the element of the key.
+            const read = (key) => {
+                const read = {};
+                const names = key === null ? undefined : values?.[key];
+                if (names === undefined)
+                    return read;
+                // Declared values come with keys: the key designates the target, so its element is found.
+                const control = target.closest(keys[key]);
+                for (const name of names) {
+                    const value = Reflect.get(control, name);
+                    read[name] = name === "checked" ? value === true : typeof value === "string" ? value : "";
+                }
+                return read;
+            };
+            const carried = (key) => captured === undefined ? read(key) : { data: capture(key), ...read(key) };
+            let payload = { type, ui, ...carried(ui) };
             if (hits.length > 1) {
-                payload = { ...payload, matches: hits.map((key) => ({ ui: key, data: capture(key) })) };
+                payload = { ...payload, matches: hits.map((key) => ({ ui: key, ...carried(key) })) };
             }
             admit(state, { target: record.handle, local, payload, admission });
         });
