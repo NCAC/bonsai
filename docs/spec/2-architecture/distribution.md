@@ -14,8 +14,11 @@
 > ## ⏳ Périmètre d'implémentation
 >
 > **Livré** : un runtime `core/dist/bonsai.js` (développement), `bonsai.prod.js`
-> (production, `__DEV__` à `false`, ADR-06) et `bonsai.d.ts`, format ES,
-> consommés comme une application monolithique (§2). **Non livré** (strate 2+, hors v1) :
+> (production, `__DEV__` à `false`, ADR-06, minifié avec les noms de classes
+> et de fonctions conservés) et `bonsai.d.ts`, format ES, autonomes : aucun
+> import à l'exécution (ADR-29), budget gzip du bundle de production contrôlé par
+> `tests/integration/bundles-dev-prod.test.ts` ; consommés comme une application
+> monolithique (§2). **Non livré** (strate 2+, hors v1) :
 > `BonsaiRegistry`, modules `*.esm.js` par composant, bundle IIFE, CLI `bonsai build`.
 
 ## 1. Deux modes de distribution

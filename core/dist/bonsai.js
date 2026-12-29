@@ -1,5 +1,3 @@
-export * from '@bonsai/types';
-
 /******************************************************************************
 Copyright (c) Microsoft Corporation.
 

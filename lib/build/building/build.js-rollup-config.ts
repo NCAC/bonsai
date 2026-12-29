@@ -2,6 +2,7 @@ import { TFramework, TPackage } from "@build/build.types";
 import { define } from "@build/plugins/build.rollup-plugin-define";
 import commonjs from "@rollup/plugin-commonjs";
 import nodeResolve from "@rollup/plugin-node-resolve";
+import terser from "@rollup/plugin-terser";
 import { join } from "node:path";
 import { RollupOptions } from "rollup";
 import typescript from "rollup-plugin-typescript2";
@@ -113,7 +114,17 @@ export function createFrameworkJsRollupConfig(
         clean: true
       }),
       // ADR-06: `__DEV__` is a compile-time constant of each bundle.
-      define({ __DEV__: dev })
+      define({ __DEV__: dev }),
+      // P-X3: the production bundle is minified. Class and function names are
+      // kept, since messages and DevTools descriptions read `constructor.name`.
+      ...(dev ? [] : [
+        terser({
+          module: true,
+          keep_classnames: true,
+          keep_fnames: true,
+          format: { comments: false }
+        })
+      ])
     ],
     // ADR-29 : TOUT inliner — zéro dépendance transitive
     // valibot (Tier 1), immer (Tier 2), rxjs (Tier 3) + tous les @bonsai/*

@@ -1,5 +1,5 @@
 // @bonsai/types — utility types (re-exported at top level)
-export * from "@bonsai/types";
+export type * from "@bonsai/types";
 
 // @bonsai/rxjs — Tier 3 opaque (ADR-29)
 // RxJS types are wrapped in the `RXJS` namespace and are not part of the
