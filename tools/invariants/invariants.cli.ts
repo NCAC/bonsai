@@ -2,7 +2,8 @@
  * Registre des invariants — génération et contrôle.
  *
  *   pnpm invariants         régénère docs/invariants/generated/ (arbre.md et roles/*.md)
- *   pnpm invariants:check   échoue si le registre est incohérent ou si le fichier généré n'est pas à jour
+ *   pnpm invariants:check   échoue si le registre est incohérent, si le fichier généré n'est pas à jour,
+ *                           ou si la table de la spec contredit l'état d'une ligne du registre
  *
  * Sources : docs/invariants/principes.yaml et docs/invariants/P*.yaml.
  * Les citations `I<n>` sont détectées dans tous les fichiers *.test.ts / *.test-d.ts du dépôt.
@@ -11,6 +12,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, relative } from "node:path";
 import { collectCitations } from "./invariants.citations";
 import { loadRegistry } from "./invariants.load";
+import { checkSpecTable } from "./invariants.spec-table";
 import { TReport } from "./invariants.types";
 import { validateProofs, validateSchema } from "./invariants.validate";
 import { renderRoleViews } from "./render/invariants.render-roles";
@@ -29,6 +31,7 @@ const { lines, branches } = registry;
 validateSchema(registry.principles, { lines, report });
 const citations = collectCitations(ROOT, { lines, report });
 validateProofs(lines, { citations, report });
+checkSpecTable(join(ROOT, "docs/spec/reference/invariants.md"), { lines, report });
 
 const markdown = renderTree(registry, citations);
 const views = renderRoleViews(registry, citations);
