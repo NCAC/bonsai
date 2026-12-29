@@ -10,6 +10,11 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ## [Unreleased]
 
+### Added
+
+- **Application d'exemple `examples/shop`** : une boutique (catalogue, panier persisté, commande en trois étapes, compte client) écrite en consommateur strict de `@bonsai/core`, rendue par le serveur (la même Application dans happy-dom, sous Vite) puis hydratée. 26 parcours Playwright dans Chromium, bureau et mobile, dont l'hydratation sans mutation et la navigation sans JavaScript ; job CI dédié, `pnpm example:check` et `pnpm example:test`. Ce qu'elle a révélé est dans `docs/rapports/frictions-exemple-boutique-2026-12-29.md` (F1 à F17)
+- **Directive `//- @runtime <module>` des templates Pug** : le template déclare le module d'exécution qu'il importe (`@bonsai/core` pour une application) ; elle l'emporte sur l'option `--runtime`, qui ne vaut plus que pour les templates sans directive. Un `pnpm pug` à la racine ne recompile plus les templates d'une application vers `@bonsai/view`. Codes `DUPLICATE_RUNTIME`, `EMPTY_RUNTIME`
+
 ---
 
 ## [1.0.0-rc.1] — 2026-12-29 — Candidate v1

@@ -57,6 +57,7 @@ Chaque composant Bonsai est **testable en isolation** grâce à l'architecture d
 | **View** | DOM (jsdom), Composer, Foundation | `@jest-environment jsdom` en tête de fichier ; `drive(features, { foundation, document })` monte la Foundation, ses Composers et leurs Views |
 | **Composer / Foundation** | DOM, Features, Views | Même approche jsdom, `tests/unit/domain/composer/` / `foundation.test.ts` |
 | **Intégration multi-composants** | Tout | `tests/integration/`, gate E2E `tests/e2e/strate-0.cart-round-trip.test.ts` |
+| **Application entière, dans un navigateur** | `@bonsai/core` seul | `examples/shop/tests/*.spec.ts` : Playwright dans Chromium, rendu serveur et hydratation compris (`pnpm example:test`, job CI dédié) |
 
 ### Écosystème réel
 

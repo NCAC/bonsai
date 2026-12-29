@@ -1,0 +1,11 @@
+//- @data import("./templates.types").TOrderListData
+//- @runtime @bonsai/core
+
+if empty
+  p.empty Aucune commande pour l'instant.
+ul.orders
+  each order in orders
+    li.order(data-item-id=order.id)
+      strong.order-id= order.id
+      span.order-summary= order.summary
+      span.order-total= order.total

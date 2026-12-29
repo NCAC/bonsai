@@ -21,7 +21,10 @@
     "core/src/**/*.ts",
     "tools/**/*.ts",
     "lib/**/*.ts",
-    "tests/**/*.ts"
+    "tests/**/*.ts",
+    "examples/*/*.ts",
+    "examples/*/src/**/*.ts",
+    "examples/*/tests/**/*.ts"
   ],
   "excludes": [
     "**/node_modules",

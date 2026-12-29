@@ -1,0 +1,149 @@
+/**
+ * L'en-tête : la marque, le panier et le compte toujours visibles, et le menu
+ * des catégories, replié derrière son bouton sous le premier point de rupture
+ * du viewport (ADR-38).
+ */
+import {
+  bind,
+  bindLocal,
+  type TAdapterContract,
+  type TFact,
+  type TFactContext,
+  type TFeatureContract,
+  type TUIContract,
+  type TUIElements,
+  type TViewCallbacks,
+  type TViewContract,
+  type TViewTemplates,
+  ui,
+  View,
+  ViewportAdapter
+} from "@bonsai/core";
+import { AccountFeature } from "../domain/account.feature";
+import { CartFeature } from "../domain/cart.feature";
+import { CATEGORIES } from "../domain/products";
+import { LinksBehavior } from "./links.behavior";
+import { href } from "./routes";
+import { HeaderMenuTemplate } from "./templates/header-menu.template";
+import { textTemplate } from "./text.template";
+
+const headerFeatures = {
+  cart: {
+    feature: CartFeature,
+    listens: ["changed"] as const,
+    triggers: [] as const,
+    queries: ["summary"] as const
+  },
+  account: {
+    feature: AccountFeature,
+    listens: ["userChanged"] as const,
+    triggers: [] as const,
+    queries: ["user"] as const
+  }
+} satisfies TFeatureContract;
+
+const headerAdapters = {
+  viewport: {
+    adapter: ViewportAdapter,
+    listens: ["breakpointChanged"] as const,
+    triggers: [] as const,
+    queries: ["breakpoint"] as const
+  }
+} satisfies TAdapterContract;
+
+const headerUi = {
+  menu: ui<HTMLElement>()([]),
+  menuToggle: ui<HTMLButtonElement>()(["click"]),
+  cartCount: ui<HTMLElement>()([]),
+  accountLabel: ui<HTMLElement>()([])
+} satisfies TUIContract;
+
+const headerElements = {
+  menu: "[data-ui='menu']",
+  menuToggle: ".menu-toggle",
+  cartCount: "[data-ui='cartCount']",
+  accountLabel: "[data-ui='accountLabel']"
+} satisfies TUIElements<typeof headerUi>;
+
+type THeaderLocal = { menuOpen: boolean };
+
+type THeaderContract = TViewContract<
+  typeof headerFeatures,
+  typeof headerUi,
+  Record<never, never>,
+  THeaderLocal,
+  typeof headerAdapters
+>;
+
+const MENU = [
+  { href: href.home, label: "Tout" },
+  ...CATEGORIES.map((category) => ({ href: href.category(category.slug), label: category.label }))
+];
+
+const headerTemplates = {
+  menu: bindLocal<THeaderContract>()({
+    template: HeaderMenuTemplate,
+    query: "viewport:breakpoint",
+    params: null,
+    local: ["menuOpen"],
+    on: ["viewport:breakpointChanged"],
+    select: (breakpoint, local) => {
+      const compact = breakpoint === "sm";
+      return {
+        compact: String(compact),
+        open: String(!compact || local.menuOpen),
+        items: MENU
+      };
+    }
+  }),
+  cartCount: bind<THeaderContract>()({
+    template: textTemplate<{ count: number }>(({ count }) => String(count)),
+    query: "cart:summary",
+    params: null,
+    on: ["cart:changed"]
+  }),
+  accountLabel: bind<THeaderContract>()({
+    template: textTemplate<{ name: string } | null>((user) => user?.name ?? "Mon compte"),
+    query: "account:user",
+    params: null,
+    on: ["account:userChanged"]
+  })
+} as const;
+
+export class HeaderView extends View<THeaderContract>
+  implements TViewCallbacks<THeaderContract, typeof headerTemplates>
+{
+  get features() {
+    return headerFeatures;
+  }
+  override get adapters() {
+    return headerAdapters;
+  }
+  get uiEvents() {
+    return headerUi;
+  }
+  get uiElements() {
+    return headerElements;
+  }
+  override get template() {
+    return `<a class="brand" href="${href.home}" data-link="${href.home}">Boutique Bonsai</a>` +
+      `<nav data-ui="menu" aria-label="Catégories"></nav>` +
+      `<a class="cart-link" href="${href.cart}" data-link="${href.cart}">Panier (<span data-ui="cartCount"></span>)</a>` +
+      `<a class="account-link" href="${href.account}" data-link="${href.account}" data-ui="accountLabel"></a>`;
+  }
+  override get templates(): TViewTemplates<THeaderContract> {
+    return headerTemplates;
+  }
+  override get localState(): THeaderLocal {
+    return { menuOpen: false };
+  }
+  override get behaviors() {
+    return [LinksBehavior] as const;
+  }
+
+  onMenuToggleClick(_fact: TFact, context: TFactContext<THeaderContract>): void {
+    context.updateLocal((draft) => {
+      draft.menuOpen = !draft.menuOpen;
+    });
+  }
+}

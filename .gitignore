@@ -36,6 +36,12 @@
 !/.github
 
 !/tools
+
+# Applications d'exemple (sans leurs dépendances ni rapports de test)
+!/examples
+/examples/**/node_modules
+/examples/**/test-results
+/examples/**/playwright-report
 !/lib
 
 !/core

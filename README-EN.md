@@ -139,6 +139,8 @@ new Application({
 
 Complete example with its imports, checked by the E2E gate: [`tests/fixtures/cart-feature.fixture.ts`](tests/fixtures/cart-feature.fixture.ts).
 
+**A whole application**: [`examples/shop`](examples/shop/README.md), a shop written as an outside project (`@bonsai/core` only, `strict`), rendered on the server then hydrated, and checked in Chromium by Playwright.
+
 ## Architecture in 30 seconds
 
 ```text

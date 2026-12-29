@@ -1,8 +1,8 @@
 # 🚀 Guide de Démarrage Rapide - Framework Bonsai
 
-> État du code (`0.2.0`) : strate 0 livrée, strate 1a livrée (Entity : patches, handlers par clé,
-> notifications différées), noyau d'exécution et navigation livrés. Voir [ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md) pour le périmètre
-> et la ligne **Livré** de chaque [ADR](docs/adr/README.md) pour l'état réel.
+> État du code (`1.0.0-rc.1`) : toutes les strates de la v1 sont livrées ([ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md)).
+> La ligne **Livré** de chaque [ADR](docs/adr/README.md) donne l'état réel ; une application entière est dans
+> [`examples/shop`](examples/shop/README.md).
 
 ## Pré-requis
 

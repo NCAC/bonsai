@@ -1,0 +1,9 @@
+//- @data import("./templates.types").THeaderMenuData
+//- @runtime @bonsai/core
+
+div.menu-frame(data-compact=compact data-open=open)
+  button.menu-toggle(type="button" aria-expanded=open) Catégories
+  ul.menu
+    each item in items
+      li.menu-item(data-item-id=item.href)
+        a(href=item.href data-link=item.href)= item.label

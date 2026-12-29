@@ -1,6 +1,7 @@
 packages:
   - core
   - packages/**
+  - examples/*
   - .
 
 ignoredBuiltDependencies:

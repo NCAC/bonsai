@@ -1,0 +1,26 @@
+{
+  "name": "@bonsai-examples/shop",
+  "version": "1.0.0-rc.1",
+  "private": true,
+  "type": "module",
+  "description": "Boutique d'exemple : une application Bonsai complète, rendue par le serveur puis hydratée",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "templates": "pnpm -w pug examples/shop",
+    "templates:check": "pnpm -w pug:check examples/shop",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@bonsai/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.15.31",
+    "happy-dom": "^21.0.4",
+    "tsx": "^4.20.6",
+    "typescript": "5.8.3",
+    "vite": "^8.4.6"
+  }
+}

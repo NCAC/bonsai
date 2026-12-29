@@ -137,6 +137,8 @@ new Application({
 
 Exemple complet avec ses imports, vérifié par la gate E2E : [`tests/fixtures/cart-feature.fixture.ts`](tests/fixtures/cart-feature.fixture.ts).
 
+**Une application entière** : [`examples/shop`](examples/shop/README.md), une boutique écrite comme un projet extérieur (`@bonsai/core` seul, `strict`), rendue par le serveur puis hydratée, et vérifiée dans Chromium par Playwright.
+
 ## Architecture en 30 secondes
 
 ```text
@@ -182,6 +184,7 @@ bonsai/
 │   ├── error/         # hiérarchie BonsaiError, helpers invariant
 │   ├── types/         # utilitaires TypeScript
 │   └── immer/  rxjs/  valibot/   # wrappers de bibliothèques tierces
+├── examples/shop/     # application d'exemple : rendu serveur, hydratation, Playwright
 ├── tests/
 │   ├── unit/          # kernel/, domain/, error/ ; strate-0/ = gate de régression
 │   ├── types/         # tests compile-time
