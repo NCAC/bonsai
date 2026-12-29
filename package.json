@@ -55,9 +55,9 @@
     "@bonsai/error": "workspace:^",
     "@bonsai/feature": "workspace:^",
     "@bonsai/foundation": "workspace:^",
+    "@bonsai/host": "workspace:^",
     "@bonsai/immer": "workspace:^",
     "@bonsai/kernel": "workspace:^",
-    "@bonsai/host": "workspace:^",
     "@bonsai/router": "workspace:^",
     "@bonsai/rxjs": "workspace:^",
     "@bonsai/types": "workspace:^",
@@ -100,6 +100,7 @@
   },
   "devDependencies": {
     "@jest/globals": "^29.7.0",
+    "@rollup/plugin-terser": "^1.1.0",
     "@types/jest": "^29.5.14",
     "character-parser": "4.0.0",
     "dprint": "0.67.1",

@@ -37,7 +37,7 @@ function bundleExports(file: string): string[] {
     ),
     "utf8"
   );
-  const list = [...source.matchAll(/^export \{([^}]*)\};?\s*$/gm)].pop()?.[1] ?? "";
+  const list = [...source.matchAll(/\bexport\s*\{([^}]*)\}/g)].pop()?.[1] ?? "";
   return list.split(",").map((name) => name.trim().split(/\s+as\s+/).pop()!).filter(Boolean);
 }
 

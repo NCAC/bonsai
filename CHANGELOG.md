@@ -51,6 +51,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Fixed
 
+- **Bundles réellement autonomes (ADR-29)** : `core/dist/bonsai.js` et `bonsai.prod.js` importaient `@bonsai/types` à l'exécution, un paquet sans JavaScript ; leur chargement échouait hors d'un outil qui l'ignore. Le ré-export est désormais `export type *`. Un test charge les deux bundles dans Node et refuse tout import restant.
 - **I89/I91 — Formulaires déclarables** ([ADR-43](docs/adr/ADR-43-controles-de-declaration.md), ADR-15) : `TUIContract` réunit les entrées de tous les éléments (`TAnyUIEntry`) ; `ui<HTMLInputElement>()(["input", "change"])`, `submit`, `toggle` et les événements média, refusés jusqu'ici dans un contrat de View, sont acceptés. `HTMLElement` générique et les éléments non listés reçoivent l'union large de `TEventsFor`
 - **I87 — Clés de contrat** : une entrée de `features` ou d'`adapters` dont la clé n'est pas le namespace de son Channel est refusée à la description (`CONTRACT_KEY_MISMATCH`), ainsi qu'un Event écouté que le Channel n'émet pas (`UNDECLARED_MESSAGE`)
 - **I30/I42 — Parts scellées** : une View ou un Behavior avec un champ propre est refusé (`AD_HOC_FIELD`) ; l'instance est rendue non extensible, et `this.x = …` dans un handler fait échouer l'unité
@@ -69,6 +70,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Changed
 
+- **`bonsai.prod.js` minifié (P-X3)** : 723 Ko → 310 Ko (76 Ko gzip), noms de classes et de fonctions conservés pour les messages et les descriptions. Un budget gzip de 90 Ko est vérifié par `bundles-dev-prod`.
 - **Documentation alignée sur le livré pour la release** : table des invariants conforme au registre, vérifiée par `pnpm invariants:check` ; ⏳ retirés des fonctionnalités livrées (Behavior, templates N2/N3, `serverState`, adoption d'un DOM pré-rendu, adaptateurs, metas) ; `TProjectionRead`, `TViewNodes` et `populateFromServer` marqués abandonnés ou remplacés ; annexe A de `view.md` marquée historique. **Guide des formulaires réécrit** sur l'API livrée, ses exemples exécutés par la gate `tests/e2e/guide.forms.test.ts`, qui vérifie aussi que le guide montre son code
 - **Codes d'erreur** : `I96` (clé inconnue dans `on<Key>EntityUpdated`) devient `UNKNOWN_ENTITY_KEY`, l'invariant concerné étant I53 ; `NAMESPACE_DUPLICATE`, jamais levé, est retiré de `TBonsaiNamespaceErrorCode`. Les remèdes écrits dans les messages en sortent pour la `suggestion`
 - La trace de la racine est bornée : 1 000 entrées par défaut (tampon circulaire), réglable par l'option `traceLimit` ; `onTrace` reçoit toujours toutes les entrées
