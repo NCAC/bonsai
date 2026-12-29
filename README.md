@@ -6,7 +6,7 @@
 
 # Framework Bonsai
 
-> ⚠️ **Work in Progress** — version `0.2.0` publiée (novembre 2026) ; sur `develop` : toutes les strates de la v1 (ADR-31) sont livrées. L'API est en `0.x` et peut encore changer avant la `1.0` (ADR-33).
+> 🧪 **Release candidate** — version `1.0.0-rc.1` (décembre 2026) : toutes les strates de la v1 (ADR-31) sont livrées. L'API est candidate à la stabilité ; elle peut encore changer avant la `1.0.0` (ADR-33).
 
 Framework TypeScript pour applications frontend opinionées — architecture événementielle, flux de données strictement unidirectionnel, sécurité au compile-time, et une philosophie « le type EST le contrat ».
 

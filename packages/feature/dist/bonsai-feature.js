@@ -1,5 +1,5 @@
 /**
- * @bonsai/feature - Version 0.2.0
+ * @bonsai/feature - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
  * Date: 2026-12-28T18:57:49.121Z
  */

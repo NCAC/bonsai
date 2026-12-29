@@ -1,5 +1,5 @@
 /**
- * @bonsai/router - Version 0.2.0
+ * @bonsai/router - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
  * Date: 2026-12-25T19:21:44.784Z
  */

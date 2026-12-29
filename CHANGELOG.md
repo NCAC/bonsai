@@ -10,6 +10,12 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ## [Unreleased]
 
+---
+
+## [1.0.0-rc.1] — 2026-12-29 — Candidate v1
+
+Depuis le tag `v0.2.0`. Toutes les strates de la v1 (ADR-31) sont livrées et la relecture d'avant release est close (`docs/rapports/relecture-v1-2026-12-27.md`, PR #50 à #58). Release candidate : l'API est proposée comme API stable de la 1.0.0, à éprouver avant de la figer (ADR-33). Écart connu : I75, vérifié par revue seulement.
+
 ### Added
 
 - **ADR-44 — Capture des saisies** : `ui<HTMLInputElement>()(["input"], { capture: ["value"] })` — le fait porte la valeur du contrôle de formulaire de la clé, `fact.value` (input, textarea, select) ou `fact.checked` (input), lue au préambule et typée (`TFact<TData, TCapture>`, `TCaptureFor`). Une View pouvait jusqu'ici réagir à une saisie sans pouvoir en lire la valeur. Nouveau code `INVALID_CAPTURE` ; `TProjectionRead`, jamais livré, est abandonné au profit de la capture (I39)
@@ -195,7 +201,8 @@ Depuis le tag `v0.1.0-strate-0` (l'historique complet est dans `git log`). Ce ja
 
 ---
 
-[Unreleased]: https://github.com/NCAC/bonsai/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/NCAC/bonsai/compare/v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: https://github.com/NCAC/bonsai/compare/v0.2.0...v1.0.0-rc.1
 [0.2.0]: https://github.com/NCAC/bonsai/compare/v0.1.0-strate-0...v0.2.0
 [0.1.0-strate-0]: https://github.com/NCAC/bonsai/releases/tag/v0.1.0-strate-0
 [0.1.0]: https://github.com/NCAC/bonsai/releases/tag/v0.1.0

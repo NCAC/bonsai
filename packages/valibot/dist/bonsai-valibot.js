@@ -1,5 +1,5 @@
 /**
- * @bonsai/valibot - Version 0.2.0
+ * @bonsai/valibot - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
  * Date: 2026-12-16T15:29:57.220Z
  */

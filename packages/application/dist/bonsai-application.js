@@ -1,5 +1,5 @@
 /**
- * @bonsai/application - Version 0.2.0
+ * @bonsai/application - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
  * Date: 2026-12-28T17:41:44.903Z
  */
