@@ -1,5 +1,7 @@
 # Behavior — Plugin UI réutilisable et aveugle
 
+> 🟢 **Statuts relus contre la théorie V0.9.5 et le registre pour la release (29 décembre 2026).** En cas d'écart, la [théorie](../../theorie.md) prévaut.
+
 > **Partie du code d'une View, sans statut de composant : déclarations propres, admission unique et état imputé à la View**
 
 [← Retour couche concrète](README.md) | [← View](view.md) | [→ Foundation](foundation.md)
@@ -10,7 +12,7 @@
 | --- | --- |
 | **Nature** | Partie réutilisable du code d'une View, **pas un composant** |
 | **Couche** | Interface utilisateur, par imputation à la View |
-| **Statut** | API fixée au §2.0 (ADR-21, grilling du 22 décembre 2026) ; ⏳ livraison en strate 2b, dans `@bonsai/view` |
+| **Statut** | ✅ Livré en strate 2b dans `@bonsai/view` (ADR-21) ; API du §2.0 |
 | **Référence normative** | [Théorie](../../theorie.md), §2.5, C.2–C.6, D10, D11, D13, D16, D18 et §16.5–§16.7 |
 | **Décisions** | [ADR-21](../../adr/ADR-21-behavior-reutilisation.md), [ADR-14](../../adr/ADR-14-contrats-types.md), [ADR-15](../../adr/ADR-15-evenements-ui.md), [ADR-17](../../adr/ADR-17-local-state.md), [ADR-25](../../adr/ADR-25-formulaires.md) |
 
@@ -56,9 +58,9 @@ Les disjonctions de **noms** ne créent pas des parts DOM distinctes : View et B
 
 Les déclarations d'un Behavior font partie du contrat agrégé de sa View. Elles doivent être connues avant le démarrage selon D16, y compris pour les classes de Views instanciées plus tard. Cela ne prétend pas résoudre à l'avance toutes les instances et tous les éléments physiques.
 
-### 2.0 API cible ⏳
+### 2.0 API
 
-> ⏳ **Arrêtée, livrée en strate 2b** ([ADR-21](../../adr/ADR-21-behavior-reutilisation.md)). Le Behavior reprend la forme modulaire de la View ([View §2](view.md#2-déclarations)) ; `trigger`, `query`, `local` et `updateLocal` passent par le **contexte du handler**, comme pour la View ([View §3](view.md#3-handlers-et-contextes), [annexe B](view.md#annexe-b--localstate-cible)).
+> ✅ **Livrée en strate 2b** ([ADR-21](../../adr/ADR-21-behavior-reutilisation.md)). Le Behavior reprend la forme modulaire de la View ([View §2](view.md#2-déclarations)) ; `trigger`, `query`, `local` et `updateLocal` passent par le **contexte du handler**, comme pour la View ([View §3](view.md#3-handlers-et-contextes), [annexe B](view.md#annexe-b--localstate-cible)).
 
 ```typescript
 // ─── Déclaration du Behavior : même forme modulaire qu'une View ─────────────
@@ -233,7 +235,7 @@ La forme de configuration d'une destination métier et l'assemblage déclaratif 
 
 La View déclare les fragments réutilisables et leur ordre ; leurs noms de clés sont contrôlés ensemble, ainsi que ses propres clés. Les dépendances Channel et sources déclarées sont agrégées sans multiplier les admissions de faits. Le comportement ne dépend pas de l'ordre fortuit de branchement des listeners.
 
-**API fixée (⏳ strate 2b) :** `get behaviors()`, `Behavior<TContract>`, `TBehaviorContract`, `TBehaviorCallbacks`, `with()` par valeurs, état local au vocabulaire de la View, contextes `TFactContext`, `TEventContext` et `TLocalContext` (§2.0). **Hors 2b :** l'exclusion du contenu des slots pour les sélecteurs (I40, comme pour la View) et un harnais de test autonome (helpers de test publics, [ROADMAP](../../ROADMAP.md)).
+**API livrée (strate 2b) :** `get behaviors()`, `Behavior<TContract>`, `TBehaviorContract`, `TBehaviorCallbacks`, `with()` par valeurs, état local au vocabulaire de la View, contextes `TFactContext`, `TEventContext` et `TLocalContext` (§2.0). **Depuis :** l'exclusion du contenu des slots pour les sélecteurs (I40, ADR-41), par les chemins de la View. **Hors v1 :** un harnais de test autonome (helpers de test publics, [ROADMAP](../../ROADMAP.md)).
 
 ---
 

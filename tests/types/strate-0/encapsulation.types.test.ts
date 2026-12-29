@@ -4,7 +4,7 @@
  * Couvre :
  *   I6 — `Feature.entity` est `protected` : inaccessible hors de la Feature
  *            et de ses sous-classes (compile-time, `@ts-expect-error`).
- *   I15    — `Radio` n'est pas exposé par `@bonsai/core` (surface applicative).
+ *   I15    — ni `Root` ni l'ancien `Radio` ne sont exposés par `@bonsai/core` (surface applicative).
  *   I80    — `Channel` n'est pas exposé par `@bonsai/core` : le Channel reste
  *            privé derrière sa Feature.
  *
@@ -61,6 +61,12 @@ describe("Surface applicative @bonsai/core [I15, I80]", () => {
     // @ts-expect-error — `Radio` absent de la surface applicative (I15)
     void Core.Radio;
     expect("Radio" in Core).toBe(false);
+  });
+
+  it("I15 — `Root`, le noyau de communication, n'est pas exporté par @bonsai/core", () => {
+    // @ts-expect-error — `Root` absent de la surface applicative (I15)
+    void Core.Root;
+    expect("Root" in Core).toBe(false);
   });
 
   it("I80 — `Channel` n'est pas exporté par @bonsai/core", () => {

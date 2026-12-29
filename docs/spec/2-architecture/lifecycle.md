@@ -36,7 +36,7 @@ Une part, une identité ou un abonnement sont des ressources, pas des existences
 | **Foundation** | Une par racine, enfant de celle-ci ; jamais détruite pendant sa vie (D1). Admet son ancre (option `anchor`, `<body>` par défaut, D3) |
 | **Composer** | Enfant d'une Foundation ou d'une View ; reçoit le contenu d'un slot de son parent |
 | **View** | Enfant d'un Composer ; créée par le noyau quand le Composer la résout, propriétaire de la part qu'il lui attribue ; prend fin quand sa clé disparaît de la composition ou par cascade |
-| **Behavior** | ⏳ strate 2. Partie du code d'une View, **pas un composant** : sans existence, identité, Channel ni part propres |
+| **Behavior** | Livré (strate 2b). Partie du code d'une View, **pas un composant** : sans existence, identité, Channel ni part propres |
 
 Foundation et View ne sont parents **que de Composers** ; une View n'est enfant que d'un Composer (D11, I20). Un Behavior n'est donc jamais un maillon de la cascade.
 
@@ -114,7 +114,7 @@ Il n'existe **aucun hook de montage ou de démontage** (`onAttach`, `onDetach`, 
 | **View** | Handlers des faits du DOM et des Events écoutés | `TFactContext` (`trigger`, `query`) ou `TEventContext` (`query`, sans `trigger`, D18) |
 | **Composer** | `resolve(context)` à sa création, puis à chaque Event déclaré | `TComposeContext` (`query`) ; il ne commande ni n'émet (D12) |
 | **Foundation** | Aucun : elle déclare ses slots par `get composers()`, lu une fois au démarrage (I67) | — |
-| **Behavior** | ⏳ strate 2 : inclus dans le traitement de la View qui le porte | — |
+| **Behavior** | Inclus dans le traitement de la View qui le porte (strate 2b) | — |
 
 ---
 

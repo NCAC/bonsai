@@ -261,7 +261,7 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 **Détection** : `[Compile]` + `[Runtime]` partiels — marquer le handler `async` change son retour en `Promise<T>`, ce qui viole la signature exigée par `implements TFeatureCallbacks<…>` → `TS2416`. À l'exécution, un résultat de `fetch` utilisé plus tard ne peut plus rien faire : le contexte est hors de son unité (`NO_UNIT`, A5.a). Un `fetch()` lancé sans être attendu reste `[Code review]`.
 
-**Alternative** : Charger la donnée par une opération de la Feature dont le résultat revient comme un message (⏳ adaptateurs d'opérations, D7), la stocker dans l'Entity, puis la Query lit l'état synchrone.
+**Alternative** : Charger la donnée par une opération de la Feature dont le résultat revient comme un message (adaptateurs d'opérations du domaine, D7, ADR-36), la stocker dans l'Entity, puis la Query lit l'état synchrone.
 
 ```typescript
 // ❌ Anti-pattern : fetch dans le handler de Query — TS2416 (async → Promise<T>)

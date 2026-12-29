@@ -2,7 +2,7 @@
 
 > **Projette le domaine sur la part que son Composer lui a attribuée ; admet les faits de l'hôte dans cette part ; handlers à contexte**
 
-> 🟠 **Aligné sur la théorie V0.9.5 et sur le code livré pour le cœur (lot M6.2, 4 novembre 2026).** Les annexes A et B (templates de rendu, `localState`) sont des conceptions **cibles non livrées** ; leurs exemples utilisent les contextes de handler livrés. En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
+> 🟢 **Aligné sur la théorie V0.9.5 et sur le code livré (relu pour la release, 29 décembre 2026).** L'annexe B (`localState`) est livrée ; l'annexe A garde la conception d'origine des templates, remplacée par [5-rendu.md](../5-rendu.md). En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
 
 [<- Retour couche concrète](README.md) | [-> Behavior](behavior.md) | [5-rendu.md (PDR complète)](../5-rendu.md)
 
@@ -63,7 +63,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 | `uiElements` | oui | `TUIElements` : clé → sélecteur (ADR-21) ; une clé de `uiEvents` à événements doit y figurer |
 | `template` | non | HTML du contenu initial de la part, projeté à la création ; vide par défaut. Emplacement provisoire du rendu (annexe A) |
 | `composers` | non | Slots de la part (§6) |
-| `behaviors` | non | ⏳ Strate 2b. Tuple des Behaviors de la View, `X` ou `X.with(valeurs)`, lu une fois ; ils réagissent après elle, dans cet ordre ([behavior.md](behavior.md)) |
+| `behaviors` | non | Tuple des Behaviors de la View, `X` ou `X.with(valeurs)`, lu une fois ; ils réagissent après elle, dans cet ordre ([behavior.md](behavior.md)) |
 
 Les paramètres de création que le Composer a donnés sont lisibles dans un handler par le getter protégé `params` (copie gelée, A3.d), typés par le troisième paramètre du contrat (§7).
 
@@ -206,9 +206,9 @@ Une View dont l'élément n'a pas pu être créé (matérialisation de sa part e
 
 ---
 
-## Annexe A — Templates de rendu (cible)
+## Annexe A — Templates de rendu (conception d'origine)
 
-> ⏳ **Conception cible, non livrée (strate 1c).** Voir aussi [5-rendu.md](../5-rendu.md). Les exemples utilisent les contextes de handler livrés ; `get templates()`, `TProjectionRead` et les fichiers `.template.pug` sont la cible.
+> 📜 **Remplacée par le livré.** Le rendu par templates est spécifié dans [5-rendu.md](../5-rendu.md) ([ADR-22](../../adr/ADR-22-pdr.md), [ADR-26](../../adr/ADR-26-souscription-view.md)), qui fait foi. Cette annexe garde la conception d'origine pour son raisonnement ; deux choses y sont abandonnées : `TProjectionRead` — la valeur d'une saisie arrive avec le fait ([ADR-44](../../adr/ADR-44-capture-des-saisies.md)) — et la syntaxe `@ui.xxx` en Pug.
 
 ### 4.5 get templates() — Trois modes de rendu
 
@@ -352,7 +352,7 @@ const accountViewFeatures = {
 
 const accountViewUiEvents = {
   loginContainer: ui<HTMLDivElement>()([]),                    // pas d'event direct — couvert par template
-  loginInput:     ui<HTMLInputElement>()([]),                  // lecture only via getUI().value()
+  loginInput:     ui<HTMLInputElement>()(["input"], { capture: ["value"] }), // fact.value (ADR-44)
   loginButton:    ui<HTMLButtonElement>()(['click']),
   logoutButton:   ui<HTMLButtonElement>()(['click']),
   cartBadge:      ui<HTMLSpanElement>()([]),                   // couvert par template
@@ -412,8 +412,8 @@ class AccountView
   // ── DOM handlers (I48 UI — imposés par TViewCallbacks) ──────────────────
   // loginInput n'a PAS de template → getUI retourne TProjectionNode<HTMLInputElement>
   onLoginButtonClick(_fact: TFact, context: TFactContext<TAccountViewContract>): void {
-    const username = this.getUI('loginInput').value(); // ⏳ TProjectionRead (strate 1c)
-    context.trigger('auth:login', { username, password: '' });
+    // La saisie arrive avec son fait (onLoginInputInput → localState), jamais relue dans le DOM (ADR-44, I39).
+    context.trigger('auth:login', { username: context.local.username, password: '' });
   }
 
   onLogoutButtonClick(_fact: TFact, context: TFactContext<TAccountViewContract>): void {
@@ -422,9 +422,7 @@ class AccountView
 
   onNavClick(_fact: TFact): void { /* ... */ }
 
-  // loginContainer a un template → getUI retourne TProjectionRead
-  // this.getUI('loginContainer').text('...') → ERREUR compile-time (I41)
-  // (Property 'text' does not exist on type 'TProjectionRead')
+  // loginContainer a un template → getUI('loginContainer').text('...') est refusé (TEMPLATE_OWNED_KEY, I41)
 }
 ```
 
@@ -441,9 +439,9 @@ class AccountView
 
 ---
 
-## Annexe B — `localState` (cible)
+## Annexe B — `localState`
 
-> ✅ **Livré en strate 2a** — décision : [ADR-17](../../adr/ADR-17-local-state.md). La partie d'un Behavior arrive en strate 2b. Les bindings qui lisent l'état local s'écrivent avec `bindLocal<TContract>()`.
+> ✅ **Livré en strate 2a** — décision : [ADR-17](../../adr/ADR-17-local-state.md). La partie d'un Behavior est livrée en strate 2b. Les bindings qui lisent l'état local s'écrivent avec `bindLocal<TContract>()`.
 
 ### B.0 Principe
 

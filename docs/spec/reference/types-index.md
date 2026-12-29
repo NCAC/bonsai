@@ -1,6 +1,6 @@
 # Index des types
 
-> 🟢 **Aligné sur le code livré (4 novembre 2026).** En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
+> 🟢 **Aligné sur le code livré, statuts relus contre la théorie V0.9.5 (29 décembre 2026).** En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
 
 > **Index des types TypeScript notables du framework Bonsai — pas un export
 > complet automatisé.** Ne pas présumer l'absence d'un type qui ne figure pas
@@ -14,7 +14,7 @@
 > vers le document source of truth. En cas de divergence, le document dedie prevaut
 > (cf. [README de la spec](../README.md#règles)).
 >
-> **Colonne État** : ✅ exporté et livré / ⏳ cible, non exporté aujourd'hui.
+> **Colonne État** : ✅ exporté et livré / ⏳ cible, non exporté aujourd'hui / ❌ abandonné ou remplacé (raison donnée).
 > Elle ne remplace pas une vérification `grep` avant usage.
 
 ## Types fondamentaux
@@ -33,7 +33,7 @@
 
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
-| `TBootstrapOptions` | Options optionnelles de `start()` : `{ serverState?: Record<string, TJsonSerializable> }`. Si `serverState` fourni, le framework pre-peuple les Entities silencieusement en phase 3 (ADR-24 H5) | ⏳ cible — `start()` livré n'accepte aucune option | [application.md](../3-couche-abstraite/application.md) |
+| `TStartOptions` | Options de `start()` : `{ serverState?: Readonly<Record<string, unknown>> }`, état pré-rendu par le serveur, par namespace de Feature ; l'Entity démarre de cet état, sans Event (ADR-24 H5, ADR-39) ; un namespace inconnu est refusé (`UNKNOWN_SERVER_STATE`) | ✅ | [application.md](../3-couche-abstraite/application.md) |
 | Phase 0a / 0b / 0c | Phases sans effet de bord (ADR-07, ADR-09) : 0a = format du namespace et `channel` (I70, I71, I73) ; 0b = instanciation pure (`new FeatureClass(ns)`, constructeur inerte, I94) ; 0c = `listens`/`queries`/`dependsOn` et validation croisée (I70). Précèdent le démarrage de la racine | ✅ | [application.md](../3-couche-abstraite/application.md) |
 | `TApplicationOptions` | Options du constructeur `Application` : `features`, `foundation`, `document`, `anchor`, `router`, `adapters` (classes, `Adapter.with(params)` ou `ScopedAdapter.scope(namespace, params)`, ADR-36), `causalBound` (50 par défaut), `onTrace` | ✅ | [application.md](../3-couche-abstraite/application.md) |
 
@@ -110,13 +110,13 @@
 
 | Type | Definition | État | Source |
 | --- | --- | --- | --- |
-| `TProjectionRead` | Type de lecture seule sur un @ui DOM : `value()`, `checked()`, `getAttr()`, `getText()`, `hasClass()`. Retourne par `getUI(key)` pour les @ui couverts par un template (N2/N3, ADR-16) | ⏳ cible strate 1c — n'existe pas ; `getUI()` retourne toujours `TProjectionNode` | [view.md](../4-couche-concrete/view.md) |
+| `TProjectionRead` | Lecture seule d'une clé du DOM depuis un handler | ❌ abandonné — la View ne relit pas l'hôte ; la valeur d'une saisie arrive avec le fait (`capture`, [ADR-44](../../adr/ADR-44-capture-des-saisies.md), I39) | [view.md](../4-couche-concrete/view.md) |
 | `TProjectionNode<TElement>` | Projection N1 sur une clé d'interface : `text(value)`, `attr(name, value)`, `toggleClass(name, force)`, `visible(show)`, `style(prop, value)`. Chaque appel prépare un effet engagé après validation (C.3) ; tous retournent `void`. Ni `element()` ni `.node` (I39) | ✅ | [view.md](../4-couche-concrete/view.md) |
 | `ProjectionList<TItem, TItemNodes>` / `TProjectionListOptions` | Réconciliation par clé d'une liste, O(n) : options `{ keyAttribute, key, create, setup, update }`, `reconcile(items)`, `nodes(key)` ; adopte les enfants portant `keyAttribute`. Employée dans `setup()`/`project()` d'un template (ADR-23) | ✅ strate 1c, lot 3 | [5-rendu.md §6](../5-rendu.md) |
 | `TQueryBinding<TContract, K, TData, TOn>` / `TStaticBinding` | Entrée de `get templates()` : `{ template, query, params?, on, select? }` alimentée par une Query déclarée et relancée par les Events de `on`, ou `{ template }` statique ; `bind<TContract>()` l'infère (ADR-26) | ✅ strate 1c, lot 2 | [5-rendu.md §7](../5-rendu.md) |
 | `TViewTemplates<TContract>` | Union des trois modes de rendu : `null` (Mode A), `{ root }` (Mode B), `{ [uiKey]?: binding }` (Mode C), exclusifs (ADR-22) | ✅ strate 1c, lot 2 | [view.md](../4-couche-concrete/view.md) |
 | `TProjectionTemplate<TData, TNodes>` | Template d'une zone : `{ create, setup, project }`, exécuté à l'engagement (C.3) ; écrit à la main, généré par le compilateur Pug au lot 4 | ✅ strate 1c, lot 2 | [view.md §4.6](../4-couche-concrete/view.md) |
-| `TViewNodes<TUI>` | Références de projection des clés de `get templates()` | ⏳ cible strate 1c, proposition non fixée | [view.md](../4-couche-concrete/view.md) |
+| `TViewNodes<TUI>` | Références de projection des clés de `get templates()` | ❌ abandonné — les templates se déclarent par `bind()` dans `get templates()` (ADR-22, ADR-26) | [5-rendu.md](../5-rendu.md) |
 
 ## Types Behavior (ADR-14 — pattern modulaire)
 
@@ -152,7 +152,7 @@
 | --- | --- | --- | --- |
 | `on<Key>EntityUpdated` | Handler Entity par clé, optionnel, sur la Feature : notification différée quand la propriété `<Key>` change. Reçoit `(prev, next, patches, context)` | ✅ (I96) | [entity.md](../3-couche-abstraite/entity.md) |
 | `onAnyEntityUpdated` | Handler Entity catch-all, optionnel, sur la Feature : notification différée après les handlers par clé. Reçoit `(event: TEntityEvent, context)` | ✅ (I96) | [entity.md](../3-couche-abstraite/entity.md) |
-| `populateFromServer(state)` | Méthode **interne framework** sur Entity. Pre-peuple silencieusement le state (aucun Event, aucune notification). Appele en phase 3 si `serverState` fourni (ADR-24 H5) | ⏳ cible — n'existe pas sur `Entity` (`packages/entity/src/entity.class.ts`) | [entity.md](../3-couche-abstraite/entity.md) |
+| `populateFromServer(state)` | Pré-peuplement d'une Entity par l'état du serveur | ❌ remplacé — `serverState` devient l'état initial de l'Entity dans la description de sa Feature, sans méthode ni Event (ADR-39) | [entity.md](../3-couche-abstraite/entity.md) |
 
 ## Autres types framework
 

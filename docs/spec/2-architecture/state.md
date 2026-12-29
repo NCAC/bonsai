@@ -34,7 +34,7 @@ Le type de la structure est le générique `TStructure extends TJsonSerializable
 | **View** | ✅ indirectement, `context.query("ns:name", params)` | ❌ jamais | ❌ |
 | **Composer** | ✅ indirectement, `context.query(…)` dans `resolve(context)` | ❌ | ❌ |
 | **Foundation** | ❌ (pas de Channel ni de Query, V1) | ❌ | ❌ |
-| **Behavior** | ⏳ strate 2 : par la View qui le porte | ❌ | ❌ |
+| **Behavior** | Par la View qui le porte (strate 2b) | ❌ | ❌ |
 
 Un handler de Query de la Feature reçoit un contexte en lecture seule (`TFeatureQueryContext`) : il lit son Entity et peut interroger d'autres Features, mais une mutation y est refusée (A3.g, 16.2).
 
@@ -79,7 +79,7 @@ Deux Applications ont deux racines : leurs états ne se voient pas (G6).
 - **Isolation** : un bug dans `cart.entity` ne corrompt pas `user.entity`
 - **Testabilité** : chaque Feature se teste avec son Entity, sans mock global
 - **Retour arrière** : l'échec d'une unité ne défait que ce que l'unité a journalisé (G7)
-- **Sérialisation** : snapshot/restore par namespace, pas monolithique (⏳ SSR, strate 2)
+- **Sérialisation** : snapshot/restore par namespace, pas monolithique (`serverState`, ADR-39 ; DevTools, ADR-40)
 
 ---
 

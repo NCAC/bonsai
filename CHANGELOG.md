@@ -69,6 +69,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Changed
 
+- **Documentation alignée sur le livré pour la release** : table des invariants conforme au registre, vérifiée par `pnpm invariants:check` ; ⏳ retirés des fonctionnalités livrées (Behavior, templates N2/N3, `serverState`, adoption d'un DOM pré-rendu, adaptateurs, metas) ; `TProjectionRead`, `TViewNodes` et `populateFromServer` marqués abandonnés ou remplacés ; annexe A de `view.md` marquée historique. **Guide des formulaires réécrit** sur l'API livrée, ses exemples exécutés par la gate `tests/e2e/guide.forms.test.ts`, qui vérifie aussi que le guide montre son code
 - **Codes d'erreur** : `I96` (clé inconnue dans `on<Key>EntityUpdated`) devient `UNKNOWN_ENTITY_KEY`, l'invariant concerné étant I53 ; `NAMESPACE_DUPLICATE`, jamais levé, est retiré de `TBonsaiNamespaceErrorCode`. Les remèdes écrits dans les messages en sortent pour la `suggestion`
 - La trace de la racine est bornée : 1 000 entrées par défaut (tampon circulaire), réglable par l'option `traceLimit` ; `onTrace` reçoit toujours toutes les entrées
 - Chaque Composer engage à son démarrage un effet `prune server parts` sur son slot (ADR-39) : il apparaît dans les rapports d'effets

@@ -3,7 +3,7 @@
 | Champ | Valeur |
 | --- | --- |
 | **Statut** | 🟢 Accepted |
-| **Livré** | ⏳ strate 2 — dépend de `localState` (ADR-17) et de Behavior (ADR-21) |
+| **Livré** | ✅ — `localState` (ADR-17), Behavior (ADR-21), capture des saisies (ADR-44) ; exemples exécutés par `tests/e2e/guide.forms.test.ts` |
 | **Spec** | [FORMS-GUIDE.md](../guides/FORMS-GUIDE.md) |
 
 ## Contexte
