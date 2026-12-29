@@ -8,9 +8,9 @@ import {
 } from "@bonsai/kernel";
 import { assertReservedMembers } from "./adapter.builtin";
 import type { TAdapterChannelDefinition } from "./adapter.channel.types";
-import { declareAdapter } from "./adapter.declaration";
 import type { TValidAdapterDependencies } from "./adapter.dependencies.types";
 import type { TAdapterDescription } from "./adapter.description.types";
+import { declareAdapter } from "./engine/adapter.declaration";
 
 /** Creation parameters of an adapter: serializable values, never a reference (A3.d). */
 export type TAdapterParams = Readonly<Record<string, unknown>>;
@@ -93,7 +93,7 @@ export abstract class AdapterBase<
       name: constructor.name,
       part: constructor.part,
       namespace: options.namespace,
-      description: description as never,
+      description,
       dependencies: this.dependencies,
       root: options.root,
       window,
@@ -188,6 +188,8 @@ export abstract class Adapter<
       namespace: this.channel.namespace,
       params,
       channel: this.channel
+      // The instance carries the Channel, namespace and part TypeScript reads from
+      // the class: the record is built from the same values, the type restates them.
     }) as never;
   }
 }
@@ -225,6 +227,8 @@ export abstract class ScopedAdapter<
       namespace,
       params,
       channel: Object.freeze({ namespace, part: this.part })
+      // The instance carries the Channel, namespace and part TypeScript reads from
+      // the class: the record is built from the same values, the type restates them.
     }) as never;
   }
 }

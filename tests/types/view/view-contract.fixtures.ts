@@ -1,4 +1,4 @@
-/** Fixtures shared by the tests of tests/types/strate-0/. */
+/** Fixtures shared by the type tests of the View contract (tests/types/view/). */
 import { type TChannelToken } from "@bonsai/kernel";
 
 // ─── Fixtures : deux Features factices avec leurs TChannel ───────────────

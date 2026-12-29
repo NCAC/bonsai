@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🔵 Tested |
 | **Invariants impactés** | I63 |
-| **Livré** | ✅ (`tests/unit/domain/entity/entity.schema.test.ts`, `tests/types/strate-0/entity-schema.types.test.ts`) · ⏳ hydratation (ADR-24) |
+| **Livré** | ✅ (`tests/unit/domain/entity/entity.schema.test.ts`, `tests/types/entity/entity-schema.types.test.ts`) · ⏳ hydratation (ADR-24) |
 | **Spec** | [entity.md](../spec/3-couche-abstraite/entity.md) · [validation.md](../spec/6-transversal/validation.md) |
 
 ## Contexte

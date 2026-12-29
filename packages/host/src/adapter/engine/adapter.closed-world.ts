@@ -1,5 +1,5 @@
 import type { TAdmission, TCorrelationToken } from "@bonsai/kernel";
-import type { TNotificationClassification } from "./adapter.description.types";
+import type { TNotificationClassification } from "../adapter.description.types";
 
 /** An operation engaged that may produce a notification, waiting for it. */
 type TEngaged = {

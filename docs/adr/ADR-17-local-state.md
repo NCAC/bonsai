@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🔵 Tested |
 | **Invariants impactés** | I42, I57 |
-| **Livré** | ✅ strate 2a (`tests/unit/domain/view-local/`, `tests/types/strate-0/view-local-state.types.test.ts`) · ⏳ partie des Behaviors (strate 2b, I45, ADR-21) |
+| **Livré** | ✅ strate 2a (`tests/unit/domain/view-local/`, `tests/types/view/view-local-state.types.test.ts`) · ⏳ partie des Behaviors (strate 2b, I45, ADR-21) |
 | **Spec** | [view.md annexe B](../spec/4-couche-concrete/view.md#annexe-b--localstate-cible) · [behavior.md](../spec/4-couche-concrete/behavior.md) |
 
 ## Contexte

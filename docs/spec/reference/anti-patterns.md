@@ -116,7 +116,7 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 **Viole** : I6
 
-**Détection** : `[Compile]` + `[Runtime]` — `entity` est un getter `protected` de la Feature : tout accès externe produit `TS2445`. Les types `View`, `Composer` n'ont pas de propriété `entity`. À l'exécution, `entity.state` n'est lisible que pendant un handler de la Feature, et l'état n'est modifiable que par `context.mutate`. Preuves : `tests/types/strate-0/encapsulation.types.test.ts`, `tests/unit/domain/feature/feature.handlers.test.ts`.
+**Détection** : `[Compile]` + `[Runtime]` — `entity` est un getter `protected` de la Feature : tout accès externe produit `TS2445`. Les types `View`, `Composer` n'ont pas de propriété `entity`. À l'exécution, `entity.state` n'est lisible que pendant un handler de la Feature, et l'état n'est modifiable que par `context.mutate`. Preuves : `tests/types/application/encapsulation.types.test.ts`, `tests/unit/domain/feature/feature.handlers.test.ts`.
 
 **Alternative** : La Feature expose son état par ses handlers de Query (C4) ; les consommateurs l'interrogent par `context.query` (C5).
 
@@ -169,7 +169,7 @@ et **détection** (compile-time, bootstrap ou runtime).
 
 **Viole** : I14, I15, I16
 
-**Détection** : `[Compile]` — `Root` n'est pas exporté par `@bonsai/core`, seule surface applicative : `import { Root } from "@bonsai/core"` produit `TS2305` (« Module '"@bonsai/core"' has no exported member 'Root' »). `Root` est exporté par `@bonsai/kernel` pour l'usage inter-packages du framework, et l'importer depuis du code applicatif viole la convention d'import (cf. [distribution.md §4](../2-architecture/distribution.md#4-topologie-des-packages-adr-28)) — `[Code review]`. Preuve : `tests/types/strate-0/encapsulation.types.test.ts`.
+**Détection** : `[Compile]` — `Root` n'est pas exporté par `@bonsai/core`, seule surface applicative : `import { Root } from "@bonsai/core"` produit `TS2305` (« Module '"@bonsai/core"' has no exported member 'Root' »). `Root` est exporté par `@bonsai/kernel` pour l'usage inter-packages du framework, et l'importer depuis du code applicatif viole la convention d'import (cf. [distribution.md §4](../2-architecture/distribution.md#4-topologie-des-packages-adr-28)) — `[Code review]`. Preuve : `tests/types/application/encapsulation.types.test.ts`.
 
 **Alternative** : Déclarer les Channels externes dans `get dependencies()` (Feature, ADR-09) ou dans `get features()` (View, Composer, ADR-14), et passer par le contexte du handler.
 

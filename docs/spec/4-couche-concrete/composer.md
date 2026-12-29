@@ -188,7 +188,7 @@ De même, les réservations d'Events portent sur les **occurrences d'abonnement 
 | Composition imbriquée (View → Composer → View) | Livré |
 | Création des parts, restitutions, destruction en cascade, occurrences de vie | Fournis par le noyau (lots M3–M4) |
 | Destruction logique d'une View dont l'élément n'a pas pu être créé | Livré (strate 1d) : bilan `$effects` du Composer (tests `composer.failed-elements.test.ts`, `view.composition.test.ts`) |
-| Typage des `params` de composition par le contrat de la View visée | Livré (strate 1d) : troisième paramètre de `TViewContract` ; aucune vérification à l'exécution (`tests/types/strate-0/composer-params.types.test.ts`) |
+| Typage des `params` de composition par le contrat de la View visée | Livré (strate 1d) : troisième paramètre de `TViewContract` ; aucune vérification à l'exécution (`tests/types/composer/composer-params.types.test.ts`) |
 | Hooks applicatifs de cycle de vie (`onDetach`, etc.) | Supprimés ; absents par décision (§4.2) |
 | `TResolveResult`, `TComposerOptions`, `attach()`, `performResolve()`, `rootElement` | Supprimés |
 

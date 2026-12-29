@@ -5,7 +5,7 @@ import { Adapter, type TAdapterHost } from "../adapter/adapter.class";
 import type { TAdapterDependencies } from "../adapter/adapter.dependencies.types";
 import { notification, operation } from "../adapter/adapter.description";
 import type { TAdapterDescription, TAdapterReaction } from "../adapter/adapter.description.types";
-import { projectionTreatments } from "../adapter/adapter.projections";
+import { projectionTreatments } from "../adapter/engine/adapter.projections";
 import type {
   TDocumentChannel,
   TDocumentObservation,
@@ -96,8 +96,7 @@ export class DocumentAdapter extends Adapter<
    * }
    * ```
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  protected get projections(): TDocumentProjections<any> {
+  protected get projections(): TDocumentProjections {
     return { dependencies: {}, on: {} };
   }
 
@@ -309,7 +308,7 @@ export class DocumentAdapter extends Adapter<
         meta: (observation, { name }) => observation.metas[name] ?? null,
         rootAttribute: (observation, { name }) => observation.rootAttributes[name] ?? null
       },
-      listen: listen as never
+      listen
     };
   }
 }

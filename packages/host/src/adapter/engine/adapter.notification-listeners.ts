@@ -1,6 +1,6 @@
 import type { TAdmission } from "@bonsai/kernel";
+import type { TNotificationDescription } from "../adapter.description.types";
 import type { ClosedWorld } from "./adapter.closed-world";
-import type { TNotificationDescription } from "./adapter.description.types";
 
 /**
  * The listeners of the notifications of an adapter (C.4, D19, ADR-38): each

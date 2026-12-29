@@ -42,10 +42,10 @@ export type {
   TNotificationDescription,
   TOperationDescription
 } from "./adapter/adapter.description.types";
-export { claimHost, type THostClaim } from "./adapter/adapter.host-claims";
+export { claimHost, type THostClaim } from "./adapter/engine/adapter.host-claims";
 
 // ── Catalogue V1 (annex B.3) ─────────────────────────────────────────────────
-export type { TProjectionDependencies, TProjections } from "./adapter/adapter.projections";
+export type { TProjectionDependencies, TProjections } from "./adapter/engine/adapter.projections";
 export {
   ConnectivityAdapter,
   type TConnectivityChannel,

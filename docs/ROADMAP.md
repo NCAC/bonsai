@@ -28,6 +28,18 @@ Ces sujets ont un ADR accepté ; seule la livraison est reportée.
 teste déjà sans eux ; la question est l'ergonomie côté application, à trancher
 quand l'API publique sera stable.
 
+### Réduire la cérémonie de déclaration
+
+*Origine : relecture d'avant release v1 (X4).* Dans l'aperçu du README, le
+namespace `"cart"` s'écrit cinq fois (générique de la Feature, type et valeur du
+token, clé du manifest, intents) et l'objet des dépendances trois fois
+(générique, `implements`, getter). Les contrôles à la compilation garantissent
+leur cohérence : le risque n'est pas l'erreur mais la première impression.
+Pistes : dériver le type du token de sa valeur, déduire le générique des
+dépendances du getter. À arbitrer contre le principe « pas de magie » : chaque
+répétition supprimée doit rester une déclaration explicite et lisible, jamais
+une convention implicite.
+
 ### Event sourcing et historique des mutations
 
 *Origine : ADR-0011.* Les fondations existent : patches Immer (ADR-10), metas

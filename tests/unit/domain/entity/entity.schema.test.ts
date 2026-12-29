@@ -6,7 +6,7 @@
  *          mutation: a shape broken then repaired in the same unit is accepted
  *   G7   — a violation fails the unit and restores the state
  *   I63  — the schema validates and never transforms (the compile-time part is
- *          in tests/types/strate-0/entity-schema.types.test.ts)
+ *          in tests/types/entity/entity-schema.types.test.ts)
  *
  * The schema is a real Valibot schema: the kernel only sees the Standard
  * Schema interface (`~standard.validate`).

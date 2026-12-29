@@ -4,7 +4,7 @@ import { Adapter, type TAdapterHost } from "../adapter/adapter.class";
 import type { TAdapterDependencies } from "../adapter/adapter.dependencies.types";
 import { notification, operation } from "../adapter/adapter.description";
 import type { TAdapterDescription, TAdapterReaction } from "../adapter/adapter.description.types";
-import { projectionTreatments } from "../adapter/adapter.projections";
+import { projectionTreatments } from "../adapter/engine/adapter.projections";
 import type {
   TScrollChannel,
   TScrollPosition,
@@ -74,8 +74,7 @@ export class ScrollAdapter extends Adapter<
   }
 
   /** The only extension point (A4.d, ADR-38): the Events of the domain the scrolling projects. */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  protected get projections(): TScrollProjections<any> {
+  protected get projections(): TScrollProjections {
     return { dependencies: {}, on: {} };
   }
 
@@ -210,7 +209,7 @@ export class ScrollAdapter extends Adapter<
         position: ({ x, y }) => Object.freeze({ x, y }),
         restoration: (observation) => observation.restoration
       },
-      listen: listen as never
+      listen
     };
   }
 }

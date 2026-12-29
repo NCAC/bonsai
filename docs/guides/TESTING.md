@@ -102,17 +102,9 @@ tests/
 │   ├── strate-1.catalog-cart-stock.test.ts   # GATE strate 1 ; domaine et interface dans .domain.ts / .interface.ts
 │   └── navigation-round-trip.test.ts
 ├── types/
-│   └── strate-0/                    # tests compile-time (@ts-expect-error)
-│       ├── capabilities.types.test.ts
-│       ├── contract-callbacks.types.test.ts
-│       ├── encapsulation.types.test.ts
-│       ├── entity-intents.types.test.ts
-│       ├── entity-schema.types.test.ts
-│       ├── feature-callbacks.types.test.ts
-│       ├── namespace-manifest.types.test.ts
-│       ├── view-contract.fixtures.ts
-│       ├── view-contract.channels.types.test.ts
-│       └── view-contract.ui-events.types.test.ts
+│   └── <unité>/                     # tests compile-time (@ts-expect-error), un dossier par unité :
+│       ├── application/ channel/ feature/ entity/
+│       └── view/ composer/ behavior/ host/
 ├── fixtures/
 │   └── cart-feature.fixture.ts      # CartEntity/CartFeature/CartView/Composer/Foundation partagés
 ├── helpers/
@@ -419,7 +411,7 @@ fichiers `tests/` internes au projet, pas un package publié.
 
 ## 7. Tests de type (`tests/types`)
 
-`tests/types/strate-0/*.types.test.ts` contient des assertions `@ts-expect-error`
+`tests/types/<unité>/*.types.test.ts` (un dossier par unité : `channel`, `feature`, `entity`, `view`, `composer`, `behavior`, `host`, `application`) contient des assertions `@ts-expect-error`
 qui prouvent qu'une violation de contrat **ne compile pas** (ex. accéder à
 `Root` depuis `@bonsai/core`, omettre un handler requis par
 `implements TFeatureCallbacks`). Ces fichiers ont l'extension `.test.ts` et

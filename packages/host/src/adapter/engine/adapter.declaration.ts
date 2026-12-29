@@ -10,15 +10,15 @@ import type {
   TQueryHandler,
   TUnitContext
 } from "@bonsai/kernel";
-import { ClosedWorld } from "./adapter.closed-world";
-import type { TAdapterDependencies } from "./adapter.dependencies.types";
+import type { TAdapterDependencies } from "../adapter.dependencies.types";
 import type {
   TAdapterDescription,
   TAdapterHolds,
   TNotificationClassification,
   TNotificationDescription,
   TOperationDescription
-} from "./adapter.description.types";
+} from "../adapter.description.types";
+import { ClosedWorld } from "./adapter.closed-world";
 import { notificationListeners } from "./adapter.notification-listeners";
 
 /**
@@ -38,6 +38,11 @@ type TAnyDescription = TAdapterDescription<TAdapterPart, any, any, any, any, str
 type TAnyNotification = TNotificationDescription<any, any>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TAnyOperation = TOperationDescription<any, any, any, string>;
+
+// The engine handles every description through these erased types; the
+// reactions it builds (`reactionOf`) are typed by each description, which the
+// engine cannot name: each `as never` below hands a reaction back to its own
+// description, the only one that knows its type.
 
 /** What the engine needs to declare one adapter instance. */
 export type TAdapterRuntime = {

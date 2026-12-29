@@ -26655,7 +26655,7 @@ declare class DocumentAdapter extends Adapter<"interface", TDocumentChannel, TDo
      * }
      * ```
      */
-    protected get projections(): TDocumentProjections<any>;
+    protected get projections(): TDocumentProjections;
     protected describe(host: TAdapterHost<TDocumentParams>): TAdapterDescription<"interface", TDocumentChannel, TDocumentObservation, TAdapterDependencies, TDocumentReading, "keydown">;
 }
 /** Declares the projections of a document, with their types inferred (ADR-37). */
@@ -26972,7 +26972,7 @@ declare class ScrollAdapter extends Adapter<"interface", TScrollChannel, TScroll
     /** Derived from the projections: a subclass declares them there, never here (B.4). */
     get dependencies(): TAdapterDependencies;
     /** The only extension point (A4.d, ADR-38): the Events of the domain the scrolling projects. */
-    protected get projections(): TScrollProjections<any>;
+    protected get projections(): TScrollProjections;
     protected describe(host: TAdapterHost<Readonly<Record<never, never>>>): TAdapterDescription<"interface", TScrollChannel, TScrollReading, TAdapterDependencies, TScrollReading, "scroll">;
 }
 /** Declares the projections of the scrolling, with their types inferred (ADR-38). */

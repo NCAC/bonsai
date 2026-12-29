@@ -1,7 +1,7 @@
 import { BonsaiError } from "@bonsai/error";
 import type { TChannelDefinition, TChannelToken, TTokenChannel } from "@bonsai/kernel";
-import type { TDependencyToken } from "./adapter.dependencies.types";
-import type { TBivariantTreatment } from "./adapter.description.types";
+import type { TDependencyToken } from "../adapter.dependencies.types";
+import type { TBivariantTreatment } from "../adapter.description.types";
 
 /**
  * Projections of the domain onto an adapter of the user interface (A4.d, B.5,
