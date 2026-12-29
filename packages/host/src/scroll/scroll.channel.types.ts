@@ -1,7 +1,7 @@
 import type { TAdapterChannel } from "../adapter/adapter.channel.types";
 import type { TNotificationClassification } from "../adapter/adapter.description.types";
 import type { TAdapterReaction } from "../adapter/adapter.description.types";
-import type { TProjectionDependencies, TProjections } from "../adapter/adapter.projections";
+import type { TProjectionDependencies, TProjections } from "../adapter/engine/adapter.projections";
 
 /** A position of the window, in CSS pixels. */
 export type TScrollPosition = { readonly x: number; readonly y: number };

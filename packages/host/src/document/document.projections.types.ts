@@ -1,5 +1,5 @@
 import type { TAdapterReaction } from "../adapter/adapter.description.types";
-import type { TProjectionDependencies, TProjections } from "../adapter/adapter.projections";
+import type { TProjectionDependencies, TProjections } from "../adapter/engine/adapter.projections";
 import type { TDocumentChannel, TDocumentObservation } from "./document.channel.types";
 
 /**

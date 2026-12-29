@@ -17643,7 +17643,7 @@ class AdapterBase {
             name: constructor.name,
             part: constructor.part,
             namespace: options.namespace,
-            description: description,
+            description,
             dependencies: this.dependencies,
             root: options.root,
             window,
@@ -17667,6 +17667,8 @@ class Adapter extends AdapterBase {
             namespace: this.channel.namespace,
             params,
             channel: this.channel
+            // The instance carries the Channel, namespace and part TypeScript reads from
+            // the class: the record is built from the same values, the type restates them.
         });
     }
 }
@@ -17688,6 +17690,8 @@ class ScopedAdapter extends AdapterBase {
             namespace,
             params,
             channel: Object.freeze({ namespace, part: this.part })
+            // The instance carries the Channel, namespace and part TypeScript reads from
+            // the class: the record is built from the same values, the type restates them.
         });
     }
 }
@@ -17917,7 +17921,6 @@ class DocumentAdapter extends Adapter {
      * }
      * ```
      */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     get projections() {
         return { dependencies: {}, on: {} };
     }
@@ -18048,7 +18051,7 @@ class DocumentAdapter extends Adapter {
                 meta: (observation, { name }) => observation.metas[name] ?? null,
                 rootAttribute: (observation, { name }) => observation.rootAttributes[name] ?? null
             },
-            listen: listen
+            listen
         };
     }
 }
@@ -18405,7 +18408,6 @@ class ScrollAdapter extends Adapter {
         return this.projections.dependencies;
     }
     /** The only extension point (A4.d, ADR-38): the Events of the domain the scrolling projects. */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     get projections() {
         return { dependencies: {}, on: {} };
     }
@@ -18498,7 +18500,7 @@ class ScrollAdapter extends Adapter {
                 position: ({ x, y }) => Object.freeze({ x, y }),
                 restoration: (observation) => observation.restoration
             },
-            listen: listen
+            listen
         };
     }
 }
@@ -18550,7 +18552,9 @@ class StorageAdapter extends ScopedAdapter {
         // eslint-disable-next-line @typescript-eslint/no-this-alias
         const category = this;
         return Object.freeze({
-            scope: (namespace, params) => category.scope.call(category, namespace, params)
+            scope: (namespace, params) => category.scope.call(category, namespace, params
+            // The scope of the erased base is retyped with the entries of this category.
+            )
         });
     }
     get dependencies() {
@@ -18790,6 +18794,8 @@ class ViewportAdapter extends Adapter {
             reaction.observe(Object.freeze({ ...reaction.observation, [key]: now }));
             reaction.emit("preferenceChanged", { preference: name, matches: now, classification });
         });
+        // Each notification is typed by its own capture; the record holds them
+        // side by side, hence `as never` on each entry (the engine reads them erased).
         const notifications = {
             resize: notification({
                 target: "window",

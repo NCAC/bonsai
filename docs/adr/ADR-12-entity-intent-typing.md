@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🔵 Tested |
 | **Invariants impactés** | I104 |
-| **Livré** | ✅ (`tests/types/strate-0/entity-intents.types.test.ts`) |
+| **Livré** | ✅ (`tests/types/entity/entity-intents.types.test.ts`) |
 | **Spec** | [entity.md](../spec/3-couche-abstraite/entity.md) |
 
 ## Contexte

@@ -99,9 +99,10 @@ export abstract class StorageAdapter extends ScopedAdapter<
     return Object.freeze({
       scope: <TNamespace extends string>(namespace: TNamespace, params: TStorageParams) =>
         (category as unknown as typeof ScopedAdapter).scope.call(
-          category as never,
+          category,
           namespace,
-          params as never
+          params
+          // The scope of the erased base is retyped with the entries of this category.
         ) as never
     });
   }

@@ -158,6 +158,8 @@ export class ViewportAdapter extends Adapter<
         reaction.observe(Object.freeze({ ...reaction.observation, [key]: now }));
         reaction.emit("preferenceChanged", { preference: name, matches: now, classification });
       });
+    // Each notification is typed by its own capture; the record holds them
+    // side by side, hence `as never` on each entry (the engine reads them erased).
     const notifications: Record<string, TNotificationDescription<TViewportReaction, never>> = {
       resize: notification<TViewportReaction, TViewportSize>({
         target: "window",
