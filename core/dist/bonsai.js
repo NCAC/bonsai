@@ -14790,9 +14790,14 @@ const VIEW_ERRORS = {
         when: "A captured data name is not camelCase letters.",
         remedy: "Name captured data in camelCase letters (itemId reads data-item-id)."
     },
+    INVALID_CAPTURE: {
+        rule: "ADR-44, C.5",
+        when: "A UI key captures a name that is not a value of a form control.",
+        remedy: "Capture `value` (input, textarea, select) or `checked` (input)."
+    },
     DATA_WITHOUT_EVENT: {
         rule: "ADR-23, C.5",
-        when: "A UI key captures data but declares no event.",
+        when: "A UI key captures data or values but declares no event.",
         remedy: "Declare the events that carry the data, or remove the capture."
     },
     MISSING_UI_ELEMENT: {
@@ -16094,6 +16099,7 @@ function registerHostSources(state, { record, element }) {
         const keys = typeof declaration === "string" ? undefined : declaration.keys;
         const cancelDefault = typeof declaration === "string" ? undefined : declaration.cancelDefault;
         const captured = typeof declaration === "string" ? undefined : declaration.data;
+        const values = typeof declaration === "string" ? undefined : declaration.values;
         element.addEventListener(type, (event) => {
             const target = event.target;
             if (target === null || ownerPartOf(target) !== element)
@@ -16131,11 +16137,24 @@ function registerHostSources(state, { record, element }) {
                 }
                 return data;
             };
-            let payload = captured === undefined
-                ? { type, ui }
-                : { type, ui, data: capture(ui) };
+            // C.5, ADR-44: the values of a form control, read on the element of the key.
+            const read = (key) => {
+                const read = {};
+                const names = key === null ? undefined : values?.[key];
+                if (names === undefined)
+                    return read;
+                // Declared values come with keys: the key designates the target, so its element is found.
+                const control = target.closest(keys[key]);
+                for (const name of names) {
+                    const value = Reflect.get(control, name);
+                    read[name] = name === "checked" ? value === true : typeof value === "string" ? value : "";
+                }
+                return read;
+            };
+            const carried = (key) => captured === undefined ? read(key) : { data: capture(key), ...read(key) };
+            let payload = { type, ui, ...carried(ui) };
             if (hits.length > 1) {
-                payload = { ...payload, matches: hits.map((key) => ({ ui: key, data: capture(key) })) };
+                payload = { ...payload, matches: hits.map((key) => ({ ui: key, ...carried(key) })) };
             }
             admit(state, { target: record.handle, local, payload, admission });
         });
@@ -19780,6 +19799,8 @@ function admitDomEvents(parameters) {
     const cancelled = new Map();
     // ADR-23, C.5 — values captured with the facts of a key.
     const captured = {};
+    // ADR-44, C.5 — values of the form control of a key carried by its facts.
+    const values = {};
     for (const [uiKey, entry] of Object.entries(uiEvents)) {
         const data = entry.data ?? [];
         for (const name of data) {
@@ -19792,6 +19813,18 @@ function admitDomEvents(parameters) {
                 throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${data.join(", ")} but declares no event: no fact would carry them.`, { component });
             }
             captured[uiKey] = [...data];
+        }
+        const capture = entry.capture ?? [];
+        for (const name of capture) {
+            if (name !== "value" && name !== "checked") {
+                throw new BonsaiError("INVALID_CAPTURE", `ui.${uiKey} captures "${name}", which is not a value of a form control (ADR-44)`, { component });
+            }
+        }
+        if (capture.length > 0) {
+            if (entry.events.length === 0) {
+                throw new BonsaiError("DATA_WITHOUT_EVENT", `ui.${uiKey} captures ${capture.join(", ")} but declares no event: no fact would carry them.`, { component });
+            }
+            values[uiKey] = [...capture];
         }
         if (entry.events.length === 0)
             continue;
@@ -19824,8 +19857,8 @@ function admitDomEvents(parameters) {
     for (const [type, keys] of domTypes) {
         const cancelDefault = cancelled.get(type);
         dom[type] = cancelDefault === undefined
-            ? { local: "fact", keys, data: captured }
-            : { local: "fact", keys, cancelDefault, data: captured };
+            ? { local: "fact", keys, data: captured, values }
+            : { local: "fact", keys, cancelDefault, data: captured, values };
     }
     return dom;
 }
@@ -19863,7 +19896,9 @@ function describeView(parameters) {
                     const match = matches.find((candidate) => part.uiEvents[candidate.ui]?.events.includes(fact.type) === true);
                     if (match === undefined)
                         continue;
-                    const own = { type: fact.type, ui: match.ui, data: match.data };
+                    // Each part sees what its own key captures: its data, its control's values (ADR-44).
+                    const { ui: key, ...carried } = match;
+                    const own = { type: fact.type, ui: key, ...carried };
                     const handler = part.receiver[uiHandlerName(match.ui, fact.type)];
                     reactions.push({
                         part,
@@ -20124,6 +20159,7 @@ class View extends PresentationPart {
  * @example ui<HTMLInputElement>()(["input", "change"])  // 2 required handlers
  * @example ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }) // link relayed to the router (D20)
  * @example ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })  // fact.data.itemId (ADR-23)
+ * @example ui<HTMLInputElement>()(["input"], { capture: ["value"] })  // fact.value (ADR-44)
  */
 function ui() {
     return (events, options) => {
@@ -20133,6 +20169,9 @@ function ui() {
         }
         if (options?.data !== undefined && options.data.length > 0)
             entry.data = options.data;
+        if (options?.capture !== undefined && options.capture.length > 0) {
+            entry.capture = options.capture;
+        }
         return entry;
     };
 }

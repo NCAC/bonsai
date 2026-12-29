@@ -20,6 +20,7 @@ export function registerHostSources(
     const keys = typeof declaration === "string" ? undefined : declaration.keys;
     const cancelDefault = typeof declaration === "string" ? undefined : declaration.cancelDefault;
     const captured = typeof declaration === "string" ? undefined : declaration.data;
+    const values = typeof declaration === "string" ? undefined : declaration.values;
     element.addEventListener(type, (event) => {
       const target = event.target as Element | null;
       if (target === null || ownerPartOf(target) !== element) return; // owning part only (A5.d, I40)
@@ -57,11 +58,24 @@ export function registerHostSources(
         }
         return data;
       };
-      let payload: Record<string, unknown> = captured === undefined
-        ? { type, ui }
-        : { type, ui, data: capture(ui) };
+      // C.5, ADR-44: the values of a form control, read on the element of the key.
+      const read = (key: string | null): Record<string, string | boolean> => {
+        const read: Record<string, string | boolean> = {};
+        const names = key === null ? undefined : values?.[key];
+        if (names === undefined) return read;
+        // Declared values come with keys: the key designates the target, so its element is found.
+        const control = target.closest(keys![key!]!)!;
+        for (const name of names) {
+          const value: unknown = Reflect.get(control, name);
+          read[name] = name === "checked" ? value === true : typeof value === "string" ? value : "";
+        }
+        return read;
+      };
+      const carried = (key: string | null): Record<string, unknown> =>
+        captured === undefined ? read(key) : { data: capture(key), ...read(key) };
+      let payload: Record<string, unknown> = { type, ui, ...carried(ui) };
       if (hits.length > 1) {
-        payload = { ...payload, matches: hits.map((key) => ({ ui: key, data: capture(key) })) };
+        payload = { ...payload, matches: hits.map((key) => ({ ui: key, ...carried(key) })) };
       }
       admit(state, { target: record.handle, local, payload, admission });
     });

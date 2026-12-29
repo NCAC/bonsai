@@ -759,8 +759,10 @@ onCellClick(fact: TFact<"rowId" | "colId">, context: TFactContext<TTableViewCont
 ```
 
 Un nom capturé sur une clé sans événement déclaré, ou qui n'est pas en
-camelCase de lettres, est refusé quand la View est décrite (O2). La capture de
-la valeur d'une saisie suivra le même canal (strate 2, formulaires).
+camelCase de lettres, est refusé quand la View est décrite (O2). La valeur d'une
+saisie suit le même canal : `capture: ["value"]` ou `["checked"]` sur la clé du
+contrôle, et le fait porte `fact.value` ou `fact.checked`
+([ADR-44](../adr/ADR-44-capture-des-saisies.md)).
 
 ---
 

@@ -12,6 +12,7 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Added
 
+- **ADR-44 — Capture des saisies** : `ui<HTMLInputElement>()(["input"], { capture: ["value"] })` — le fait porte la valeur du contrôle de formulaire de la clé, `fact.value` (input, textarea, select) ou `fact.checked` (input), lue au préambule et typée (`TFact<TData, TCapture>`, `TCaptureFor`). Une View pouvait jusqu'ici réagir à une saisie sans pouvoir en lire la valeur. Nouveau code `INVALID_CAPTURE` ; `TProjectionRead`, jamais livré, est abandonné au profit de la capture (I39)
 - **ADR-42 — Catalogue des erreurs** : `ERROR_CATALOGUE` dans `@bonsai/error` donne, pour chacun des 81 codes, sa règle, quand il est levé et son remède. Le `code` d'une `BonsaiError` est typé par le catalogue (`TBonsaiErrorCode`) : un code inconnu ne compile pas. La `suggestion` n'est plus jamais vide (remède du code, ou suggestion contextuelle au point de levée) et tout message se termine par `→ suggestion`. Page de référence générée [`docs/spec/reference/erreurs.md`](docs/spec/reference/erreurs.md) (`pnpm errors`), vérifiée par `pnpm errors:check` en CI et au commit
 - **Strate 2c-2 — DevTools** ([ADR-40](docs/adr/ADR-40-devtools.md)) :
   - option `devTools` de l'Application : `app.devTools` (`TBonsaiDevTools`) — `onTrace` à plusieurs abonnés, `getChannelRegistry`, `getCausalChain`, `getErrors(code?)`, `getSnapshot`, `restoreSnapshot` ; `null` sans l'option ;

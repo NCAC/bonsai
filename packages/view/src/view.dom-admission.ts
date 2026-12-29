@@ -1,5 +1,5 @@
 import { BonsaiError } from "@bonsai/error";
-import type { TDomAdmission } from "@bonsai/kernel";
+import type { TCapturedValue, TDomAdmission } from "@bonsai/kernel";
 import { uiHandlerName } from "./handlers/view.handler-names";
 import type { TUIContract } from "./ui/view.ui-contract.types";
 
@@ -21,6 +21,8 @@ export function admitDomEvents(parameters: {
   const cancelled = new Map<string, string[]>();
   // ADR-23, C.5 — values captured with the facts of a key.
   const captured: Record<string, readonly string[]> = {};
+  // ADR-44, C.5 — values of the form control of a key carried by its facts.
+  const values: Record<string, readonly TCapturedValue[]> = {};
   for (const [uiKey, entry] of Object.entries(uiEvents)) {
     const data = entry.data ?? [];
     for (const name of data) {
@@ -43,6 +45,28 @@ export function admitDomEvents(parameters: {
         );
       }
       captured[uiKey] = [...data];
+    }
+    const capture = entry.capture ?? [];
+    for (const name of capture) {
+      if (name !== "value" && name !== "checked") {
+        throw new BonsaiError(
+          "INVALID_CAPTURE",
+          `ui.${uiKey} captures "${name as string}", which is not a value of a form control (ADR-44)`,
+          { component }
+        );
+      }
+    }
+    if (capture.length > 0) {
+      if (entry.events.length === 0) {
+        throw new BonsaiError(
+          "DATA_WITHOUT_EVENT",
+          `ui.${uiKey} captures ${
+            capture.join(", ")
+          } but declares no event: no fact would carry them.`,
+          { component }
+        );
+      }
+      values[uiKey] = [...capture];
     }
     if (entry.events.length === 0) continue;
     const selector = selectors[uiKey];
@@ -85,8 +109,8 @@ export function admitDomEvents(parameters: {
   for (const [type, keys] of domTypes) {
     const cancelDefault = cancelled.get(type);
     dom[type] = cancelDefault === undefined
-      ? { local: "fact", keys, data: captured }
-      : { local: "fact", keys, cancelDefault, data: captured };
+      ? { local: "fact", keys, data: captured, values }
+      : { local: "fact", keys, cancelDefault, data: captured, values };
   }
   return dom;
 }

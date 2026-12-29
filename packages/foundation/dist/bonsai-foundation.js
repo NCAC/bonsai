@@ -1,7 +1,7 @@
 /**
  * @bonsai/foundation - Version 0.2.0
  * Bundled by Bonsai Build System
- * Date: 2026-12-28T18:58:05.724Z
+ * Date: 2026-12-29T06:59:38.546Z
  */
 /** Errors of the Application, its Features, Entities, Composers and router. */
 const DOMAIN_ERRORS = {
@@ -412,9 +412,14 @@ const VIEW_ERRORS = {
         when: "A captured data name is not camelCase letters.",
         remedy: "Name captured data in camelCase letters (itemId reads data-item-id)."
     },
+    INVALID_CAPTURE: {
+        rule: "ADR-44, C.5",
+        when: "A UI key captures a name that is not a value of a form control.",
+        remedy: "Capture `value` (input, textarea, select) or `checked` (input)."
+    },
     DATA_WITHOUT_EVENT: {
         rule: "ADR-23, C.5",
-        when: "A UI key captures data but declares no event.",
+        when: "A UI key captures data or values but declares no event.",
         remedy: "Declare the events that carry the data, or remove the capture."
     },
     MISSING_UI_ELEMENT: {

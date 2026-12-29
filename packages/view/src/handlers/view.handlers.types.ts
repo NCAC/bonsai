@@ -38,11 +38,33 @@ import type {
   TLocalUpdate,
   TLocalValue
 } from "../local/view.local.types";
-import type { ExtractData, TAnyUIEntry, TUIContract } from "../ui/view.ui-contract.types";
+import type {
+  ExtractCapture,
+  ExtractData,
+  TAnyUIEntry,
+  TUIContract
+} from "../ui/view.ui-contract.types";
 import type { TViewContract } from "../view.contract.types";
 
-/** A fact of the host admitted in the View's part, as data (A3.d). */
-export type TFact<TData extends string = never> = {
+/**
+ * A fact of the host admitted in the View's part, as data (A3.d): with the
+ * values of its form control the key captures (ADR-44), `value` and `checked`.
+ */
+export type TFact<TData extends string = never, TCapture extends string = never> =
+  & TFactData<TData>
+  & ("value" extends TCapture ? {
+      /** `value` of the form control of the key, captured at admission (C.5, ADR-44). */
+      readonly value: string;
+    }
+    : unknown)
+  & ("checked" extends TCapture ? {
+      /** `checked` of the input of the key, captured at admission (C.5, ADR-44). */
+      readonly checked: boolean;
+    }
+    : unknown);
+
+/** What every fact carries: its type, its key, its captured `data`. */
+type TFactData<TData extends string> = {
   /** Host event type, e.g. `"click"`. */
   readonly type: string;
   /** UI key the target belongs to, `null` when none. */
@@ -128,7 +150,7 @@ export type TUIEntryHandlers<
   TContract extends TViewContract = TViewContract
 > = TEntry extends { readonly events: ReadonlyArray<infer TEvent> } ? {
     [EventName in TEvent as `on${Capitalize<TKey>}${Capitalize<EventName & string>}`]: (
-      fact: TFact<ExtractData<TEntry>>,
+      fact: TFact<ExtractData<TEntry>, ExtractCapture<TEntry>>,
       context: TFactContext<TContract>
     ) => void;
   }

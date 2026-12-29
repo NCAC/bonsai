@@ -80,12 +80,14 @@ Les handlers sont **découverts par leur nom** (I48) et reçoivent un **contexte
 Si le contrat déclare `local` (annexe B), `TFactContext` et `TEventContext` offrent aussi `local` et `updateLocal`, `TLocalContext` seulement `local` (annexe B).
 
 ```typescript
-// Donnée, jamais l'événement natif ; `data` : attributs capturés à l'admission (ADR-23)
-type TFact<TData extends string = never> = {
+// Donnée, jamais l'événement natif ; `data` : attributs capturés à l'admission (ADR-23) ;
+// `value` / `checked` : valeurs du contrôle de formulaire de la clé, si elle les capture (ADR-44)
+type TFact<TData extends string = never, TCapture extends string = never> = {
   readonly type: string;
   readonly ui: string | null;
   readonly data: Readonly<Record<TData, string | null>>;
-};
+} & ("value" extends TCapture ? { readonly value: string } : unknown)
+  & ("checked" extends TCapture ? { readonly checked: boolean } : unknown);
 
 onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
   context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });   // livré après validation (G5)
@@ -126,6 +128,7 @@ this.getUI("total").style("color", "red");
 La View déclare à la description chaque événement hôte de `uiEvents` avec les sélecteurs de ses clés. Le noyau pose l'observateur sur sa part, et **seule** la View dont la part possède la cible admet un fait (A5.d) : la part la plus interne, sauf pour l'élément d'un slot, qui appartient à la View qui le porte (I40). L'admission est une donnée `{ type, ui }`, où `ui` est la première clé, dans l'ordre de déclaration, dont le sélecteur correspond à la cible ou à un ancêtre dans la part.
 
 - **Données capturées (ADR-23).** Une clé déclare des noms à capturer : `ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })`. À l'admission, le noyau lit pour chaque nom l'attribut `data-*` correspondant (`itemId` → `data-item-id`) sur l'ancêtre le plus proche de la cible qui le porte, dans la part ; à défaut, `null` (C.5). Le handler reçoit `fact.data.itemId` (`TFact<"itemId">`), une chaîne détachée : il ne relit jamais l'hôte. Une clé sans capture reçoit `data: {}`. Déclarer une capture sur une clé sans événement, ou un nom hors camelCase de lettres, est refusé à la description.
+- **Valeurs d'un contrôle de formulaire ([ADR-44](../../adr/ADR-44-capture-des-saisies.md)).** Une clé déclare ce que portent ses faits : `ui<HTMLInputElement>()(["input"], { capture: ["value"] })`, `capture: ["checked"]` pour une case. Les noms permis dépendent de l'élément (`TCaptureFor` : `value` pour un input, un textarea ou un select, `checked` pour un input) ; un autre est refusé à la compilation, et à la description (`INVALID_CAPTURE`). À l'admission, le noyau lit la valeur sur l'élément de la clé : `fact.value` est une chaîne, `fact.checked` un booléen, détachés de l'hôte (C.5, I39). La View ne lit jamais le DOM : il n'y a pas de lecture par `getUI`.
 
 - Un fait sur un élément sans clé, ou dont la clé ne déclare pas cet événement, est ignoré sans échec.
 - Un fait survenu hors de la part de la View ne lui parvient pas.

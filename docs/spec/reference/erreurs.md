@@ -3,7 +3,7 @@
 > Généré par `pnpm errors` depuis `packages/error/src/catalogue/` ([ADR-42](../../adr/ADR-42-catalogue-des-erreurs.md)).
 > Ne pas modifier à la main : `pnpm errors:check` le vérifie en CI et au commit.
 
-Toute erreur levée par le framework est un `BonsaiError` dont le `code` est l'un des 83 codes ci-dessous ;
+Toute erreur levée par le framework est un `BonsaiError` dont le `code` est l'un des 84 codes ci-dessous ;
 le compilateur refuse tout autre code. Chaque erreur porte :
 
 - `code` : identifiant stable, à tester plutôt que le message ;
@@ -111,7 +111,8 @@ Les textes du catalogue sont en anglais, comme les messages qu'ils complètent �
 | `BEHAVIOR_KEY_COLLISION` | A Behavior declares a UI key that its View, or another of its Behaviors, already declares. | Rename one of the keys; two names may designate the same element. | D13, I43 | `@bonsai/view` |
 | `MISSING_HANDLER` | A listened Event or a declared DOM event has no handler method. | Add the handler method, or remove the declaration. | I48, I82, I84 | `@bonsai/view` |
 | `MALFORMED_DATA_NAME` | A captured data name is not camelCase letters. | Name captured data in camelCase letters (itemId reads data-item-id). | ADR-23, C.5 | `@bonsai/view` |
-| `DATA_WITHOUT_EVENT` | A UI key captures data but declares no event. | Declare the events that carry the data, or remove the capture. | ADR-23, C.5 | `@bonsai/view` |
+| `INVALID_CAPTURE` | A UI key captures a name that is not a value of a form control. | Capture `value` (input, textarea, select) or `checked` (input). | ADR-44, C.5 | `@bonsai/view` |
+| `DATA_WITHOUT_EVENT` | A UI key captures data or values but declares no event. | Declare the events that carry the data, or remove the capture. | ADR-23, C.5 | `@bonsai/view` |
 | `MISSING_UI_ELEMENT` | A UI key is declared in uiEvents but not in uiElements. | Give the key its selector in uiElements. | D13 | `@bonsai/view` |
 | `UNDECLARED_DEFAULT_CANCEL` | A UI key cancels the default action of an event it does not declare. | Declare the event in the events of the key, or remove it from cancelDefault. | D20 | `@bonsai/view` |
 | `MALFORMED_KEY` | A namespaced key is not of the form "namespace:name". | Write the key as "namespace:name". | D16 | `@bonsai/view` |

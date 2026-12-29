@@ -65,4 +65,4 @@ vrais composants (cycle de vie, Channels propres).
 
 - Un seul chemin de création d'item (`create`) ; le filtre et le tri restent dans `select` (ADR-26).
 - La valeur capturée est une chaîne détachée, ou `null` sans ancêtre porteur : le handler ne relit jamais l'hôte.
-- La capture d'autres valeurs (saisie d'un champ) suit le même canal, à étendre avec les formulaires (strate 2).
+- La capture d'autres valeurs (saisie d'un champ) suit le même canal : livrée avant la v1 par l'option `capture` ([ADR-44](ADR-44-capture-des-saisies.md)).
