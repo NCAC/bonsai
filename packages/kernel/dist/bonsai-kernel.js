@@ -1,5 +1,5 @@
 /**
- * @bonsai/kernel - Version 0.2.0
+ * @bonsai/kernel - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
  * Date: 2026-12-29T06:59:17.670Z
  */

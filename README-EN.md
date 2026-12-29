@@ -8,7 +8,7 @@
 
 > 🇫🇷→🇬🇧 **Secondary language while the project is unreleased** — [README.md](README.md) (French) is the actively maintained source; this file may lag behind. Full English documentation is planned once the project is mature enough for public exposure (ADR-34).
 >
-> ⚠️ **Work in Progress** — version `0.2.0` released (November 2026); on `develop`: every strate of v1 (ADR-31) is delivered. The API is `0.x` and may still change before `1.0` (ADR-33).
+> 🧪 **Release candidate** — version `1.0.0-rc.1` (December 2026): every strate of v1 (ADR-31) is delivered. The API is a candidate for stability; it may still change before `1.0.0` (ADR-33).
 
 TypeScript framework for opinionated frontend applications — event-driven architecture, strict unidirectional data flow, compile-time safety, and a "type-as-contract" philosophy.
 

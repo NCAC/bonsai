@@ -1,5 +1,5 @@
 /**
- * @bonsai/host - Version 0.2.0
+ * @bonsai/host - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
  * Date: 2026-12-29T15:51:32.836Z
  */
