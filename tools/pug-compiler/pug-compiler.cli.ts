@@ -3,6 +3,8 @@
  *
  * Compiles each `*.template.pug` into the `*.template.ts` next to it. Without
  * paths, every template of the repository that git does not ignore.
+ * `--runtime` is the module of the runtime for the templates that do not
+ * declare theirs (`//- @runtime <module>`).
  * `--check` compiles without writing and fails if a generated file is stale.
  */
 import minimist from "minimist";

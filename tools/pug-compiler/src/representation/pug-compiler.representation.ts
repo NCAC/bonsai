@@ -20,33 +20,72 @@ import {
 } from "./pug-compiler.representation-state";
 import { flush, walk } from "./pug-compiler.representation-walk";
 
-/** Reads the top level: the `//- @data` type, and the mixin definitions into the state. */
-function readDeclarations(syntaxTree: TPugBlockNode, state: TRepresentationState): string | null {
+/** What the top level of a template declares: its data type and its runtime module. */
+type TDeclarations = { readonly dataType: string | null; readonly runtime: string | null };
+
+/** The text of a comment that is not buffered (`//-`), or `null`. */
+function silentCommentText(node: TPugBlockNode["nodes"][number]): string | null {
+  if ((node.type !== "Comment" && node.type !== "BlockComment") || node.buffer) return null;
+  return node.type === "BlockComment"
+    ? [node.val, ...node.block.nodes.map((child) => (child.type === "Text" ? child.val : ""))].join(
+      ""
+    )
+    : node.val;
+}
+
+/**
+ * Reads one pragma `//- @<name> <value>`: its value, or `null` when the comment
+ * is another one. Declared twice, or without a value, the template is refused.
+ */
+function readPragma(
+  name: "data" | "runtime",
+  body: string,
+  current: string | null,
+  failure: { state: TRepresentationState; node: TPugBlockNode["nodes"][number]; example: string }
+): string | null {
+  const match = new RegExp(`^\\s*@${name}\\b([\\s\\S]*)$`).exec(body);
+  if (match === null) return current;
+  const { state, node, example } = failure;
+  const code = name.toUpperCase();
+  if (current !== null) {
+    state.fail(
+      `DUPLICATE_${code}`,
+      `The template declares its ${
+        name === "data" ? "data type" : "runtime module"
+      } twice (//- @${name}).`,
+      node
+    );
+  }
+  const value = match[1]!.trim();
+  if (value === "") {
+    state.fail(
+      `EMPTY_${code}`,
+      `//- @${name} needs ${example}`,
+      node
+    );
+  }
+  return value;
+}
+
+/** Reads the top level: the `//- @data` type, the `//- @runtime` module, and the mixin definitions into the state. */
+function readDeclarations(syntaxTree: TPugBlockNode, state: TRepresentationState): TDeclarations {
   let dataType: string | null = null;
+  let runtime: string | null = null;
   for (const node of syntaxTree.nodes) {
-    if ((node.type === "Comment" || node.type === "BlockComment") && !node.buffer) {
-      const body = node.type === "BlockComment"
-        ? [node.val, ...node.block.nodes.map((child) => (child.type === "Text" ? child.val : ""))]
-          .join("")
-        : node.val;
-      const match = /^\s*@data\b([\s\S]*)$/.exec(body);
-      if (match === null) continue;
-      if (dataType !== null) {
-        state.fail(
-          "DUPLICATE_DATA",
-          "The template declares its data type twice (//- @data).",
-          node
-        );
-      }
-      const type = match[1]!.trim();
-      if (type === "") {
-        state.fail(
-          "EMPTY_DATA",
-          "//- @data needs a TypeScript type, e.g. //- @data import(\"./cart\").TCartData",
-          node
-        );
-      }
-      dataType = type;
+    const body = silentCommentText(node);
+    if (body !== null) {
+      dataType = readPragma(
+        "data",
+        body,
+        dataType,
+        { state, node, example: "a TypeScript type, e.g. //- @data import(\"./cart\").TCartData" }
+      );
+      runtime = readPragma(
+        "runtime",
+        body,
+        runtime,
+        { state, node, example: "a module, e.g. //- @runtime @bonsai/core" }
+      );
     } else if (node.type === "Mixin" && !node.call) {
       if (state.definitions.has(node.name)) {
         state.fail(
@@ -58,7 +97,7 @@ function readDeclarations(syntaxTree: TPugBlockNode, state: TRepresentationState
       state.definitions.set(node.name, node);
     }
   }
-  return dataType;
+  return { dataType, runtime };
 }
 
 export function buildRepresentation(
@@ -66,7 +105,7 @@ export function buildRepresentation(
   options: TBuildOptions
 ): TTemplateRepresentation {
   const state = createRepresentationState(options);
-  const dataType = readDeclarations(syntaxTree, state);
+  const { dataType, runtime } = readDeclarations(syntaxTree, state);
 
   const root = state.newFragment("root", []);
   const rootContext: TContext = {
@@ -100,5 +139,5 @@ export function buildRepresentation(
     );
   }
   const { fragments, usesSwitch, usesList } = state;
-  return { dataType, root, fragments, usesSwitch, usesList };
+  return { dataType, runtime, root, fragments, usesSwitch, usesList };
 }

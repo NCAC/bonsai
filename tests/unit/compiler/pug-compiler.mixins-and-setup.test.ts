@@ -11,6 +11,7 @@
  */
 
 import { beforeEach, describe, expect, it } from "@jest/globals";
+import { compilePug } from "@tools/pug-compiler/src/pug-compiler.compile";
 import { compile, load, mount, mutations } from "../../helpers/pug";
 
 beforeEach(() => {
@@ -116,6 +117,18 @@ describe("Generated module", () => {
   }
 p= a`);
     expect(code).toMatch(/export type TTestTemplateData = \{\s*a: string\s*\};/);
+  });
+
+  it("//- @runtime names the module the template imports, whatever the command line", () => {
+    const declared = `//- @runtime @bonsai/core\np x`;
+    expect(compile(declared)).toContain("from \"@bonsai/core\"");
+    expect(compilePug(declared, { filename: "test.template.pug", runtime: "./other" })).toContain(
+      "from \"@bonsai/core\""
+    );
+    // Without the pragma, the command line chooses; without either, @bonsai/view.
+    expect(compilePug(`p x`, { filename: "test.template.pug", runtime: "./other" })).toContain(
+      "from \"./other\""
+    );
   });
 
   it("a static template has undefined data", () => {

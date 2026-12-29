@@ -70,6 +70,8 @@ export type TFragment = {
 export type TTemplateRepresentation = {
   /** TypeScript type of the template data, from `//- @data <type>`; `null` when absent. */
   readonly dataType: string | null;
+  /** Module the generated code imports the runtime from, from `//- @runtime <module>`; `null` when absent. */
+  readonly runtime: string | null;
   readonly root: TFragment;
   readonly fragments: TFragment[];
   readonly usesSwitch: boolean;

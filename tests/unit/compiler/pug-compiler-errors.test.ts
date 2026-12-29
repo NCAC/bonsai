@@ -79,6 +79,13 @@ describe("Compile errors", () => {
     ["data read without a declared type", `p= title`, "NO_DATA_TYPE", 1],
     ["two @data", `//- @data { a: 1 }\n//- @data { b: 1 }\np x`, "DUPLICATE_DATA", 2],
     ["empty @data", `//- @data\np x`, "EMPTY_DATA", 1],
+    [
+      "two @runtime",
+      `//- @runtime @bonsai/core\n//- @runtime @bonsai/view\np x`,
+      "DUPLICATE_RUNTIME",
+      2
+    ],
+    ["empty @runtime", `//- @runtime\np x`, "EMPTY_RUNTIME", 1],
     ["unbuffered code", `- const a = 1\np= a`, "CODE", 1],
     ["unescaped text", `//- @data { h: string }\np!= h`, "UNESCAPED", 2],
     ["unescaped interpolation", `//- @data { h: string }\np !{h}`, "UNESCAPED", 2],

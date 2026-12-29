@@ -288,7 +288,7 @@ n'appelle jamais `project()`.
 
 - `src/pug/` — lexer et parser forkés de Pug (TypeScript), erreurs `PugError` avec code `PUG:*`, position et extrait du source.
 - `src/pug-compiler.expression.ts` — analyse des expressions JavaScript avec le parser de TypeScript : identifiants libres et renommage.
-- `src/representation/` — AST → représentation intermédiaire, et toutes les vérifications du §10.1 : `pug-compiler.representation.ts` (point d'entrée, `//- @data` et définitions de mixins) parcourt les nœuds (`representation-walk`), les éléments (`representation-element`), les `if` et `each` (`representation-control-flow`) et les appels de mixins (`representation-mixins`) ; `pug-compiler.representation-state.ts` porte l'état d'une compilation. Les types de la représentation, partagés avec `generate/`, sont dans `src/pug-compiler.representation.types.ts`.
+- `src/representation/` — AST → représentation intermédiaire, et toutes les vérifications du §10.1 : `pug-compiler.representation.ts` (point d'entrée, `//- @data`, `//- @runtime` et définitions de mixins) parcourt les nœuds (`representation-walk`), les éléments (`representation-element`), les `if` et `each` (`representation-control-flow`) et les appels de mixins (`representation-mixins`) ; `pug-compiler.representation-state.ts` porte l'état d'une compilation. Les types de la représentation, partagés avec `generate/`, sont dans `src/pug-compiler.representation.types.ts`.
 - `src/generate/` — IR → module TypeScript : `pug-compiler.generate.ts` (point d'entrée, en-tête et export) enchaîne les évaluateurs (`generate-evaluate`), les fonctions de création (`generate-create`), de localisation (`generate-setup`) et de projection (`generate-project`) ; `pug-compiler.code-writer.class.ts` écrit les lignes et donne les noms locaux, `pug-compiler.generate-calls.ts` les appels entre fragments.
 - `src/pug-compiler.compile.ts` — `compilePug` : enchaîne les étapes ; point d'entrée du compilateur.
 - `pug-compiler.cli.ts` — `pnpm pug [chemins]` écrit `x.template.ts` à côté de chaque `x.template.pug` ; `pnpm pug:check` échoue si un module généré est périmé (pre-commit et CI).
@@ -348,7 +348,7 @@ export const TodoListTemplate: TProjectionTemplate<TData, ReturnType<typeof $s0>
 };
 ```
 
-Le code généré n'importe que `ProjectionList`, `ProjectionSwitch` et `TProjectionTemplate` de `@bonsai/view` (option `--runtime` pour un autre module) ; il compile en mode `strict`.
+Le code généré n'importe que `ProjectionList`, `ProjectionSwitch` et `TProjectionTemplate` de `@bonsai/view` ; il compile en mode `strict`. Un template qui doit les importer d'un autre module le déclare : `//- @runtime @bonsai/core` pour une application qui ne dépend que de `@bonsai/core` (`examples/shop`). La déclaration du template l'emporte ; l'option `--runtime` ne vaut que pour les templates qui n'en ont pas, si bien qu'un même `pnpm pug` compile chaque template de la même façon.
 
 ---
 
@@ -1171,6 +1171,7 @@ Toute erreur est une `PugError` : code `PUG:*`, ligne, colonne et extrait du tem
 | `KEY_USES_INDEX` | clé d'item dépendant de l'index (directement ou par un paramètre de mixin) |
 | `EACH_SINGLE_ROOT` · `EACH_NOT_ALONE` · `EACH_IN_BRANCH` · `EACH_ELSE` | forme d'un `each` (§8.1, §8.4) |
 | `NO_DATA_TYPE` · `DUPLICATE_DATA` · `EMPTY_DATA` | déclaration `//- @data` absente alors que le template lit des données, double, ou vide |
+| `DUPLICATE_RUNTIME` · `EMPTY_RUNTIME` | déclaration `//- @runtime` double, ou sans module |
 | `CODE` · `UNESCAPED` · `INLINE_HTML` · `ENTITY` | code non bufferisé, sortie non échappée, HTML brut, entité HTML inconnue |
 | `DYNAMIC_CLASS` · `ATTRIBUTE_NAME` · `DUPLICATE_ATTRIBUTE` · `TAG_NAME` | attributs et balises |
 | `UNKNOWN_MIXIN` · `RECURSIVE_MIXIN` · `DUPLICATE_MIXIN` · `NESTED_MIXIN` · `MIXIN_PARAMS` · `MIXIN_ARGUMENTS` · `MIXIN_ATTRIBUTES` | mixins (§8.5) |

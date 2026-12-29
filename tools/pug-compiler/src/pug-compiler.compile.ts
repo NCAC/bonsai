@@ -9,6 +9,7 @@
  * The type of the data is declared in the template:
  *
  *   //- @data import("./cart.types").TCartData
+ *   //- @runtime @bonsai/core        (optional: module of the runtime, default @bonsai/view)
  *
  * @packageDocumentation
  */
@@ -25,7 +26,10 @@ export type TCompileOptions = {
   readonly filename: string;
   /** Exported name; default derived from the file name (`cart-items.template.pug` → `CartItemsTemplate`). */
   readonly name?: string;
-  /** Module the generated code imports the runtime from; default `@bonsai/view`. */
+  /**
+   * Module the generated code imports the runtime from, for a template that
+   * declares none (`//- @runtime <module>`); default `@bonsai/view`.
+   */
   readonly runtime?: string;
 };
 
@@ -53,6 +57,7 @@ export function compilePug(pugSource: string, options: TCompileOptions): string 
   return generate(representation, {
     name: options.name ?? templateName(filename),
     source: basename(filename),
-    runtime: options.runtime ?? "@bonsai/view"
+    // The template's own declaration wins: it compiles the same way whatever the command line.
+    runtime: representation.runtime ?? options.runtime ?? "@bonsai/view"
   });
 }
