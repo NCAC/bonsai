@@ -1,0 +1,54 @@
+// L'en-tête : la barre de navigation et le menu des catégories. Le menu est en
+// ligne au-dessus du point de rupture, replié derrière son bouton en dessous ;
+// chaque état est porté par l'élément qu'il concerne (ROCS §6.2.2 (3)) :
+// `data-state` sur le menu, `hidden` sur le bouton et la liste.
+@use "../styles/components/action";
+@use "../styles/components/collapsible";
+@use "../styles/components/frame";
+@use "../styles/behaviors/layout";
+@use "../styles/combinators/state";
+@use "../styles/behaviors/text";
+
+.CategoryMenu {
+  @include frame.inline_cluster;
+
+  @include state.when_compact {
+    @include layout.column_flow;
+  }
+}
+
+.CategoryMenu-toggle {
+  @include action.secondary_action;
+  @include collapsible.collapsible;
+}
+
+.CategoryMenu-list {
+  @include frame.inline_list;
+  @include collapsible.collapsible;
+}
+
+.CategoryMenu-link {
+  @include text.text_link;
+}
+
+.ShopNavigation {
+  @include frame.inline_cluster;
+}
+
+.ShopNavigation-brand {
+  @include text.text_plain_link;
+  @include text.text_strong;
+  @include layout.push_after;
+}
+
+.ShopNavigation-cartLink {
+  @include text.text_link;
+}
+
+.ShopNavigation-accountLink {
+  @include text.text_link;
+}
+
+.ShopNavigation-cartCount {
+  @include text.text_strong;
+}

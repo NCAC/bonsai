@@ -1,0 +1,24 @@
+// La connexion : la page et son formulaire.
+@use "../../styles/components/action";
+@use "../../styles/components/stack";
+@use "../../styles/behaviors/text";
+
+.SignInPage-title {
+  @include text.heading_page;
+}
+
+.SignInForm {
+  @include stack.form_stack;
+}
+
+.SignInForm-field {
+  @include stack.field_stack;
+}
+
+.SignInForm-error {
+  @include text.text_alert;
+}
+
+.SignInForm-submit {
+  @include action.primary_action;
+}

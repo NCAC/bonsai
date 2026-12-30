@@ -1,0 +1,21 @@
+// La feuille de la boutique : le bootstrap (tokens, document, reset), les Blocs
+// des slots de la Foundation, puis la feuille de chaque fonctionnalité.
+@use "styles/bootstrap";
+@use "styles/components/frame";
+@use "header/header.styles" as header;
+@use "navigation/navigation.styles" as navigation;
+@use "catalog/listing/catalog.listing.styles" as catalog_listing;
+@use "catalog/product/catalog.product.styles" as catalog_product;
+@use "cart/page/cart.styles" as cart;
+@use "checkout/page/checkout.page.styles" as checkout_page;
+@use "checkout/steps/checkout.steps.styles" as checkout_steps;
+@use "account/sign-in/account.sign-in.styles" as account_sign_in;
+@use "account/profile/account.profile.styles" as account_profile;
+
+.ShopHeader {
+  @include frame.page_band;
+}
+
+.ShopMain {
+  @include frame.content_frame;
+}

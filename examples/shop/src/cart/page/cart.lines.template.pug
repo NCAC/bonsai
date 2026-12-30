@@ -1,0 +1,12 @@
+//- @data import("../cart.types").TCartLinesData
+//- @runtime @bonsai/core
+
+if empty
+  p.CartPage-empty Votre panier est vide.
+ul.CartPage-lineList
+  each line in lines
+    li.CartLine(data-item-id=line.productId)
+      span.CartLine-name= line.name
+      input.CartLine-quantity(type="number" min="0" value=line.quantity aria-label="Quantité")
+      span.CartLine-total= line.total
+      button.CartLine-remove(type="button") Retirer

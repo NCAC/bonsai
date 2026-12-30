@@ -1,0 +1,10 @@
+// Le cadre de la commande : titre et étape en cours.
+@use "../../styles/behaviors/text";
+
+.CheckoutPage-title {
+  @include text.heading_page;
+}
+
+.CheckoutPage-progress {
+  @include text.text_strong;
+}

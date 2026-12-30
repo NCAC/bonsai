@@ -1,0 +1,10 @@
+// La page d'une adresse inconnue.
+@use "../styles/behaviors/text";
+
+.NotFoundPage-title {
+  @include text.heading_page;
+}
+
+.NotFoundPage-homeLink {
+  @include text.text_link;
+}

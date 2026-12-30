@@ -1,0 +1,11 @@
+//- @data import("../account.types").TOrderListData
+//- @runtime @bonsai/core
+
+if empty
+  p.AccountPage-noOrders Aucune commande pour l'instant.
+ul.OrderHistory
+  each order in orders
+    li.OrderHistoryEntry(data-item-id=order.id)
+      strong.OrderHistoryEntry-id= order.id
+      span.OrderHistoryEntry-summary= order.summary
+      span.OrderHistoryEntry-total= order.total

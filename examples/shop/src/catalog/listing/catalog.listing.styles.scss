@@ -1,0 +1,30 @@
+// Le catalogue et ses produits.
+@use "../../styles/components/action";
+@use "../../styles/behaviors/layout";
+@use "../../styles/components/stack";
+@use "../../styles/behaviors/text";
+
+.CatalogPage-title {
+  @include text.heading_page;
+}
+
+.CatalogPage-productList {
+  @include stack.entry_stack;
+}
+
+.CatalogProduct {
+  @include stack.entry_row;
+}
+
+.CatalogProduct-name {
+  @include text.text_link;
+  @include layout.fill_row;
+}
+
+.CatalogProduct-price {
+  @include text.text_strong;
+}
+
+.CatalogProduct-add {
+  @include action.secondary_action;
+}

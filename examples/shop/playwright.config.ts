@@ -25,7 +25,7 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] } }
   ],
   webServer: {
-    command: "tsx server.ts",
+    command: "tsx shop.server.ts",
     url: `http://localhost:${port}`,
     env: { PORT: String(port) },
     reuseExistingServer: process.env["CI"] === undefined,

@@ -5,11 +5,11 @@
   "type": "module",
   "description": "Boutique d'exemple : une application Bonsai complète, rendue par le serveur puis hydratée",
   "scripts": {
-    "dev": "tsx server.ts",
+    "dev": "tsx shop.server.ts",
     "templates": "pnpm -w pug examples/shop",
     "templates:check": "pnpm -w pug:check examples/shop",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "styles:check": "stylelint \"src/styles/**/*.scss\" --max-warnings 0 && rocs --dir src/styles --strict && sass-architecture check src/styles --strict --compile",
+    "styles:check": "stylelint \"src/**/*.scss\" --max-warnings 0 && rocs --dir src --strict && sass-architecture check src/styles --strict --compile",
     "check": "pnpm typecheck && pnpm styles:check",
     "test": "playwright test"
   },

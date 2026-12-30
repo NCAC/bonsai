@@ -1,0 +1,108 @@
+/** Le panier : quantités modifiables, lignes retirables, total, accès à la commande. */
+import {
+  bind,
+  type TFact,
+  type TFactContext,
+  type TFeatureContract,
+  type TUIContract,
+  type TUIElements,
+  type TViewCallbacks,
+  type TViewContract,
+  type TViewTemplates,
+  ui,
+  View
+} from "@bonsai/core";
+import { euros } from "../../catalog/catalog.price";
+import { LinksBehavior } from "../../navigation/navigation.links-behavior.class";
+import { href } from "../../navigation/navigation.routes";
+import { textTemplate } from "../../shop.text-template";
+import { CartFeature } from "../cart.feature.class";
+import { CartLinesTemplate } from "./cart.lines.template";
+
+const cartFeatures = {
+  cart: {
+    feature: CartFeature,
+    listens: ["changed"] as const,
+    triggers: ["setQuantity", "remove"] as const,
+    queries: ["lines", "summary"] as const
+  }
+} satisfies TFeatureContract;
+
+const cartUi = {
+  lines: ui<HTMLElement>()([]),
+  total: ui<HTMLElement>()([]),
+  quantity: ui<HTMLInputElement>()(["change"], { data: ["itemId"], capture: ["value"] }),
+  remove: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })
+} satisfies TUIContract;
+
+const cartElements = {
+  lines: ".CartPage-lines",
+  total: ".CartPage-total",
+  quantity: ".CartLine-quantity",
+  remove: ".CartLine-remove"
+} satisfies TUIElements<typeof cartUi>;
+
+type TCartContract = TViewContract<typeof cartFeatures, typeof cartUi>;
+
+const cartTemplates = {
+  lines: bind<TCartContract>()({
+    template: CartLinesTemplate,
+    query: "cart:lines",
+    params: null,
+    on: ["cart:changed"],
+    select: (lines) => ({
+      empty: lines.length === 0,
+      lines: lines.map((line) => ({
+        productId: line.productId,
+        name: line.name,
+        quantity: line.quantity,
+        total: euros(line.quantity * line.price)
+      }))
+    })
+  }),
+  total: bind<TCartContract>()({
+    template: textTemplate<{ total: number }>(({ total }) => euros(total)),
+    query: "cart:summary",
+    params: null,
+    on: ["cart:changed"]
+  })
+} as const;
+
+export class CartView extends View<TCartContract>
+  implements TViewCallbacks<TCartContract, typeof cartTemplates>
+{
+  get features() {
+    return cartFeatures;
+  }
+  get uiEvents() {
+    return cartUi;
+  }
+  get uiElements() {
+    return cartElements;
+  }
+  override get template() {
+    return `<section class="CartPage"><h1 class="CartPage-title">Panier</h1>` +
+      `<div class="CartPage-lines"></div>` +
+      `<p class="CartPage-summary">Total : <strong class="CartPage-total"></strong></p>` +
+      `<a class="CartPage-checkoutLink" href="${href.checkout}" data-link="${href.checkout}">` +
+      `Passer la commande</a>` +
+      `</section>`;
+  }
+  override get templates(): TViewTemplates<TCartContract> {
+    return cartTemplates;
+  }
+  override get behaviors() {
+    return [LinksBehavior] as const;
+  }
+
+  onQuantityChange(fact: TFact<"itemId", "value">, context: TFactContext<TCartContract>): void {
+    const productId = fact.data.itemId;
+    const quantity = Number(fact.value);
+    if (productId !== null && Number.isInteger(quantity)) {
+      context.trigger("cart:setQuantity", { productId, quantity });
+    }
+  }
+  onRemoveClick(fact: TFact<"itemId">, context: TFactContext<TCartContract>): void {
+    if (fact.data.itemId !== null) context.trigger("cart:remove", { productId: fact.data.itemId });
+  }
+}
