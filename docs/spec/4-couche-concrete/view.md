@@ -50,7 +50,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   get features()   { return cartViewFeatures; }    // Features : Events écoutés, Queries, Commands adressées
   get uiEvents()   { return cartViewUiEvents; }    // clés UI, sous-type d'élément, événements hôtes
   get uiElements() { return cartViewUiElements; }  // sélecteur CSS de chaque clé, dans la part
-  get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
+  get markup()     { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
   get composers()  { return {}; }                  // slots de la part et Composer de chacun (§6)
 }
 ```
@@ -61,7 +61,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 | `adapters` | non | Contrat vers les adaptateurs de l'hôte (ADR-36, strate 3a), même forme que `features` avec `adapter` à la place de `feature` (`TAdapterContract`). Les clés plates (`"history:back"`) sont typées sur les deux réunis ; un namespace déclaré des deux côtés est refusé (`DUPLICATE_CHANNEL`). Seuls les adaptateurs de l'interface acceptent des `triggers` d'une View (A4.b) |
 | `uiEvents` | oui | `TUIContract` : clé → `ui<TElement>()([événements])` (I85, I86), avec `{ cancelDefault: [événements] }` en option (§5, D20) |
 | `uiElements` | oui | `TUIElements` : clé → sélecteur (ADR-21) ; une clé de `uiEvents` à événements doit y figurer |
-| `template` | non | HTML statique du contenu de la part, écrit à la création ; vide par défaut. Il ne lit ni les paramètres de création ni le domaine : ce qui en dépend passe par `templates` |
+| `markup` | non | HTML statique de la part, écrit une fois à la création : le squelette qui place les clés UI, les slots et les zones des templates ; vide par défaut. Il ne lit ni les paramètres de création ni le domaine : ce qui en dépend passe par `templates`. Une View qui déclare encore `template`, son ancien nom, est refusée au démarrage (`RENAMED_DECLARATION`, ADR-45) |
 | `templates` | non | Rendu déclaratif (§4.1) : par clé UI, un template alimenté par une Query et relancé par des Events (`bind`), ou aussi par l'état local (`bindLocal`) ; `null` par défaut |
 | `localState` | non | État de présentation initial de la View ([annexe B](#annexe-b--localstate), ADR-17) |
 | `composers` | non | Slots de la part (§6) |
@@ -180,7 +180,7 @@ get composers() {
 }
 ```
 
-- `slot` est un sélecteur qui doit correspondre à **exactement un** élément de la part de la View (celui que produit `template`) ; cet élément devient la part du Composer. Une clé de slot ne peut pas être une clé UI (D13).
+- `slot` est un sélecteur qui doit correspondre à **exactement un** élément de la part de la View (celui que produit `markup`) ; cet élément devient la part du Composer. Une clé de slot ne peut pas être une clé UI (D13).
 - La View crée des **Composers seulement**, jamais d'autres Views (I36, D11). Le Composer décide quelles Views existent dans le slot ([composer.md](composer.md)).
 - Créations, attributions et destructions appartiennent à l'unité qui les produit (G7). Détruire une View détruit ses descendants de bas en haut ; les contenus attribués reviennent au propriétaire du contenant (T3).
 - Une projection de la View reçoit la part entière, contenu des slots compris : y écrire est interdit par revue, non par construction (§9).
@@ -224,15 +224,13 @@ type TProductViewContract = TViewContract<typeof productFeatures, typeof product
 
 ## 8. Cycle de vie
 
-Passif : une View n'a ni `mount()` ni hook de cycle de vie. Elle naît quand son Composer la crée (sa description entre au noyau, son `template` est projeté, ses Composers sont créés dans l'unité du créateur) et meurt quand le Composer la détruit ou que son parent finit. Ses abonnements, ses observateurs d'hôte et sa part prennent fin avec elle ; sa part est restituée à son contenant.
+Passif : une View n'a ni `mount()` ni hook de cycle de vie. Elle naît quand son Composer la crée (sa description entre au noyau, son `markup` est projeté, ses Composers sont créés dans l'unité du créateur) et meurt quand le Composer la détruit ou que son parent finit. Ses abonnements, ses observateurs d'hôte et sa part prennent fin avec elle ; sa part est restituée à son contenant.
 
 Une View dont l'élément n'a pas pu être créé (matérialisation de sa part en échec ou non tentée) est **détruite par son Composer**, avec sa descendance : la matérialisation est un effet du Composer (D12), qui en reçoit le bilan (`$effects`, C.3) ; la racine ne la détruit pas à sa place (A1.b). Aucune unité n'échoue ; le prochain Event déclaré du Composer relance `resolve`, qui la recrée ([composer.md](composer.md) §2).
 
 ## 9. Limites connues
 
 - Une View dont la part n'a pas été matérialisée n'a jamais d'élément : la matérialisation d'une part n'est préparée qu'une fois, à son attribution, et rien ne la reprend si l'élément apparaît plus tard dans le document.
-- **Valeur d'une saisie** : un fait du DOM ne transporte que `{ type, ui }` ; la valeur d'un champ n'est pas capturée avec lui (théorie C.5, forme non fixée), et la View ne lit pas le DOM (I39). Les formulaires attendent cette capture ([FORMS-GUIDE](../../guides/FORMS-GUIDE.md)).
-- `template` est provisoire en attendant le rendu (annexe A).
 
 ---
 

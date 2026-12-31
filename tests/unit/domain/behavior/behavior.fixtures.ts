@@ -170,7 +170,7 @@ export class PanelView extends View<TPanelContract>
   get uiElements() {
     return viewElements;
   }
-  get template() {
+  get markup() {
     return [
       `<button data-ui="next">next</button><button data-ui="fail">fail</button>`,
       `<b data-ui="label"></b><p data-ui="steps"></p><i data-ui="counter"></i><em data-ui="badge"></em>`

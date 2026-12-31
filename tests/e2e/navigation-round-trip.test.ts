@@ -66,7 +66,7 @@ class NavView extends View<TContract> implements TViewCallbacks<TContract> {
   get uiElements() {
     return uiElements;
   }
-  get template() {
+  get markup() {
     return `<a href="/a" data-ui="toA">A</a><a href="/b?x=1" data-ui="toB">B</a><span data-ui="current"></span>`;
   }
   onToAClick(_fact: TFact, context: TFactContext<TContract>): void {

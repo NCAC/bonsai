@@ -48,7 +48,7 @@ describe("View template bindings (ADR-26)", () => {
 
   it("templates.root covers the whole part (mode B)", () => {
     class Whole extends HandledView {
-      override get template() {
+      override get markup() {
         return "";
       }
       override get templates(): TViewTemplates<TContract> {
@@ -95,7 +95,7 @@ describe("View template bindings (ADR-26)", () => {
 
   it("I41 — under templates.root, getUI() refuses every key", () => {
     class Writer extends HandledView {
-      override get template() {
+      override get markup() {
         return "";
       }
       override get templates(): TViewTemplates<TContract> {
@@ -116,7 +116,7 @@ describe("View template bindings (ADR-26)", () => {
 
   it("C.3 — a container missing at engagement fails that effect only, after validation", () => {
     class Missing extends ListView {
-      override get template() {
+      override get markup() {
         return `<h1 data-ui="title"></h1><footer data-ui="footer"></footer><button data-ui="add">+</button>`;
       }
     }

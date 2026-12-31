@@ -106,7 +106,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   get features()   { return features; }
   get uiEvents()   { return uiEvents; }
   get uiElements() { return uiElements; }
-  get template()   { return `<button data-ui="addButton">Add</button> <span data-ui="total">0.00</span>`; }
+  get markup()     { return `<button data-ui="addButton">Add</button> <span data-ui="total">0.00</span>`; }
 
   // Required by `events: ["click"]` on addButton (checked at compile time).
   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {

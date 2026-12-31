@@ -225,7 +225,7 @@ class FormView extends View<TFormContract>
       steps: "[data-ui='steps']"
     };
   }
-  get template() {
+  get markup() {
     return `<button data-ui="next">next</button><button data-ui="reset">reset</button>` +
       `<b data-ui="label"></b><p data-ui="steps"></p>` +
       `<i data-ui="counter"></i><em data-ui="total"></em>`;

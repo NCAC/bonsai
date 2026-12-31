@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🟢 Accepted |
 | **Invariants impactés** | I31, I32, I34 |
-| **Livré** | ✅ part attribuée, matérialisée après validation, projection du `template` (lot M6.2) · ⚠️ une part n'est matérialisée qu'à son attribution : un élément apparu plus tard n'est pas repris ; adoption d'un élément rendu par le serveur ⏳ (ADR-24) |
+| **Livré** | ✅ part attribuée, matérialisée après validation, projection du `markup` (lot M6.2) · ⚠️ une part n'est matérialisée qu'à son attribution : un élément apparu plus tard n'est pas repris ; adoption d'un élément rendu par le serveur ⏳ (ADR-24) |
 | **Spec** | [view.md](../spec/4-couche-concrete/view.md) · [composer.md](../spec/4-couche-concrete/composer.md) · théorie 6.5, 8.5, C.3, C.7 |
 
 ## Contexte
@@ -21,7 +21,7 @@ un seul algorithme pour l'élément présent ou à créer.
 attribuée à la création de la View (I31). La View ne la choisit pas, et les parts
 ne se recouvrent pas (T7, `PORTION_TAKEN`).
 
-- Le noyau **crée l'élément de la part** et y projette le `template` de la View ; cette matérialisation est un effet, engagé après la validation de l'unité qui crée la View (C.3).
+- Le noyau **crée l'élément de la part** et y projette le `markup` de la View ; cette matérialisation est un effet, engagé après la validation de l'unité qui crée la View (C.3).
 - La View écrit dans sa part par des effets préparés (`getUI`, ADR-16) ; elle ne peut ni la détruire ni la remplacer (I32). Sa destruction restitue la part à son Composer.
 - La Foundation admet un élément de l'hôte (`anchor`, `body` par défaut), jamais une View (I34) ; ses slots sont les premières parts attribuées.
 

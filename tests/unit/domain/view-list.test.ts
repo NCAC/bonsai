@@ -162,7 +162,7 @@ class TodoView extends View<TContract> implements TViewCallbacks<TContract, type
   get uiElements() {
     return uiElements;
   }
-  get template() {
+  get markup() {
     return `<div data-ui="list"></div><button data-ui="reverse">⇅</button>`;
   }
   override get templates(): TViewTemplates<TContract> {
@@ -255,7 +255,7 @@ describe("Interactive list: ProjectionList + captured item key (ADR-23)", () => 
 
   it("a carrier outside the part is not read: the value is null", () => {
     class Bare extends TodoView {
-      override get template() {
+      override get markup() {
         return `<div data-ui="list"></div><button data-ui="reverse">⇅</button><button class="remove">x</button>`;
       }
     }

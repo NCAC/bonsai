@@ -51,7 +51,7 @@ class InnerView extends View<TInnerContract> implements TViewCallbacks<TInnerCon
   get uiElements() {
     return { button: "button" };
   }
-  get template() {
+  get markup() {
     return `<h2 class="title">Inner</h2><i class="inner-only">i</i><button>go</button>`;
   }
   onButtonClick(_fact: TFact, context: TFactContext<TInnerContract>): void {
@@ -107,7 +107,7 @@ class OuterView extends View<TOuterContract> implements TViewCallbacks<TOuterCon
   get uiElements() {
     return { title: ".title", box: "section", holder: "#inner-slot", ghost: ".inner-only" };
   }
-  get template() {
+  get markup() {
     return `<section><div id="inner-slot"></div></section><h2 class="title">Outer</h2>`;
   }
   override get composers() {

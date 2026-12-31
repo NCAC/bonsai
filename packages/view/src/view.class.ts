@@ -18,7 +18,7 @@ import { describeView } from "./view.description";
  *   get features()   { return cartViewFeatures; }
  *   get uiEvents()   { return cartViewUiEvents; }
  *   get uiElements() { return cartViewUiElements; }
- *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
+ *   get markup()     { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
  *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
  *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
@@ -34,15 +34,19 @@ export abstract class View<TContract extends TViewContract = TViewContract>
 {
   // ─── Optional declarations of the View only ─────────────────────────
 
-  /** Initial content of the part (HTML). Projected when the part exists. */
-  get template(): string {
+  /**
+   * Static markup of the part (HTML): the skeleton that places its UI keys,
+   * its slots and the zones of its templates. Projected once, when the part
+   * exists; what changes with the data goes through `templates`.
+   */
+  get markup(): string {
     return "";
   }
 
   /**
    * Slots of the part and their Composers (Composer §1.3). Keys are disjoint
    * from the UI keys; each slot selector matches exactly one element of the
-   * part, in the content produced by `template`.
+   * part, in the content produced by `markup`.
    */
   get composers(): Readonly<Record<string, TViewSlotDeclaration>> {
     return {};
@@ -66,7 +70,8 @@ export abstract class View<TContract extends TViewContract = TViewContract>
 
   /** @internal Description given to the kernel by the Composer that creates the View. */
   [DESCRIBE](): TComponentDeclaration {
-    const initial = this.template;
+    refuseRenamedTemplate(this, this.constructor.name);
+    const initial = this.markup;
     const view = this[DESCRIBE_PART](
       { initial, allowRoot: true, hostRoot: false },
       View.prototype
@@ -96,5 +101,20 @@ export abstract class View<TContract extends TViewContract = TViewContract>
       composers: () => this.composers,
       parts: [view, ...behaviors]
     });
+  }
+}
+
+/**
+ * 1.0.0-rc.2 — `get markup()` is renamed `get markup()`, so that "template"
+ * only names what projects data (`templates`, the `template` of a binding).
+ * A View that still declares it would silently lose its markup: it is refused.
+ */
+function refuseRenamedTemplate(view: object, component: string): void {
+  if ("template" in view) {
+    throw new BonsaiError(
+      "RENAMED_DECLARATION",
+      `${component} declares \`template\`, renamed \`markup\` in 1.0.0-rc.2`,
+      { component, suggestion: "Rename `get template()` to `get markup()`." }
+    );
   }
 }

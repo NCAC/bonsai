@@ -29,7 +29,7 @@ export function uiElementOf(parameters: {
       component,
       suggestion: onlyInSlots
         ? "The selector matches only inside the content of a slot, which belongs to its Composer (I40): narrow it to the View's own elements."
-        : "Check the selector in uiElements against the template of the View."
+        : "Check the selector in uiElements against the markup of the View."
     }
   );
 }

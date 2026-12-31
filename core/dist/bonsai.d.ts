@@ -24337,6 +24337,11 @@ declare const ERROR_CATALOGUE: {
         readonly when: "A View or a Behavior declares a field of its own.";
         readonly remedy: "Keep presentation state in localState, and domain state in an Entity.";
     };
+    readonly RENAMED_DECLARATION: {
+        readonly rule: "ADR-45";
+        readonly when: "A View declares `template`, renamed `markup` in 1.0.0-rc.2.";
+        readonly remedy: "Rename `get template()` to `get markup()`.";
+    };
     readonly INVALID_BEHAVIOR: {
         readonly rule: "ADR-21";
         readonly when: "`behaviors` lists something that is neither a Behavior class nor `Behavior.with(values)`.";
@@ -24360,7 +24365,7 @@ declare const ERROR_CATALOGUE: {
     readonly UI_ELEMENT_NOT_FOUND: {
         readonly rule: "I40";
         readonly when: "No element of the part matches the selector of a UI key.";
-        readonly remedy: "Check the selector in uiElements against the template of the View.";
+        readonly remedy: "Check the selector in uiElements against the markup of the View.";
     };
     readonly ATTRIBUTED_CONTENT: {
         readonly rule: "I32, I40";
@@ -24715,7 +24720,7 @@ declare const ERROR_CATALOGUE: {
     readonly SLOT_NOT_UNIQUE: {
         readonly rule: "Foundation §3";
         readonly when: "The selector of a slot does not match exactly one element of its holder.";
-        readonly remedy: "Make the slot selector match exactly one element of the template of its holder.";
+        readonly remedy: "Make the slot selector match exactly one element of the markup of its holder.";
     };
     readonly NOT_A_COMPONENT: {
         readonly rule: "ADR-14";
@@ -27523,7 +27528,7 @@ type TBehaviorEntry = TBehaviorClass | TBehaviorWith;
  *   get features()   { return cartViewFeatures; }
  *   get uiEvents()   { return cartViewUiEvents; }
  *   get uiElements() { return cartViewUiElements; }
- *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
+ *   get markup()     { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
  *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
  *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
@@ -27535,12 +27540,16 @@ type TBehaviorEntry = TBehaviorClass | TBehaviorWith;
  * ```
  */
 declare abstract class View<TContract extends TViewContract = TViewContract> extends PresentationPart<TContract> {
-    /** Initial content of the part (HTML). Projected when the part exists. */
-    get template(): string;
+    /**
+     * Static markup of the part (HTML): the skeleton that places its UI keys,
+     * its slots and the zones of its templates. Projected once, when the part
+     * exists; what changes with the data goes through `templates`.
+     */
+    get markup(): string;
     /**
      * Slots of the part and their Composers (Composer §1.3). Keys are disjoint
      * from the UI keys; each slot selector matches exactly one element of the
-     * part, in the content produced by `template`.
+     * part, in the content produced by `markup`.
      */
     get composers(): Readonly<Record<string, TViewSlotDeclaration>>;
     /**

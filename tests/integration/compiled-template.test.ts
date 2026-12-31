@@ -146,7 +146,7 @@ class TodoView extends View<TContract> implements TViewCallbacks<TContract, type
   get uiElements() {
     return uiElements;
   }
-  get template() {
+  get markup() {
     return `<div data-ui="list"></div>`;
   }
   override get templates(): TViewTemplates<TContract> {

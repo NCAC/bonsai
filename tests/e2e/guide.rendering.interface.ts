@@ -48,7 +48,7 @@ export class RemainingView extends View<TRemainingContract>
   get uiElements() {
     return { count: "[data-ui='count']" };
   }
-  override get template() {
+  override get markup() {
     return `<p>Reste <strong data-ui="count">0</strong> tâche(s)</p>`;
   }
   // N1 : le handler de l'Event écrit lui-même ; rien n'est projeté avant le premier Event.
@@ -105,7 +105,7 @@ export class SummaryView extends View<TSummaryContract>
   get uiElements() {
     return { summary: "[data-ui='summary']" };
   }
-  override get template() {
+  override get markup() {
     return `<p data-ui="summary"></p>`;
   }
   override get templates(): TViewTemplates<TSummaryContract> {
@@ -190,7 +190,7 @@ export class TaskListView extends View<TListContract>
       form: "form"
     };
   }
-  override get template() {
+  override get markup() {
     return `<form><input name="title"><button type="submit">Ajouter</button></form>` +
       `<button type="button" data-filter="all">Toutes</button>` +
       `<button type="button" data-filter="open">À faire</button>` +

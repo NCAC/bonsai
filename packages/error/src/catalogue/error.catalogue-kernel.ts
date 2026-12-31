@@ -104,7 +104,7 @@ export const KERNEL_ERRORS = {
   SLOT_NOT_UNIQUE: {
     rule: "Foundation §3",
     when: "The selector of a slot does not match exactly one element of its holder.",
-    remedy: "Make the slot selector match exactly one element of the template of its holder."
+    remedy: "Make the slot selector match exactly one element of the markup of its holder."
   },
   NOT_A_COMPONENT: {
     rule: "ADR-14",

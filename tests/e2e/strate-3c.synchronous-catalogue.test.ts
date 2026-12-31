@@ -217,7 +217,7 @@ class ShopView extends View<TShopContract>
   override get templates(): TViewTemplates<TShopContract> {
     return shopTemplates;
   }
-  get template() {
+  get markup() {
     return `<b data-ui="breakpoint"></b><i data-ui="status"></i><button data-ui="products">Products</button>`;
   }
   onProductsClick(_fact: unknown, context: TFactContext<TShopContract>): void {
