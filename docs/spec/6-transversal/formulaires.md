@@ -1,6 +1,6 @@
 # Formulaires
 
-> 🟠 **Aligné sur la théorie V0.9.5 (4 novembre 2026) ; patterns non livrés.** Les patterns B, C et D dépendent de `localState` (ADR-17) et de Behavior (ADR-21), strate 2 ; tous attendent que la valeur d'une saisie soit capturée avec le fait du DOM (théorie C.5 ; `TFact` = `{ type, ui, data }`, où `data` ne porte encore que des attributs d'item, ADR-23). Guide pratique : [FORMS-GUIDE](../../guides/FORMS-GUIDE.md). En cas d'écart, la [théorie](../../theorie.md) prévaut ([règle de confiance](../../README.md#règle-de-confiance-et-dalignement)).
+> 🟢 **Aligné sur la théorie V0.9.5 et sur le code livré (31 décembre 2026).** Les patterns B, C et D reposent sur `localState` ([ADR-17](../../adr/ADR-17-local-state.md)), Behavior ([ADR-21](../../adr/ADR-21-behavior-reutilisation.md)) et la capture des saisies avec le fait ([ADR-44](../../adr/ADR-44-capture-des-saisies.md)), tous livrés. Guide pratique, exécuté par une gate : [FORMS-GUIDE](../../guides/FORMS-GUIDE.md).
 
 > **4 patterns de formulaire dans Bonsai, du simple au complexe**
 

@@ -10,6 +10,14 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ## [Unreleased]
 
+### Added
+
+- **Guide du rendu** (`docs/guides/RENDERING-GUIDE.md`) : `getUI` dans un handler (N1), `get templates()` avec `bind<TContract>()` et un template écrit à la main (N2), template Pug compilé et `bindLocal<TContract>()` (N3), adoption d'un HTML rendu par le serveur. Ses exemples sont exécutés par la gate `tests/e2e/guide.rendering.test.ts`, qui vérifie aussi que le guide montre son code
+
+### Changed
+
+- **`view.md`** : `get templates()` décrit dans le corps de la spécification (§4.1), avec `templates` et `localState` au tableau des déclarations ; il n'apparaissait que dans l'annexe A, marquée remplacée, avec un type périmé. Bandeaux de `5-rendu.md` (hydratation livrée), `formulaires.md` et ADR-25 (patterns livrés, guide exécuté) corrigés
+
 ---
 
 ## [1.0.0-rc.1] — 2026-12-29 — Candidate v1

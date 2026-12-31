@@ -46,4 +46,4 @@ onSubmitBtnClick(_fact: TFact, context: TFactContext<TContract>) {
 ## Conséquences
 
 - Aucun invariant nouveau : le modèle s'appuie sur I30, I39, I41, I42, I43, I44, I54.
-- Les exemples de `FORMS-GUIDE.md` illustrent la cible et ne sont pas exécutables tant que `localState` et Behavior ne sont pas livrés.
+- Les exemples de `FORMS-GUIDE.md` sont exécutés par la gate `tests/e2e/guide.forms.*.ts`, qui vérifie aussi que le guide montre son code.
