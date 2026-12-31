@@ -1,0 +1,9 @@
+//- @data import("./guide.rendering.interface").TTaskListData
+
+ul(data-ui="items")
+  each task in tasks
+    li(data-item-id=task.id data-state=task.state)
+      button.toggle(type="button")= task.mark
+      span.title= task.title
+if empty
+  p.empty Rien à faire.

@@ -91,6 +91,7 @@ distribution et build, processus. Chaque ADR porte une ligne **Livré**
 | [CODE-STYLE-GUIDE.md](guides/CODE-STYLE-GUIDE.md) | Nommage (mots entiers) et organisation des fichiers (`unité.responsabilité.catégorie.ts`) |
 | [NAMESPACE-MENTAL-MODEL.md](guides/NAMESPACE-MENTAL-MODEL.md) | Les quatre lieux où vit le namespace d'une Feature (ADR-08) |
 | [TESTING.md](guides/TESTING.md) | Organisation et écriture des tests (ADR-32) |
+| [RENDERING-GUIDE.md](guides/RENDERING-GUIDE.md) | Rendu d'une View : `getUI`, `get templates()`, `bind` et `bindLocal`, templates Pug, hydratation (ADR-22, ADR-26, ADR-39) |
 | [FORMS-GUIDE.md](guides/FORMS-GUIDE.md) | Formulaires : patterns B, C, D (ADR-25) |
 | [INVARIANTS.md](guides/INVARIANTS.md) | Ajouter, modifier, fusionner, supprimer ou renuméroter un invariant |
 

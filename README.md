@@ -235,7 +235,7 @@ La documentation est rédigée en **français** — la langue de conception du p
 | 🌱 **Théorie** | [docs/theorie.md](docs/theorie.md) — vocabulaire, axiomes, garanties, décisions ; fait autorité sur tout le reste |
 | 📐 **Spec** | [docs/spec/](docs/spec/README.md) — contrats, signatures, invariants |
 | 📋 **ADR** | [35 décisions](docs/adr/README.md) — chaque arbitrage architectural |
-| 📖 **Guides** | [Conventions de code](docs/guides/) — style TypeScript, style framework, tests |
+| 📖 **Guides** | [Rendu](docs/guides/RENDERING-GUIDE.md) et [formulaires](docs/guides/FORMS-GUIDE.md), exécutés par des gates ; [conventions de code](docs/guides/) — style TypeScript, style framework, tests |
 | 🚪 **Strates** | [ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md) — roadmap de livraison & gates |
 | 🗂️ **Index** | [docs/README.md](docs/README.md) — point d'entrée de toute la documentation |
 | 🛠️ **Build** | [lib/BUILD.md](lib/BUILD.md), [lib/DEVELOPER-GUIDE.md](lib/DEVELOPER-GUIDE.md) |

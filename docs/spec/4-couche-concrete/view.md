@@ -26,7 +26,7 @@
 7. [Contrats typés](#7-contrats-typés)
 8. [Cycle de vie](#8-cycle-de-vie)
 9. [Limites connues](#9-limites-connues)
-10. [Annexes cibles](#annexe-a--templates-de-rendu-cible)
+10. [Annexe A — conception d'origine des templates](#annexe-a--templates-de-rendu-conception-dorigine) · [Annexe B — `localState`](#annexe-b--localstate)
 
 ---
 
@@ -61,7 +61,9 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 | `adapters` | non | Contrat vers les adaptateurs de l'hôte (ADR-36, strate 3a), même forme que `features` avec `adapter` à la place de `feature` (`TAdapterContract`). Les clés plates (`"history:back"`) sont typées sur les deux réunis ; un namespace déclaré des deux côtés est refusé (`DUPLICATE_CHANNEL`). Seuls les adaptateurs de l'interface acceptent des `triggers` d'une View (A4.b) |
 | `uiEvents` | oui | `TUIContract` : clé → `ui<TElement>()([événements])` (I85, I86), avec `{ cancelDefault: [événements] }` en option (§5, D20) |
 | `uiElements` | oui | `TUIElements` : clé → sélecteur (ADR-21) ; une clé de `uiEvents` à événements doit y figurer |
-| `template` | non | HTML du contenu initial de la part, projeté à la création ; vide par défaut. Emplacement provisoire du rendu (annexe A) |
+| `template` | non | HTML statique du contenu de la part, écrit à la création ; vide par défaut. Il ne lit ni les paramètres de création ni le domaine : ce qui en dépend passe par `templates` |
+| `templates` | non | Rendu déclaratif (§4.1) : par clé UI, un template alimenté par une Query et relancé par des Events (`bind`), ou aussi par l'état local (`bindLocal`) ; `null` par défaut |
+| `localState` | non | État de présentation initial de la View ([annexe B](#annexe-b--localstate), ADR-17) |
 | `composers` | non | Slots de la part (§6) |
 | `behaviors` | non | Tuple des Behaviors de la View, `X` ou `X.with(valeurs)`, lu une fois ; ils réagissent après elle, dans cet ordre ([behavior.md](behavior.md)) |
 
@@ -122,6 +124,34 @@ this.getUI("total").style("color", "red");
 - Une clé inconnue ou un sélecteur sans élément dans la part est une erreur.
 - **Contenu des slots ([ADR-41](../../adr/ADR-41-exclusion-des-slots.md), I40, I32).** La part de la View ne comprend pas le contenu attribué à ses Composers : `getUI` et les templates désignent le premier élément de la part elle-même, jamais un élément d'une View enfant, même s'il correspond au sélecteur. Un sélecteur qui ne correspond qu'à du contenu attribué est une erreur (`UI_ELEMENT_NOT_FOUND`). L'élément de slot reste à la View : elle en modifie les attributs, les classes, le style et la visibilité. `text()` sur un élément de slot, ou sur un élément qui en contient un, est refusé dans le handler (`ATTRIBUTED_CONTENT`) : l'unité échoue, rien n'est écrit. Une branche de `if` ou un élément de `each` d'un template qui retirerait un slot est refusé à l'engagement, et la zone reste intacte.
 - Une View ne lit **jamais** le document : elle écrit des effets préparés. L'élément brut n'est pas exposé.
+
+### 4.1 Rendu déclaratif : `get templates()`
+
+`getUI` écrit depuis un handler (niveau **N1**) : rien n'est projeté avant le premier Event reçu. Pour qu'une zone soit rendue dès la création, puis suive le domaine sans code dans les handlers, la View la **déclare** dans `get templates()` ([5-rendu.md §7](../5-rendu.md#7-intégration-avec-la-view), [ADR-26](../../adr/ADR-26-souscription-view.md)). Le [guide du rendu](../../guides/RENDERING-GUIDE.md) montre les trois niveaux sur un exemple exécuté.
+
+```typescript
+const cartTemplates = {
+  total: bind<TCartContract>()({
+    template: totalText,             // TProjectionTemplate : create, setup, project
+    query: "cart:summary",           // déclarée dans features.cart.queries
+    params: null,                    // valeur, ou fonction des paramètres de création
+    on: ["cart:changed"],            // Events déclarés dans features.cart.listens ; jamais vide
+    select: (summary) => summary.total // optionnel : dérivation de présentation pure (A4.d)
+  })
+} as const;
+
+class CartView extends View<TCartContract> implements TViewCallbacks<TCartContract, typeof cartTemplates> {
+  override get templates(): TViewTemplates<TCartContract> { return cartTemplates; }
+}
+```
+
+- **Forme** (`TViewTemplates<TContract>`) : `null` (aucun rendu déclaré) ; ou un binding par **clé UI**, le template remplissant l'élément de la clé (N2, îlots) ; ou `{ root: … }`, un template pour toute la part (N3). Les deux dernières formes s'excluent.
+- **`bind<TContract>()`** construit un binding typé par le contrat : `query` parmi les Queries déclarées, `params` typés par elle, `on` parmi les Events écoutés, `select` qui reçoit le résultat. Le template reçoit le résultat de `select`, à défaut celui de la Query ; sans `query`, il est statique.
+- **`bindLocal<TContract>()`** ajoute `local` : les clés de l'état local qui rejouent le binding ; `params` et `select` reçoivent aussi l'état local ([annexe B.5](#b5-réactivité-n2n3--bindings-qui-déclarent-local)).
+- **Exécution.** Le framework lit la Query et appelle `create` à la création de la View, puis `project` à chaque Event de `on` (ou changement des clés de `local`), toujours comme un **effet** engagé après la validation de l'unité (C.3). Un handler n'appelle jamais `project` lui-même ([5-rendu.md §2.2](../5-rendu.md#22-template--délégation-totale-du-rendu)).
+- **Hydratation ([ADR-39](../../adr/ADR-39-hydratation-mise-en-oeuvre.md)).** Sur une part rendue par le serveur, `setup` adopte les nœuds existants au lieu de `create` ; la première projection n'écrit que ce qui diffère.
+- **Templates Pug.** Un template se compile depuis Pug (`tools/pug-compiler`, [5-rendu.md §4-§5](../5-rendu.md#4-principes-de-conception-du-compilateur)) : `each` devient une `ProjectionList` à clés (`data-item-id`), `if` une `ProjectionSwitch` ; l'élément cliqué d'une liste s'identifie par capture (§5, ADR-23).
+- **Typage.** `implements TViewCallbacks<TContract, typeof templates>` exige un handler pour chaque Event écouté, sauf ceux qu'un binding cite dans `on` : le binding les traite (I82). La donnée que prépare `select` doit avoir exactement le type du template ; sinon l'erreur cite la dernière surcharge de `bind`, sans pointer la propriété fautive.
 
 ## 5. Faits de l'hôte
 
@@ -211,6 +241,8 @@ Une View dont l'élément n'a pas pu être créé (matérialisation de sa part e
 > 📜 **Remplacée par le livré.** Le rendu par templates est spécifié dans [5-rendu.md](../5-rendu.md) ([ADR-22](../../adr/ADR-22-pdr.md), [ADR-26](../../adr/ADR-26-souscription-view.md)), qui fait foi. Cette annexe garde la conception d'origine pour son raisonnement ; deux choses y sont abandonnées : `TProjectionRead` — la valeur d'une saisie arrive avec le fait ([ADR-44](../../adr/ADR-44-capture-des-saisies.md)) — et la syntaxe `@ui.xxx` en Pug.
 
 ### 4.5 get templates() — Trois modes de rendu
+
+> ⚠️ **Type d'origine, périmé.** Le livré est décrit au [§4.1](#41-rendu-déclaratif--get-templates) : `TViewTemplates<TContract>`, bindings construits par `bind<TContract>()` et `bindLocal<TContract>()`.
 
 La View déclare ses templates de projection via `get templates()`.
 Trois modes **mutuellement exclusifs** :

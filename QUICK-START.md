@@ -137,5 +137,6 @@ Détails : [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - 📖 [Documentation complète](docs/README.md)
 - 🏗️ [Guide du Build System](lib/DEVELOPER-GUIDE.md)
+- 🖼️ [Guide du rendu](docs/guides/RENDERING-GUIDE.md) : `getUI`, `get templates()`, templates Pug, hydratation
 - 🧪 [Guide des Tests](docs/guides/TESTING.md)
 - 🤖 [Agent de Développement](.github/agents/dev-framework.agent.md)
