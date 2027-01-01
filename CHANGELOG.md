@@ -10,6 +10,14 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ## [Unreleased]
 
+### Breaking
+
+- **`get template()` devient `get markup()`** (ADR-45) : le HTML statique d'une View s'appelait
+  presque comme `get templates()`, qui déclare les bindings. « Template » ne désigne plus que ce qui
+  projette des données. Une View qui déclare encore `template` est refusée au démarrage par
+  `RENAMED_DECLARATION`, qui donne le nouveau nom ; l'effet correspondant s'appelle `markup` dans
+  les traces
+
 ### Added
 
 - **Guide du rendu** (`docs/guides/RENDERING-GUIDE.md`) : `getUI` dans un handler (N1), `get templates()` avec `bind<TContract>()` et un template écrit à la main (N2), template Pug compilé et `bindLocal<TContract>()` (N3), adoption d'un HTML rendu par le serveur. Ses exemples sont exécutés par la gate `tests/e2e/guide.rendering.test.ts`, qui vérifie aussi que le guide montre son code

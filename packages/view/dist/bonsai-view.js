@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
- * Date: 2026-12-29T06:59:31.374Z
+ * Date: 2026-12-31T12:10:30.362Z
  */
 import { holdsAttributedContent, partElement, wasAdopted, capture, describeComponent, DESCRIBE } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';
@@ -1210,7 +1210,7 @@ function uiElementOf(parameters) {
         component,
         suggestion: onlyInSlots
             ? "The selector matches only inside the content of a slot, which belongs to its Composer (I40): narrow it to the View's own elements."
-            : "Check the selector in uiElements against the template of the View."
+            : "Check the selector in uiElements against the markup of the View."
     });
 }
 /**
@@ -1997,8 +1997,8 @@ function describeView(parameters) {
             view.run(context, () => {
                 const part = context.resolve(context.designation());
                 if (initial !== "") {
-                    context.project(part, "template", (element) => {
-                        // ADR-24 H2: a part adopted from the server already holds its template.
+                    context.project(part, "markup", (element) => {
+                        // ADR-24 H2: a part adopted from the server already holds its markup.
                         if (wasAdopted(element))
                             return;
                         element.innerHTML = initial;
@@ -2157,7 +2157,7 @@ function treat(context, { parts, reactions, rerun }) {
  *   get features()   { return cartViewFeatures; }
  *   get uiEvents()   { return cartViewUiEvents; }
  *   get uiElements() { return cartViewUiElements; }
- *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
+ *   get markup()     { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
  *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
  *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
@@ -2170,14 +2170,18 @@ function treat(context, { parts, reactions, rerun }) {
  */
 class View extends PresentationPart {
     // ─── Optional declarations of the View only ─────────────────────────
-    /** Initial content of the part (HTML). Projected when the part exists. */
-    get template() {
+    /**
+     * Static markup of the part (HTML): the skeleton that places its UI keys,
+     * its slots and the zones of its templates. Projected once, when the part
+     * exists; what changes with the data goes through `templates`.
+     */
+    get markup() {
         return "";
     }
     /**
      * Slots of the part and their Composers (Composer §1.3). Keys are disjoint
      * from the UI keys; each slot selector matches exactly one element of the
-     * part, in the content produced by `template`.
+     * part, in the content produced by `markup`.
      */
     get composers() {
         return {};
@@ -2197,7 +2201,8 @@ class View extends PresentationPart {
     }
     /** @internal Description given to the kernel by the Composer that creates the View. */
     [DESCRIBE]() {
-        const initial = this.template;
+        refuseRenamedTemplate(this, this.constructor.name);
+        const initial = this.markup;
         const view = this[DESCRIBE_PART]({ initial, allowRoot: true, hostRoot: false }, View.prototype);
         const hostRoot = view.bindings.some((binding) => binding.key === "root");
         const behaviors = readBehaviors({
@@ -2215,6 +2220,16 @@ class View extends PresentationPart {
             composers: () => this.composers,
             parts: [view, ...behaviors]
         });
+    }
+}
+/**
+ * 1.0.0-rc.2 — `get markup()` is renamed `get markup()`, so that "template"
+ * only names what projects data (`templates`, the `template` of a binding).
+ * A View that still declares it would silently lose its markup: it is refused.
+ */
+function refuseRenamedTemplate(view, component) {
+    if ("template" in view) {
+        throw new BonsaiError("RENAMED_DECLARATION", `${component} declares \`template\`, renamed \`markup\` in 1.0.0-rc.2`, { component, suggestion: "Rename `get template()` to `get markup()`." });
     }
 }
 

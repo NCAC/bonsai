@@ -37,8 +37,8 @@ describe("View template bindings (ADR-26)", () => {
   describe("O2 — checks when the View is described", () => {
     const refused = (declared: unknown, template?: string): BonsaiError | undefined => {
       class Bad extends ListView {
-        override get template() {
-          return template ?? super.template;
+        override get markup() {
+          return template ?? super.markup;
         }
         override get templates() {
           return declared as TViewTemplates<TContract>;

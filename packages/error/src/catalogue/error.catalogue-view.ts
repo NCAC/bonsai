@@ -7,6 +7,11 @@ export const VIEW_ERRORS = {
     when: "A View or a Behavior declares a field of its own.",
     remedy: "Keep presentation state in localState, and domain state in an Entity."
   },
+  RENAMED_DECLARATION: {
+    rule: "ADR-45",
+    when: "A View declares `template`, renamed `markup` in 1.0.0-rc.2.",
+    remedy: "Rename `get template()` to `get markup()`."
+  },
   INVALID_BEHAVIOR: {
     rule: "ADR-21",
     when:
@@ -31,7 +36,7 @@ export const VIEW_ERRORS = {
   UI_ELEMENT_NOT_FOUND: {
     rule: "I40",
     when: "No element of the part matches the selector of a UI key.",
-    remedy: "Check the selector in uiElements against the template of the View."
+    remedy: "Check the selector in uiElements against the markup of the View."
   },
   ATTRIBUTED_CONTENT: {
     rule: "I32, I40",
@@ -67,7 +72,7 @@ export const VIEW_ERRORS = {
   ROOT_TEMPLATE_EXCLUSIVE: {
     rule: "I41",
     when:
-      "`templates.root` is combined with other bindings, a `template`, or templates of a Behavior.",
+      "`templates.root` is combined with other bindings, a `markup`, or templates of a Behavior.",
     remedy: "With `templates.root`, keep it as the only template of the part."
   },
   MISSING_TEMPLATE: {

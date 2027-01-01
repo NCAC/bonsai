@@ -98,9 +98,9 @@ export function describeView(parameters: {
         if (initial !== "") {
           context.project(
             part,
-            "template",
+            "markup",
             (element) => {
-              // ADR-24 H2: a part adopted from the server already holds its template.
+              // ADR-24 H2: a part adopted from the server already holds its markup.
               if (wasAdopted(element)) return;
               element.innerHTML = initial;
             }

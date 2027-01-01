@@ -29,7 +29,7 @@ describe("View on the kernel", () => {
     for (const key of Object.keys(seen)) delete (seen as Record<string, unknown>)[key];
   });
 
-  it("without a template the part starts empty; a key without namespace fails the unit", () => {
+  it("without markup the part starts empty; a key without namespace fails the unit", () => {
     class BareView extends View<TContract> implements TViewCallbacks<TContract> {
       get features() {
         return features;
@@ -171,6 +171,17 @@ describe("View on the kernel", () => {
       const cause = startupCause(startWithView(Counting));
       expect(cause).toMatch(/AD_HOC_FIELD/);
       expect(cause).toMatch(/declares the fields "clicks", "label"/);
+    });
+
+    it("ADR-45 — a View that still declares `template` is refused, with the new name", () => {
+      class Former extends CounterView {
+        get template() {
+          return `<button data-ui="button"></button>`;
+        }
+      }
+      const cause = startupCause(startWithView(Former));
+      expect(cause).toMatch(/RENAMED_DECLARATION/);
+      expect(cause).toMatch(/declares `template`, renamed `markup` in 1\.0\.0-rc\.2/);
     });
 
     it("a field added in a handler fails its unit: nothing it prepared is engaged (G7)", () => {

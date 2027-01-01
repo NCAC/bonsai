@@ -54,7 +54,7 @@ export class StockBadgeView extends View<TBadgeContract> implements TViewCallbac
   get uiElements() {
     return badgeUiElements;
   }
-  get template() {
+  get markup() {
     return `<span data-ui="level">…</span>`;
   }
   onStockLevelChangedEvent(_payload: unknown, context: TEventContext<TBadgeContract>): void {
@@ -125,7 +125,7 @@ export class ProductView extends View<TProductContract>
   get uiElements() {
     return productUiElements;
   }
-  get template() {
+  get markup() {
     return `<div data-ui="card"></div><div class="stock-slot"></div>`;
   }
   override get templates(): TViewTemplates<TProductContract> {
@@ -170,7 +170,7 @@ export class CartSummaryView extends View<TSummaryContract>
   get uiElements() {
     return summaryUiElements;
   }
-  get template() {
+  get markup() {
     return `<span data-ui="count">0</span><span data-ui="total">0.00</span>`;
   }
   onCartProductAddedEvent(_payload: unknown, context: TEventContext<TSummaryContract>): void {

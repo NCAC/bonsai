@@ -27,7 +27,7 @@
 ## Table des matières
 
 1. [Contrat](#1-contrat)
-2. [Déclarations](#2-déclarations) — dont [l'API cible](#20-api-cible-)
+2. [Déclarations](#2-déclarations) — dont [l'API](#20-api)
 3. [Cycle de vie](#3-cycle-de-vie)
 4. [Exemples](#4-exemples)
 
@@ -60,7 +60,7 @@ Les déclarations d'un Behavior font partie du contrat agrégé de sa View. Elle
 
 ### 2.0 API
 
-> ✅ **Livrée en strate 2b** ([ADR-21](../../adr/ADR-21-behavior-reutilisation.md)). Le Behavior reprend la forme modulaire de la View ([View §2](view.md#2-déclarations)) ; `trigger`, `query`, `local` et `updateLocal` passent par le **contexte du handler**, comme pour la View ([View §3](view.md#3-handlers-et-contextes), [annexe B](view.md#annexe-b--localstate-cible)).
+> ✅ **Livrée en strate 2b** ([ADR-21](../../adr/ADR-21-behavior-reutilisation.md)). Le Behavior reprend la forme modulaire de la View ([View §2](view.md#2-déclarations)) ; `trigger`, `query`, `local` et `updateLocal` passent par le **contexte du handler**, comme pour la View ([View §3](view.md#3-handlers-et-contextes), [annexe B](view.md#annexe-b--localstate)).
 
 ```typescript
 // ─── Déclaration du Behavior : même forme modulaire qu'une View ─────────────
@@ -112,7 +112,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 
 | Règle | Ce que l'API garantit |
 | --- | --- |
-| Forme | `TBehaviorContract<TFeatures, TUI, TParams, TLocal, TAdapters>`, mêmes champs que `TViewContract` ; `Behavior<TContract>` déclare `features`, `adapters` (facultatif, ADR-36), `uiEvents`, `uiElements`, `localState`, `templates` (îlots sur ses clés). Il n'a ni `template`, ni `composers`, ni `behaviors` : ces getters n'existent pas sur la classe. |
+| Forme | `TBehaviorContract<TFeatures, TUI, TParams, TLocal, TAdapters>`, mêmes champs que `TViewContract` ; `Behavior<TContract>` déclare `features`, `adapters` (facultatif, ADR-36), `uiEvents`, `uiElements`, `localState`, `templates` (îlots sur ses clés). Il n'a ni `markup`, ni `composers`, ni `behaviors` : ces getters n'existent pas sur la classe. |
 | D13, aveugle | `Behavior<TContract>` n'a ni propriété `view` ni accès aux clés, à l'état ou à `getUI()` de la View ; son générique ne connaît pas la View. Son `getUI` ne porte que sur ses clés. |
 | D13, clés disjointes | Les clés UI de la View, de ses slots et de chaque Behavior sont disjointes : contrôlé quand la View est décrite (`BEHAVIOR_KEY_COLLISION`) ; à la compilation seulement si le contrôle reste lisible. Des clés de noms différents peuvent viser le même élément. |
 | Une occurrence | Deux occurrences du même Behavior dans une View sont refusées (`DUPLICATE_BEHAVIOR`) : deux configurations s'écrivent par deux sous-classes. |
@@ -172,7 +172,7 @@ L'état utilisé par un Behavior est **une partie de l'état local de la View**.
 
 L'état reste confiné : aucun autre composant ne le lit, ne le modifie ou ne le demande ; il n'est pas diffusé. Une valeur figée peut entrer dans une Command autorisée par D18, sans alias mutable (C.5). Un brouillon ou une validation de saisie n'est pas une certification de l'état métier du domaine. Il prend fin avec la View, pas lors d'un « détachement Behavior » indépendant.
 
-Le Behavior emploie le vocabulaire de la View ([View, annexe B](view.md#annexe-b--localstate-cible)) : `get localState()` donne sa partie initiale, `context.local` la lit, `context.updateLocal(recipe)` la modifie, `onLocal{Key}Updated` et les bindings `local` y réagissent. L'état reste une structure unique possédée par la View (journal, rollback, fin de vie), mais **chaque code ne voit que sa partie** : `context.local` désigne dans un handler de Behavior la partie de ce Behavior, dans un handler de la View celle de la View. Aucune partie ne lit ni ne modifie une autre ; leurs noms de clés n'ont pas à être disjoints.
+Le Behavior emploie le vocabulaire de la View ([View, annexe B](view.md#annexe-b--localstate)) : `get localState()` donne sa partie initiale, `context.local` la lit, `context.updateLocal(recipe)` la modifie, `onLocal{Key}Updated` et les bindings `local` y réagissent. L'état reste une structure unique possédée par la View (journal, rollback, fin de vie), mais **chaque code ne voit que sa partie** : `context.local` désigne dans un handler de Behavior la partie de ce Behavior, dans un handler de la View celle de la View. Aucune partie ne lit ni ne modifie une autre ; leurs noms de clés n'ont pas à être disjoints.
 
 ---
 
@@ -242,6 +242,6 @@ La View déclare les fragments réutilisables et leur ordre ; leurs noms de clé
 ## Lecture suivante
 
 → [foundation.md](foundation.md) — ancrage configurable par racine
-→ [View, annexe B](view.md#annexe-b--localstate-cible) — état local de la View, dont le Behavior reprend le vocabulaire
+→ [View, annexe B](view.md#annexe-b--localstate) — état local de la View, dont le Behavior reprend le vocabulaire
 → [Cycle de vie](../2-architecture/lifecycle.md) — occurrences de vie, réservations, cascade et limites du livré
 → [ADR-25](../../adr/ADR-25-formulaires.md) — historique des patterns de formulaire, sans nouvelle API promise ici

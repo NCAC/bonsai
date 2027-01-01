@@ -206,7 +206,7 @@ export class NewsletterView extends View<TNewsletterViewContract>
   get uiElements() {
     return newsletterViewUiElements;
   }
-  get template() {
+  get markup() {
     return `<form data-ui="form"><input data-ui="emailInput"><span data-ui="errorMsg"></span>` +
       `<button>Subscribe</button></form><div data-ui="successMsg" style="display: none">Merci !</div>`;
   }
@@ -428,7 +428,7 @@ export class ContactPageView extends View<TContactPageContract>
   get uiElements() {
     return { successMsg: "[data-ui='successMsg']" };
   }
-  get template() {
+  get markup() {
     return `<form data-ui="contactForm"><input data-ui="contactName"><i data-ui="contactNameError"></i>` +
       `<input data-ui="contactEmail"><i data-ui="contactEmailError"></i>` +
       `<textarea data-ui="contactMessage"></textarea><i data-ui="contactMessageError"></i>` +
@@ -586,7 +586,7 @@ export class ShippingStepView extends View<TShippingStepViewContract>
       nextBtn: "button"
     };
   }
-  get template() {
+  get markup() {
     return `<input name="address"><input name="city"><input name="zip"><button>Next</button>`;
   }
   override get localState() {
@@ -636,7 +636,7 @@ export class PaymentStepView extends View<TViewContract<{}, {}>> {
   get uiElements() {
     return {};
   }
-  get template() {
+  get markup() {
     return `<p>Paiement</p>`;
   }
 }
@@ -727,7 +727,7 @@ export class RegistrationView extends View<TRegistrationViewContract>
   get uiElements() {
     return { usernameInput: "input", usernameError: "em" };
   }
-  get template() {
+  get markup() {
     return `<input><em></em>`;
   }
   override get localState() {

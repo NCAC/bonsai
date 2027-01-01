@@ -48,7 +48,7 @@ Foundation et View ne sont parents **que de Composers** ; une View n'est enfant 
 
 | Opération | Auteur | Garantie |
 | --- | --- | --- |
-| Créer une View | Le noyau, sur décision de `resolve(context)` du Composer | La View reçoit une désignation de sa part, jamais un élément (I31) ; sa description entre au noyau, son `template` est projeté, ses Composers sont créés dans la même unité |
+| Créer une View | Le noyau, sur décision de `resolve(context)` du Composer | La View reçoit une désignation de sa part, jamais un élément (I31) ; sa description entre au noyau, son `markup` est projeté, ses Composers sont créés dans la même unité |
 | Créer un Composer | Le noyau, pour chaque slot déclaré par `get composers()` (Foundation, View) | Un slot désigne exactement un élément du contenant |
 | Détruire une View | Son Composer, quand sa clé disparaît ou que sa View ou ses `params` changent | Seul le parent détruit (I19, A1.b) ; une destruction par un autre composant est refusée |
 

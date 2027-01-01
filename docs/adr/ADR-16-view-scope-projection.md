@@ -17,7 +17,7 @@ Il faut un seul propriétaire par nœud, un périmètre clos et des droits gradu
 ## Décision
 
 1. **Part exclusive, cycle de vie passif** : la View écrit dans la part que son
-   Composer lui attribue (ADR-19), structurée par son `template` et ses slots.
+   Composer lui attribue (ADR-19), structurée par son `markup` et ses slots.
    Elle ne décide pas de sa propre existence : son Composer la crée et la détruit
    (I20, ADR-18). Ni `mount()` ni hook de cycle de vie.
 2. **Aucun domain state** (I30) : ce qui est partagé vit dans une Entity. Seul un

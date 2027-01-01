@@ -130,7 +130,7 @@ describe("View local state — declarations (ADR-17)", () => {
       get uiElements() {
         return uiElements;
       }
-      get template() {
+      get markup() {
         return Object.keys(uiEvents).map((key) => `<i data-ui="${key}"></i>`).join("");
       }
       onNextClick(_fact: TFact, context: TFactContext<TPlain>): void {

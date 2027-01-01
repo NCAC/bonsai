@@ -76,6 +76,7 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | [ADR-42](ADR-42-catalogue-des-erreurs.md) | Catalogue des erreurs : code typé par un registre central, suggestion jamais vide, page générée et vérifiée | 🟢 ✅ |
 | [ADR-43](ADR-43-controles-de-declaration.md) | Contrôles de déclaration fermés avant la v1 : contrat d'interface de tous les éléments, clés de contrat, parts scellées, clés de message en camelCase | 🟢 ✅ |
 | [ADR-44](ADR-44-capture-des-saisies.md) | Capture des valeurs d'un contrôle de formulaire : `capture: ["value" \| "checked"]` par clé, lue au préambule, typée dans le fait ; `TProjectionRead` abandonné | 🟢 ✅ |
+| [ADR-45](ADR-45-markup-de-la-view.md) | `get template()` renommé `get markup()` : « template » ne désigne plus que ce qui projette des données ; l'ancien nom est refusé au démarrage (`RENAMED_DECLARATION`) | 🟢 ✅ |
 
 ### Rendu
 

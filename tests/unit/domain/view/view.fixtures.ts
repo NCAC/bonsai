@@ -117,7 +117,7 @@ export class CounterView extends View<TContract> implements TViewCallbacks<TCont
     declarationReads.uiElements++;
     return uiElements;
   }
-  get template() {
+  get markup() {
     return `<b data-ui="label">0</b><button data-ui="button">+</button>`;
   }
 

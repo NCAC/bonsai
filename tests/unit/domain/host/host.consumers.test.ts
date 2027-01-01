@@ -67,7 +67,7 @@ class NavView extends View<TNavContract> implements TViewCallbacks<TNavContract>
   get uiElements() {
     return uiElements;
   }
-  get template() {
+  get markup() {
     return `<b data-ui="label"></b><button data-ui="open">open</button><button data-ui="back">back</button>`;
   }
   onOpenClick(_fact: unknown, context: TFactContext<TNavContract>): void {

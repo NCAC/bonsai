@@ -142,7 +142,7 @@ export class RemainingView extends View<TRemainingContract>
   get uiElements() {
     return { count: "[data-ui='count']" };
   }
-  override get template() {
+  override get markup() {
     return `<p>Reste <strong data-ui="count">0</strong> tâche(s)</p>`;
   }
   // N1 : le handler de l'Event écrit lui-même ; rien n'est projeté avant le premier Event.
@@ -154,12 +154,13 @@ export class RemainingView extends View<TRemainingContract>
 
 ### Points clés
 
-- **Rien n'est projeté avant le premier Event.** Le compteur affiche le `0` du `template`
+- **Rien n'est projeté avant le premier Event.** Le compteur affiche le `0` du `markup`
   statique, même si le domaine a déjà des tâches (par exemple venues du serveur). C'est la
   limite du N1 : il réagit, il ne lit pas.
 - `getUI` ne s'utilise que dans un handler ; une clé sans élément dans la part est une erreur.
-- Le `template` (au singulier) est du HTML **statique**, écrit à la création : il ne lit ni le
-  domaine ni les paramètres de création.
+- Le `markup` est du HTML **statique**, écrit à la création : il ne lit ni le
+  domaine ni les paramètres de création. Dans Bonsai, « template » désigne toujours ce qui
+  projette des données : `get templates()` et le `template` d'un binding.
 
 ## 3. N2 — un template écrit à la main
 
@@ -213,7 +214,7 @@ export class SummaryView extends View<TSummaryContract>
   get uiElements() {
     return { summary: "[data-ui='summary']" };
   }
-  override get template() {
+  override get markup() {
     return `<p data-ui="summary"></p>`;
   }
   override get templates(): TViewTemplates<TSummaryContract> {
@@ -360,7 +361,7 @@ export class TaskListView extends View<TListContract>
       form: "form"
     };
   }
-  override get template() {
+  override get markup() {
     return `<form><input name="title"><button type="submit">Ajouter</button></form>` +
       `<button type="button" data-filter="all">Toutes</button>` +
       `<button type="button" data-filter="open">À faire</button>` +
@@ -429,7 +430,7 @@ app.start({ serverState: { tasks: { tasks: [{ id: "t1", title: "Arroser l'érabl
 | Ne jamais appeler `project()` dans un handler pour une zone déclarée | le framework la projette ; deux écrivains divergeraient (5-rendu.md §2.2) |
 | `on` n'est jamais vide quand il y a une `query` | une Query que rien ne relance figerait la zone ; pour des données statiques, citer l'Event qui les changerait |
 | `select` est pure | elle s'exécute dans un effet de présentation ; pas d'écriture, pas de Command |
-| Le `template` statique ne lit pas les paramètres de création | `params` ne se lit que dans un handler ; ce qui en dépend passe par les `params` d'un binding |
+| Le `markup` statique ne lit pas les paramètres de création | `params` ne se lit que dans un handler ; ce qui en dépend passe par les `params` d'un binding |
 | Un template ne remplit que la part de sa View | le contenu des slots appartient aux Views enfants (ADR-41) ; une branche qui retirerait un slot est refusée |
 | La donnée de `select` a exactement le type du template | sinon TypeScript retombe sur une autre surcharge de `bind` et l'erreur ne désigne pas la propriété fautive : un littéral `"done"` inféré `string` suffit (`as const`) |
 
