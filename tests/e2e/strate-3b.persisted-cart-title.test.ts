@@ -57,27 +57,33 @@ import { resetDOM } from "../helpers/dom-setup";
 // ─── Domain ──────────────────────────────────────────────────────────────────
 
 type TCartEntries = { readonly items: readonly string[] };
+/** The entries of the cart in the local storage, scoped to the cart. */
 const cartStorage = LocalStorageAdapter.entries<TCartEntries>().scope("cartStorage", {
   prefix: "shop.cart:"
 });
 
+/** The state of the cart: its items. */
 class CartEntity extends Entity<{ items: string[] }, "cart:addItem" | "cart:restore"> {
   protected defineInitialState() {
     return { items: [] };
   }
 }
+/** The Channel: add an item; `itemAdded` with the count; the count. */
 type TCartChannel = {
   commands: { addItem: { name: string } };
   events: { itemAdded: { count: number } };
   queries: { count: { params: null; result: number } };
 };
+/** The cart reads and writes its storage, which starts before it. */
 const cartFeatureDependencies = {
   adapters: { queries: [cartStorage.channel], triggers: [cartStorage.channel] },
   dependsOn: [cartStorage.channel]
 } as const satisfies TFeatureDependencies;
 type TCartFeatureDependencies = typeof cartFeatureDependencies;
+/** What a handler of the Feature receives. */
 type TCartContext = TFeatureContext<TCartChannel, CartEntity, TCartFeatureDependencies>;
 
+/** The cart: restored from the storage at startup, saved on each change. */
 class CartFeature extends Feature<CartEntity, TCartChannel, "cart", TCartFeatureDependencies>
   implements TFeatureCallbacks<TCartChannel, CartEntity, TCartFeatureDependencies>
 {
@@ -156,6 +162,7 @@ class ShopDocument extends DocumentAdapter {
   }
 }
 
+/** The cart: the View adds items and shows the count. */
 const features = {
   cart: {
     feature: CartFeature,
@@ -165,6 +172,7 @@ const features = {
   }
 } satisfies TFeatureContract;
 type TFeatures = typeof features;
+/** The document: the View listens to its keyboard shortcut. */
 const adapters = {
   document: {
     adapter: ShopDocument,
@@ -174,12 +182,14 @@ const adapters = {
   }
 } satisfies TAdapterContract;
 type TAdapters = typeof adapters;
+/** The button, the count and the hint. */
 const uiEvents = {
   add: ui<HTMLButtonElement>()(["click"]),
   count: ui<HTMLElement>()([]),
   hint: ui<HTMLElement>()([])
 };
 type TUiEvents = typeof uiEvents;
+/** The selector of each key. */
 const uiElements = { add: "[data-ui='add']", count: "[data-ui='count']", hint: "[data-ui='hint']" };
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 type TCartViewContract = TViewContract<TFeatures, TUiEvents, {}, {}, TAdapters>;
@@ -192,6 +202,7 @@ const countText: TProjectionTemplate<number, HTMLElement> = {
     container.textContent = String(count);
   }
 };
+/** The count, projected from the Query. */
 const cartTemplates = {
   count: bind<TCartViewContract>()({
     template: countText,
@@ -202,6 +213,7 @@ const cartTemplates = {
 } as const;
 type TCartTemplates = typeof cartTemplates;
 
+/** The cart: adds items, shows the count. */
 class CartView extends View<TCartViewContract>
   implements TViewCallbacks<TCartViewContract, TCartTemplates>
 {
@@ -232,13 +244,17 @@ class CartView extends View<TCartViewContract>
   }
 }
 
+/** The only View of the slot. */
 const views = { cart: CartView };
 type TViews = typeof views;
+/** The cart: the Composer queries it. */
 const composerFeatures = {
   cart: { feature: CartFeature, listens: [] as const, queries: [] as const }
 };
 type TComposerFeatures = typeof composerFeatures;
+/** The contract of the Composer. */
 type TSlot = TComposerContract<TComposerFeatures, TViews>;
+/** Always composes the cart. */
 class ShopComposer extends Composer<TSlot> {
   get features() {
     return composerFeatures;
@@ -250,6 +266,7 @@ class ShopComposer extends Composer<TSlot> {
     return [{ view: "cart", key: "cart" }];
   }
 }
+/** The page: one slot for the cart. */
 class ShopFoundation extends Foundation {
   get composers() {
     return { main: { slot: "#main", composer: ShopComposer } } as const;
@@ -275,6 +292,7 @@ const open = (): Application<any> => {
   application.start();
   return application;
 };
+// ─── Test harness ───────────────────────────────────────────────────────────
 const reload = (): void => {
   application?.stop();
   open();

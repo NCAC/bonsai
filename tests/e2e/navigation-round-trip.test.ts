@@ -36,6 +36,7 @@ import {
 import { beforeEach, describe, expect, it } from "@jest/globals";
 import { resetDOM, until } from "../helpers/dom-setup";
 
+/** The router: the View commands a navigation and listens to the route. */
 const features = {
   router: {
     feature: RouterFeature,
@@ -45,19 +46,23 @@ const features = {
   }
 } satisfies TFeatureContract;
 type TFeatures = typeof features;
+/** The links of the View, and where the current route shows. */
 const uiEvents = {
   current: ui<HTMLElement>()([]),
   toA: ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }),
   toB: ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] })
 } satisfies TUIContract;
 type TUiEvents = typeof uiEvents;
+/** The selector of each key. */
 const uiElements = {
   current: "[data-ui='current']",
   toA: "[data-ui='toA']",
   toB: "[data-ui='toB']"
 } satisfies TUIElements<TUiEvents>;
+/** The contract of the navigation View. */
 type TContract = TViewContract<TFeatures, TUiEvents>;
 
+/** Navigates on a click and shows the current route. */
 class NavView extends View<TContract> implements TViewCallbacks<TContract> {
   get features() {
     return features;
@@ -83,13 +88,17 @@ class NavView extends View<TContract> implements TViewCallbacks<TContract> {
   }
 }
 
+/** The router, declared without listening: the Composer always composes the same View. */
 const composerFeatures = {
   router: { feature: RouterFeature, listens: [] as const, queries: [] as const }
 };
 type TComposerFeatures = typeof composerFeatures;
+/** The only View of the slot. */
 const views = { nav: NavView };
 type TViews = typeof views;
+/** The contract of the Composer. */
 type TSlotContract = TComposerContract<TComposerFeatures, TViews>;
+/** Always composes the navigation View. */
 class NavComposer extends Composer<TSlotContract> {
   get features() {
     return composerFeatures;
@@ -101,12 +110,14 @@ class NavComposer extends Composer<TSlotContract> {
     return [{ view: "nav", key: "nav" }];
   }
 }
+/** The page: one slot for the navigation. */
 class Page extends Foundation {
   get composers() {
     return { main: { slot: "#main", composer: NavComposer } } as const;
   }
 }
 
+// ─── Test harness ───────────────────────────────────────────────────────────
 const here = (): string => window.location.pathname + window.location.search;
 
 describe("Navigation — from the click to the address and back", () => {

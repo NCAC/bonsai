@@ -52,8 +52,10 @@ import { resetDOM } from "../helpers/dom-setup";
 // ─── Domain ──────────────────────────────────────────────────────────────────
 
 type TCartState = { items: string[] };
+/** The schema of the state of the cart, also checked on the state of the server. */
 const cartSchema = v.object({ items: v.array(v.pipe(v.string(), v.minLength(1))) });
 
+/** The state of the cart. */
 class CartEntity extends Entity<TCartState, "cart:addItem"> {
   protected defineInitialState(): TCartState {
     return { items: [] };
@@ -62,6 +64,7 @@ class CartEntity extends Entity<TCartState, "cart:addItem"> {
     return cartSchema;
   }
 }
+/** The Channel: add an item; `itemAdded`; the items. */
 type TCartChannel = {
   commands: { addItem: { name: string } };
   events: { itemAdded: { name: string } };
@@ -70,6 +73,7 @@ type TCartChannel = {
 /** Observations of the tests, outside the Entity. */
 const seen = { initialItems: [] as string[][] };
 
+/** The cart: adds an item. */
 class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
   implements TFeatureCallbacks<TCartChannel, CartEntity>
 {
@@ -111,9 +115,12 @@ const features = {
   }
 } satisfies TFeatureContract;
 type TFeatures = typeof features;
+/** The list of the items, and the button that adds one. */
 const uiEvents = { list: ui<HTMLElement>()([]), add: ui<HTMLButtonElement>()(["click"]) };
 type TUiEvents = typeof uiEvents;
+/** The selector of each key. */
 const uiElements = { list: "[data-ui='list']", add: "[data-ui='add']" };
+/** The contract of the View. */
 type TCartContract = TViewContract<TFeatures, TUiEvents>;
 
 /** The list of the items: `<li data-item="socks">socks</li>`, kept by key (ADR-23). */
@@ -143,6 +150,7 @@ const itemList: TProjectionTemplate<readonly string[], ProjectionList<string, Te
     }),
   project: (list, items) => list.reconcile(items)
 };
+/** The list, projected from the Query. */
 const cartTemplates = {
   list: bind<TCartContract>()({
     template: itemList,
@@ -153,6 +161,7 @@ const cartTemplates = {
 } as const;
 type TCartTemplates = typeof cartTemplates;
 
+/** The cart: lists the items, adds one. */
 class CartView extends View<TCartContract>
   implements TViewCallbacks<TCartContract, TCartTemplates>
 {
@@ -191,10 +200,12 @@ class NoteView extends View<TViewContract<{}, {}>> {
   }
 }
 
+/** The Views of the slot. */
 const views = { cart: CartView, note: NoteView };
 type TViews = typeof views;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 type TSlot = TComposerContract<{}, TViews>;
+/** Composes the cart and the note. */
 class ShopComposer extends Composer<TSlot> {
   get features() {
     return {};
@@ -206,6 +217,7 @@ class ShopComposer extends Composer<TSlot> {
     return [{ view: "cart", key: "cart" }, { view: "note", key: "note" }];
   }
 }
+/** The page: one slot for the shop. */
 class ShopFoundation extends Foundation {
   get composers() {
     return { main: { slot: "#main", composer: ShopComposer } } as const;
@@ -218,6 +230,7 @@ const serverPage = `
   <div id="main"><div data-bonsai-part="cart"><ul data-ui="list"><li data-item="socks">socks</li><li data-item="hat">hat</li></ul><button data-ui="add">Add</button><!--server--></div><div data-bonsai-part="promo"><p>Old promotion</p></div></div>
 `;
 
+// ─── Test harness ───────────────────────────────────────────────────────────
 let application: Application<any> | null = null;
 const start = (serverState?: Record<string, unknown>): Application<any> => {
   application = new Application({

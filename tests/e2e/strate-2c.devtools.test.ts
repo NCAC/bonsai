@@ -50,11 +50,13 @@ import { resetDOM } from "../helpers/dom-setup";
 // ─── Domain ──────────────────────────────────────────────────────────────────
 
 type TCartState = { items: string[]; coupon: string | null };
+/** The schema of the state of the cart: an empty item name is refused. */
 const cartSchema = v.object({
   items: v.array(v.pipe(v.string(), v.minLength(1))),
   coupon: v.nullable(v.string())
 });
 
+/** The state of the cart. */
 class CartEntity extends Entity<TCartState, "cart:addItem"> {
   protected defineInitialState(): TCartState {
     return { items: [], coupon: null };
@@ -63,15 +65,18 @@ class CartEntity extends Entity<TCartState, "cart:addItem"> {
     return cartSchema;
   }
 }
+/** The Channel: add an item; `itemAdded`, `itemsChanged`; the count. */
 type TCartChannel = {
   commands: { addItem: { name: string } };
   events: { itemAdded: { name: string }; itemsChanged: { count: number } };
   queries: { count: { params: null; result: number } };
 };
+/** What a handler of the Feature receives. */
 type TCartContext = TFeatureContext<TCartChannel, CartEntity>;
 /** Observations of the tests, outside the Entity. */
 const seen = { changes: [] as Array<{ intent: string; keys: readonly string[] }> };
 
+/** The cart: adds an item; says when the items change (I96); records each change for the tests. */
 class CartFeature extends Feature<CartEntity, TCartChannel, "cart">
   implements TFeatureCallbacks<TCartChannel, CartEntity>
 {
@@ -119,14 +124,18 @@ const features = {
   }
 } satisfies TFeatureContract;
 type TFeatures = typeof features;
+/** The count, the button that adds, and the one that adds an invalid item. */
 const uiEvents = {
   count: ui<HTMLElement>()([]),
   add: ui<HTMLButtonElement>()(["click"]),
   bad: ui<HTMLButtonElement>()(["click"])
 };
 type TUiEvents = typeof uiEvents;
+/** The selector of each key. */
 const uiElements = { count: "[data-ui='count']", add: "[data-ui='add']", bad: "[data-ui='bad']" };
+/** The contract of the View. */
 type TCartContract = TViewContract<TFeatures, TUiEvents>;
+/** The count, as a text. */
 const countText: TProjectionTemplate<number, HTMLElement> = {
   create: (count) => document.createTextNode(String(count)),
   setup: (container) => container,
@@ -134,6 +143,7 @@ const countText: TProjectionTemplate<number, HTMLElement> = {
     container.textContent = String(count);
   }
 };
+/** The count, projected from the Query. */
 const cartTemplates = {
   count: bind<TCartContract>()({
     template: countText,
@@ -144,6 +154,7 @@ const cartTemplates = {
 } as const;
 type TCartTemplates = typeof cartTemplates;
 
+/** The cart: shows the count, adds items. */
 class CartView extends View<TCartContract>
   implements TViewCallbacks<TCartContract, TCartTemplates>
 {
@@ -171,10 +182,12 @@ class CartView extends View<TCartContract>
   onCartItemAddedEvent(): void {}
 }
 
+/** The only View of the slot. */
 const views = { cart: CartView };
 type TViews = typeof views;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 type TSlot = TComposerContract<{}, TViews>;
+/** Always composes the cart. */
 class ShopComposer extends Composer<TSlot> {
   get features() {
     return {};
@@ -186,6 +199,7 @@ class ShopComposer extends Composer<TSlot> {
     return [{ view: "cart", key: "cart" }];
   }
 }
+/** The page: one slot for the cart. */
 class ShopFoundation extends Foundation {
   get composers() {
     return { main: { slot: "#main", composer: ShopComposer } } as const;
@@ -195,6 +209,7 @@ class ShopFoundation extends Foundation {
 // ─── Gate ────────────────────────────────────────────────────────────────────
 
 let application: Application<any> | null = null;
+// ─── Test harness ───────────────────────────────────────────────────────────
 const start = (
   options: { devTools?: boolean; traceLimit?: number } = { devTools: true }
 ): Application<any> => {

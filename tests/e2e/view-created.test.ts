@@ -289,7 +289,7 @@ describe("Gate ADR-47 — onCreated", () => {
         return `<p>jamais écrit</p>`;
       }
       onCreated(): void {
-        throw new Error("échec à la création");
+        throw new Error("failure at creation");
       }
     }
     const views = { failing: Failing } as const;
@@ -316,7 +316,7 @@ describe("Gate ADR-47 — onCreated", () => {
     } catch (error) {
       cause = String((error as Error).cause);
     }
-    expect(cause).toMatch(/échec à la création/);
+    expect(cause).toMatch(/failure at creation/);
     expect($("#panel").innerHTML).toBe("");
   });
 });
