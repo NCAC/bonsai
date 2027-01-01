@@ -78,7 +78,7 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | [ADR-44](ADR-44-capture-des-saisies.md) | Capture des valeurs d'un contrôle de formulaire : `capture: ["value" \| "checked"]` par clé, lue au préambule, typée dans le fait ; `TProjectionRead` abandonné | 🟢 ✅ |
 | [ADR-45](ADR-45-markup-de-la-view.md) | `get template()` renommé `get markup()` : « template » ne désigne plus que ce qui projette des données ; l'ancien nom est refusé au démarrage (`RENAMED_DECLARATION`) | 🟢 ✅ |
 | [ADR-46](ADR-46-element-racine-de-la-view.md) | Élément racine fourni par le serveur : `uiElements.root` (exclusif de `markup`), résolu dans le slot et adopté sans mutation ; `root` par entrée de composition pour N instances | 🟢 ✅ |
-| [ADR-47](ADR-47-initialisation-de-la-view.md) | `onInit(context)` de la View et des Behaviors : `query` et `local`, sans `trigger`, effets préparés ; `getUI` n'écrit que ce qui change (hydratation sans mutation) | 🟢 ⏳ |
+| [ADR-47](ADR-47-creation-de-la-view.md) | `onCreated(context)` de la View et des Behaviors : `query` et `local`, sans `trigger`, effets préparés ; `getUI` n'écrit que ce qui change (hydratation sans mutation) | 🟢 ✅ |
 
 ### Rendu
 

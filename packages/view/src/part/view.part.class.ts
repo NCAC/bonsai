@@ -140,6 +140,8 @@ export abstract class PresentationPart<TContract extends TViewContract = TViewCo
           )
       );
     };
+    // ADR-47: each write first compares the value in place, so that re-projecting
+    // what is already there (the HTML of the server, at adoption) changes nothing (H4).
     return {
       text: (value) => {
         const guarded = `ui.${key}.text()`;
@@ -152,24 +154,28 @@ export abstract class PresentationPart<TContract extends TViewContract = TViewCo
         });
         write("text", (element) => {
           refuseAttributedContent({ node: element, write: guarded, component });
-          element.textContent = value;
+          if (element.textContent !== value) element.textContent = value;
         });
       },
       attribute: (name, value) =>
         write(`attr:${name}`, (element) => {
-          element.setAttribute(name, value);
+          if (element.getAttribute(name) !== value) element.setAttribute(name, value);
         }),
       toggleClass: (className, force) =>
         write(`class:${className}`, (element) => {
+          // With `force`, the DOM leaves a class already in the requested state untouched.
           element.classList.toggle(className, force);
         }),
       visible: (show) =>
         write("visible", (element) => {
-          element.style.display = show ? "" : "none";
+          const display = show ? "" : "none";
+          if (element.style.display !== display) element.style.display = display;
         }),
       style: (property, value) =>
         write(`style:${property}`, (element) => {
-          element.style.setProperty(property, value);
+          if (element.style.getPropertyValue(property) !== value) {
+            element.style.setProperty(property, value);
+          }
         })
     };
   }

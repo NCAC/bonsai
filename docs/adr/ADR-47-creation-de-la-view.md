@@ -1,10 +1,10 @@
-# ADR-47 — `onInit` : initialiser la projection d'une View
+# ADR-47 — `onCreated` : la première projection d'une View
 
 | Champ | Valeur |
 | --- | --- |
 | **Statut** | 🟢 Accepted |
 | **Invariants impactés** | I39, I48, I82, D18 |
-| **Livré** | ⏳ |
+| **Livré** | ✅ 1.0.0-rc.2 — gate `tests/e2e/view-created.test.ts`, guide du rendu (N1) |
 | **Spec** | [view.md §3](../spec/4-couche-concrete/view.md#3-handlers-et-contextes) |
 
 ## Contexte
@@ -21,10 +21,10 @@ compte 5 autres copies dans ses gates.
 
 ## Décision
 
-### 1. `onInit(context)`, handler facultatif de la View et de ses Behaviors
+### 1. `onCreated(context)`, handler facultatif de la View et de ses Behaviors
 
 ```typescript
-onInit(context: TInitContext<TContract>): void {
+onCreated(context: TCreatedContext<TContract>): void {
   this.#showCount(context.query("cart:summary", null).count);
 }
 onCartChangedEvent({ count }: { count: number }): void {
@@ -40,15 +40,19 @@ onCartChangedEvent({ count }: { count: number }): void {
   dans l'ordre de déclaration.
 - **DOM.** `getUI` y prépare des effets, engagés après la validation de l'unité (C.3) : aucun élément
   brut n'est exposé (I39). Une unité qui échoue n'écrit rien (G7).
-- **Contexte.** `TInitContext` offre ce qu'offre le contexte d'un Event : `query`, et `local` et
+- **Contexte.** `TCreatedContext` offre ce qu'offre le contexte d'un Event : `query`, et `local` et
   `updateLocal` avec un état local (ADR-17). Pas de `trigger` : une création n'est pas un fait de
   l'utilisateur, et une Command de l'interface en exige un (D18).
 - **Découverte.** Par son nom, comme les autres handlers (I48). Il est facultatif dans
   `TViewCallbacks` (I82).
+- **Nom.** Comme les autres handlers, il nomme ce qui est arrivé à la View : sa création, décidée par
+  son Composer. Il s'exécute une seule fois, y compris pour une View qui adopte un élément du serveur
+  (ADR-46) : la View est créée, son élément est adopté. Il n'a pas de pendant à la destruction : rien
+  ne se projette pendant la cascade.
 
 ### 2. `getUI` n'écrit que ce qui change
 
-Sur une page rendue par le serveur, `onInit` réécrit des valeurs déjà présentes. Pour que l'adoption
+Sur une page rendue par le serveur, `onCreated` réécrit des valeurs déjà présentes. Pour que l'adoption
 reste sans mutation (H4), chaque écriture de `getUI` compare d'abord la valeur en place :
 
 | Opération | N'écrit pas si |
@@ -59,11 +63,11 @@ reste sans mutation (H4), chaque écriture de `getUI` compare d'abord la valeur 
 | `style(property, value)` | la propriété vaut déjà `value` |
 | `visible(show)` | `display` est déjà dans l'état demandé |
 
-La règle vaut pour tous les handlers N1, pas seulement pour `onInit`.
+La règle vaut pour tous les handlers N1, pas seulement pour `onCreated`.
 
 ### 3. Place de N1, N2 et N3
 
-- **N1** (`getUI` dans `onInit` et les handlers) : le texte, les attributs, les classes d'un élément.
+- **N1** (`getUI` dans `onCreated` et les handlers) : le texte, les attributs, les classes d'un élément.
 - **N2, N3** (bindings et templates) : les listes à clés, les branches et les structures qui se
   créent ou se retirent.
 
@@ -73,6 +77,11 @@ La règle vaut pour tous les handlers N1, pas seulement pour `onInit`.
   où `getUI(...).text()` suffit. Il aurait aussi été cantonné au texte ; un attribut aurait demandé un
   second template.
 - **Restaurer `onAttach(element)`** : donne l'élément brut, contraire à I39.
+- **Autres noms.** `onInit` : celui de la Feature, où il initialise l'état, une fois au démarrage ;
+  ici, c'est la projection, à chaque création. `onMount` : exclu par la spec du cycle de vie, et faux
+  pour une View adoptée. `onCreate` : impératif, hors de la convention des handlers. `onResolved` :
+  laisse croire qu'il revient à chaque `resolve` du Composer, alors qu'une View conservée n'est pas
+  recréée.
 - **Projeter l'état initial par le payload d'un Event de démarrage** : un Event qui ne correspond à
   aucun changement du domaine, et rien pour une View créée plus tard.
 
@@ -80,6 +89,6 @@ La règle vaut pour tous les handlers N1, pas seulement pour `onInit`.
 
 - La boutique d'exemple remplace ses 8 usages de `textTemplate` par `getUI`, et supprime
   `shop.text-template.ts`.
-- Le guide du rendu présente N1 avec `onInit`, et réserve N2 et N3 aux structures.
+- Le guide du rendu présente N1 avec `onCreated`, et réserve N2 et N3 aux structures.
 - Le même code de View donne la bonne valeur dans les trois cas : création côté client, rendu par le
   serveur, adoption à l'hydratation.

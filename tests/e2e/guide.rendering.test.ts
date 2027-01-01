@@ -86,12 +86,13 @@ afterEach(() => {
   app = null;
 });
 
-describe("Guide du rendu — N1 : getUI dans un handler", () => {
-  it("rien n'est projeté avant le premier Event ; ensuite le handler écrit", () => {
-    start();
-    expect(text("#remaining [data-ui='count']")).toBe("0");
-    add("Arroser l'érable");
+describe("Guide du rendu — N1 : getUI dans onCreated et les handlers", () => {
+  it("onCreated écrit l'état du domaine à la création ; ensuite le handler écrit", () => {
+    start({ tasks: { tasks: [{ id: "t1", title: "Arroser l'érable", done: false }] } });
+    // Sans attendre un Event : le markup disait 0, le domaine dit 1.
     expect(text("#remaining [data-ui='count']")).toBe("1");
+    add("Tailler le genévrier");
+    expect(text("#remaining [data-ui='count']")).toBe("2");
   });
 });
 

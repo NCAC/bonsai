@@ -18,8 +18,8 @@
 
 | Besoin | Niveau | Outil |
 | --- | --- | --- |
-| Réagir à un Event par une écriture ponctuelle | **N1** | `this.getUI(clé).text(…)` dans le handler de l'Event |
-| Afficher une donnée du domaine dès la création, puis la suivre | **N2** | `get templates()` + `bind<TContract>()` + un `TProjectionTemplate` |
+| Écrire un texte, un attribut, une classe, dès la création puis à chaque Event | **N1** | `this.getUI(clé)` dans `onCreated` et dans le handler de l'Event |
+| Déclarer une zone nourrie par une Query et relancée par des Events | **N2** | `get templates()` + `bind<TContract>()` + un `TProjectionTemplate` |
 | Afficher une liste ou des branches | **N3** | un template Pug compilé, lié de la même façon |
 | Faire dépendre l'affichage d'un état de présentation (filtre, onglet) | N2 / N3 | `bindLocal<TContract>()` et `local` |
 | Reprendre une page rendue par le serveur | tous | `start({ serverState })` : les templates adoptent les nœuds (`setup`) |
@@ -32,7 +32,7 @@
 ## Table des matières
 
 1. [Le domaine de l'exemple](#1-le-domaine-de-lexemple)
-2. [N1 — `getUI` dans un handler](#2-n1--getui-dans-un-handler)
+2. [N1 — `getUI` dans `onCreated` et les handlers](#2-n1--getui-dans-oncreated-et-les-handlers)
 3. [N2 — un template écrit à la main](#3-n2--un-template-écrit-à-la-main)
 4. [N3 — un template Pug compilé](#4-n3--un-template-pug-compilé)
 5. [Hydratation : adopter le HTML du serveur](#5-hydratation--adopter-le-html-du-serveur)
@@ -113,10 +113,11 @@ export class TasksFeature
 }
 ```
 
-## 2. N1 — `getUI` dans un handler
+## 2. N1 — `getUI` dans `onCreated` et les handlers
 
-Le plus direct : la View écoute l'Event, et son handler écrit avec `getUI`. L'écriture est un
-effet préparé, engagé après la validation de l'unité.
+Le plus direct : la View lit l'état du domaine à sa création, dans `onCreated`, puis écoute l'Event
+et écrit chaque changement. Dans les deux cas, elle écrit avec `getUI` : l'écriture est un effet
+préparé, engagé après la validation de l'unité.
 
 ```typescript
 const remainingFeatures = {
@@ -124,7 +125,7 @@ const remainingFeatures = {
     feature: TasksFeature,
     listens: ["changed"] as const,
     triggers: [] as const,
-    queries: [] as const
+    queries: ["remaining"] as const
   }
 } satisfies TFeatureContract;
 const remainingUi = { count: ui<HTMLElement>()([]) } satisfies TUIContract;
@@ -145,8 +146,15 @@ export class RemainingView extends View<TRemainingContract>
   override get markup() {
     return `<p>Reste <strong data-ui="count">0</strong> tâche(s)</p>`;
   }
-  // N1 : le handler de l'Event écrit lui-même ; rien n'est projeté avant le premier Event.
+  // N1 : à la création, la View lit l'état du domaine et l'écrit (ADR-47)…
+  onCreated(context: TCreatedContext<TRemainingContract>): void {
+    this.#show(context.query("tasks:remaining", null));
+  }
+  // … puis le handler de l'Event écrit chaque changement.
   onTasksChangedEvent({ remaining }: { remaining: number }): void {
+    this.#show(remaining);
+  }
+  #show(remaining: number): void {
     this.getUI("count").text(String(remaining));
   }
 }
@@ -154,10 +162,17 @@ export class RemainingView extends View<TRemainingContract>
 
 ### Points clés
 
-- **Rien n'est projeté avant le premier Event.** Le compteur affiche le `0` du `markup`
-  statique, même si le domaine a déjà des tâches (par exemple venues du serveur). C'est la
-  limite du N1 : il réagit, il ne lit pas.
-- `getUI` ne s'utilise que dans un handler ; une clé sans élément dans la part est une erreur.
+- **`onCreated` donne la bonne valeur dès la création** ([ADR-47](../adr/ADR-47-creation-de-la-view.md)).
+  Sans lui, le compteur afficherait le `0` du `markup` jusqu'au premier Event, même si le
+  domaine a déjà des tâches : une View créée pendant la navigation serait fausse à sa naissance.
+- Son contexte est celui d'un Event : `query`, pas de `trigger` (une création n'est pas un fait
+  de l'utilisateur, D18).
+- **`getUI` n'écrit que ce qui change.** Réécrire à la création le texte qu'un serveur a déjà
+  rendu ne modifie rien : l'hydratation reste sans mutation.
+- `getUI` ne s'utilise que dans `onCreated` et les handlers ; une clé sans élément dans la part
+  est une erreur.
+- **N1 ou N2 ?** Un texte, un attribut, une classe : N1. Une liste à clés, une branche, une
+  structure qui se crée ou se retire : N2 ou N3.
 - Le `markup` est du HTML **statique**, écrit à la création : il ne lit ni le
   domaine ni les paramètres de création. Dans Bonsai, « template » désigne toujours ce qui
   projette des données : `get templates()` et le `template` d'un binding.
@@ -249,7 +264,8 @@ du mauvais type, ou un `select` dont le résultat ne convient pas au template ne
 - `implements TViewCallbacks<TContract, typeof summaryTemplates>` dispense de handler les
   Events cités dans un `on` : le binding les traite. Les autres Events écoutés exigent un
   handler (I82).
-- La Query est lue **à la création** : contrairement au N1, la zone est juste dès le départ.
+- La Query est lue **à la création**, comme le fait `onCreated` en N1 ; le binding la relance
+  ensuite de lui-même, sans handler.
 - `project` garde ses écritures (`if (… !== text)`) : une projection sans changement n'écrit
   rien, ce qui rend aussi l'hydratation silencieuse.
 
@@ -421,7 +437,7 @@ app.start({ serverState: { tasks: { tasks: [{ id: "t1", title: "Arroser l'érabl
   sont les mêmes, `project` n'écrit rien (H2 à H4). La gate le vérifie : **aucune mutation**
   du DOM au démarrage, et les nœuds de la liste sont les mêmes objets qu'avant.
 - Les parts adoptées sont vivantes : un clic est admis et traité comme en SPA.
-- Le niveau N1 n'a rien à adopter : son contenu est celui du HTML reçu, jusqu'au premier Event.
+- En N1, `onCreated` réécrit les valeurs déjà rendues : `getUI` les compare et n'écrit rien.
 
 ## 6. Règles et pièges
 
