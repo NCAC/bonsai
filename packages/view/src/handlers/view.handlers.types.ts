@@ -120,6 +120,22 @@ export type TLocalContext<TContract extends TViewContract = TViewContract> =
   & TLocalRead<TContract>;
 
 /**
+ * Context of `onCreated` (ADR-47): what an Event offers. No `trigger`: a
+ * creation is not a fact of the user (D18).
+ */
+export type TCreatedContext<TContract extends TViewContract = TViewContract> = TEventContext<
+  TContract
+>;
+
+/**
+ * ADR-47 — optional handler of the creation of a View or a Behavior, run once in
+ * the unit of its creator: its first projection, from the state of the domain.
+ */
+export type TCreatedCallbacks<TContract extends TViewContract> = {
+  onCreated?: (context: TCreatedContext<TContract>) => void;
+};
+
+/**
  * N1 callbacks of the local state (ADR-17): optional, one per top-level key,
  * called at the end of a handler when the value of that key changed.
  */

@@ -21,6 +21,9 @@ export function localHandlerName(key: string): string {
   return `onLocal${capitalize(key)}Updated`;
 }
 
+/** ADR-47 — handler of the creation of a View or a Behavior: its first projection. */
+export const CREATED_HANDLER = "onCreated";
+
 /**
  * Names of the methods an instance inherits from its subclasses, up to (and
  * excluding) the abstract base: the candidates for I48 handler discovery.

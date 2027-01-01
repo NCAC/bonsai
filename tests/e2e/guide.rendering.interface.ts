@@ -8,6 +8,7 @@
 import {
   bind,
   bindLocal,
+  type TCreatedContext,
   type TFact,
   type TFactContext,
   type TFeatureContract,
@@ -30,7 +31,7 @@ const remainingFeatures = {
     feature: TasksFeature,
     listens: ["changed"] as const,
     triggers: [] as const,
-    queries: [] as const
+    queries: ["remaining"] as const
   }
 } satisfies TFeatureContract;
 const remainingUi = { count: ui<HTMLElement>()([]) } satisfies TUIContract;
@@ -51,8 +52,15 @@ export class RemainingView extends View<TRemainingContract>
   override get markup() {
     return `<p>Reste <strong data-ui="count">0</strong> tâche(s)</p>`;
   }
-  // N1 : le handler de l'Event écrit lui-même ; rien n'est projeté avant le premier Event.
+  // N1 : à la création, la View lit l'état du domaine et l'écrit (ADR-47)…
+  onCreated(context: TCreatedContext<TRemainingContract>): void {
+    this.#show(context.query("tasks:remaining", null));
+  }
+  // … puis le handler de l'Event écrit chaque changement.
   onTasksChangedEvent({ remaining }: { remaining: number }): void {
+    this.#show(remaining);
+  }
+  #show(remaining: number): void {
     this.getUI("count").text(String(remaining));
   }
 }

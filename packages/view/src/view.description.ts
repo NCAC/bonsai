@@ -6,7 +6,7 @@ import {
   type TUnitContext,
   wasAdopted
 } from "@bonsai/kernel";
-import { channelHandlerName, uiHandlerName } from "./handlers/view.handler-names";
+import { channelHandlerName, CREATED_HANDLER, uiHandlerName } from "./handlers/view.handler-names";
 import type { TFact } from "./handlers/view.handlers.types";
 import type { TPartRuntime } from "./part/view.part.types";
 import type { TCheckedBinding } from "./render/view.template-check.types";
@@ -120,6 +120,8 @@ export function describeView(parameters: {
               ));
           }
         }
+        // ADR-47: the first projection, the View's first, then its Behaviors'.
+        treat(context, { parts, reactions: createdReactions(parts, context), rerun: new Map() });
         for (const [key, { slot, composer }] of Object.entries(composers())) {
           if (key in view.uiEvents) {
             throw new BonsaiError(
@@ -307,4 +309,19 @@ function treat(
         ));
     }
   });
+}
+
+/** ADR-47 — the `onCreated` handler of each part that declares one, with its context. */
+function createdReactions(parts: readonly TPartRuntime[], context: TUnitContext): TReaction[] {
+  const reactions: TReaction[] = [];
+  for (const part of parts) {
+    const handler = part.receiver[CREATED_HANDLER];
+    if (typeof handler !== "function") continue;
+    reactions.push({
+      part,
+      action: () =>
+        (handler as (context: unknown) => void).call(part.receiver, part.eventContext(context))
+    });
+  }
+  return reactions;
 }
