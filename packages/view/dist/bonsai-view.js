@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
- * Date: 2027-01-01T17:56:00.468Z
+ * Date: 2027-01-01T20:45:18.787Z
  */
 import { holdsAttributedContent, partElement, wasAdopted, capture, describeComponent, DESCRIBE } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';
@@ -1594,7 +1594,7 @@ var _Behavior_params;
 /** @internal Gives a Behavior instance the parameters its View declared. */
 const GIVE_PARAMS = Symbol("bonsai.giveParams");
 /**
- * Behavior — reusable, blind part of the code of a View (ADR-21, théorie 16.7).
+ * Behavior — reusable, blind part of the code of a View (ADR-21, theory §16.7).
  * Same declarations as a View (`features`, `uiEvents`, `uiElements`,
  * `localState`, `templates` on its own keys) and the same handler contexts;
  * no `template`, no `composers`, no `behaviors`: it has no part.
@@ -1758,6 +1758,7 @@ _a$1 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionLis
 var _ProjectionSwitch_instances, _a, _ProjectionSwitch_start, _ProjectionSwitch_end, _ProjectionSwitch_branch, _ProjectionSwitch_nodes, _ProjectionSwitch_first, _ProjectionSwitch_findEnd, _ProjectionSwitch_mismatch;
 const START = /^bonsai-if:(-?\d+)$/;
 const END = "/bonsai-if";
+/** The conditional zone of a template: the active branch between two comment markers. */
 class ProjectionSwitch {
     /** Markers and content of a branch, as `create()` of a template inserts them. */
     static create(branch, content) {
@@ -2144,7 +2145,7 @@ function describeListens(parts) {
     });
 }
 /**
- * One treatment (théorie 16.7, ADR-17): the reactions, the View's first, then
+ * One treatment (theory §16.7, ADR-17): the reactions, the View's first, then
  * the N1 callbacks of each part whose local state changed, then one pass on
  * the bindings re-run by the Event or by those changes — all in the same unit.
  */

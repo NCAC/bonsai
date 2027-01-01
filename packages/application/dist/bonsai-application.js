@@ -1,7 +1,7 @@
 /**
  * @bonsai/application - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
- * Date: 2026-12-28T17:41:44.903Z
+ * Date: 2027-01-01T20:45:29.207Z
  */
 import { BonsaiError, isDev } from '@bonsai/error';
 import { BonsaiNamespaceError, RESTORE_ENTITY, describeFeature, assertValidNamespace } from '@bonsai/feature';
@@ -167,7 +167,7 @@ function checkFeatureAdapterReferences(feature, dependencies, adapters) {
     }
 }
 
-/** The DevTools, and the sink through which the Application feeds their listeners. */
+/** Creates the DevTools of an Application, reading its root once started (ADR-40). */
 function createDevTools(rootOf) {
     const listeners = new Set();
     const started = () => {
@@ -255,6 +255,11 @@ function createDevTools(rootOf) {
 }
 
 var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_release, _Application_started, _Application_root, _Application_featureInstances, _Application_serverState, _Application_traceLimit, _Application_devTools, _Application_startRoot, _Application_traceSink, _Application_validateManifest;
+/**
+ * The Application: the single entry point of a Bonsai program. It takes the
+ * Manifest of the Features and the Foundation, starts the root (§2.5, C.1),
+ * adopts the state rendered by the server (ADR-24), and stops everything.
+ */
 class Application {
     constructor(options) {
         _Application_instances.add(this);

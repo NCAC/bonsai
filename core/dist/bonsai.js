@@ -17083,7 +17083,7 @@ function runUnit(state, { owner, cause, body, right = false }) {
     if (failure === null && unit.poisoned !== null) {
         // The author intercepted a Query failure: the unit fails anyway (G7).
         failure = {
-            error: new TransportError("UNRECOVERABLE", "Query refusée ou en échec : l'unité est annulée et ne peut pas reprendre localement (G7)", unit.poisoned.error)
+            error: new TransportError("UNRECOVERABLE", "Query refused or failed: the unit is cancelled and cannot resume locally (G7)", unit.poisoned.error)
         };
     }
     if (failure === null)
