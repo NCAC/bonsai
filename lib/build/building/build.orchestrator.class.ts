@@ -54,47 +54,47 @@ export class BuildOrchestrator {
    */
   public async build(components: TOrganizedComponents): Promise<boolean> {
     try {
-      this.logger.info("=== Démarrage du build complet ===");
+      this.logger.info("=== Starting the full build ===");
 
       // 1. External libraries, in parallel
-      this.logger.info("Étape 1: Build des bibliothèques externes (parallèle)");
+      this.logger.info("Step 1: building the external libraries (in parallel)");
       const librariesSuccess = await this.buildLibraries(components.libraries);
       if (!librariesSuccess) {
         this.logger.warn(
-          "Des erreurs sont survenues lors du build des bibliothèques."
+          "Errors occurred while building the libraries."
         );
       }
 
       // 2. Internal packages, in sequence
-      this.logger.info("Étape 2: Build des packages internes (séquentiel)");
+      this.logger.info("Step 2: building the internal packages (in sequence)");
       const packagesSuccess = await this.buildPackages(components.packages);
       if (!packagesSuccess) {
         this.logger.warn(
-          "Des erreurs sont survenues lors du build des packages."
+          "Errors occurred while building the packages."
         );
       }
 
       // 3. The framework, last: it depends on every other component
-      this.logger.info("Étape 3: Build du framework");
+      this.logger.info("Step 3: building the framework");
       const frameworkSuccess = await this.buildFramework(components.framework);
       if (!frameworkSuccess) {
-        this.logger.error("Échec du build du framework.");
+        this.logger.error("The build of the framework failed.");
         return false;
       }
 
       const overallSuccess = frameworkSuccess && librariesSuccess && packagesSuccess;
 
       if (overallSuccess) {
-        this.logger.success("Build complet terminé avec succès!");
+        this.logger.success("Full build done successfully!");
       } else {
         this.logger.warn(
-          "Build complet terminé avec des avertissements ou erreurs."
+          "Full build done, with warnings or errors."
         );
       }
 
       return overallSuccess;
     } catch (error) {
-      this.logger.error("Erreur critique pendant le build:", error);
+      this.logger.error("Critical error during the build:", error);
       return false;
     }
   }
@@ -112,11 +112,11 @@ export class BuildOrchestrator {
    */
   private async buildLibraries(libraries: TPackage[]): Promise<boolean> {
     if (libraries.length === 0) {
-      this.logger.info("Aucune bibliothèque à builder.");
+      this.logger.info("No library to build.");
       return true;
     }
 
-    this.logger.info(`Building ${libraries.length} libraries en parallèle...`);
+    this.logger.info(`Building ${libraries.length} libraries in parallel...`);
 
     // Build, with the cache
     const buildPromises = libraries.map(async (library) => {
@@ -124,9 +124,9 @@ export class BuildOrchestrator {
       const target = { libraryName: library.name };
       if (existsSync(builtArtifact(library, true)) && (await cache.isValid(target))) {
         this.logger.info(
-          `Cache valide pour la bibliothèque ${library.name}, build ignoré.`
+          `Valid cache for the library ${library.name}, build skipped.`
         );
-        await cache.read(target); // (optionnel, ici pas d'artefact à restaurer)
+        await cache.read(target); // (optional: no artefact to restore here)
         // Fix: force the cache onto the disk if it does not exist yet
         await cache.write(target);
         return true;
@@ -148,24 +148,24 @@ export class BuildOrchestrator {
       if (typeof (libraryCache as any).saveCacheToDisk === "function") {
         await (libraryCache as any).saveCacheToDisk();
         this.logger.info(
-          "[CACHE] library-cache.json sauvegardé après build des bibliothèques."
+          "[CACHE] library-cache.json saved after building the libraries."
         );
       }
     } catch (error) {
       this.logger.warn(
-        "[CACHE] Erreur lors de la sauvegarde du cache library-cache.json : " +
+        "[CACHE] Error while saving the cache library-cache.json: " +
           error
       );
     }
 
     if (allSucceeded) {
       this.logger.success(
-        "Toutes les bibliothèques ont été buildées avec succès."
+        "Every library was built successfully."
       );
     } else {
       const failedCount = results.filter((result) => !result).length;
       this.logger.warn(
-        `${failedCount} bibliothèque(s) n'ont pas pu être buildées correctement.`
+        `${failedCount} library(ies) could not be built.`
       );
     }
 
@@ -177,7 +177,7 @@ export class BuildOrchestrator {
    */
   private async buildPackages(packages: TPackage[]): Promise<boolean> {
     if (packages.length === 0) {
-      this.logger.info("Aucun package à builder.");
+      this.logger.info("No package to build.");
       return true;
     }
 
@@ -185,7 +185,7 @@ export class BuildOrchestrator {
     const sortedPackages = this.sortPackagesByDependencies(packages);
 
     this.logger.info(
-      `Building ${sortedPackages.length} packages séquentiellement...`
+      `Building ${sortedPackages.length} packages in sequence...`
     );
 
     let allSucceeded = true;
@@ -202,13 +202,13 @@ export class BuildOrchestrator {
       );
       if (staleDependency) {
         this.logger.info(
-          `${packageInformation.name} : dépendance ${staleDependency} reconstruite, cache ignoré.`
+          `${packageInformation.name}: dependency ${staleDependency} rebuilt, cache skipped.`
         );
       } else if (
         existsSync(builtArtifact(packageInformation, false)) && (await cache.isValid(target))
       ) {
         this.logger.info(
-          `Cache valide pour le package ${packageInformation.name}, build ignoré.`
+          `Valid cache for the package ${packageInformation.name}, build skipped.`
         );
         await cache.read(target);
         continue;
@@ -218,7 +218,7 @@ export class BuildOrchestrator {
       if (success) {
         await cache.write(target);
       } else {
-        this.logger.error(`Échec du build du package ${packageInformation.name}`);
+        this.logger.error(`The build of the package ${packageInformation.name} failed`);
         allSucceeded = false;
       }
     }
@@ -229,25 +229,25 @@ export class BuildOrchestrator {
       if (typeof (packageCache as any).saveCacheToDisk === "function") {
         await (packageCache as any).saveCacheToDisk();
         this.logger.info(
-          "[CACHE] cache-index.json sauvegardé après build des packages."
+          "[CACHE] cache-index.json saved after building the packages."
         );
       } else if (typeof (packageCache as any).saveCacheAsync === "function") {
         await (packageCache as any).saveCacheAsync();
         this.logger.info(
-          "[CACHE] cache-index.json sauvegardé après build des packages."
+          "[CACHE] cache-index.json saved after building the packages."
         );
       }
     } catch (error) {
       this.logger.warn(
-        "[CACHE] Erreur lors de la sauvegarde du cache package : " + error
+        "[CACHE] Error while saving the package cache: " + error
       );
     }
 
     if (allSucceeded) {
-      this.logger.success("Tous les packages ont été buildés avec succès.");
+      this.logger.success("Every package was built successfully.");
     } else {
       this.logger.warn(
-        "Certains packages n'ont pas pu être buildés correctement."
+        "Some packages could not be built."
       );
     }
 
@@ -276,7 +276,7 @@ export class BuildOrchestrator {
 
       if (visiting.has(packageName)) {
         this.logger.warn(
-          `Dépendance circulaire détectée impliquant ${packageName}`
+          `Circular dependency detected, involving ${packageName}`
         );
         return;
       }
@@ -312,7 +312,7 @@ export class BuildOrchestrator {
     });
 
     this.logger.info(
-      `Ordre de construction des packages: ${
+      `Build order of the packages: ${
         sorted
           .map((packageInformation) => packageInformation.name)
           .join(" → ")

@@ -44,7 +44,7 @@ if (process.argv.includes("--check")) {
   for (const [path, content] of outputs) {
     if (!existsSync(path) || readFileSync(path, "utf8") !== content) {
       errors.push(
-        `${relative(ROOT, path)} n'est pas à jour : lancer "pnpm invariants"`
+        `${relative(ROOT, path)} is stale: run "pnpm invariants"`
       );
     }
   }
@@ -52,7 +52,7 @@ if (process.argv.includes("--check")) {
     for (const fileName of readdirSync(ROLES_DIRECTORY)) {
       if (!views.has(fileName)) {
         errors.push(
-          `${relative(ROOT, join(ROLES_DIRECTORY, fileName))} n'est plus généré : le supprimer`
+          `${relative(ROOT, join(ROLES_DIRECTORY, fileName))} is no longer generated: remove it`
         );
       }
     }
@@ -65,7 +65,7 @@ if (process.argv.includes("--check")) {
   console.log(
     `✔ ${
       relative(ROOT, OUT)
-    } + ${views.size} vue(s) par rôle (${lines.length} lignes, ${branches.length} branche(s))`
+    } + ${views.size} view(s) by role (${lines.length} lines, ${branches.length} branch(es))`
   );
 }
 

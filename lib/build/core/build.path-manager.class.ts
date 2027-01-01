@@ -51,7 +51,7 @@ export class PathManager {
     this._frameworkPath = join(this._rootPath, "core");
 
     console.log(
-      `PathManager initialisé avec le chemin racine: ${this._rootPath}`
+      `PathManager initialized with the root path ${this._rootPath}`
     );
   }
 
@@ -98,7 +98,7 @@ export class PathManager {
     // Not found: the current directory,
     // with a warning
     console.warn(
-      `⚠️ Impossible de déterminer le chemin racine de Bonsai. Utilisation de ${process.cwd()} par défaut.`
+      `⚠️ Cannot find the root path of Bonsai. Using ${process.cwd()} instead.`
     );
     return process.cwd();
   }

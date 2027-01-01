@@ -132,7 +132,7 @@ export function postProcessDts(
   if (referenceLines.length > 0) {
     content = lines.filter((line) => !REFERENCE_PATTERN.test(line)).join("\n");
     logger.debug(
-      `Post-processing : ${referenceLines.length} triple-slash reference(s) supprimée(s) dans ${dtsPath}`
+      `Post-processing: ${referenceLines.length} triple-slash reference(s) removed from ${dtsPath}`
     );
   }
 
@@ -185,7 +185,7 @@ export function postProcessDts(
 
       writeFileSync(dtsPath, content);
       logger.info(
-        `Post-processing : ${aliasMap.size} namespace(s) renommé(s) → ${
+        `Post-processing: ${aliasMap.size} namespace(s) renamed → ${
           [...aliasMap.values()].join(", ")
         }`
       );

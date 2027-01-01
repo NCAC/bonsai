@@ -70,17 +70,17 @@ export class BuildOptions {
 
       if (validatedOptions.silent && validatedOptions.verbose) {
         this.logger.warn(
-          "Les options silent et verbose sont mutuellement exclusives. silent sera ignoré."
+          "The options silent and verbose exclude each other. silent is ignored."
         );
         validatedOptions.silent = false;
       }
 
-      this.logger.info("Options de build validées:");
+      this.logger.info("Build options validated:");
 
       return validatedOptions;
     } catch (error) {
       this.logger.error(
-        "Erreur lors de la validation des options de build:",
+        "Error while validating the build options:",
         error
       );
       // On error, the default options
@@ -106,7 +106,7 @@ export class BuildOptions {
       });
     } catch (error) {
       this.logger.error(
-        "Erreur lors de la mise à jour des options de build:",
+        "Error while updating the build options:",
         error
       );
     }
@@ -116,28 +116,28 @@ export class BuildOptions {
    * Shows a summary of the build options
    */
   public displaySummary(): void {
-    this.logger.info("=== Options de build ===");
+    this.logger.info("=== Build options ===");
 
     // The other options
     if (this.options.clean) {
-      this.logger.info("Nettoyage préalable: Activé");
+      this.logger.info("Clean first: on");
     }
     if (this.options.forceRebuild) {
-      this.logger.info("Reconstruction forcée: Activée");
+      this.logger.info("Forced rebuild: on");
     }
     if (this.options.verbose) {
-      this.logger.info("Mode verbeux: Activé");
+      this.logger.info("Verbose mode: on");
     }
     if (!this.options.useCache) {
-      this.logger.info("Cache: Désactivé");
+      this.logger.info("Cache: off");
     }
     if (this.options.clearCache) {
-      this.logger.info("Vidage du cache: Activé");
+      this.logger.info("Empty the cache: on");
     }
 
     // Watching the files
     this.logger.info(
-      `Surveillance des fichiers pour rebuild: ${this.options.watch ? "Activée" : "Désactivée"}`
+      `Watching the files to rebuild: ${this.options.watch ? "on" : "off"}`
     );
   }
 }

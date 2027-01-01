@@ -28,7 +28,7 @@ export async function buildFrameworkDts(framework: TFramework): Promise<void> {
     const components = ComponentsRegistry.me().organizedComponents;
     if (!components) {
       throw new Error(
-        "ComponentsRegistry non initialisé — appeler collect() d'abord"
+        "ComponentsRegistry not initialized — call collect() first"
       );
     }
 
@@ -81,7 +81,7 @@ export async function buildFrameworkDts(framework: TFramework): Promise<void> {
     );
 
     // ── 3. tsc --emitDeclarationOnly ──────────────────────
-    logger.debug("Génération des .d.ts individuels (tsc)...");
+    logger.debug("Generating the .d.ts file of each module (tsc)...");
     try {
       execSync(`npx tsc -p "${temporaryTsconfig}"`, {
         cwd: rootPath,
@@ -96,11 +96,11 @@ export async function buildFrameworkDts(framework: TFramework): Promise<void> {
       );
       if (fs.existsSync(barrelDts)) {
         logger.warn(
-          "tsc a émis des erreurs mais les .d.ts ont été générés — on continue"
+          "tsc reported errors but generated the .d.ts files — going on"
         );
       } else {
         throw new Error(
-          `tsc --emitDeclarationOnly a échoué sans produire de .d.ts : ${
+          `tsc --emitDeclarationOnly failed without producing any .d.ts: ${
             tscError.stderr?.toString().slice(0, 500) || tscError.message
           }`
         );
@@ -160,12 +160,12 @@ export async function buildFrameworkDts(framework: TFramework): Promise<void> {
     );
     if (removedReferences > 0) {
       logger.debug(
-        `Post-processing : ${removedReferences} triple-slash reference(s) supprimée(s)`
+        `Post-processing: ${removedReferences} triple-slash reference(s) removed`
       );
     }
     if (Object.keys(renamedNamespaces).length > 0) {
       logger.info(
-        `Post-processing : namespaces renommés — ${
+        `Post-processing: namespaces renamed — ${
           Object.entries(
             renamedNamespaces
           )

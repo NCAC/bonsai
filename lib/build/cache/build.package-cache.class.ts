@@ -97,7 +97,7 @@ export class PackageCache implements ICacheStrategy<{ packageRoot: string }> {
     // Temporary debug log
     // eslint-disable-next-line no-console
     console.info(
-      `[DEBUG] Cache écrit pour le package: ${target.packageRoot}, hash: ${currentHash}`
+      `[DEBUG] Cache written for the package ${target.packageRoot}, hash: ${currentHash}`
     );
     // Log the Map content right before saving
     // eslint-disable-next-line no-console
@@ -128,7 +128,7 @@ export class PackageCache implements ICacheStrategy<{ packageRoot: string }> {
         this.cacheStore = new Map(Object.entries(JSON.parse(data)));
         // eslint-disable-next-line no-console
         console.info(
-          `[CACHE][DEBUG] cache-index.json chargé (${this.cacheStore.size} entrées)`
+          `[CACHE][DEBUG] cache-index.json loaded (${this.cacheStore.size} entries)`
         );
       } else {
         this.cacheStore = new Map();
@@ -140,7 +140,7 @@ export class PackageCache implements ICacheStrategy<{ packageRoot: string }> {
     } catch (error) {
       // eslint-disable-next-line no-console
       console.warn(
-        `[CACHE][DEBUG] Erreur lors du chargement du cache package:`,
+        `[CACHE][DEBUG] Error while loading the package cache:`,
         error
       );
       this.cacheStore = new Map();
@@ -165,12 +165,12 @@ export class PackageCache implements ICacheStrategy<{ packageRoot: string }> {
       );
       // eslint-disable-next-line no-console
       console.info(
-        `[CACHE][DEBUG] cache-index.json écrit (${this.cacheStore.size} entrées)`
+        `[CACHE][DEBUG] cache-index.json written (${this.cacheStore.size} entries)`
       );
     } catch (error) {
       // eslint-disable-next-line no-console
       console.error(
-        `[CACHE] Erreur lors de l'écriture du cache cache-index.json :`,
+        `[CACHE] Error while writing the cache cache-index.json:`,
         error
       );
     }

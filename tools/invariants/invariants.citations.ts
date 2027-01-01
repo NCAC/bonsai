@@ -49,9 +49,9 @@ export function collectCitations(
       const aliasCitation = citations.get(alias);
       if (!aliasCitation) continue;
       report.warnings.push(
-        `${alias} : alias de ${line.id} encore cité (${
+        `${alias}: alias of ${line.id} still cited (${
           [...aliasCitation.typeTests, ...aliasCitation.runtimeTests].join(", ")
-        }) — citer ${line.id}`
+        }) — cite ${line.id}`
       );
       const citation = citationOf(citations, line.id);
       aliasCitation.typeTests.forEach((file) => citation.typeTests.add(file));

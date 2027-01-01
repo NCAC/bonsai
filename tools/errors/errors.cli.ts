@@ -32,14 +32,14 @@ const raisers = collectRaisers(ROOT, codes);
 const errors: string[] = [];
 for (const code of codes) {
   if (raisers.get(code)!.length === 0) {
-    errors.push(`${code} n'est levé par aucun paquet : le retirer du catalogue`);
+    errors.push(`${code} is raised by no package: remove it from the catalogue`);
   }
 }
 
 const markdown = renderCatalogue(sections, raisers);
 if (process.argv.includes("--check")) {
   if (!existsSync(OUT) || readFileSync(OUT, "utf8") !== markdown) {
-    errors.push(`${relative(ROOT, OUT)} n'est pas à jour : lancer "pnpm errors"`);
+    errors.push(`${relative(ROOT, OUT)} is stale: run "pnpm errors"`);
   }
 } else {
   writeFileSync(OUT, markdown);

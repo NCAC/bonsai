@@ -73,7 +73,7 @@ export class BuildCache {
         this.cacheMap = new Map(Object.entries(cacheIndex));
       }
     } catch (error) {
-      this.logger.warn(`Erreur lors de l'initialisation du cache: ${error}`);
+      this.logger.warn(`Error while initializing the cache: ${error}`);
       this.cacheEnabled = false;
     }
   }
@@ -127,7 +127,7 @@ export class BuildCache {
       return true;
     } catch (error) {
       this.logger.debug(
-        `Erreur lors de la vérification du cache pour ${key}: ${error}`
+        `Error while checking the cache for ${key}: ${error}`
       );
       return false;
     }
@@ -166,7 +166,7 @@ export class BuildCache {
       this.saveCacheAsync();
     } catch (error) {
       this.logger.debug(
-        `Erreur lors de la mise à jour du cache pour ${key}: ${error}`
+        `Error while updating the cache for ${key}: ${error}`
       );
     }
   }
@@ -187,7 +187,7 @@ export class BuildCache {
       );
       // No log: an ordinary save
     } catch (error) {
-      this.logger.warn(`Erreur lors de la sauvegarde du cache: ${error}`);
+      this.logger.warn(`Error while saving the cache: ${error}`);
     }
   }
 
@@ -209,7 +209,7 @@ export class BuildCache {
 
     if (removedCount > 0) {
       this.logger.debug(
-        `Nettoyage du cache: ${removedCount} entrées obsolètes supprimées`
+        `Cache cleaned: ${removedCount} stale entries removed`
       );
       // saveCacheAsync() replaces saveCache() (asynchronous)
       this.saveCacheAsync();
@@ -234,7 +234,7 @@ export class BuildCache {
       }
     } catch (error) {
       this.logger.debug(
-        `Erreur lors du calcul des statistiques du cache: ${error}`
+        `Error while computing the statistics of the cache: ${error}`
       );
     }
 
@@ -251,9 +251,9 @@ export class BuildCache {
     try {
       fileSystem.emptyDirSync(this.cacheDirectory);
       this.cacheMap.clear();
-      this.logger.info("Cache vidé avec succès");
+      this.logger.info("Cache emptied successfully");
     } catch (error) {
-      this.logger.error("Erreur lors du vidage du cache:", error);
+      this.logger.error("Error while emptying the cache:", error);
     }
   }
 

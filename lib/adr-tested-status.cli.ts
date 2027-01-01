@@ -167,17 +167,17 @@ function main(): void {
   lines.push("");
 
   if (candidates.length > 0) {
-    lines.push(`🔵 ${candidates.length} ADR(s) candidat(s) à la promotion Accepted → Tested :`);
+    lines.push(`🔵 ${candidates.length} ADR(s) candidate(s) for the promotion Accepted → Tested:`);
     for (const adr of candidates) {
       lines.push(
-        `   ADR-${adr.id} — invariants prouvés : [I${adr.invariants.join(", I")}]`
+        `   ADR-${adr.id} — invariants proved: [I${adr.invariants.join(", I")}]`
       );
     }
     lines.push("");
   }
 
   if (partial.length > 0) {
-    lines.push(`⚠️  ${partial.length} ADR(s) avec couverture partielle :`);
+    lines.push(`⚠️  ${partial.length} ADR(s) with a partial coverage:`);
     for (const { adr, missing } of partial) {
       lines.push(
         `   ADR-${adr.id} — manquants : [I${missing.join(", I")}]`
@@ -187,7 +187,7 @@ function main(): void {
   }
 
   if (uncovered.length > 0) {
-    lines.push(`❌ ${uncovered.length} ADR(s) sans citation d'aucun de leurs invariants :`);
+    lines.push(`❌ ${uncovered.length} ADR(s) citing none of their invariants:`);
     for (const adr of uncovered) {
       lines.push(
         `   ADR-${adr.id} — invariants : [I${adr.invariants.join(", I")}]`
@@ -197,11 +197,11 @@ function main(): void {
   }
 
   if (tested.length > 0) {
-    lines.push(`🔵 ${tested.length} ADR(s) déjà Tested.`);
+    lines.push(`🔵 ${tested.length} ADR(s) already Tested.`);
   }
 
   if (candidates.length === 0 && partial.length === 0 && uncovered.length === 0) {
-    lines.push("✅ Aucun ADR Accepted avec invariants impactés en attente de promotion.");
+    lines.push("✅ No Accepted ADR with impacted invariants is waiting for promotion.");
   }
 
   console.log(lines.join("\n"));

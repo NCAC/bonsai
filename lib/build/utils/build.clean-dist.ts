@@ -14,14 +14,14 @@ async function cleanPackageDist(packagePath: string): Promise<void> {
 
     // Does the dist folder exist?
     if (await fs.pathExists(distPath)) {
-      console.log(`Nettoyage du dossier: ${distPath}`);
+      console.log(`Emptying the folder ${distPath}`);
       // Remove the dist folder
       await fs.remove(distPath);
       // Create it again, empty
       await fs.ensureDir(distPath);
     }
   } catch (error) {
-    console.error(`Erreur lors du nettoyage de ${packagePath}/dist:`, error);
+    console.error(`Error while emptying ${packagePath}/dist:`, error);
     throw error;
   }
 }
@@ -36,7 +36,7 @@ export async function cleanAllDistFromComponents(
   components: TOrganizedComponents
 ): Promise<void> {
   try {
-    console.log("Démarrage du nettoyage de tous les dossiers dist...");
+    console.log("Emptying every dist folder...");
 
     // The framework
     if (components.framework?.rootPath) {
@@ -50,9 +50,9 @@ export async function cleanAllDistFromComponents(
 
     await Promise.all(cleanPromises);
 
-    console.log("Nettoyage de tous les dossiers dist terminé avec succès");
+    console.log("Every dist folder emptied successfully");
   } catch (error) {
-    console.error("Erreur lors du nettoyage des dossiers dist:", error);
+    console.error("Error while emptying the dist folders:", error);
     throw error;
   }
 }

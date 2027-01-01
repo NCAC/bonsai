@@ -19,7 +19,7 @@ const RAW_KEYS: ReadonlyArray<keyof TRawLine> = [
 const toLine = (raw: TRawLine, { file, report }: { file: string; report: TReport }): TLine => {
   for (const key of Object.keys(raw)) {
     if (!RAW_KEYS.includes(key as keyof TRawLine)) {
-      report.errors.push(`${raw.id ?? "?"} (${file}) : clé inconnue "${key}"`);
+      report.errors.push(`${raw.id ?? "?"} (${file}): unknown key "${key}"`);
     }
   }
   return {

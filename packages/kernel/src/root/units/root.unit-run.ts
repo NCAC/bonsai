@@ -59,7 +59,7 @@ export function runUnit(
     failure = {
       error: new TransportError(
         "UNRECOVERABLE",
-        "Query refusée ou en échec : l'unité est annulée et ne peut pas reprendre localement (G7)",
+        "Query refused or failed: the unit is cancelled and cannot resume locally (G7)",
         unit.poisoned.error
       )
     };

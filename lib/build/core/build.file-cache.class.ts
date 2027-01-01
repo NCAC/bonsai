@@ -60,7 +60,7 @@ export class BuildCache {
 
       if (clearCache) {
         this.logger.info(
-          "[CACHE] Vidage explicite du cache de build (--clear-cache)"
+          "[CACHE] Build cache emptied on request (--clear-cache)"
         );
         this.cache.clear();
         await this.saveCache();
@@ -76,23 +76,23 @@ export class BuildCache {
         // The object as a Map
         this.cache = new Map(Object.entries(cacheData));
         this.logger.debug(
-          `[CACHE] Cache chargé depuis le disque avec ${this.cache.size} entrées`
+          `[CACHE] Cache loaded from the disk with ${this.cache.size} entries`
         );
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
           this.logger.warn(
-            `[CACHE] Erreur lors du chargement du cache: ${error}`
+            `[CACHE] Error while loading the cache: ${error}`
           );
         }
         this.logger.info(
-          "[CACHE] Aucun cache trouvé, création d'un cache vierge (premier build ou cache supprimé)"
+          "[CACHE] No cache found: creating an empty one (first build, or cache removed)"
         );
       }
 
       this.initialized = true;
     } catch (error) {
       this.logger.error(
-        `[CACHE] Erreur lors de l'initialisation du cache: ${error}`
+        `[CACHE] Error while initializing the cache: ${error}`
       );
       // On error, go on without a cache
       this.initialized = true;
@@ -114,9 +114,9 @@ export class BuildCache {
           2
         )
       );
-      this.logger.debug(`Cache sauvegardé avec ${this.cache.size} entrées`);
+      this.logger.debug(`Cache saved with ${this.cache.size} entries`);
     } catch (error) {
-      this.logger.error(`Erreur lors de la sauvegarde du cache: ${error}`);
+      this.logger.error(`Error while saving the cache: ${error}`);
     }
   }
 
@@ -129,7 +129,7 @@ export class BuildCache {
       return createHash("md5").update(content).digest("hex");
     } catch (error) {
       this.logger.error(
-        `Erreur lors du calcul du hash pour ${filePath}: ${error}`
+        `Error while computing the hash of ${filePath}: ${error}`
       );
       // On error, a unique hash, to force a rebuild
       return Date.now().toString();

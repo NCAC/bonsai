@@ -67,7 +67,7 @@ export class Builder {
       });
 
       // Build the JavaScript
-      this.logger.info(`Génération du bundle JS pour ${componentName}...`);
+      this.logger.info(`Generating the JavaScript bundle of ${componentName}...`);
       const jsBundle = await rollup(jsRollupConfig);
       await jsBundle.write(jsRollupConfig.output as any);
       await jsBundle.close();
@@ -76,7 +76,7 @@ export class Builder {
       return true;
     } catch (error) {
       this.logger.error(
-        `Erreur lors du build de la library ${componentName}:`,
+        `Error while building the library ${componentName}:`,
         error
       );
       return false;
@@ -151,7 +151,7 @@ export class Builder {
       return true;
     } catch (error) {
       this.logger.error(
-        `Erreur lors du build du package types-only ${componentName}:`,
+        `Error while building the types-only package ${componentName}:`,
         error
       );
       return false;
@@ -184,7 +184,7 @@ export class Builder {
       });
 
       // Build the JavaScript
-      this.logger.info(`Génération du bundle pour ${componentName}...`);
+      this.logger.info(`Generating the bundle of ${componentName}...`);
       const bundle = await rollup(jsRollupConfig);
       await bundle.write(jsRollupConfig.output as any);
       await bundle.close();
@@ -193,7 +193,7 @@ export class Builder {
       return true;
     } catch (error) {
       this.logger.error(
-        `Erreur lors du build du package ${componentName}:`,
+        `Error while building the package ${componentName}:`,
         error
       );
       return false;
@@ -226,26 +226,26 @@ export class Builder {
         });
 
         this.logger.info(
-          `Passe JS — Génération du bundle ESM ${
-            dev ? "de développement" : "de production"
-          } pour ${frameworkName}...`
+          `JavaScript pass — generating the ESM bundle (${
+            dev ? "development" : "production"
+          }) of ${frameworkName}...`
         );
         const jsBundle = await rollup(jsRollupConfig);
         await jsBundle.write(jsRollupConfig.output as any);
         await jsBundle.close();
-        this.logger.success(`Passe JS terminée — ${file}`);
+        this.logger.success(`JavaScript pass done — ${file}`);
       }
 
       // ── Pass 2: DTS — bundle of the TypeScript declarations ──
-      this.logger.info("Passe DTS — Bundling des déclarations TypeScript...");
+      this.logger.info("DTS pass — bundling the TypeScript declarations...");
       await buildFrameworkDts(framework);
-      this.logger.success(`Passe DTS terminée — ${framework.outDtsFile}`);
+      this.logger.success(`DTS pass done — ${framework.outDtsFile}`);
 
       this.logger.success(`Framework ${frameworkName} built successfully`);
       return true;
     } catch (error) {
       this.logger.error(
-        `Erreur lors du build du framework ${frameworkName}:`,
+        `Error while building the framework ${frameworkName}:`,
         error
       );
       return false;
