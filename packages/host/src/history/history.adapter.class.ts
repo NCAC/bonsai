@@ -11,6 +11,26 @@ import { notification, operation } from "../adapter/adapter.description";
 import type { TAdapterDescription, TAdapterReaction } from "../adapter/adapter.description.types";
 import type { THistoryChannel, THistoryObservation, THistoryParams } from "./history.channel.types";
 
+const historyDependencies = {
+  listens: [RouterFeature.channel],
+  triggers: [RouterFeature.channel]
+} as const;
+
+type THistoryDependencies = typeof historyDependencies;
+type THistoryReaction = TAdapterReaction<
+  "interface",
+  THistoryChannel,
+  THistoryObservation,
+  THistoryDependencies
+>;
+
+/** The next observation: a new location reached by `mode`. */
+const advance = (
+  previous: THistoryObservation,
+  location: string,
+  mode: THistoryObservation["mode"]
+): THistoryObservation => Object.freeze({ location, mode, sequence: previous.sequence + 1 });
+
 /**
  * HistoryAdapter — the adapter of the address and of the session history
  * (theory annex A.4, B.3; sheet `docs/adaptateurs/historique.md`; ADR-36).
@@ -43,27 +63,6 @@ import type { THistoryChannel, THistoryObservation, THistoryParams } from "./his
  * follows it for a change of fragment); a traversal is closed by the host
  * notification or after `traversalTimeoutMs` (open point of the sheet, rubric 30).
  */
-
-const historyDependencies = {
-  listens: [RouterFeature.channel],
-  triggers: [RouterFeature.channel]
-} as const;
-
-type THistoryDependencies = typeof historyDependencies;
-type THistoryReaction = TAdapterReaction<
-  "interface",
-  THistoryChannel,
-  THistoryObservation,
-  THistoryDependencies
->;
-
-/** The next observation: a new location reached by `mode`. */
-const advance = (
-  previous: THistoryObservation,
-  location: string,
-  mode: THistoryObservation["mode"]
-): THistoryObservation => Object.freeze({ location, mode, sequence: previous.sequence + 1 });
-
 export class HistoryAdapter extends Adapter<
   "interface",
   THistoryChannel,

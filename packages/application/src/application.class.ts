@@ -25,13 +25,22 @@ import {
   resolveAdapters,
   type TResolvedAdapter
 } from "./application.adapters";
-import { createDevTools, type TBonsaiDevTools } from "./application.devtools";
+import {
+  createDevTools,
+  type TBonsaiDevTools,
+  type TDevToolsBinding
+} from "./application.devtools";
 import type {
   TApplicationOptions,
   TFeaturesManifest,
   TStartOptions
 } from "./application.options.types";
 
+/**
+ * The Application: the single entry point of a Bonsai program. It takes the
+ * Manifest of the Features and the Foundation, starts the root (§2.5, C.1),
+ * adopts the state rendered by the server (ADR-24), and stops everything.
+ */
 export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest> {
   readonly #manifest: TManifest;
   readonly #components: readonly TManifestEntry[];
@@ -52,7 +61,7 @@ export class Application<TManifest extends TFeaturesManifest = TFeaturesManifest
   #serverState: Readonly<Record<string, unknown>> | null = null;
   readonly #traceLimit: number | undefined;
   /** The DevTools and the sink of their listeners, if enabled (ADR-40). */
-  readonly #devTools: ReturnType<typeof createDevTools> | null;
+  readonly #devTools: TDevToolsBinding | null;
 
   constructor(options?: TApplicationOptions<TManifest>) {
     this.#manifest = options?.features ?? ({} as TManifest);

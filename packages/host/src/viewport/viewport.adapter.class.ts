@@ -18,16 +18,6 @@ import type {
   TViewportSize
 } from "./viewport.channel.types";
 
-/**
- * ViewportAdapter — dimensions, breakpoints, orientation, preferences of the
- * user and declared media queries (sheet « viewport », ADR-38).
- *
- * An adapter of the domain, one per root, which changes nothing of the host.
- * Its notifications are of unknown antecedent (C.4): a Feature may integrate
- * them, never treat them as a decision of the user. `resized` is coalesced to
- * one per frame of display (D19).
- */
-
 type TViewportReaction = TAdapterReaction<
   "domain",
   TViewportChannel,
@@ -68,6 +58,15 @@ const orderBreakpoints = (
   return ordered;
 };
 
+/**
+ * ViewportAdapter — dimensions, breakpoints, orientation, preferences of the
+ * user and declared media queries (sheet `docs/adaptateurs/viewport.md`, ADR-38).
+ *
+ * An adapter of the domain, one per root, which changes nothing of the host.
+ * Its notifications are of unknown antecedent (C.4): a Feature may integrate
+ * them, never treat them as a decision of the user. `resized` is coalesced to
+ * one per frame of display (D19).
+ */
 export class ViewportAdapter extends Adapter<
   "domain",
   TViewportChannel,

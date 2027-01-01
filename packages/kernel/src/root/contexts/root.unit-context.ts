@@ -26,6 +26,12 @@ import { runQuery } from "./root.queries";
 
 Immer.enablePatches();
 
+/**
+ * The context given to a component for one validation unit: its operations
+ * are valid only while that unit is open (A5.a).
+ *
+ * @internal
+ */
 export function createUnitContext(
   state: TRootState,
   { self, cause, unit }: TUnitScope & { readonly self: TComponentRecord }

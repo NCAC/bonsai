@@ -16,25 +16,6 @@ import type {
 import type { TDocumentProjections, TDocumentProjector } from "./document.projections.types";
 import { matchShortcut, parseShortcuts } from "./document.shortcuts";
 
-/**
- * DocumentAdapter — the adapter of the document outside the body (sheet
- * « document », ADR-37): title, metadata of the head, attributes of the root
- * element (`lang`, `dir`…), and the global shortcuts of D10.
- *
- * An adapter of the user interface, one per host (B.2): only components of
- * the user interface address it or receive its Events (A4.b). It receives the
- * Events of the domain to project them (A4.d): a subclass declares them by
- * the extension point `projections`.
- *
- *   - Commands `document:setTitle|setMeta|setRootAttribute|refresh`, engaged after validation.
- *   - Queries `document:title|meta|rootAttribute`, on the integrated observation only.
- *   - Events `document:shortcut|projectionResult|refreshed|failed`.
- *
- * A declared shortcut pressed anywhere in the document is admitted here as an
- * independent fact; any other key press stays a fact of the part where it
- * occurs. Fullscreen is out of strate 3b (ADR-37).
- */
-
 type TDocumentReaction = TAdapterReaction<
   "interface",
   TDocumentChannel,
@@ -53,6 +34,24 @@ const named = <TPayload extends { readonly name: string }>(payload: TPayload): T
   return payload;
 };
 
+/**
+ * DocumentAdapter — the adapter of the document outside the body (sheet
+ * `docs/adaptateurs/document.md`, ADR-37): title, metadata of the head, attributes of the root
+ * element (`lang`, `dir`…), and the global shortcuts of D10.
+ *
+ * An adapter of the user interface, one per host (B.2): only components of
+ * the user interface address it or receive its Events (A4.b). It receives the
+ * Events of the domain to project them (A4.d): a subclass declares them by
+ * the extension point `projections`.
+ *
+ *   - Commands `document:setTitle|setMeta|setRootAttribute|refresh`, engaged after validation.
+ *   - Queries `document:title|meta|rootAttribute`, on the integrated observation only.
+ *   - Events `document:shortcut|projectionResult|refreshed|failed`.
+ *
+ * A declared shortcut pressed anywhere in the document is admitted here as an
+ * independent fact; any other key press stays a fact of the part where it
+ * occurs. Fullscreen is out of strate 3b (ADR-37).
+ */
 export class DocumentAdapter extends Adapter<
   "interface",
   TDocumentChannel,

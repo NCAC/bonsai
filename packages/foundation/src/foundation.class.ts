@@ -1,6 +1,10 @@
 import { DESCRIBE, describeComponent, type TComponentDeclaration } from "@bonsai/kernel";
 import type { TFoundationOptions, TFoundationSlots } from "./foundation.slots.types";
 
+/**
+ * Foundation — the root of the presentation (D3): it admits the body of the
+ * document and declares its slots, each given to a Composer.
+ */
 export abstract class Foundation {
   /**
    * Declares the Foundation's slots — Composer §1.3.

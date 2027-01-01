@@ -7,6 +7,7 @@ import type { TAdapterDescription, TAdapterReaction } from "../adapter/adapter.d
 import { projectionTreatments } from "../adapter/engine/adapter.projections";
 import type {
   TScrollChannel,
+  TScrollMoveResult,
   TScrollPosition,
   TScrollProjections,
   TScrollProjector,
@@ -14,9 +15,19 @@ import type {
   TScrollRestoration
 } from "./scroll.channel.types";
 
+type TScrollReaction = TAdapterReaction<
+  "interface",
+  TScrollChannel,
+  TScrollReading,
+  TAdapterDependencies
+>;
+
+const finite = (value: unknown, fallback: number): number =>
+  typeof value === "number" && Number.isFinite(value) ? value : fallback;
+
 /**
  * ScrollAdapter — the scrolling of the window and its restoration (sheet
- * « défilement », ADR-38).
+ * `docs/adaptateurs/defilement.md`, ADR-38).
  *
  * An adapter of the user interface, one per host (B.2): the scrolling of a
  * container inside a part belongs to its View (D10). A `scroll` of the host
@@ -40,17 +51,6 @@ import type {
  * (`scroll:restore` sets its mode); remembering a position by entry of the
  * history is out of strate 3c (ADR-38).
  */
-
-type TScrollReaction = TAdapterReaction<
-  "interface",
-  TScrollChannel,
-  TScrollReading,
-  TAdapterDependencies
->;
-
-const finite = (value: unknown, fallback: number): number =>
-  typeof value === "number" && Number.isFinite(value) ? value : fallback;
-
 export class ScrollAdapter extends Adapter<
   "interface",
   TScrollChannel,
@@ -99,11 +99,11 @@ export class ScrollAdapter extends Adapter<
       requested: TScrollPosition,
       behavior: "auto" | "smooth",
       operationName: "to" | "toTop"
-    ) => {
+    ): TScrollMoveResult => {
       window.scrollTo({ left: requested.x, top: requested.y, behavior });
-      return { operation: operationName, requested, observed: position() } as const;
+      return { operation: operationName, requested, observed: position() };
     };
-    const requested = (reaction: TScrollReaction, result: ReturnType<typeof scrollTo>): void => {
+    const requested = (reaction: TScrollReaction, result: TScrollMoveResult): void => {
       reaction.observe(Object.freeze({ ...reaction.observation, ...result.observed }));
       reaction.emit("requestResult", result);
     };
@@ -154,7 +154,7 @@ export class ScrollAdapter extends Adapter<
         to: operation<
           TScrollReaction,
           { readonly x?: number; readonly y?: number; readonly behavior?: "auto" | "smooth" },
-          ReturnType<typeof scrollTo>
+          TScrollMoveResult
         >({
           // An absent coordinate keeps the observed one; a non-finite one is refused here (G7).
           prepare: (payload) => {
@@ -175,7 +175,7 @@ export class ScrollAdapter extends Adapter<
           },
           react: (result, reaction) => requested(reaction, result)
         }),
-        toTop: operation<TScrollReaction, null, ReturnType<typeof scrollTo>>({
+        toTop: operation<TScrollReaction, null, TScrollMoveResult>({
           effect: () =>
             scrollTo(
               { x: 0, y: 0 },

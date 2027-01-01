@@ -11,6 +11,10 @@ import { parseLocation } from "./router.location";
 import type { TNavigationMode, TRoute } from "./router.location.types";
 import { RouteEntity } from "./router.route-entity.class";
 
+const routerFeatureDependencies = {} as const satisfies TFeatureDependencies;
+
+type TRouterFeatureDependencies = typeof routerFeatureDependencies;
+
 /**
  * RouterFeature — the Feature of navigation provided by the framework (D15).
  *
@@ -29,10 +33,6 @@ import { RouteEntity } from "./router.route-entity.class";
  * traversal here as `navigate` with the mode `"pop"`, when it is established
  * independent (C.4).
  */
-const routerFeatureDependencies = {} as const satisfies TFeatureDependencies;
-
-type TRouterFeatureDependencies = typeof routerFeatureDependencies;
-
 export class RouterFeature
   extends Feature<RouteEntity, TRouterChannel, "router", TRouterFeatureDependencies>
   implements TFeatureCallbacks<TRouterChannel, RouteEntity, TRouterFeatureDependencies>

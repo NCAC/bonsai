@@ -68,6 +68,7 @@ function copy(value: unknown, seen: Map<object, unknown>): unknown {
   return Object.freeze(target);
 }
 
+/** Captures a transmitted value: a detached deep copy, deeply frozen (G2, A3.d). */
 export function capture<TValue>(value: TValue): TValue {
   return copy(value, new Map()) as TValue;
 }

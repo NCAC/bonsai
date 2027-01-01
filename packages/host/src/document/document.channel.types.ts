@@ -40,7 +40,7 @@ export type TDocumentObservation = TDocumentReading & {
 export type TDocumentOperation = "setTitle" | "setMeta" | "setRootAttribute";
 
 /**
- * The Channel of the document adapter (sheet « document »).
+ * The Channel of the document adapter (sheet `docs/adaptateurs/document.md`).
  *
  *   - Commands: `setTitle`, `setMeta`, `setRootAttribute` (a `null` removes),
  *     and `refresh` (common trunk).

@@ -18,8 +18,10 @@ import type {
 } from "../types/kernel.component.types";
 import type { TTraceEntry } from "../types/kernel.trace.types";
 
+/** Where a component stands in its life. */
 export type TComponentStatus = "initializing" | "ready" | "destroyed";
 
+/** What the kernel keeps of a living component: its place in the tree, its Channel, its parts. */
 export type TComponentRecord = {
   readonly handle: TComponentHandle;
   readonly declaration: TComponentDeclaration;
@@ -47,12 +49,14 @@ export type TResourceRecord = {
   element: Element | null;
 };
 
+/** A Channel of the root, owned by the component whose namespace it is (A3.e). */
 export type TChannelRecord = {
   readonly namespace: string;
   readonly owner: TComponentRecord;
   alive: boolean;
 };
 
+/** A subscription to an Event, delivered in the order of subscription (D8). */
 export type TSubscriptionRecord = {
   readonly owner: TComponentRecord;
   readonly namespace: string;
@@ -61,6 +65,7 @@ export type TSubscriptionRecord = {
   alive: boolean;
 };
 
+/** A message staged by a unit, delivered only after the unit validates (G5). */
 export type TDelivery =
   | {
     readonly kind: "command";
@@ -93,6 +98,7 @@ export type TEffectTarget =
   | { readonly part: TResourceRecord }
   | { readonly owner: TComponentRecord; readonly key: string };
 
+/** A write on the host, prepared in a unit and engaged after it validates (C.3). */
 export type TPreparedEffect = {
   readonly owner: TComponentRecord;
   readonly label: string;
@@ -101,6 +107,10 @@ export type TPreparedEffect = {
   readonly target: TEffectTarget;
 };
 
+/**
+ * A validation unit: what a treatment stages, the undo of what it changed, and
+ * its effects. It validates whole or fails whole (G7).
+ */
 export type TUnit = {
   open: boolean;
   readonly staged: TDelivery[];
