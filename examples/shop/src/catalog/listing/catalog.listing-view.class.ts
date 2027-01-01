@@ -1,6 +1,7 @@
 /** Le catalogue : tous les produits, ou ceux d'une catégorie, avec l'ajout au panier. */
 import {
   bind,
+  type TCreatedContext,
   type TFact,
   type TFactContext,
   type TFeatureContract,
@@ -15,7 +16,6 @@ import {
 import { CartFeature } from "../../cart/cart.feature.class";
 import { LinksBehavior } from "../../navigation/navigation.links-behavior.class";
 import { href } from "../../navigation/navigation.routes";
-import { textTemplate } from "../../shop.text-template";
 import { CatalogFeature } from "../catalog.feature.class";
 import { euros } from "../catalog.price";
 import { CatalogProductListTemplate } from "./catalog.product-list.template";
@@ -55,16 +55,6 @@ type TCatalogContract = TViewContract<
 >;
 
 const catalogTemplates = {
-  // Ni le `template` ni `select` ne lisent les paramètres de création :
-  // le titre passe par une Query.
-  title: bind<TCatalogContract>()({
-    template: textTemplate<{ label: string } | null>((category) =>
-      category?.label ?? "Tout le catalogue"
-    ),
-    query: "catalog:category",
-    params: ({ category }) => ({ slug: category }),
-    on: ["catalog:productsChanged"]
-  }),
   page: bind<TCatalogContract>()({
     template: CatalogProductListTemplate,
     query: "catalog:products",
@@ -102,6 +92,11 @@ export class CatalogView extends View<TCatalogContract>
   }
   override get behaviors() {
     return [LinksBehavior] as const;
+  }
+  // La catégorie vient des paramètres de création : son titre est écrit une fois (ADR-47).
+  onCreated(context: TCreatedContext<TCatalogContract>): void {
+    const category = context.query("catalog:category", { slug: this.params.category });
+    this.getUI("title").text(category?.label ?? "Tout le catalogue");
   }
   onAddClick(fact: TFact<"itemId">, context: TFactContext<TCatalogContract>): void {
     if (fact.data.itemId !== null) context.trigger("cart:add", { productId: fact.data.itemId });

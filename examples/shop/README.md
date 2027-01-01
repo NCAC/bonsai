@@ -24,6 +24,7 @@ pnpm --filter @bonsai-examples/shop templates   # recompile les templates Pug
 | Jetons des Channels à part des Features | `src/<fonctionnalité>/*.constants.ts` | évite le cycle d'imports d'une chorégraphie à double sens |
 | Panier en stockage local, compte en stockage de session, restaurés au démarrage | `cart/cart.storage.ts`, `account/account.storage.ts`, `onInit` | ADR-37, C.1 |
 | Pages dérivées de la route, Composer de page, slot imbriqué des étapes de commande | `navigation/navigation.routes.ts`, `shop.page-composer.class.ts`, `checkout/page/` | D15, ADR-41 |
+| Textes en N1 : écrits à la création par `onCreated`, puis par le handler de l'Event | `header/`, `cart/page/`, `checkout/page/` | ADR-47 : aucun binding ni template pour un simple texte |
 | Templates Pug compilés : listes, branches | `*.template.pug`, à côté de leur View | ADR-22, ADR-23, ADR-26 ; `//- @runtime @bonsai/core` |
 | Liens internes pour toutes les Views | `navigation/navigation.links-behavior.class.ts` | Behavior (ADR-21), D20 |
 | Formulaires : capture, état local, validation | `checkout/steps/`, `account/sign-in/` | ADR-17, ADR-44, guide des formulaires |
@@ -42,7 +43,6 @@ src/
   shop.prerender.ts            le rendu serveur dans happy-dom
   shop.foundation.class.ts     la Foundation : slots de l'en-tête et de la page
   shop.page-composer.class.ts  la View de la page courante, dérivée de la route
-  shop.text-template.ts        template de texte, adoptable à l'hydratation
   shop.styles.scss             la feuille : bootstrap, slots, feuille de chaque fonctionnalité
   catalog/  cart/  checkout/  account/
     <unité>.types.ts           le contrat du Channel, les données des templates

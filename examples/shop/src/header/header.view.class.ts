@@ -7,6 +7,8 @@ import {
   bind,
   bindLocal,
   type TAdapterContract,
+  type TCreatedContext,
+  type TEventContext,
   type TFact,
   type TFactContext,
   type TFeatureContract,
@@ -24,7 +26,6 @@ import { CartFeature } from "../cart/cart.feature.class";
 import { CATEGORIES } from "../catalog/catalog.constants";
 import { LinksBehavior } from "../navigation/navigation.links-behavior.class";
 import { href } from "../navigation/navigation.routes";
-import { textTemplate } from "../shop.text-template";
 import { HeaderCategoryMenuTemplate } from "./header.category-menu.template";
 
 const headerFeatures = {
@@ -99,18 +100,6 @@ const headerTemplates = {
         items: MENU
       } as const;
     }
-  }),
-  cartCount: bind<THeaderContract>()({
-    template: textTemplate<{ count: number }>(({ count }) => String(count)),
-    query: "cart:summary",
-    params: null,
-    on: ["cart:changed"]
-  }),
-  accountLabel: bind<THeaderContract>()({
-    template: textTemplate<{ name: string } | null>((user) => user?.name ?? "Mon compte"),
-    query: "account:user",
-    params: null,
-    on: ["account:userChanged"]
   })
 } as const;
 
@@ -150,9 +139,28 @@ export class HeaderView extends View<THeaderContract>
     return [LinksBehavior] as const;
   }
 
+  // Le panier et le compte : écrits à la création, puis à chaque changement (ADR-47).
+  onCreated(context: TCreatedContext<THeaderContract>): void {
+    this.#showCart(context);
+    this.#showAccount(context);
+  }
+  onCartChangedEvent(_payload: unknown, context: TEventContext<THeaderContract>): void {
+    this.#showCart(context);
+  }
+  onAccountUserChangedEvent(_payload: unknown, context: TEventContext<THeaderContract>): void {
+    this.#showAccount(context);
+  }
+
   onMenuToggleClick(_fact: TFact, context: TFactContext<THeaderContract>): void {
     context.updateLocal((draft) => {
       draft.menuOpen = !draft.menuOpen;
     });
+  }
+
+  #showCart(context: TEventContext<THeaderContract>): void {
+    this.getUI("cartCount").text(String(context.query("cart:summary", null).count));
+  }
+  #showAccount(context: TEventContext<THeaderContract>): void {
+    this.getUI("accountLabel").text(context.query("account:user", null)?.name ?? "Mon compte");
   }
 }

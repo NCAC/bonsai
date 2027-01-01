@@ -1,6 +1,8 @@
 /** Le panier : quantités modifiables, lignes retirables, total, accès à la commande. */
 import {
   bind,
+  type TCreatedContext,
+  type TEventContext,
   type TFact,
   type TFactContext,
   type TFeatureContract,
@@ -15,7 +17,6 @@ import {
 import { euros } from "../../catalog/catalog.price";
 import { LinksBehavior } from "../../navigation/navigation.links-behavior.class";
 import { href } from "../../navigation/navigation.routes";
-import { textTemplate } from "../../shop.text-template";
 import { CartFeature } from "../cart.feature.class";
 import { CartLinesTemplate } from "./cart.lines.template";
 
@@ -59,12 +60,6 @@ const cartTemplates = {
         total: euros(line.quantity * line.price)
       }))
     })
-  }),
-  total: bind<TCartContract>()({
-    template: textTemplate<{ total: number }>(({ total }) => euros(total)),
-    query: "cart:summary",
-    params: null,
-    on: ["cart:changed"]
   })
 } as const;
 
@@ -93,6 +88,17 @@ export class CartView extends View<TCartContract>
   }
   override get behaviors() {
     return [LinksBehavior] as const;
+  }
+
+  // Le total : écrit à la création, puis à chaque changement du panier (ADR-47).
+  onCreated(context: TCreatedContext<TCartContract>): void {
+    this.#showTotal(context);
+  }
+  onCartChangedEvent(_payload: unknown, context: TEventContext<TCartContract>): void {
+    this.#showTotal(context);
+  }
+  #showTotal(context: TEventContext<TCartContract>): void {
+    this.getUI("total").text(euros(context.query("cart:summary", null).total));
   }
 
   onQuantityChange(fact: TFact<"itemId", "value">, context: TFactContext<TCartContract>): void {

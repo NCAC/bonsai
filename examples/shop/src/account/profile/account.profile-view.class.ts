@@ -1,6 +1,7 @@
 /** Le profil : l'utilisateur connecté, son historique de commandes, la déconnexion. */
 import {
   bind,
+  type TCreatedContext,
   type TFact,
   type TFactContext,
   type TFeatureContract,
@@ -12,7 +13,6 @@ import {
   View
 } from "@bonsai/core";
 import { euros } from "../../catalog/catalog.price";
-import { textTemplate } from "../../shop.text-template";
 import { AccountFeature } from "../account.feature.class";
 import { AccountOrderListTemplate } from "./account.order-list.template";
 
@@ -32,14 +32,6 @@ const profileUi = {
 type TProfileContract = TViewContract<typeof profileFeatures, typeof profileUi>;
 
 const profileTemplates = {
-  greeting: bind<TProfileContract>()({
-    template: textTemplate<{ name: string; email: string } | null>((user) =>
-      user === null ? "" : `Bonjour ${user.name} (${user.email})`
-    ),
-    query: "account:user",
-    params: null,
-    on: ["account:ordersChanged"]
-  }),
   orders: bind<TProfileContract>()({
     template: AccountOrderListTemplate,
     query: "account:orders",
@@ -81,6 +73,11 @@ export class ProfileView extends View<TProfileContract>
   }
   override get templates(): TViewTemplates<TProfileContract> {
     return profileTemplates;
+  }
+  // L'utilisateur ne change pas tant que la page du compte est affichée : écrit une fois (ADR-47).
+  onCreated(context: TCreatedContext<TProfileContract>): void {
+    const user = context.query("account:user", null);
+    if (user !== null) this.getUI("greeting").text(`Bonjour ${user.name} (${user.email})`);
   }
   onSignOutClick(_fact: TFact, context: TFactContext<TProfileContract>): void {
     context.trigger("account:signOut", null);

@@ -1,24 +1,22 @@
 /** La confirmation : le résumé de la commande passée, et une nouvelle commande. */
 import {
-  bind,
+  type TCreatedContext,
   type TFact,
   type TFactContext,
   type TFeatureContract,
   type TUIContract,
   type TViewCallbacks,
   type TViewContract,
-  type TViewTemplates,
   ui,
   View
 } from "@bonsai/core";
 import { euros } from "../../catalog/catalog.price";
-import { textTemplate } from "../../shop.text-template";
 import { CheckoutFeature } from "../checkout.feature.class";
 
 const confirmationFeatures = {
   checkout: {
     feature: CheckoutFeature,
-    listens: ["stepChanged"] as const,
+    listens: [] as const,
     triggers: ["restart"] as const,
     queries: ["order"] as const
   }
@@ -29,25 +27,8 @@ const confirmationUi = {
 } satisfies TUIContract;
 type TConfirmationContract = TViewContract<typeof confirmationFeatures, typeof confirmationUi>;
 
-const confirmationTemplates = {
-  summary: bind<TConfirmationContract>()({
-    template: textTemplate<{ id: string; items: number; total: number; city: string } | null>((
-      order
-    ) =>
-      order === null
-        ? ""
-        : `Commande ${order.id} confirmée : ${order.items} article(s), ${
-          euros(order.total)
-        }, livraison à ${order.city}.`
-    ),
-    query: "checkout:order",
-    params: null,
-    on: ["checkout:stepChanged"]
-  })
-} as const;
-
 export class ConfirmationView extends View<TConfirmationContract>
-  implements TViewCallbacks<TConfirmationContract, typeof confirmationTemplates>
+  implements TViewCallbacks<TConfirmationContract>
 {
   get features() {
     return confirmationFeatures;
@@ -63,8 +44,14 @@ export class ConfirmationView extends View<TConfirmationContract>
       `</p>` +
       `<button class="OrderConfirmation-restart" type="button">Nouvelle commande</button></div>`;
   }
-  override get templates(): TViewTemplates<TConfirmationContract> {
-    return confirmationTemplates;
+  // La commande ne change plus tant que la confirmation est affichée : écrite une fois (ADR-47).
+  onCreated(context: TCreatedContext<TConfirmationContract>): void {
+    const order = context.query("checkout:order", null);
+    if (order === null) return;
+    this.getUI("summary").text(
+      `Commande ${order.id} confirmée : ${order.items} article(s), ${euros(order.total)}, ` +
+        `livraison à ${order.city}.`
+    );
   }
   onRestartClick(_fact: TFact, context: TFactContext<TConfirmationContract>): void {
     context.trigger("checkout:restart", null);

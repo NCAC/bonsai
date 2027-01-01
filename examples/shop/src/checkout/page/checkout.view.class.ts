@@ -5,16 +5,15 @@
  * franchit la frontière (guide des formulaires, pattern D).
  */
 import {
-  bind,
+  type TCreatedContext,
+  type TEventContext,
   type TFeatureContract,
   type TUIContract,
   type TViewCallbacks,
   type TViewContract,
-  type TViewTemplates,
   ui,
   View
 } from "@bonsai/core";
-import { textTemplate } from "../../shop.text-template";
 import { CheckoutFeature } from "../checkout.feature.class";
 import type { TStep } from "../checkout.types";
 import { CheckoutStepsComposer } from "./checkout.steps-composer.class";
@@ -35,18 +34,8 @@ const STEP_LABELS: Record<TStep, string> = {
   payment: "Étape 2 sur 3 : paiement",
   done: "Étape 3 sur 3 : confirmation"
 };
-const frameTemplates = {
-  progress: bind<TFrameContract>()({
-    template: textTemplate<TStep>((step) => STEP_LABELS[step]),
-    query: "checkout:step",
-    params: null,
-    on: ["checkout:stepChanged"]
-  })
-} as const;
 
-export class CheckoutView extends View<TFrameContract>
-  implements TViewCallbacks<TFrameContract, typeof frameTemplates>
-{
+export class CheckoutView extends View<TFrameContract> implements TViewCallbacks<TFrameContract> {
   get features() {
     return frameFeatures;
   }
@@ -60,10 +49,17 @@ export class CheckoutView extends View<TFrameContract>
     return `<section class="CheckoutPage"><h1 class="CheckoutPage-title">Commande</h1>` +
       `<p class="CheckoutPage-progress"></p><div class="CheckoutPage-step"></div></section>`;
   }
-  override get templates(): TViewTemplates<TFrameContract> {
-    return frameTemplates;
-  }
   override get composers() {
     return { step: { slot: ".CheckoutPage-step", composer: CheckoutStepsComposer } } as const;
+  }
+  // L'étape : écrite à la création, puis à chaque changement (ADR-47).
+  onCreated(context: TCreatedContext<TFrameContract>): void {
+    this.#showStep(context);
+  }
+  onCheckoutStepChangedEvent(_payload: unknown, context: TEventContext<TFrameContract>): void {
+    this.#showStep(context);
+  }
+  #showStep(context: TEventContext<TFrameContract>): void {
+    this.getUI("progress").text(STEP_LABELS[context.query("checkout:step", null)]);
   }
 }
