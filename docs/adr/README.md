@@ -77,7 +77,7 @@ Modèle : [TEMPLATE.md](TEMPLATE.md). Correspondance avec l'ancienne numérotati
 | [ADR-43](ADR-43-controles-de-declaration.md) | Contrôles de déclaration fermés avant la v1 : contrat d'interface de tous les éléments, clés de contrat, parts scellées, clés de message en camelCase | 🟢 ✅ |
 | [ADR-44](ADR-44-capture-des-saisies.md) | Capture des valeurs d'un contrôle de formulaire : `capture: ["value" \| "checked"]` par clé, lue au préambule, typée dans le fait ; `TProjectionRead` abandonné | 🟢 ✅ |
 | [ADR-45](ADR-45-markup-de-la-view.md) | `get template()` renommé `get markup()` : « template » ne désigne plus que ce qui projette des données ; l'ancien nom est refusé au démarrage (`RENAMED_DECLARATION`) | 🟢 ✅ |
-| [ADR-46](ADR-46-element-racine-de-la-view.md) | Élément racine d'une View déclaré par sélecteur, résolu dans le slot, adopté ou créé (`elementRoot`) ; animer des régions d'une page rendue par un autre serveur | 🟡 ⏳ |
+| [ADR-46](ADR-46-element-racine-de-la-view.md) | Élément racine fourni par le serveur : `uiElements.root` (exclusif de `markup`), résolu dans le slot et adopté sans mutation ; `root` par entrée de composition pour N instances | 🟢 ⏳ |
 
 ### Rendu
 

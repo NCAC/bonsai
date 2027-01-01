@@ -1,7 +1,8 @@
 # Réflexion — animer des régions d'une page rendue par un autre serveur
 
-> **Statut : ouverte (31 décembre 2026).** Note d'analyse préalable à l'[ADR-46](../adr/ADR-46-element-racine-de-la-view.md)
-> (🟡 Proposed). Rien n'est décidé ni implémenté.
+> **Statut : premier étage tranché (1er janvier 2027).** Note d'analyse de
+> l'[ADR-46](../adr/ADR-46-element-racine-de-la-view.md), accepté sous une autre forme que le §3 :
+> voir le §6. Le second étage (§4) reste ouvert.
 
 ## 1. Le besoin
 
@@ -101,3 +102,18 @@ hébergements qui acceptent Node. La piste 3 est écartée, car son coût croît
 2. **ADR suivant** : piste 2, marqueurs dans `setup()`, avec la piste 1 comme outil de vérification.
 3. **Gate** : une page écrite à la main, comme le ferait un autre serveur, sans aucun code Bonsai
    côté serveur, hydratée sans mutation, listes comprises.
+
+## 6. Arbitrages du 1er janvier 2027
+
+Le §3 a été remplacé par la forme retenue dans l'ADR-46 :
+
+- **Pas de getter `elementRoot`** : `root` devient une clé réservée du contrat UI, comme il l'est déjà
+  dans `templates`. `uiElements.root` porte le sélecteur ; `root` sans sélecteur donne accès aux
+  événements de l'élément de la View.
+- **`markup` et `uiElements.root` sont exclusifs** : l'un est le HTML produit par Bonsai, l'autre le
+  HTML produit ailleurs. Une View à `root` n'est jamais créée côté client, ce qui règle le point 3.
+- **Point 1, N instances** : une même View peut bien être composée plusieurs fois dans un slot (les
+  champs de même type du guide de style). Chaque entrée de composition porte son propre `root`, à côté
+  de `params` ; l'élément doit satisfaire ce sélecteur et celui de la View.
+- **Point 2** : aucun attribut écrit à l'adoption (H4).
+- **Point 4** : sans objet, faute de getter à nommer.
