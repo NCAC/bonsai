@@ -17,8 +17,8 @@ function builtArtifact(component: TPackage, isLibrary: boolean): string {
 }
 
 /**
- * Classe responsable d'orchestrer le build des différents composants
- * dans le bon ordre et avec la stratégie appropriée (parallèle ou séquentielle)
+ * Orchestrator: builds the components
+ * in the right order and with the right strategy (parallel or sequential)
  */
 export class BuildOrchestrator {
   private static instance: BuildOrchestrator;
@@ -32,7 +32,7 @@ export class BuildOrchestrator {
   private rebuilt = new Set<string>();
 
   /**
-   * Constructeur privé pour le singleton
+   * Private constructor of the singleton
    */
   private constructor() {
     this.logger = Logger.me();
@@ -50,13 +50,13 @@ export class BuildOrchestrator {
   }
 
   /**
-   * Exécuter le build complet dans l'ordre approprié
+   * Runs the whole build, in the right order
    */
   public async build(components: TOrganizedComponents): Promise<boolean> {
     try {
       this.logger.info("=== Démarrage du build complet ===");
 
-      // 1. Build parallèle des bibliothèques externes
+      // 1. External libraries, in parallel
       this.logger.info("Étape 1: Build des bibliothèques externes (parallèle)");
       const librariesSuccess = await this.buildLibraries(components.libraries);
       if (!librariesSuccess) {
@@ -65,7 +65,7 @@ export class BuildOrchestrator {
         );
       }
 
-      // 2. Build séquentiel des packages internes
+      // 2. Internal packages, in sequence
       this.logger.info("Étape 2: Build des packages internes (séquentiel)");
       const packagesSuccess = await this.buildPackages(components.packages);
       if (!packagesSuccess) {
@@ -74,7 +74,7 @@ export class BuildOrchestrator {
         );
       }
 
-      // 3. Build du framework (en dernier car il dépend de tous les autres composants)
+      // 3. The framework, last: it depends on every other component
       this.logger.info("Étape 3: Build du framework");
       const frameworkSuccess = await this.buildFramework(components.framework);
       if (!frameworkSuccess) {
@@ -100,7 +100,7 @@ export class BuildOrchestrator {
   }
 
   /**
-   * Build du framework (en dernier car il dépend de tous les autres composants)
+   * Builds the framework, last: it depends on every other component
    */
   private async buildFramework(framework: TFramework): Promise<boolean> {
     this.logger.info(`Building framework: ${framework.packageJson.name}`);
@@ -108,7 +108,7 @@ export class BuildOrchestrator {
   }
 
   /**
-   * Build parallèle des bibliothèques externes avec gestion du cache
+   * Builds the external libraries in parallel, with the cache
    */
   private async buildLibraries(libraries: TPackage[]): Promise<boolean> {
     if (libraries.length === 0) {
@@ -118,7 +118,7 @@ export class BuildOrchestrator {
 
     this.logger.info(`Building ${libraries.length} libraries en parallèle...`);
 
-    // Build avec gestion du cache
+    // Build, with the cache
     const buildPromises = libraries.map(async (library) => {
       const cache = CacheStrategyFactory.create("library");
       const target = { libraryName: library.name };
@@ -127,7 +127,7 @@ export class BuildOrchestrator {
           `Cache valide pour la bibliothèque ${library.name}, build ignoré.`
         );
         await cache.read(target); // (optionnel, ici pas d'artefact à restaurer)
-        // Correction : forcer l'écriture du cache sur disque si jamais il n'existe pas encore
+        // Fix: force the cache onto the disk if it does not exist yet
         await cache.write(target);
         return true;
       }
@@ -142,7 +142,7 @@ export class BuildOrchestrator {
     const results = await Promise.all(buildPromises);
     const allSucceeded = results.every((result) => result === true);
 
-    // Forcer la persistance du cache library après le build des bibliothèques
+    // Persist the library cache once the libraries are built
     try {
       const libraryCache = CacheStrategyFactory.create("library");
       if (typeof (libraryCache as any).saveCacheToDisk === "function") {
@@ -173,7 +173,7 @@ export class BuildOrchestrator {
   }
 
   /**
-   * Build séquentiel des packages internes avec gestion du cache
+   * Builds the internal packages in sequence, with the cache
    */
   private async buildPackages(packages: TPackage[]): Promise<boolean> {
     if (packages.length === 0) {
@@ -181,7 +181,7 @@ export class BuildOrchestrator {
       return true;
     }
 
-    // Trier les packages selon leurs dépendances
+    // Sort the packages by their dependencies
     const sortedPackages = this.sortPackagesByDependencies(packages);
 
     this.logger.info(
@@ -223,7 +223,7 @@ export class BuildOrchestrator {
       }
     }
 
-    // Forcer la persistance du cache package après le build des packages
+    // Persist the package cache once the packages are built
     try {
       const packageCache = CacheStrategyFactory.create("package");
       if (typeof (packageCache as any).saveCacheToDisk === "function") {
@@ -255,8 +255,8 @@ export class BuildOrchestrator {
   }
 
   /**
-   * Trier les packages selon leurs dépendances (tri topologique)
-   * Les packages sans dépendances internes sont construits en premier
+   * Sorts the packages by their dependencies (topological sort)
+   * Packages without internal dependencies are built first
    */
   private sortPackagesByDependencies(packages: TPackage[]): TPackage[] {
     const packageMap = new Map<string, TPackage>();
@@ -264,7 +264,7 @@ export class BuildOrchestrator {
     const visiting = new Set<string>();
     const sorted: TPackage[] = [];
 
-    // Créer une map des packages par nom
+    // The packages, by name
     packages.forEach((packageInformation) => {
       packageMap.set(packageInformation.packageJson.name!, packageInformation);
     });
@@ -283,16 +283,16 @@ export class BuildOrchestrator {
 
       const packageInformation = packageMap.get(packageName);
       if (!packageInformation) {
-        // Dépendance externe ou non trouvée, on ignore
+        // External or unknown dependency: ignored
         return;
       }
 
       visiting.add(packageName);
 
-      // Visiter d'abord toutes les dépendances de ce package
+      // Visit every dependency of this package first
       if (packageInformation.packageJson.dependencies) {
         Object.keys(packageInformation.packageJson.dependencies).forEach((dependency) => {
-          // Ne traiter que les dépendances qui sont des packages internes
+          // Only the dependencies that are internal packages
           if (packageMap.has(dependency)) {
             visit(dependency);
           }
@@ -304,7 +304,7 @@ export class BuildOrchestrator {
       sorted.push(packageInformation);
     };
 
-    // Visiter tous les packages
+    // Visit every package
     packages.forEach((packageInformation) => {
       if (packageInformation.packageJson.name) {
         visit(packageInformation.packageJson.name);

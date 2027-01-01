@@ -211,7 +211,7 @@ Ce document définit les conventions de codage et les bonnes pratiques à suivre
 ### Commentaires
 
 - Commenter le code complexe ou non évident
-- Écrire les commentaires et la JSDoc en **anglais** ([ADR-34](../adr/ADR-34-documentation-francais.md)) ; les commentaires français existants de `lib/` sont traduits au fil de l'eau
+- Écrire les commentaires et la JSDoc en **anglais** ([ADR-34](../adr/ADR-34-documentation-francais.md), [S11](CODE-STYLE-GUIDE.md#2-lisibilité-humaine))
 - Privilégier le code auto-documenté (noms descriptifs) aux commentaires excessifs
 - Utiliser des commentaires en ligne (`// ...`) pour des explications brèves
 - Utiliser des commentaires de bloc (`/* ... */`) pour la documentation plus longue

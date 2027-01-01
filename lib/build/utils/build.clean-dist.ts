@@ -3,21 +3,21 @@ import fs from "fs-extra";
 import path from "path";
 
 /**
- * Nettoie le dossier dist d'un package spécifique
+ * Empties the dist folder of one package
  *
- * @param packagePath Chemin absolu vers le package
- * @returns Promise qui se résout quand le nettoyage est terminé
+ * @param packagePath Absolute path of the package
+ * @returns A promise resolved once the folder is emptied
  */
 async function cleanPackageDist(packagePath: string): Promise<void> {
   try {
     const distPath = path.join(packagePath, "dist");
 
-    // Vérifier si le dossier dist existe
+    // Does the dist folder exist?
     if (await fs.pathExists(distPath)) {
       console.log(`Nettoyage du dossier: ${distPath}`);
-      // Supprimer le dossier dist
+      // Remove the dist folder
       await fs.remove(distPath);
-      // Recréer un dossier dist vide
+      // Create it again, empty
       await fs.ensureDir(distPath);
     }
   } catch (error) {
@@ -27,10 +27,10 @@ async function cleanPackageDist(packagePath: string): Promise<void> {
 }
 
 /**
- * Nettoie tous les dossiers dist des packages et du framework à partir des informations de ComponentsAnalyzer
+ * Empties the dist folders of every package and of the framework, as ComponentsAnalyzer lists them
  *
- * @param components Résultat de ComponentsAnalyzer.analyze()
- * @returns Promise qui se résout quand le nettoyage est terminé
+ * @param components The result of ComponentsAnalyzer.analyze()
+ * @returns A promise resolved once every folder is emptied
  */
 export async function cleanAllDistFromComponents(
   components: TOrganizedComponents
@@ -38,12 +38,12 @@ export async function cleanAllDistFromComponents(
   try {
     console.log("Démarrage du nettoyage de tous les dossiers dist...");
 
-    // Nettoyer le framework
+    // The framework
     if (components.framework?.rootPath) {
       await cleanPackageDist(components.framework.rootPath);
     }
 
-    // Nettoyer tous les packages
+    // Every package
     const cleanPromises = components.packages.map((packageInformation) =>
       cleanPackageDist(packageInformation.rootPath)
     );

@@ -1,9 +1,9 @@
-// 2. Dépendances externes
+// 2. External dependencies
 import chalk from "chalk";
 import prettyHrTime from "pretty-hrtime";
 
 /**
- * Niveaux de log supportés
+ * Supported log levels
  */
 export enum LogLevel {
   DEBUG = 0,
@@ -13,7 +13,7 @@ export enum LogLevel {
 }
 
 /**
- * Class Logger pour centraliser la gestion des logs
+ * Logger: the single place where the build writes its logs
  */
 export class Logger {
   private static instance: Logger;
@@ -21,12 +21,12 @@ export class Logger {
   private startTime: [number, number] | null = null;
 
   /**
-   * Constructeur privé pour le singleton
+   * Private constructor of the singleton
    */
   private constructor() {}
 
   /**
-   * Obtenir l'instance du logger
+   * Returns the instance of the logger
    */
   public static me(): Logger {
     if (!Logger.instance) {
@@ -36,21 +36,21 @@ export class Logger {
   }
 
   /**
-   * Définir le niveau de log
+   * Sets the log level
    */
   public setLogLevel(level: LogLevel): void {
     this.currentLogLevel = level;
   }
 
   /**
-   * Démarrer le chronomètre pour mesurer le temps d'exécution
+   * Starts the timer that measures the execution time
    */
   public startTimer(): void {
     this.startTime = process.hrtime();
   }
 
   /**
-   * Obtenir le temps écoulé depuis le démarrage du chronomètre
+   * Returns the time elapsed since the timer started
    */
   public getElapsedTime(): string {
     if (!this.startTime) {
@@ -103,14 +103,14 @@ export class Logger {
   }
 
   /**
-   * Log de succès (toujours affiché)
+   * Logs a success (always shown)
    */
   public success(message: string): void {
     console.log(chalk.green(`[SUCCESS] ${message}`));
   }
 
   /**
-   * Log de progression avec pourcentage
+   * Logs a progress, with its percentage
    */
   public progress(
     current: number,

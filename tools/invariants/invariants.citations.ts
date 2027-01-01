@@ -16,7 +16,7 @@ function walk(directory: string, collected: string[] = []): string[] {
   return collected;
 }
 
-/** Test de type : fichier *.test-d.ts ou situé sous un dossier contenant "type". */
+/** Type test: a *.test-d.ts file, or one under a folder whose name contains "type". */
 const isTypeTest = (file: string, root: string) =>
   /\.test-d\.tsx?$/.test(file) ||
   /(^|\/)[^/]*types?[^/]*\//.test(relative(root, file));
@@ -43,7 +43,7 @@ export function collectCitations(
       citations.set(id, citation);
     }
   }
-  // une citation d'un alias (ancien ID fusionné) compte pour la ligne canonique
+  // a citation of an alias (a former, merged ID) counts for the canonical line
   for (const line of lines) {
     for (const alias of line.alias ?? []) {
       const aliasCitation = citations.get(alias);
@@ -59,7 +59,7 @@ export function collectCitations(
       citations.set(line.id, citation);
     }
   }
-  // une preuve explicite (test qui prouve sans citer l'ID) compte comme une citation
+  // an explicit proof (a test that proves without citing the ID) counts as a citation
   for (const line of lines) {
     for (const proof of line.proofs ?? []) {
       if (!existsSync(join(root, proof))) {

@@ -1,10 +1,10 @@
-// Types centralisés pour le système de build
+// Types shared by the build system
 
 import { IPackageJson } from "package-json-type";
 import { InputOptions, OutputOptions, RollupOptions } from "rollup";
 
 /**
- * Type représentant un package stocké avec sa configuration
+ * A package, stored with its configuration
  */
 export type TStoredPackage = {
   rootPath: string;
@@ -22,7 +22,7 @@ export type TStoredPackage = {
 };
 
 /**
- * Type représentant le framework
+ * The framework bundle
  */
 export type TFramework = {
   rootPath: string;
@@ -36,7 +36,7 @@ export type TFramework = {
 };
 
 /**
- * Type représentant un package
+ * A package
  */
 export type TPackage = {
   rootPath: string;
@@ -51,17 +51,17 @@ export type TPackage = {
   isLibrary?: boolean;
   namespace?: string | null;
   /**
-   * Indique si le package ne contient que des types TypeScript (pas de code JS)
+   * Whether the package holds TypeScript types only (no JavaScript code)
    */
   isTypesOnly?: boolean;
   /**
-   * Nom de la dépendance amont (upstream) à tracker pour la version (ex: 'rxjs' ou 'valibot')
+   * Name of the upstream dependency whose version is tracked (for example 'rxjs' or 'valibot')
    */
   upstreamDependency?: string;
 };
 
 /**
- * Type représentant l'ensemble des packages et le framework
+ * All the packages, and the framework
  */
 export type TPackagesAndFrameWork = {
   packages: TPackage[];

@@ -1,11 +1,11 @@
 /**
- * Catalogue des erreurs — génération et contrôle (ADR-42).
+ * Error catalogue — generation and check (ADR-42).
  *
- *   pnpm errors         régénère docs/spec/reference/erreurs.md
- *   pnpm errors:check   échoue si la page n'est pas à jour, ou si un code du catalogue n'est levé par aucun paquet
+ *   pnpm errors         regenerates docs/spec/reference/erreurs.md
+ *   pnpm errors:check   fails if the page is stale, or if no package raises a code of the catalogue
  *
- * Source : packages/error/src/catalogue/*.ts. Le compilateur garantit déjà
- * l'autre sens : un `BonsaiError` ne porte qu'un code du catalogue.
+ * Source: packages/error/src/catalogue/*.ts. The compiler already guarantees
+ * the other direction: a `BonsaiError` only carries a code of the catalogue.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";

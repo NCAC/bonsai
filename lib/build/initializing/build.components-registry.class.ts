@@ -264,8 +264,8 @@ export class ComponentsRegistry {
           .replace(/^\.\/src\//, "")
           .replace(/^src\//, "")
           .replace(/^\.\//, "")
-          // `.ts` → `.d.ts`, mais ne pas redoubler un `.d.ts` déjà présent
-          // (sinon `index.d.ts` deviendrait `index.d.d.ts`).
+          // `.ts` → `.d.ts`, without doubling a `.d.ts` already there
+          // (otherwise `index.d.ts` would become `index.d.d.ts`).
           .replace(/(?<!\.d)\.ts$/, ".d.ts")
         : `${packageName}.d.ts`;
 
