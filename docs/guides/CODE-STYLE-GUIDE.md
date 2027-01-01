@@ -6,11 +6,11 @@
 
 | Champ | Valeur |
 | --- | --- |
-| **Périmètre** | Code TypeScript de `packages/*/src`, `core/`, `tools/`, `lib/` et `tests/` |
+| **Périmètre** | Code TypeScript de `packages/*/src`, `core/`, `tools/`, `lib/`, `tests/` et `examples/` |
 | **Complète** | [FRAMEWORK-STYLE-GUIDE](FRAMEWORK-STYLE-GUIDE.md) (patterns d'API, DOM) et [BUILD-CODING-STYLE](BUILD-CODING-STYLE.md) (pipeline de build) |
 | **Statut** | 🟢 Adopté : code migré, S8 et S9 vérifiés par `pnpm format:check` en pre-commit et en CI |
 | **Créé le** | 2026-11-07 |
-| **Mis à jour** | 2026-12-16 (mise en forme : dprint, un paramètre par ligne au-delà de deux) |
+| **Mis à jour** | 2027-01-01 (S10 programmation lettrée, S11 langue du code) |
 
 ## 1. Objet et portée
 
@@ -68,6 +68,45 @@ Quand le mot entier est ambigu, le nom SHOULD dire le rôle plutôt que la natur
 ### Migration de `ctx`
 
 `ctx` est le nom le plus répété de l'API documentée (`ctx.trigger`, `ctx.mutate`, `ctx.cause`). Il n'est pas une exception : il devient `context` partout, documentation et théorie comprises. L'ordre suit « théorie → docs → code » : `docs/theorie.md`, le reste de `docs/` hors `docs/archive/`, puis `packages/` (suivi de `pnpm run build:no-watch`, ADR-30), puis `tests/`. Un commit par étape.
+
+**S10 — Le code MUST se lire comme un texte (programmation lettrée).** Chaque étape d'une construction porte un nom, et un commentaire d'intention la précède.
+
+- **Nommer chaque étape.** Une construction en plusieurs temps (un contrat, une configuration, un calcul) passe par des variables et des types intermédiaires nommés, dans l'ordre où le lecteur en a besoin. Un type composé n'inline pas ses composants.
+- **Nommer avant d'employer un `typeof`.** Un `typeof` MUST NOT apparaître dans un argument de type : on écrit `type TCartFeatures = typeof cartFeatures;`, puis `TViewContract<TCartFeatures, …>`.
+- **Commenter l'intention.** Chaque déclaration de premier niveau SHOULD être précédée d'un commentaire qui dit ce qu'elle apporte et pourquoi, jamais ce que le code dit déjà. Un commentaire qui paraphrase le code est proscrit.
+- **Découper en sections.** Un fichier qui enchaîne plusieurs étapes les sépare par des titres numérotés (`// ─── 1. Features: what the View listens to and queries ───`), dans un ordre fixe par genre de fichier. L'ordre des composants de Bonsai est au [guide du framework, §1.1](FRAMEWORK-STYLE-GUIDE.md#11-ordre-canonique-dun-fichier-de-composant-s10).
+
+```ts
+// ✅
+// ─── 1. Features: what the cart page listens to, triggers and queries ──────
+
+/** The cart, for its lines and its total; the page edits quantities. */
+const cartFeatures = {
+  cart: { feature: CartFeature, listens: ["changed"], triggers: ["setQuantity"], queries: ["lines"] }
+} as const satisfies TFeatureContract;
+type TCartFeatures = typeof cartFeatures;
+
+// ─── 2. UI: the elements the View writes or listens to ─────────────────────
+
+const cartUi = {
+  /** The total, written at creation and on each change of the cart. */
+  total: ui<HTMLElement>()([])
+} satisfies TUIContract;
+type TCartUi = typeof cartUi;
+
+// ─── 3. Contract ───────────────────────────────────────────────────────────
+
+type TCartContract = TViewContract<TCartFeatures, TCartUi>;
+
+// ❌
+type TCartContract = TViewContract<typeof cartFeatures, typeof cartUi>;
+```
+
+Pourquoi : un composant se lit bien plus souvent qu'il ne s'écrit, et souvent par quelqu'un qui ne l'a pas écrit. Une construction nommée étape par étape se lit de haut en bas, sans reconstituer de tête une expression imbriquée ; chaque nom sert aussi d'ancre à l'autocomplétion et aux messages du compilateur, qui citent `TCartFeatures` plutôt qu'un type littéral déplié. C'est l'idée de la programmation lettrée de Donald Knuth : écrire d'abord pour le lecteur, l'ordre du texte suivant celui de l'explication.
+
+**S11 — Les commentaires et les titres de tests MUST être écrits en anglais international et technique.** Phrases courtes, vocabulaire du domaine, sans idiomes ni jeux de mots. Les termes de Bonsai gardent leur forme (*part*, *slot*, *binding*, *Feature*) ; les références de la théorie (`I39`, `D18`, `ADR-47`) restent telles quelles. La documentation (`docs/`, READMEs), les ADR et les messages de commit restent en français.
+
+Pourquoi : les identifiants, les types et les messages d'erreur sont en anglais ; un commentaire dans une autre langue coupe la lecture au milieu d'une ligne. L'anglais technique se lit partout, y compris par qui ne lit pas la documentation en français, et ne laisse qu'une forme à chaque terme. Les titres de tests suivent la même règle : Jest les affiche avec les messages d'erreur. Le code cité dans un guide en français garde ses commentaires anglais.
 
 ## 3. Organisation des fichiers
 
@@ -187,3 +226,4 @@ Pourquoi : à partir de trois éléments, une liste sur une ligne se lit mal et 
 - [Angular App Structuring Guidelines](https://johnpapa.net/angular-app-structuring-guidelines/), John Papa : LIFT, seuil de 3 à 7 fichiers par dossier.
 - [Ancien guide de style officiel d'Angular](https://v18.angular.dev/style-guide) : Rule of One et 400 lignes (Style 01-01), nommage (Style 02), folders-by-feature (Style 04-07), vocabulaire Do / Consider / Avoid / Why.
 - [Guide actuel, angular.dev](https://angular.dev/style-guide).
+- Donald E. Knuth, « Literate Programming », *The Computer Journal*, 27(2), 1984 : S10.
