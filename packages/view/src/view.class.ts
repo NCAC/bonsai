@@ -86,6 +86,12 @@ export abstract class View<TContract extends TViewContract = TViewContract>
         Behavior.prototype
       )
     );
+    const root = readRoot({
+      initial,
+      view: view.selectors,
+      behaviors,
+      component: this.constructor.name
+    });
     const templated = behaviors.find((behavior) => behavior.bindings.length > 0);
     if (hostRoot && templated !== undefined) {
       throw new BonsaiError(
@@ -99,13 +105,14 @@ export abstract class View<TContract extends TViewContract = TViewContract>
       component: this.constructor.name,
       initial,
       composers: () => this.composers,
-      parts: [view, ...behaviors]
+      parts: [view, ...behaviors],
+      ...(root === undefined ? {} : { root })
     });
   }
 }
 
 /**
- * 1.0.0-rc.2 — `get markup()` is renamed `get markup()`, so that "template"
+ * 1.0.0-rc.2 — `get template()` is renamed `get markup()`, so that "template"
  * only names what projects data (`templates`, the `template` of a binding).
  * A View that still declares it would silently lose its markup: it is refused.
  */
@@ -117,4 +124,43 @@ function refuseRenamedTemplate(view: object, component: string): void {
       { component, suggestion: "Rename `get template()` to `get markup()`." }
     );
   }
+}
+
+/**
+ * ADR-46 — the selector of the View's root, when it adopts an element rendered
+ * by the server. `markup` is HTML rendered by Bonsai, `root` HTML rendered
+ * elsewhere: a View declares one or the other. A Behavior has no element of
+ * its own, so it gives `root` no selector.
+ */
+function readRoot(parameters: {
+  readonly initial: string;
+  readonly view: Readonly<Record<string, string>>;
+  readonly behaviors: readonly {
+    readonly name: string;
+    readonly selectors: Readonly<Record<string, string>>;
+  }[];
+  readonly component: string;
+}): string | undefined {
+  const { initial, view, behaviors, component } = parameters;
+  const selecting = behaviors.find((behavior) => behavior.selectors["root"] !== undefined);
+  if (selecting !== undefined) {
+    throw new BonsaiError(
+      "INVALID_ROOT",
+      `Behavior ${selecting.name} of ${component} gives root a selector; only a View adopts an element (ADR-46).`,
+      { component, suggestion: "Remove root from the uiElements of the Behavior." }
+    );
+  }
+  const root = view["root"];
+  if (root !== undefined && initial !== "") {
+    throw new BonsaiError(
+      "INVALID_ROOT",
+      `${component} declares both markup and uiElements.root (ADR-46).`,
+      {
+        component,
+        suggestion:
+          "Keep markup for HTML rendered by Bonsai, uiElements.root for HTML rendered elsewhere."
+      }
+    );
+  }
+  return root;
 }

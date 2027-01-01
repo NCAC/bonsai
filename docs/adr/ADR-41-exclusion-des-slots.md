@@ -23,8 +23,10 @@ n'était pas soustrait à sa part.
 
 ## Décision
 
-1. **Appartenance d'un élément.** L'élément de chaque part porte `data-bonsai-part`, y compris
-   l'élément d'un slot, qui est la part de son Composer. Un élément appartient à la part la plus
+1. **Appartenance d'un élément.** L'élément de chaque part est marqué : par `data-bonsai-part`
+   quand Bonsai l'a créé ou rendu ; en mémoire pour l'élément d'un slot, qui est la part de son
+   Composer, et pour un élément adopté par son `root` ([ADR-46](ADR-46-element-racine-de-la-view.md)) :
+   le noyau n'écrit rien sur un élément qu'il n'a pas créé. Un élément appartient à la part la plus
    intérieure qui le contient, sauf l'élément d'un slot, qui appartient à la part qui le porte (I40).
    Le noyau enregistre les éléments de slot à leur matérialisation et fournit `ownerPartOf`,
    `partElement` et `holdsAttributedContent`, à usage interne du framework.

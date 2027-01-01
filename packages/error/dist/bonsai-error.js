@@ -1,7 +1,7 @@
 /**
  * @bonsai/error - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
- * Date: 2026-12-31T12:10:14.346Z
+ * Date: 2027-01-01T12:47:52.123Z
  */
 /** Errors of the Application, its Features, Entities, Composers and router. */
 const DOMAIN_ERRORS = {
@@ -79,6 +79,11 @@ const DOMAIN_ERRORS = {
         rule: "ADR-40",
         when: "A snapshot given to the DevTools cannot be restored.",
         remedy: "Restore a snapshot taken by getSnapshot() of an Application with the same Features; read `cause` for the detail."
+    },
+    AMBIGUOUS_ROOT: {
+        rule: "ADR-46",
+        when: "A View that declares `uiElements.root` is composed several times, and one of its entries has no `root`.",
+        remedy: "Give each entry of that View a `root` that identifies its element."
     },
     DUPLICATE_KEY: {
         rule: "T3",
@@ -253,6 +258,11 @@ const KERNEL_ERRORS = {
         when: "A write or a simulation aims at a part that has no element in the host document.",
         remedy: "Check that the container of the part exists and is itself materialized."
     },
+    ROOT_ELEMENT_NOT_FOUND: {
+        rule: "ADR-46",
+        when: "The `root` of a View does not match exactly one free element of its slot: the server did not render it, it is already adopted, or several match.",
+        remedy: "Render the element in the slot, or give each entry of the composition its own `root`."
+    },
     SLOT_NOT_UNIQUE: {
         rule: "Foundation §3",
         when: "The selector of a slot does not match exactly one element of its holder.",
@@ -301,6 +311,11 @@ const VIEW_ERRORS = {
         rule: "I30, I42",
         when: "A View or a Behavior declares a field of its own.",
         remedy: "Keep presentation state in localState, and domain state in an Entity."
+    },
+    INVALID_ROOT: {
+        rule: "ADR-46",
+        when: "A View declares both `markup` and `uiElements.root`, a Behavior gives `root` a selector, or a composition entry gives a `root` to a View that declares none.",
+        remedy: "Keep `markup` for HTML rendered by Bonsai, `uiElements.root` for HTML rendered elsewhere; only a View declares the selector of its root."
     },
     RENAMED_DECLARATION: {
         rule: "ADR-45",
@@ -364,7 +379,7 @@ const VIEW_ERRORS = {
     },
     ROOT_TEMPLATE_EXCLUSIVE: {
         rule: "I41",
-        when: "`templates.root` is combined with other bindings, a `template`, or templates of a Behavior.",
+        when: "`templates.root` is combined with other bindings, a `markup`, or templates of a Behavior.",
         remedy: "With `templates.root`, keep it as the only template of the part."
     },
     MISSING_TEMPLATE: {

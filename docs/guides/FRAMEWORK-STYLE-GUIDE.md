@@ -717,6 +717,12 @@ class HeaderComposer extends Composer<THeaderComposerContract> {
 `data-bonsai-part` appartient au framework : ne pas l'écrire, ne pas le cibler
 en CSS. Le style s'accroche aux classes du `markup`.
 
+**Exception : un HTML rendu par un autre serveur** ([ADR-46](../adr/ADR-46-element-racine-de-la-view.md)).
+Une View qui déclare `uiElements.root` n'a pas de `markup` : elle adopte
+l'élément que ce serveur a rendu dans le slot, sans enveloppe ni attribut. Quand
+une même View est composée plusieurs fois, chaque entrée désigne son élément par
+`root`, dans le vocabulaire du serveur (`[data-field-id="…"]`).
+
 #### 4.3.3 Récapitulatif `id`
 
 | Suffixe | Usage | Exemple | Résolu par |

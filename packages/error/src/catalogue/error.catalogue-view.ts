@@ -7,6 +7,13 @@ export const VIEW_ERRORS = {
     when: "A View or a Behavior declares a field of its own.",
     remedy: "Keep presentation state in localState, and domain state in an Entity."
   },
+  INVALID_ROOT: {
+    rule: "ADR-46",
+    when:
+      "A View declares both `markup` and `uiElements.root`, a Behavior gives `root` a selector, or a composition entry gives a `root` to a View that declares none.",
+    remedy:
+      "Keep `markup` for HTML rendered by Bonsai, `uiElements.root` for HTML rendered elsewhere; only a View declares the selector of its root."
+  },
   RENAMED_DECLARATION: {
     rule: "ADR-45",
     when: "A View declares `template`, renamed `markup` in 1.0.0-rc.2.",

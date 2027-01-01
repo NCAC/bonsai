@@ -119,7 +119,9 @@ export abstract class PresentationPart<TContract extends TViewContract = TViewCo
         }
       );
     }
-    const selector = this.#selectors[key];
+    // ADR-46: `root` is the element of the part itself, whatever its selector.
+    const isRoot = key === "root";
+    const selector = isRoot ? "" : this.#selectors[key];
     if (selector === undefined) {
       throw new BonsaiError(
         "UNKNOWN_UI_KEY",
@@ -132,7 +134,10 @@ export abstract class PresentationPart<TContract extends TViewContract = TViewCo
       context.project(
         part,
         `${key}.${label}`,
-        (root) => apply(uiElementOf({ part: root, key, selector, component }))
+        (root) =>
+          apply(
+            isRoot ? root as HTMLElement : uiElementOf({ part: root, key, selector, component })
+          )
       );
     };
     return {
@@ -140,7 +145,7 @@ export abstract class PresentationPart<TContract extends TViewContract = TViewCo
         const guarded = `ui.${key}.text()`;
         // I32: refused in the handler when the part is materialized, so that the unit fails (G7).
         context.checkPart(part, (root) => {
-          const element = partElement(root, selector);
+          const element = isRoot ? root : partElement(root, selector);
           if (element !== null) {
             refuseAttributedContent({ node: element, write: guarded, component });
           }

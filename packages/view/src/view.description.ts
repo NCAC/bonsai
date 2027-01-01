@@ -42,8 +42,10 @@ export function describeView(parameters: {
   composers: () => Readonly<Record<string, TViewSlotDeclaration>>;
   /** The View first, then its Behaviors in declaration order. */
   parts: readonly TPartRuntime[];
+  /** Selector of the element rendered by the server that the View adopts (ADR-46). */
+  root?: string;
 }): TComponentDeclaration {
-  const { component, initial, composers, parts } = parameters;
+  const { component, initial, composers, parts, root } = parameters;
   const [view] = parts as [TPartRuntime, ...TPartRuntime[]];
   checkKeys(parts, component);
 
@@ -60,6 +62,7 @@ export function describeView(parameters: {
   return {
     name: component,
     ui: true,
+    ...(root === undefined ? {} : { root }),
     dom,
     queriedNamespaces: describeQueriedNamespaces(parts),
     listens: describeListens(parts),

@@ -4,7 +4,7 @@
 | --- | --- |
 | **Statut** | 🟢 Accepted |
 | **Invariants impactés** | I31, I32, T3, T7 |
-| **Livré** | ⏳ |
+| **Livré** | ✅ 1.0.0-rc.2 — gate `tests/e2e/foreign-html.test.ts` |
 | **Révise** | [ADR-19](ADR-19-root-element.md) (sélecteur de racine rejeté), [ADR-39](ADR-39-hydratation-mise-en-oeuvre.md) (H1) |
 | **Analyse** | [Réflexion du 31 décembre 2026](../rapports/reflexion-html-externe-2026-12-31.md) |
 
@@ -50,8 +50,11 @@ Une View qui déclare les deux est refusée à la description.
   Composer. Sinon, la View échoue avec `ROOT_ELEMENT_NOT_FOUND`, qui nomme la clé.
 - Aucun élément n'est créé : une View à `root` n'a pas de mode SPA. Les autres Views le gardent avec
   `markup`.
-- **Zéro mutation à l'adoption** : le noyau n'écrit aucun attribut sur l'élément adopté (H4). Il
-  garde la correspondance entre clé et élément en mémoire.
+- **Zéro mutation à l'adoption** : le noyau n'écrit rien sur l'élément adopté (H4), ni sur
+  l'élément du slot qui le contient. Il garde l'appartenance de ces éléments en mémoire
+  (ADR-41 révisé : un slot ne porte plus `data-bonsai-part`).
+- **`root` est la clé de repli des faits** : elle désigne toute cible de la part, et vient après les
+  autres clés. Un clic sur un bouton de la View va à la clé du bouton ; un clic ailleurs, à `root`.
 
 ### 4. N instances : `root` dans l'entrée de composition
 
@@ -97,6 +100,8 @@ Une View adoptée est détruite comme toute autre : son élément est retiré du
 
 ## Conséquences
 
+- L'ADR-41 est révisé : l'élément d'un slot est reconnu en mémoire, et ne porte plus
+  `data-bonsai-part`.
 - L'ADR-19 est révisé : il rejetait un sélecteur de racine résolu **dans le document**. Résolu dans
   le slot, il ne peut plus prendre l'élément d'un autre composant.
 - F19 est résolu pour les Views à `root`. L'enveloppe des Views à `markup` reste une question à part.
