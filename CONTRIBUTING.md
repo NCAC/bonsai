@@ -97,11 +97,12 @@ Conventions complètes : [FRAMEWORK-STYLE-GUIDE](docs/guides/FRAMEWORK-STYLE-GUI
 Exemple minimal conforme (extrait de [`tests/fixtures/cart-feature.fixture.ts`](tests/fixtures/cart-feature.fixture.ts)) :
 
 ```ts
-const cartFeatureDependencies = {} as const satisfies TFeatureDependencies; // listens, queries, dependsOn
+const cartFeatureDependencies = {} as const satisfies TFeatureDependencies;
+type TCartFeatureDependencies = typeof cartFeatureDependencies; // listens, queries, dependsOn
 
 class CartFeature
-  extends Feature<CartEntity, TCartChannel, "cart", typeof cartFeatureDependencies>
-  implements TFeatureCallbacks<TCartChannel, CartEntity, typeof cartFeatureDependencies>
+  extends Feature<CartEntity, TCartChannel, "cart", TCartFeatureDependencies>
+  implements TFeatureCallbacks<TCartChannel, CartEntity, TCartFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCartChannel, "cart"> = { namespace: "cart", events: ["itemAdded"] };
   get dependencies() { return cartFeatureDependencies; }

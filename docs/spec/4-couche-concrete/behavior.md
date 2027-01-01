@@ -68,15 +68,17 @@ const trackingFeatures = {
   analytics: { feature: AnalyticsFeature, listens: [] as const,
                triggers: ["trackInteraction"] as const, queries: [] as const },
 } satisfies TFeatureContract;
+type TTrackingFeatures = typeof trackingFeatures;
 
 const trackingUi = {
   tracked: ui<HTMLElement>()(["click"]),          // clé propre au Behavior
 } satisfies TUIContract;
+type TTrackingUi = typeof trackingUi;
 
-const trackingElements = { tracked: "[data-track]" } satisfies TUIElements<typeof trackingUi>;
+const trackingElements = { tracked: "[data-track]" } satisfies TUIElements<TTrackingUi>;
 
 type TTrackingContract = TBehaviorContract<
-  typeof trackingFeatures, typeof trackingUi,
+  TTrackingFeatures, TTrackingUi,
   { category: string },                           // paramètres : valeurs seulement
   { clicks: number }                              // état local, partie de celui de la View
 >;

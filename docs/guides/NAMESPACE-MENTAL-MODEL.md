@@ -97,9 +97,10 @@ autres Features (`context.query(OtherFeature.channel, …)`) et par les Views (`
 const cartFeatureDependencies = {
   listens: [UserFeature.channel]
 } as const satisfies TFeatureDependencies;
+type TCartFeatureDependencies = typeof cartFeatureDependencies;
 
 export class CartFeature
-  extends Feature<CartEntity, TCartDef, "cart", typeof cartFeatureDependencies>
+  extends Feature<CartEntity, TCartDef, "cart", TCartFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCartDef, "cart"> = {
     namespace: "cart"

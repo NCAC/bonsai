@@ -25,8 +25,9 @@ const uiEvents = {
   addButton: ui<HTMLButtonElement>()(["click"]),
   quantity:    ui<HTMLInputElement>()(["input", "change"]),
 } satisfies TUIContract;
+type TUiEvents = typeof uiEvents;
 const uiElements = { total: ".cart-total", addButton: "#add-button", quantity: "#quantity" }
-  satisfies TUIElements<typeof uiEvents>;            // un sélecteur par clé
+  satisfies TUIElements<TUiEvents>;            // un sélecteur par clé
 ```
 
 1. **`ui<TElement>()(events)` est l'unique helper** (I85) : la forme curryfiée fixe
