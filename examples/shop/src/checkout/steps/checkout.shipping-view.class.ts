@@ -44,7 +44,7 @@ export class ShippingStepView extends View<TShippingContract>
   get uiElements() {
     return formElements("ShippingForm");
   }
-  override get template() {
+  override get markup() {
     return `<form class="ShippingForm" novalidate>` +
       input(
         "ShippingForm",

@@ -24,7 +24,7 @@ export class NotFoundView extends View<TNotFoundContract>
   get uiElements() {
     return {};
   }
-  override get template() {
+  override get markup() {
     return `<section class="NotFoundPage"><h1 class="NotFoundPage-title">Page introuvable</h1>` +
       `<a class="NotFoundPage-homeLink" href="${href.home}" data-link="${href.home}">Retour au` +
       ` catalogue</a>` +

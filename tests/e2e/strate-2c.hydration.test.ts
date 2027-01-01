@@ -162,7 +162,7 @@ class CartView extends View<TCartContract>
   get uiElements() {
     return uiElements;
   }
-  get template() {
+  get markup() {
     return `<ul data-ui="list"></ul><button data-ui="add">Add</button>`;
   }
   override get templates(): TViewTemplates<TCartContract> {
@@ -183,7 +183,7 @@ class NoteView extends View<TViewContract<{}, {}>> {
   get uiElements() {
     return {};
   }
-  get template() {
+  get markup() {
     return `<p>Free delivery</p>`;
   }
 }

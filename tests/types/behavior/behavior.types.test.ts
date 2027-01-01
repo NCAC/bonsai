@@ -28,7 +28,7 @@ import {
 
 const _noPart = (behavior: TrackingBehavior): void => {
   // @ts-expect-error — a Behavior has no initial HTML
-  void behavior.template;
+  void behavior.markup;
   // @ts-expect-error — nor slots
   void behavior.composers;
   // @ts-expect-error — nor Behaviors of its own

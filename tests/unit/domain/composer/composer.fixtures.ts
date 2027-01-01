@@ -85,13 +85,13 @@ export class RowView extends View<TRowContract> {
   get uiElements() {
     return {};
   }
-  get template() {
+  get markup() {
     return "row";
   }
 }
 
 export class OtherView extends RowView {
-  override get template() {
+  override get markup() {
     if (scenario.failOther) throw new Error("other cannot render");
     return "other";
   }

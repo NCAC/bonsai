@@ -182,7 +182,7 @@ describe("Behavior — declarations (ADR-21)", () => {
   it("I41 — a View covering its part with templates.root excludes the templates of its Behaviors", () => {
     const rooted = variant({ templates: { root: { template: TextTemplate("root") } } });
     class RootView extends rooted {
-      override get template() {
+      override get markup() {
         return "";
       }
     }
@@ -213,7 +213,7 @@ describe("Behavior — declarations (ADR-21)", () => {
       }
     });
     class RootView extends rooted {
-      override get template() {
+      override get markup() {
         return "";
       }
       override onNextClick(): void {}

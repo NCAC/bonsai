@@ -3,7 +3,7 @@
 > Généré par `pnpm errors` depuis `packages/error/src/catalogue/` ([ADR-42](../../adr/ADR-42-catalogue-des-erreurs.md)).
 > Ne pas modifier à la main : `pnpm errors:check` le vérifie en CI et au commit.
 
-Toute erreur levée par le framework est un `BonsaiError` dont le `code` est l'un des 84 codes ci-dessous ;
+Toute erreur levée par le framework est un `BonsaiError` dont le `code` est l'un des 88 codes ci-dessous ;
 le compilateur refuse tout autre code. Chaque erreur porte :
 
 - `code` : identifiant stable, à tester plutôt que le message ;
@@ -35,7 +35,8 @@ Les textes du catalogue sont en anglais, comme les messages qu'ils complètent �
 | `NOT_AUTHORIZED` | A component addresses a Channel it has no right to address. | Command only in reaction to a fact of the user; the domain reaches the user interface only through its Events. | A4.b, D18 | `@bonsai/kernel` |
 | `ROOT_ABANDONED` | A root is started from a state other than its initial one. | Start an Application once; create a new one after a failed start. | §2.5 | `@bonsai/kernel` |
 | `NOT_MATERIALIZED` | A write or a simulation aims at a part that has no element in the host document. | Check that the container of the part exists and is itself materialized. | 9.10 | `@bonsai/kernel` |
-| `SLOT_NOT_UNIQUE` | The selector of a slot does not match exactly one element of its holder. | Make the slot selector match exactly one element of the template of its holder. | Foundation §3 | `@bonsai/kernel` |
+| `ROOT_ELEMENT_NOT_FOUND` | The `root` of a View does not match exactly one free element of its slot: the server did not render it, it is already adopted, or several match. | Render the element in the slot, or give each entry of the composition its own `root`. | ADR-46 | `@bonsai/kernel` |
+| `SLOT_NOT_UNIQUE` | The selector of a slot does not match exactly one element of its holder. | Make the slot selector match exactly one element of the markup of its holder. | Foundation §3 | `@bonsai/kernel` |
 | `NOT_A_COMPONENT` | The framework is given a class that is not a Bonsai component. | Pass a class that extends a component of Bonsai (Feature, View, Composer, Behavior, Foundation). | ADR-14 | `@bonsai/kernel` |
 | `UNKNOWN_DEPENDENCY` | An initial dependency names no namespace of the Application. | Fix the namespace in dependsOn, or add the missing Feature to the Application. | C.1 | `@bonsai/kernel` |
 | `CYCLIC_DEPENDENCIES` | The initial dependencies of the Features form a cycle. | Break the cycle: one of these Features must not need the others at startup. | C.1 | `@bonsai/kernel` |
@@ -63,6 +64,7 @@ Les textes du catalogue sont en anglais, comme les messages qu'ils complètent �
 | `FEATURE_CHANNEL_NAMESPACE_MISMATCH` | The namespace of the channel token of a Feature differs from its key in the Application. | Make the key of the Feature in the Application and its channel.namespace the same. | I22, I73 | `@bonsai/application`, `@bonsai/feature` |
 | `NOT_STARTED` | Something that exists only once the Application is started is used before. | Call start() on the Application first. | I94 | `@bonsai/application`, `@bonsai/feature` |
 | `INVALID_SNAPSHOT` | A snapshot given to the DevTools cannot be restored. | Restore a snapshot taken by getSnapshot() of an Application with the same Features; read `cause` for the detail. | ADR-40 | `@bonsai/application` |
+| `AMBIGUOUS_ROOT` | A View that declares `uiElements.root` is composed several times, and one of its entries has no `root`. | Give each entry of that View a `root` that identifies its element. | ADR-46 | `@bonsai/composer` |
 | `DUPLICATE_KEY` | Two entries of a composition, or two items of a list, have the same key. | Give each entry or item a unique key. | T3 | `@bonsai/composer`, `@bonsai/view` |
 | `UNKNOWN_VIEW` | A composition names a View absent from the catalogue of its Composer. | Add the View to the `views` of the Composer, or fix its name. | Composer §1 | `@bonsai/composer` |
 | `OUTSIDE_HANDLER` | An operation reserved to handlers is used outside one. | Use it inside a handler; outside, observe through a Query or an Event. | C.3, G5 | `@bonsai/entity`, `@bonsai/view` |
@@ -89,18 +91,20 @@ Les textes du catalogue sont en anglais, comme les messages qu'ils complètent �
 | Code | Levée quand | Remède | Règle | Paquets |
 | --- | --- | --- | --- | --- |
 | `AD_HOC_FIELD` | A View or a Behavior declares a field of its own. | Keep presentation state in localState, and domain state in an Entity. | I30, I42 | `@bonsai/view` |
+| `INVALID_ROOT` | A View declares both `markup` and `uiElements.root`, a Behavior gives `root` a selector, or a composition entry gives a `root` to a View that declares none. | Keep `markup` for HTML rendered by Bonsai, `uiElements.root` for HTML rendered elsewhere; only a View declares the selector of its root. | ADR-46 | `@bonsai/composer`, `@bonsai/view` |
+| `RENAMED_DECLARATION` | A View declares `template`, renamed `markup` in 1.0.0-rc.2. | Rename `get template()` to `get markup()`. | ADR-45 | `@bonsai/view` |
 | `INVALID_BEHAVIOR` | `behaviors` lists something that is neither a Behavior class nor `Behavior.with(values)`. | List Behavior classes, or their configurations made with `with()`. | ADR-21 | `@bonsai/view` |
 | `DUPLICATE_BEHAVIOR` | A View declares the same Behavior twice. | For two configurations, declare two subclasses of the Behavior. | ADR-21 | `@bonsai/view` |
 | `INVALID_LOCAL_STATE` | `localState` does not return an object of top-level keys. | Return a plain object from `localState`. | ADR-17 | `@bonsai/view` |
 | `LOCAL_UPDATE_IN_CALLBACK` | updateLocal is called in a callback onLocal…Updated. | Change the local state in the handler of the fact or of the Event. | ADR-17 | `@bonsai/view` |
-| `UI_ELEMENT_NOT_FOUND` | No element of the part matches the selector of a UI key. | Check the selector in uiElements against the template of the View. | I40 | `@bonsai/view` |
+| `UI_ELEMENT_NOT_FOUND` | No element of the part matches the selector of a UI key. | Check the selector in uiElements against the markup of the View. | I40 | `@bonsai/view` |
 | `ATTRIBUTED_CONTENT` | A write would take away the content attributed to a Composer. | Project an element that does not contain the slot, or move the slot out of it. | I32, I40 | `@bonsai/view` |
 | `TEMPLATE_OWNED_KEY` | getUI() writes a UI key that a template binding covers. | Project this zone through its template, or remove the binding. | I41 | `@bonsai/view` |
 | `UNKNOWN_UI_KEY` | getUI() is given a key that the View does not declare. | Declare the key in uiElements, or fix its name. | D13 | `@bonsai/view` |
 | `UNDECLARED_LOCAL_KEY` | A template binding is re-run by local keys that localState does not declare. | Declare these keys in localState, or remove them from the `local` of the binding. | ADR-17 | `@bonsai/view` |
 | `TEMPLATE_MISMATCH` | The DOM of a zone does not match its template. | The zone must come from create() of the same template, or from a server rendering of it. | ADR-24 | `@bonsai/view` |
 | `UNKNOWN_TEMPLATE_KEY` | `templates` names a key that is neither a UI key nor "root". | Bind templates on declared UI keys, or on "root" for a View. | ADR-22 | `@bonsai/view` |
-| `ROOT_TEMPLATE_EXCLUSIVE` | `templates.root` is combined with other bindings, a `template`, or templates of a Behavior. | With `templates.root`, keep it as the only template of the part. | I41 | `@bonsai/view` |
+| `ROOT_TEMPLATE_EXCLUSIVE` | `templates.root` is combined with other bindings, a `markup`, or templates of a Behavior. | With `templates.root`, keep it as the only template of the part. | I41 | `@bonsai/view` |
 | `MISSING_TEMPLATE` | A template binding has no compiled template. | Pass a template compiled from Pug (create, setup and project). | ADR-22 | `@bonsai/view` |
 | `INVALID_LOCAL_KEYS` | The `local` of a template binding is not a list. | List in `local` the keys of the local state that the binding reads. | ADR-17 | `@bonsai/view` |
 | `MISSING_QUERY` | A template binding declares on, select or params without a Query nor local keys. | Add the Query that feeds it, list in `local` the local keys it reads, or make it static. | ADR-22 | `@bonsai/view` |

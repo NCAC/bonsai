@@ -62,7 +62,7 @@ export function checkTemplates(parameters: {
     if (initial !== "") {
       fail(
         "ROOT_TEMPLATE_EXCLUSIVE",
-        "templates.root covers the whole part; `template` must stay empty."
+        "templates.root covers the whole part; `markup` must stay empty."
       );
     }
   }

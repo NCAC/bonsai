@@ -10,10 +10,33 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ## [Unreleased]
 
+### Breaking
+
+- **`get template()` devient `get markup()`** (ADR-45) : le HTML statique d'une View s'appelait
+  presque comme `get templates()`, qui déclare les bindings. « Template » ne désigne plus que ce qui
+  projette des données. Une View qui déclare encore `template` est refusée au démarrage par
+  `RENAMED_DECLARATION`, qui donne le nouveau nom ; l'effet correspondant s'appelle `markup` dans
+  les traces
+
 ### Added
 
 - **Application d'exemple `examples/shop`** : une boutique (catalogue, panier persisté, commande en trois étapes, compte client) écrite en consommateur strict de `@bonsai/core` et organisée par fonctionnalité selon le guide de style (S2 à S9), rendue par le serveur (la même Application dans happy-dom, sous Vite) puis hydratée. HTML et CSS en [ROCS](https://github.com/NCAC/ROCS-CSS) strict, styles en architecture Sass ROCS (`@rocss/sass`), vérifiés par stylelint, le validateur `rocs` et `sass-architecture check`, et sur le HTML vivant de chaque page. 30 parcours Playwright dans Chromium, bureau et mobile, dont l'hydratation sans mutation et la navigation sans JavaScript ; job CI dédié, `pnpm example:check` et `pnpm example:test`. Ce qu'elle a révélé est dans `docs/rapports/frictions-exemple-boutique-2026-12-29.md` (F1 à F22)
 - **Directive `//- @runtime <module>` des templates Pug** : le template déclare le module d'exécution qu'il importe (`@bonsai/core` pour une application) ; elle l'emporte sur l'option `--runtime`, qui ne vaut plus que pour les templates sans directive. Un `pnpm pug` à la racine ne recompile plus les templates d'une application vers `@bonsai/view`. Codes `DUPLICATE_RUNTIME`, `EMPTY_RUNTIME`
+- **Animer le HTML d'un autre serveur** (ADR-46) : une View qui déclare `uiElements.root` adopte
+  l'élément qu'un serveur quelconque a rendu dans son slot, sans `markup`, sans enveloppe et sans
+  écrire un seul attribut. Une entrée de composition porte son propre `root` quand une même View est
+  composée plusieurs fois (un formulaire à plusieurs champs du même type) ; le type n'accepte ce
+  champ que pour une View à `root`. `root` sans sélecteur donne accès aux faits et à `getUI` de
+  l'élément de la View, en repli des autres clés. Nouvelles erreurs `ROOT_ELEMENT_NOT_FOUND`,
+  `INVALID_ROOT`, `AMBIGUOUS_ROOT`. Gate `tests/e2e/foreign-html.test.ts`, qui vérifie aussi
+  l'absence de toute mutation du HTML adopté
+- **Guide du rendu** (`docs/guides/RENDERING-GUIDE.md`) : `getUI` dans un handler (N1), `get templates()` avec `bind<TContract>()` et un template écrit à la main (N2), template Pug compilé et `bindLocal<TContract>()` (N3), adoption d'un HTML rendu par le serveur. Ses exemples sont exécutés par la gate `tests/e2e/guide.rendering.test.ts`, qui vérifie aussi que le guide montre son code
+
+### Changed
+
+- **L'élément d'un slot ne porte plus `data-bonsai-part`** (ADR-41 révisé, ADR-46) : le noyau le
+  reconnaît en mémoire et n'écrit rien sur un élément qu'il n'a pas créé
+- **`view.md`** : `get templates()` décrit dans le corps de la spécification (§4.1), avec `templates` et `localState` au tableau des déclarations ; il n'apparaissait que dans l'annexe A, marquée remplacée, avec un type périmé. Bandeaux de `5-rendu.md` (hydratation livrée), `formulaires.md` et ADR-25 (patterns livrés, guide exécuté) corrigés
 
 ---
 

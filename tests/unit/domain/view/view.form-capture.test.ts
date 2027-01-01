@@ -46,7 +46,7 @@ class FormView extends View<TFormContract> implements TViewCallbacks<TFormContra
       form: "form"
     };
   }
-  get template() {
+  get markup() {
     return `<form>
       <input name="name" value="">
       <label><input type="checkbox" name="terms" value="yes"><span>I agree</span></label>

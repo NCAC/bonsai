@@ -101,10 +101,16 @@ export const KERNEL_ERRORS = {
     when: "A write or a simulation aims at a part that has no element in the host document.",
     remedy: "Check that the container of the part exists and is itself materialized."
   },
+  ROOT_ELEMENT_NOT_FOUND: {
+    rule: "ADR-46",
+    when:
+      "The `root` of a View does not match exactly one free element of its slot: the server did not render it, it is already adopted, or several match.",
+    remedy: "Render the element in the slot, or give each entry of the composition its own `root`."
+  },
   SLOT_NOT_UNIQUE: {
     rule: "Foundation §3",
     when: "The selector of a slot does not match exactly one element of its holder.",
-    remedy: "Make the slot selector match exactly one element of the template of its holder."
+    remedy: "Make the slot selector match exactly one element of the markup of its holder."
   },
   NOT_A_COMPONENT: {
     rule: "ADR-14",

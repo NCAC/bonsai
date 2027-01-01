@@ -60,15 +60,27 @@ type TComposedParams<TParams> = [keyof TParams] extends [never] ? { readonly par
   : { readonly params: Readonly<TParams> };
 
 /**
+ * `root` of a composition entry (ADR-46): the element of this instance among
+ * those the server rendered in the slot. Only for a View whose `uiElements`
+ * declare `root`.
+ */
+type TComposedRoot<TView extends TViewClass> = "root" extends
+  keyof InstanceType<TView>["uiElements"] ? { readonly root?: string }
+  : { readonly root?: undefined };
+
+/**
  * One View of the composition: which View of the catalogue, under which
  * `key` (unique in the composition), with the creation `params` its contract
- * declares (values only, A3.d).
+ * declares (values only, A3.d), and the `root` of its element (ADR-46).
  */
 export type TComposed<TContract extends TComposerContract> = {
-  [ViewName in keyof TContract["views"] & string]: {
-    readonly view: ViewName;
-    readonly key: string;
-  } & TComposedParams<TViewParamsOf<TContract["views"][ViewName]>>;
+  [ViewName in keyof TContract["views"] & string]:
+    & {
+      readonly view: ViewName;
+      readonly key: string;
+    }
+    & TComposedParams<TViewParamsOf<TContract["views"][ViewName]>>
+    & TComposedRoot<TContract["views"][ViewName]>;
 }[keyof TContract["views"] & string];
 
 /** Ordered composition: the Views of the slot, in display order. */

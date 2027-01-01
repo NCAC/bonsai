@@ -124,7 +124,7 @@ export class WizardView extends View<TContract>
   get uiElements() {
     return uiElements;
   }
-  get template() {
+  get markup() {
     return [
       `<b data-ui="label"></b><h1 data-ui="title"></h1><p data-ui="steps"></p>`,
       ...["next", "upper", "noop", "fail", "keep", "submit"].map((key) =>

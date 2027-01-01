@@ -32,7 +32,7 @@ class CartView extends View<TCartContract> {
 }
 ```
 
-- **Forme** : comme la View (ADR-14) — `features`, `uiEvents`, `uiElements`, `localState`, `templates` en îlots sur ses clés, handlers découverts par leur nom ; ni `template`, ni `composers`, ni `behaviors`. Contrat `TBehaviorContract<TFeatures, TUI, TParams, TLocal>`, classe `Behavior<TContract>` dans `@bonsai/view`.
+- **Forme** : comme la View (ADR-14) — `features`, `uiEvents`, `uiElements`, `localState`, `templates` en îlots sur ses clés, handlers découverts par leur nom ; ni `markup`, ni `composers`, ni `behaviors`. Contrat `TBehaviorContract<TFeatures, TUI, TParams, TLocal>`, classe `Behavior<TContract>` dans `@bonsai/view`.
 - **Contextes** : ceux de la View (D18) — `trigger` depuis un fait seulement, `query` partout, jamais `emit`.
 - **Aveugle** (I44) : ni `this.view`, ni les clés, l'état ou `getUI()` de la View ; `getUI` et `context.local` ne portent que sur ses clés et sa partie d'état.
 - **Déclaration** : `get behaviors()`, tuple lu une fois ; `X.with(valeurs)` pour un Behavior paramétré (`this.params`) ; deux fois le même Behavior est refusé.

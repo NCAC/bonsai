@@ -24164,6 +24164,12 @@ type TComponentDeclaration = {
      */
     readonly ui?: boolean;
     /**
+     * Selector of an element rendered by the server that is the component's part
+     * (ADR-46): resolved in the container, adopted and never created. Absent: the
+     * part is created, or adopted by its portion (H1).
+     */
+    readonly root?: string;
+    /**
      * Host events admitted in the component's part, by type, with the local
      * message that receives them (D10, D16). Only occurrences whose innermost
      * part is the component's own are admitted.
@@ -24175,7 +24181,8 @@ type TComponentDeclaration = {
 /**
  * Admission of a host event type with the UI keys it can be attributed to: the
  * payload is `{ type, ui }` (plus `data`, see below); `ui` is the first key, in declaration order, whose selector matches
- * the target or an ancestor inside the part; without `keys`, it is the target's
+ * the target or an ancestor inside the part — the key `root` designates the element of the part itself,
+ * hence every target, and comes after the other keys (ADR-46); without `keys`, it is the target's
  * `data-ui` attribute. When several keys designate the target (D13), the
  * payload also carries `matches`: every such key, in declaration order, with
  * its own captured `data`; the occurrence is still admitted once.
@@ -24240,6 +24247,11 @@ type TCreateOptions = {
          * Without it, the part is a new element created in the container.
          */
         readonly host?: string;
+        /**
+         * Narrows the element adopted for a component that declares `root` (ADR-46):
+         * the element must match both selectors. Identifies one instance among several.
+         */
+        readonly root?: string;
     };
 };
 
@@ -24337,6 +24349,16 @@ declare const ERROR_CATALOGUE: {
         readonly when: "A View or a Behavior declares a field of its own.";
         readonly remedy: "Keep presentation state in localState, and domain state in an Entity.";
     };
+    readonly INVALID_ROOT: {
+        readonly rule: "ADR-46";
+        readonly when: "A View declares both `markup` and `uiElements.root`, a Behavior gives `root` a selector, or a composition entry gives a `root` to a View that declares none.";
+        readonly remedy: "Keep `markup` for HTML rendered by Bonsai, `uiElements.root` for HTML rendered elsewhere; only a View declares the selector of its root.";
+    };
+    readonly RENAMED_DECLARATION: {
+        readonly rule: "ADR-45";
+        readonly when: "A View declares `template`, renamed `markup` in 1.0.0-rc.2.";
+        readonly remedy: "Rename `get template()` to `get markup()`.";
+    };
     readonly INVALID_BEHAVIOR: {
         readonly rule: "ADR-21";
         readonly when: "`behaviors` lists something that is neither a Behavior class nor `Behavior.with(values)`.";
@@ -24360,7 +24382,7 @@ declare const ERROR_CATALOGUE: {
     readonly UI_ELEMENT_NOT_FOUND: {
         readonly rule: "I40";
         readonly when: "No element of the part matches the selector of a UI key.";
-        readonly remedy: "Check the selector in uiElements against the template of the View.";
+        readonly remedy: "Check the selector in uiElements against the markup of the View.";
     };
     readonly ATTRIBUTED_CONTENT: {
         readonly rule: "I32, I40";
@@ -24394,7 +24416,7 @@ declare const ERROR_CATALOGUE: {
     };
     readonly ROOT_TEMPLATE_EXCLUSIVE: {
         readonly rule: "I41";
-        readonly when: "`templates.root` is combined with other bindings, a `template`, or templates of a Behavior.";
+        readonly when: "`templates.root` is combined with other bindings, a `markup`, or templates of a Behavior.";
         readonly remedy: "With `templates.root`, keep it as the only template of the part.";
     };
     readonly MISSING_TEMPLATE: {
@@ -24582,6 +24604,11 @@ declare const ERROR_CATALOGUE: {
         readonly when: "A snapshot given to the DevTools cannot be restored.";
         readonly remedy: "Restore a snapshot taken by getSnapshot() of an Application with the same Features; read `cause` for the detail.";
     };
+    readonly AMBIGUOUS_ROOT: {
+        readonly rule: "ADR-46";
+        readonly when: "A View that declares `uiElements.root` is composed several times, and one of its entries has no `root`.";
+        readonly remedy: "Give each entry of that View a `root` that identifies its element.";
+    };
     readonly DUPLICATE_KEY: {
         readonly rule: "T3";
         readonly when: "Two entries of a composition, or two items of a list, have the same key.";
@@ -24712,10 +24739,15 @@ declare const ERROR_CATALOGUE: {
         readonly when: "A write or a simulation aims at a part that has no element in the host document.";
         readonly remedy: "Check that the container of the part exists and is itself materialized.";
     };
+    readonly ROOT_ELEMENT_NOT_FOUND: {
+        readonly rule: "ADR-46";
+        readonly when: "The `root` of a View does not match exactly one free element of its slot: the server did not render it, it is already adopted, or several match.";
+        readonly remedy: "Render the element in the slot, or give each entry of the composition its own `root`.";
+    };
     readonly SLOT_NOT_UNIQUE: {
         readonly rule: "Foundation §3";
         readonly when: "The selector of a slot does not match exactly one element of its holder.";
-        readonly remedy: "Make the slot selector match exactly one element of the template of its holder.";
+        readonly remedy: "Make the slot selector match exactly one element of the markup of its holder.";
     };
     readonly NOT_A_COMPONENT: {
         readonly rule: "ADR-14";
@@ -27280,15 +27312,25 @@ type TComposedParams<TParams> = [keyof TParams] extends [never] ? {
     readonly params: Readonly<TParams>;
 };
 /**
+ * `root` of a composition entry (ADR-46): the element of this instance among
+ * those the server rendered in the slot. Only for a View whose `uiElements`
+ * declare `root`.
+ */
+type TComposedRoot<TView extends TViewClass> = "root" extends keyof InstanceType<TView>["uiElements"] ? {
+    readonly root?: string;
+} : {
+    readonly root?: undefined;
+};
+/**
  * One View of the composition: which View of the catalogue, under which
  * `key` (unique in the composition), with the creation `params` its contract
- * declares (values only, A3.d).
+ * declares (values only, A3.d), and the `root` of its element (ADR-46).
  */
 type TComposed<TContract extends TComposerContract> = {
     [ViewName in keyof TContract["views"] & string]: {
         readonly view: ViewName;
         readonly key: string;
-    } & TComposedParams<TViewParamsOf<TContract["views"][ViewName]>>;
+    } & TComposedParams<TViewParamsOf<TContract["views"][ViewName]>> & TComposedRoot<TContract["views"][ViewName]>;
 }[keyof TContract["views"] & string];
 /** Ordered composition: the Views of the slot, in display order. */
 type TComposition<TContract extends TComposerContract> = ReadonlyArray<TComposed<TContract>>;
@@ -27460,9 +27502,15 @@ type TUIContract = Readonly<Record<string, TAnyUIEntry>>;
  *
  * Keys must match `TUI`: no orphan key is possible. A selector must be
  * provided for every entry declared in `uiEvents` — missing → compile error.
+ *
+ * `root` is reserved (ADR-46) and always optional: it designates the element
+ * of the View itself. With a selector, the View adopts that element, rendered
+ * by the server in its slot, instead of writing `markup`.
  */
 type TUIElements<TUI extends TUIContract> = {
-    readonly [Key in keyof TUI]: string;
+    readonly [Key in Exclude<keyof TUI, "root">]: string;
+} & {
+    readonly root?: string;
 };
 /** Extracts the HTMLElement subtype of a TUIEntry through the phantom. */
 type ExtractElement<TEntry extends TAnyUIEntry> = TEntry extends {
@@ -27523,7 +27571,7 @@ type TBehaviorEntry = TBehaviorClass | TBehaviorWith;
  *   get features()   { return cartViewFeatures; }
  *   get uiEvents()   { return cartViewUiEvents; }
  *   get uiElements() { return cartViewUiElements; }
- *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
+ *   get markup()     { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
  *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
  *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
@@ -27535,12 +27583,16 @@ type TBehaviorEntry = TBehaviorClass | TBehaviorWith;
  * ```
  */
 declare abstract class View<TContract extends TViewContract = TViewContract> extends PresentationPart<TContract> {
-    /** Initial content of the part (HTML). Projected when the part exists. */
-    get template(): string;
+    /**
+     * Static markup of the part (HTML): the skeleton that places its UI keys,
+     * its slots and the zones of its templates. Projected once, when the part
+     * exists; what changes with the data goes through `templates`.
+     */
+    get markup(): string;
     /**
      * Slots of the part and their Composers (Composer §1.3). Keys are disjoint
      * from the UI keys; each slot selector matches exactly one element of the
-     * part, in the content produced by `template`.
+     * part, in the content produced by `markup`.
      */
     get composers(): Readonly<Record<string, TViewSlotDeclaration>>;
     /**

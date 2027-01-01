@@ -22,7 +22,7 @@ temps : l'hydratation d'abord (2c-1), les DevTools ensuite (2c-2).
    que le noyau écrit lui-même : le serveur rend le même HTML que le client. Le mode est détecté par
    part : SSR et SPA coexistent dans une page.
 
-2. **H2 — Une part adoptée n'est pas réécrite.** La View n'injecte pas son `template` initial ; ses
+2. **H2 — Une part adoptée n'est pas réécrite.** La View n'injecte pas son `markup` ; ses
    templates liés à une Query appellent `setup()` sur le DOM existant puis `project()`, au lieu de
    `create()`. Le même code de View sert dans les deux modes ; aucune branche `if (SSR)` dans
    l'application.

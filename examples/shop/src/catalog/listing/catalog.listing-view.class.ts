@@ -93,7 +93,7 @@ export class CatalogView extends View<TCatalogContract>
   get uiElements() {
     return catalogElements;
   }
-  override get template() {
+  override get markup() {
     return `<section class="CatalogPage"><h1 class="CatalogPage-title"></h1>` +
       `<div class="CatalogPage-products"></div></section>`;
   }

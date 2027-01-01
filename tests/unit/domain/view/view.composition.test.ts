@@ -140,7 +140,7 @@ describe("View on the kernel", () => {
       get uiElements() {
         return {};
       }
-      get template() {
+      get markup() {
         return "inner";
       }
     }
@@ -167,7 +167,7 @@ describe("View on the kernel", () => {
       get uiElements() {
         return {};
       }
-      get template() {
+      get markup() {
         return `<section class="slot"></section>`;
       }
       override get composers() {

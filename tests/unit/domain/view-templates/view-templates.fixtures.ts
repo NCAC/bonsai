@@ -201,7 +201,7 @@ export class ListView extends View<TContract>
   get uiElements() {
     return uiElements;
   }
-  get template() {
+  get markup() {
     return `<div data-ui="items"></div><h1 data-ui="title"></h1><p data-ui="flash"></p><footer data-ui="footer"></footer><button data-ui="add">+</button>`;
   }
   override get templates(): TViewTemplates<TContract> {

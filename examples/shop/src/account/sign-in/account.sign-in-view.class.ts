@@ -44,7 +44,7 @@ export class SignInView extends View<TSignInContract> implements TViewCallbacks<
   get uiElements() {
     return { field: ".SignInForm-input", form: ".SignInForm", error: ".SignInForm-error" };
   }
-  override get template() {
+  override get markup() {
     return `<section class="SignInPage"><h1 class="SignInPage-title">Connexion</h1>` +
       `<form class="SignInForm" novalidate>` +
       `<label class="SignInForm-field">Nom ` +

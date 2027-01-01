@@ -18,7 +18,7 @@
  *   1. `get features()`   — Features it listens to, queries and addresses
  *   2. `get uiEvents()`   — UI keys, their element subtype and host events
  *   3. `get uiElements()` — CSS selector of each key, inside the View's part
- *   4. `get template()`   — initial content of the part (HTML string; default empty)
+ *   4. `get markup()`     — static markup of the part (HTML string; default empty)
  *   5. `get composers()`  — slots of the part and the Composer of each
  *   6. `get templates()`  — template bindings (N2/N3, ADR-26): the Query that
  *      feeds each zone and the Events that re-run it

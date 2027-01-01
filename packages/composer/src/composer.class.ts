@@ -18,6 +18,10 @@ type TPresent = {
   readonly handle: ReturnType<TUnitContext["create"]>;
   readonly view: string;
   readonly params: string;
+  /** `root` of its entry (ADR-46): a change recreates the instance, like `params`. */
+  readonly root: string | undefined;
+  /** Selector of the root its View declares (ADR-46). */
+  readonly declaredRoot: string | undefined;
   /** Label of the effect materializing its part, as the kernel reports it. */
   readonly materialize: string;
   /** Message of the unit that created it: its engagement report is a continuation of it. */
@@ -90,6 +94,24 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
         }) as TComposeContext<TContract>["query"]
       });
 
+      // One description per View to create, read once (I81): its root is checked, then it is created.
+      const described = new Map<string, TComponentDeclaration>();
+      const describe = (
+        entry: { readonly view: string; readonly key: string }
+      ): TComponentDeclaration => {
+        const known = described.get(entry.key);
+        if (known !== undefined) return known;
+        const ViewClass = views[entry.view] as unknown as new () => object;
+        const declaration = describeComponent(new ViewClass());
+        described.set(entry.key, declaration);
+        return declaration;
+      };
+      const declaredRoot = (
+        entry: { readonly view: string; readonly key: string }
+      ): string | undefined => {
+        const current = present.get(entry.key);
+        return current?.view === entry.view ? current.declaredRoot : describe(entry).root;
+      };
       const keys = new Set<string>();
       for (const entry of composition) {
         if (keys.has(entry.key)) {
@@ -106,6 +128,7 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
           );
         }
       }
+      checkRoots({ composition, declaredRoot, composer: this.constructor.name });
 
       // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
       const kept = new Set<string>();
@@ -113,7 +136,7 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
         const wanted = composition.find((composed) => composed.key === key);
         if (
           wanted !== undefined && wanted.view === current.view &&
-          stable(wanted.params) === current.params
+          stable(wanted.params) === current.params && wanted.root === current.root
         ) {
           kept.add(key);
           continue;
@@ -129,19 +152,22 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
       composition.forEach((entry, index) => {
         if (kept.has(entry.key)) return;
         const next = composition.slice(index + 1).find((composed) => kept.has(composed.key));
-        const ViewClass = views[entry.view] as unknown as new () => object;
-        const handle = context.create(describeComponent(new ViewClass()), {
+        const declaration = describe(entry);
+        const handle = context.create(declaration, {
           params: entry.params,
           part: {
             resource: slot,
             portion: entry.key,
-            ...(next === undefined ? {} : { before: next.key })
+            ...(next === undefined ? {} : { before: next.key }),
+            ...(entry.root === undefined ? {} : { root: entry.root })
           }
         });
         const created: TPresent = {
           handle,
           view: entry.view,
           params: stable(entry.params),
+          root: entry.root,
+          declaredRoot: declaration.root,
           materialize: `materialize ${slot.label}/${entry.key}`,
           createdBy: context.cause.id
         };
@@ -213,5 +239,42 @@ export abstract class Composer<TContract extends TComposerContract = TComposerCo
       locals: { $effects: engaged },
       init: (context) => pruneServerParts(context, reconcile(context))
     };
+  }
+}
+
+/**
+ * ADR-46 — the `root` of the entries: only for a View that declares
+ * `uiElements.root`, and required on each entry of such a View composed
+ * several times, since one selector would then match several elements.
+ */
+function checkRoots(parameters: {
+  readonly composition: ReadonlyArray<
+    { readonly view: string; readonly key: string; readonly root?: string }
+  >;
+  readonly declaredRoot: (
+    entry: { readonly view: string; readonly key: string }
+  ) => string | undefined;
+  readonly composer: string;
+}): void {
+  const { composition, declaredRoot, composer } = parameters;
+  const counts = new Map<string, number>();
+  for (const entry of composition) counts.set(entry.view, (counts.get(entry.view) ?? 0) + 1);
+  for (const entry of composition) {
+    const declared = declaredRoot(entry);
+    if (entry.root !== undefined && declared === undefined) {
+      throw new BonsaiError(
+        "INVALID_ROOT",
+        `entry "${entry.key}" of ${composer} gives a root to View "${entry.view}", which declares no uiElements.root (ADR-46)`,
+        { component: composer }
+      );
+    }
+    if (declared !== undefined && entry.root === undefined && counts.get(entry.view)! > 1) {
+      throw new BonsaiError(
+        "AMBIGUOUS_ROOT",
+        `View "${entry.view}" is composed ${counts.get(entry.view)} times by ${composer}; ` +
+          `entry "${entry.key}" has no root to identify its element (ADR-46)`,
+        { component: composer, suggestion: "Give each entry of this View its own root." }
+      );
+    }
   }
 }

@@ -14456,6 +14456,11 @@ const DOMAIN_ERRORS = {
         when: "A snapshot given to the DevTools cannot be restored.",
         remedy: "Restore a snapshot taken by getSnapshot() of an Application with the same Features; read `cause` for the detail."
     },
+    AMBIGUOUS_ROOT: {
+        rule: "ADR-46",
+        when: "A View that declares `uiElements.root` is composed several times, and one of its entries has no `root`.",
+        remedy: "Give each entry of that View a `root` that identifies its element."
+    },
     DUPLICATE_KEY: {
         rule: "T3",
         when: "Two entries of a composition, or two items of a list, have the same key.",
@@ -14629,10 +14634,15 @@ const KERNEL_ERRORS = {
         when: "A write or a simulation aims at a part that has no element in the host document.",
         remedy: "Check that the container of the part exists and is itself materialized."
     },
+    ROOT_ELEMENT_NOT_FOUND: {
+        rule: "ADR-46",
+        when: "The `root` of a View does not match exactly one free element of its slot: the server did not render it, it is already adopted, or several match.",
+        remedy: "Render the element in the slot, or give each entry of the composition its own `root`."
+    },
     SLOT_NOT_UNIQUE: {
         rule: "Foundation §3",
         when: "The selector of a slot does not match exactly one element of its holder.",
-        remedy: "Make the slot selector match exactly one element of the template of its holder."
+        remedy: "Make the slot selector match exactly one element of the markup of its holder."
     },
     NOT_A_COMPONENT: {
         rule: "ADR-14",
@@ -14678,6 +14688,16 @@ const VIEW_ERRORS = {
         when: "A View or a Behavior declares a field of its own.",
         remedy: "Keep presentation state in localState, and domain state in an Entity."
     },
+    INVALID_ROOT: {
+        rule: "ADR-46",
+        when: "A View declares both `markup` and `uiElements.root`, a Behavior gives `root` a selector, or a composition entry gives a `root` to a View that declares none.",
+        remedy: "Keep `markup` for HTML rendered by Bonsai, `uiElements.root` for HTML rendered elsewhere; only a View declares the selector of its root."
+    },
+    RENAMED_DECLARATION: {
+        rule: "ADR-45",
+        when: "A View declares `template`, renamed `markup` in 1.0.0-rc.2.",
+        remedy: "Rename `get template()` to `get markup()`."
+    },
     INVALID_BEHAVIOR: {
         rule: "ADR-21",
         when: "`behaviors` lists something that is neither a Behavior class nor `Behavior.with(values)`.",
@@ -14701,7 +14721,7 @@ const VIEW_ERRORS = {
     UI_ELEMENT_NOT_FOUND: {
         rule: "I40",
         when: "No element of the part matches the selector of a UI key.",
-        remedy: "Check the selector in uiElements against the template of the View."
+        remedy: "Check the selector in uiElements against the markup of the View."
     },
     ATTRIBUTED_CONTENT: {
         rule: "I32, I40",
@@ -14735,7 +14755,7 @@ const VIEW_ERRORS = {
     },
     ROOT_TEMPLATE_EXCLUSIVE: {
         rule: "I41",
-        when: "`templates.root` is combined with other bindings, a `template`, or templates of a Behavior.",
+        when: "`templates.root` is combined with other bindings, a `markup`, or templates of a Behavior.",
         remedy: "With `templates.root`, keep it as the only template of the part."
     },
     MISSING_TEMPLATE: {
@@ -16035,8 +16055,11 @@ function admit(state, { target, local, payload, admission }) {
 
 /**
  * Ownership of the elements of the host document between attributed parts
- * (I40, I99, ADR-41). Every part carries `data-bonsai-part`: the element of a
- * View, and the element of a slot, which is the part of its Composer. A slot
+ * (I40, I99, ADR-41). The element of a part is either marked by
+ * `data-bonsai-part` (the element of a View created or rendered by Bonsai) or
+ * recorded here: the element of a slot, which is the part of its Composer, and
+ * an element rendered by the server and adopted by its `root` (ADR-46). The
+ * kernel writes no attribute on an element it did not create (H4). A slot
  * element belongs to the View that holds it, its content to the Composer.
  *
  * @internal
@@ -16046,9 +16069,26 @@ const PART_MARKER = "data-bonsai-part";
 const PART_SELECTOR = `[${PART_MARKER}]`;
 /** Elements of declared slots, attributed to a Composer (Foundation §3, Composer §1.3). */
 const slots = new WeakSet();
+/** Elements rendered by the server and adopted by their `root` (ADR-46). */
+const roots = new WeakSet();
 /** Records the element of a declared slot once attributed to its Composer. */
 function markSlot(element) {
     slots.add(element);
+}
+/** Records an element adopted by its `root` as the element of a part (ADR-46). */
+function markRoot(element) {
+    roots.add(element);
+}
+/** Whether `element` is the element of a part: marked, a slot, or adopted by its `root`. */
+function isPart(element) {
+    return element.hasAttribute(PART_MARKER) || roots.has(element) || slots.has(element);
+}
+/** Innermost part element containing `element`, itself included; `null` outside any part. */
+function closestPart(element) {
+    let node = element;
+    while (node !== null && !isPart(node))
+        node = node.parentElement;
+    return node;
 }
 /**
  * Element of the part that owns `element` (I40): the innermost part, except
@@ -16058,10 +16098,10 @@ function markSlot(element) {
  * @internal
  */
 function ownerPartOf(element) {
-    const innermost = element.closest(PART_SELECTOR);
+    const innermost = closestPart(element);
     if (innermost === element && slots.has(element)) {
         // A slot is a descendant of its holder's element: it always has a parent.
-        return element.parentElement.closest(PART_SELECTOR);
+        return closestPart(element.parentElement);
     }
     return innermost;
 }
@@ -16082,7 +16122,19 @@ function partElement(part, selector) {
  * @internal
  */
 function holdsAttributedContent(element) {
-    return slots.has(element) || element.querySelector(PART_SELECTOR) !== null;
+    return slots.has(element) || element.querySelector(PART_SELECTOR) !== null ||
+        Array.from(element.querySelectorAll("*")).some((node) => slots.has(node));
+}
+/**
+ * Elements of the container `container` that match every selector and are
+ * free (ADR-46): neither a part, nor inside another part than the container.
+ *
+ * @internal
+ */
+function freeElements(container, selectors) {
+    const [first, ...others] = selectors;
+    return Array.from(container.querySelectorAll(first)).filter((element) => !isPart(element) && ownerPartOf(element) === container &&
+        others.every((selector) => element.matches(selector)));
 }
 
 /**
@@ -16091,6 +16143,8 @@ function holdsAttributedContent(element) {
  *
  * @internal
  */
+/** UI key that designates the element of the part itself, whatever its selector (ADR-46). */
+const ROOT_KEY = "root";
 function registerHostSources(state, { record, element }) {
     for (const [type, declaration] of Object.entries(record.declaration.dom ?? {})) {
         const local = typeof declaration === "string" ? declaration : declaration.local;
@@ -16108,10 +16162,15 @@ function registerHostSources(state, { record, element }) {
             const hits = [];
             if (keys !== undefined) {
                 for (const [key, selector] of Object.entries(keys)) {
+                    if (key === ROOT_KEY)
+                        continue;
                     const hit = target.closest(selector);
                     if (hit !== null && element.contains(hit))
                         hits.push(key);
                 }
+                // ADR-46: `root` designates every target of the part, after the keys of its elements.
+                if (ROOT_KEY in keys)
+                    hits.push(ROOT_KEY);
                 ui = hits[0] ?? null;
             }
             // D20: cancelled at capture by declaration, never by the treatment, whatever its outcome.
@@ -16142,7 +16201,7 @@ function registerHostSources(state, { record, element }) {
                 if (names === undefined)
                     return read;
                 // Declared values come with keys: the key designates the target, so its element is found.
-                const control = target.closest(keys[key]);
+                const control = key === ROOT_KEY ? element : target.closest(keys[key]);
                 for (const name of names) {
                     const value = Reflect.get(control, name);
                     read[name] = name === "checked" ? value === true : typeof value === "string" ? value : "";
@@ -16197,6 +16256,22 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
             if (host === null) {
                 throw new BonsaiError("NOT_MATERIALIZED", `${container.handle.label} is not materialized (9.10)`);
             }
+            const root = record.declaration.root;
+            if (root !== undefined) {
+                // ADR-46: an element rendered by the server, found in the container, adopted as it is.
+                const selectors = placement.root === undefined ? [root] : [root, placement.root];
+                const found = freeElements(host, selectors);
+                if (found.length !== 1) {
+                    throw new BonsaiError("ROOT_ELEMENT_NOT_FOUND", `root "${selectors.join(" + ")}" of "${portion}" matches ${found.length} free elements ` +
+                        `of ${container.handle.label}, expected exactly one`, { component: record.declaration.name });
+                }
+                const element = found[0];
+                adopted.add(element);
+                markRoot(element);
+                part.element = element;
+                registerHostSources(state, { record, element });
+                return;
+            }
             let element;
             if (placement.host !== undefined) {
                 // A declared slot: exactly one existing element of the container (Foundation §3).
@@ -16205,7 +16280,6 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
                     throw new BonsaiError("SLOT_NOT_UNIQUE", `slot "${placement.host}" matches ${matches.length} elements of ${container.handle.label}, expected exactly one`);
                 }
                 element = matches[0];
-                element.setAttribute("data-bonsai-part", portion);
                 // The slot element stays the holder's; its content is the Composer's (I40).
                 markSlot(element);
             }
@@ -19062,7 +19136,7 @@ function checkTemplates(parameters) {
             fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((key) => key !== "root").join(", ")}.`);
         }
         if (initial !== "") {
-            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
+            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `markup` must stay empty.");
         }
     }
     return keys.map((key) => {
@@ -19131,7 +19205,7 @@ function uiElementOf(parameters) {
         component,
         suggestion: onlyInSlots
             ? "The selector matches only inside the content of a slot, which belongs to its Composer (I40): narrow it to the View's own elements."
-            : "Check the selector in uiElements against the template of the View."
+            : "Check the selector in uiElements against the markup of the View."
     });
 }
 /**
@@ -19362,21 +19436,23 @@ class PresentationPart {
                 suggestion: "Project this zone through its template, or remove the binding."
             });
         }
-        const selector = __classPrivateFieldGet(this, _PresentationPart_selectors, "f")[key];
+        // ADR-46: `root` is the element of the part itself, whatever its selector.
+        const isRoot = key === "root";
+        const selector = isRoot ? "" : __classPrivateFieldGet(this, _PresentationPart_selectors, "f")[key];
         if (selector === undefined) {
             throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(__classPrivateFieldGet(this, _PresentationPart_selectors, "f")).join(", ")}`);
         }
         const part = context.resolve(context.designation());
         const component = this.constructor.name;
         const write = (label, apply) => {
-            context.project(part, `${key}.${label}`, (root) => apply(uiElementOf({ part: root, key, selector, component })));
+            context.project(part, `${key}.${label}`, (root) => apply(isRoot ? root : uiElementOf({ part: root, key, selector, component })));
         };
         return {
             text: (value) => {
                 const guarded = `ui.${key}.text()`;
                 // I32: refused in the handler when the part is materialized, so that the unit fails (G7).
                 context.checkPart(part, (root) => {
-                    const element = partElement(root, selector);
+                    const element = isRoot ? root : partElement(root, selector);
                     if (element !== null) {
                         refuseAttributedContent({ node: element, write: guarded, component });
                     }
@@ -19832,7 +19908,8 @@ function admitDomEvents(parameters) {
         }
         if (entry.events.length === 0)
             continue;
-        const selector = selectors[uiKey];
+        // ADR-46: `root` designates the element of the part itself, with or without a selector.
+        const selector = uiKey === "root" ? selectors[uiKey] ?? "" : selectors[uiKey];
         if (selector === undefined) {
             throw new BonsaiError("MISSING_UI_ELEMENT", `UI key "${uiKey}" declared in uiEvents but missing in uiElements.`);
         }
@@ -19874,7 +19951,7 @@ function admitDomEvents(parameters) {
  * the description drives it through its runtime (`TPartRuntime`).
  */
 function describeView(parameters) {
-    const { component, initial, composers, parts } = parameters;
+    const { component, initial, composers, parts, root } = parameters;
     const [view] = parts;
     checkKeys(parts, component);
     // I48 UI — one handler per declared (key, event) of each part, merged per host event type.
@@ -19887,6 +19964,7 @@ function describeView(parameters) {
     return {
         name: component,
         ui: true,
+        ...(root === undefined ? {} : { root }),
         dom,
         queriedNamespaces: describeQueriedNamespaces(parts),
         listens: describeListens(parts),
@@ -19918,8 +19996,8 @@ function describeView(parameters) {
             view.run(context, () => {
                 const part = context.resolve(context.designation());
                 if (initial !== "") {
-                    context.project(part, "template", (element) => {
-                        // ADR-24 H2: a part adopted from the server already holds its template.
+                    context.project(part, "markup", (element) => {
+                        // ADR-24 H2: a part adopted from the server already holds its markup.
                         if (wasAdopted(element))
                             return;
                         element.innerHTML = initial;
@@ -20078,7 +20156,7 @@ function treat(context, { parts, reactions, rerun }) {
  *   get features()   { return cartViewFeatures; }
  *   get uiEvents()   { return cartViewUiEvents; }
  *   get uiElements() { return cartViewUiElements; }
- *   get template()   { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
+ *   get markup()     { return `<button data-ui="addButton">Add</button><span data-ui="itemCount"></span>`; }
  *
  *   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
  *     context.trigger("cart:addItem", { productId: "p1", quantity: 1, price: 10 });
@@ -20091,14 +20169,18 @@ function treat(context, { parts, reactions, rerun }) {
  */
 class View extends PresentationPart {
     // ─── Optional declarations of the View only ─────────────────────────
-    /** Initial content of the part (HTML). Projected when the part exists. */
-    get template() {
+    /**
+     * Static markup of the part (HTML): the skeleton that places its UI keys,
+     * its slots and the zones of its templates. Projected once, when the part
+     * exists; what changes with the data goes through `templates`.
+     */
+    get markup() {
         return "";
     }
     /**
      * Slots of the part and their Composers (Composer §1.3). Keys are disjoint
      * from the UI keys; each slot selector matches exactly one element of the
-     * part, in the content produced by `template`.
+     * part, in the content produced by `markup`.
      */
     get composers() {
         return {};
@@ -20118,13 +20200,20 @@ class View extends PresentationPart {
     }
     /** @internal Description given to the kernel by the Composer that creates the View. */
     [DESCRIBE]() {
-        const initial = this.template;
+        refuseRenamedTemplate(this, this.constructor.name);
+        const initial = this.markup;
         const view = this[DESCRIBE_PART]({ initial, allowRoot: true, hostRoot: false }, View.prototype);
         const hostRoot = view.bindings.some((binding) => binding.key === "root");
         const behaviors = readBehaviors({
             entries: this.behaviors,
             component: this.constructor.name
         }).map((behavior) => behavior[DESCRIBE_PART]({ initial: "", allowRoot: false, hostRoot }, Behavior.prototype));
+        const root = readRoot({
+            initial,
+            view: view.selectors,
+            behaviors,
+            component: this.constructor.name
+        });
         const templated = behaviors.find((behavior) => behavior.bindings.length > 0);
         if (hostRoot && templated !== undefined) {
             throw new BonsaiError("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part of ${this.constructor.name}; ` +
@@ -20134,9 +20223,41 @@ class View extends PresentationPart {
             component: this.constructor.name,
             initial,
             composers: () => this.composers,
-            parts: [view, ...behaviors]
+            parts: [view, ...behaviors],
+            ...(root === undefined ? {} : { root })
         });
     }
+}
+/**
+ * 1.0.0-rc.2 — `get template()` is renamed `get markup()`, so that "template"
+ * only names what projects data (`templates`, the `template` of a binding).
+ * A View that still declares it would silently lose its markup: it is refused.
+ */
+function refuseRenamedTemplate(view, component) {
+    if ("template" in view) {
+        throw new BonsaiError("RENAMED_DECLARATION", `${component} declares \`template\`, renamed \`markup\` in 1.0.0-rc.2`, { component, suggestion: "Rename `get template()` to `get markup()`." });
+    }
+}
+/**
+ * ADR-46 — the selector of the View's root, when it adopts an element rendered
+ * by the server. `markup` is HTML rendered by Bonsai, `root` HTML rendered
+ * elsewhere: a View declares one or the other. A Behavior has no element of
+ * its own, so it gives `root` no selector.
+ */
+function readRoot(parameters) {
+    const { initial, view, behaviors, component } = parameters;
+    const selecting = behaviors.find((behavior) => behavior.selectors["root"] !== undefined);
+    if (selecting !== undefined) {
+        throw new BonsaiError("INVALID_ROOT", `Behavior ${selecting.name} of ${component} gives root a selector; only a View adopts an element (ADR-46).`, { component, suggestion: "Remove root from the uiElements of the Behavior." });
+    }
+    const root = view["root"];
+    if (root !== undefined && initial !== "") {
+        throw new BonsaiError("INVALID_ROOT", `${component} declares both markup and uiElements.root (ADR-46).`, {
+            component,
+            suggestion: "Keep markup for HTML rendered by Bonsai, uiElements.root for HTML rendered elsewhere."
+        });
+    }
+    return root;
 }
 
 /**
@@ -20242,6 +20363,21 @@ class Composer {
                     return context.query(key.slice(0, separatorIndex), key.slice(separatorIndex + 1), params);
                 })
             });
+            // One description per View to create, read once (I81): its root is checked, then it is created.
+            const described = new Map();
+            const describe = (entry) => {
+                const known = described.get(entry.key);
+                if (known !== undefined)
+                    return known;
+                const ViewClass = views[entry.view];
+                const declaration = describeComponent(new ViewClass());
+                described.set(entry.key, declaration);
+                return declaration;
+            };
+            const declaredRoot = (entry) => {
+                const current = present.get(entry.key);
+                return current?.view === entry.view ? current.declaredRoot : describe(entry).root;
+            };
             const keys = new Set();
             for (const entry of composition) {
                 if (keys.has(entry.key)) {
@@ -20252,12 +20388,13 @@ class Composer {
                     throw new BonsaiError("UNKNOWN_VIEW", `View "${entry.view}" is not in the catalogue of ${this.constructor.name}`);
                 }
             }
+            checkRoots({ composition, declaredRoot, composer: this.constructor.name });
             // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
             const kept = new Set();
             for (const [key, current] of [...present]) {
                 const wanted = composition.find((composed) => composed.key === key);
                 if (wanted !== undefined && wanted.view === current.view &&
-                    stable(wanted.params) === current.params) {
+                    stable(wanted.params) === current.params && wanted.root === current.root) {
                     kept.add(key);
                     continue;
                 }
@@ -20272,19 +20409,22 @@ class Composer {
                 if (kept.has(entry.key))
                     return;
                 const next = composition.slice(index + 1).find((composed) => kept.has(composed.key));
-                const ViewClass = views[entry.view];
-                const handle = context.create(describeComponent(new ViewClass()), {
+                const declaration = describe(entry);
+                const handle = context.create(declaration, {
                     params: entry.params,
                     part: {
                         resource: slot,
                         portion: entry.key,
-                        ...(next === undefined ? {} : { before: next.key })
+                        ...(next === undefined ? {} : { before: next.key }),
+                        ...(entry.root === undefined ? {} : { root: entry.root })
                     }
                 });
                 const created = {
                     handle,
                     view: entry.view,
                     params: stable(entry.params),
+                    root: entry.root,
+                    declaredRoot: declaration.root,
                     materialize: `materialize ${slot.label}/${entry.key}`,
                     createdBy: context.cause.id
                 };
@@ -20350,6 +20490,27 @@ class Composer {
             locals: { $effects: engaged },
             init: (context) => pruneServerParts(context, reconcile(context))
         };
+    }
+}
+/**
+ * ADR-46 — the `root` of the entries: only for a View that declares
+ * `uiElements.root`, and required on each entry of such a View composed
+ * several times, since one selector would then match several elements.
+ */
+function checkRoots(parameters) {
+    const { composition, declaredRoot, composer } = parameters;
+    const counts = new Map();
+    for (const entry of composition)
+        counts.set(entry.view, (counts.get(entry.view) ?? 0) + 1);
+    for (const entry of composition) {
+        const declared = declaredRoot(entry);
+        if (entry.root !== undefined && declared === undefined) {
+            throw new BonsaiError("INVALID_ROOT", `entry "${entry.key}" of ${composer} gives a root to View "${entry.view}", which declares no uiElements.root (ADR-46)`, { component: composer });
+        }
+        if (declared !== undefined && entry.root === undefined && counts.get(entry.view) > 1) {
+            throw new BonsaiError("AMBIGUOUS_ROOT", `View "${entry.view}" is composed ${counts.get(entry.view)} times by ${composer}; ` +
+                `entry "${entry.key}" has no root to identify its element (ADR-46)`, { component: composer, suggestion: "Give each entry of this View its own root." });
+        }
     }
 }
 

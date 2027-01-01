@@ -129,7 +129,7 @@ export class HeaderView extends View<THeaderContract>
   get uiElements() {
     return headerElements;
   }
-  override get template() {
+  override get markup() {
     return `<div class="ShopNavigation">` +
       `<a class="ShopNavigation-brand" href="${href.home}" data-link="${href.home}">Boutique` +
       ` Bonsai</a>` +

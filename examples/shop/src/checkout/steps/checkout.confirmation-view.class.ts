@@ -58,7 +58,7 @@ export class ConfirmationView extends View<TConfirmationContract>
   get uiElements() {
     return { summary: ".OrderConfirmation-summary", restart: ".OrderConfirmation-restart" };
   }
-  override get template() {
+  override get markup() {
     return `<div class="OrderConfirmation"><p class="OrderConfirmation-summary" role="status">` +
       `</p>` +
       `<button class="OrderConfirmation-restart" type="button">Nouvelle commande</button></div>`;

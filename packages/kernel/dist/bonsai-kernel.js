@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
- * Date: 2026-12-29T06:59:17.670Z
+ * Date: 2027-01-01T12:47:53.280Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -504,8 +504,11 @@ function admit(state, { target, local, payload, admission }) {
 
 /**
  * Ownership of the elements of the host document between attributed parts
- * (I40, I99, ADR-41). Every part carries `data-bonsai-part`: the element of a
- * View, and the element of a slot, which is the part of its Composer. A slot
+ * (I40, I99, ADR-41). The element of a part is either marked by
+ * `data-bonsai-part` (the element of a View created or rendered by Bonsai) or
+ * recorded here: the element of a slot, which is the part of its Composer, and
+ * an element rendered by the server and adopted by its `root` (ADR-46). The
+ * kernel writes no attribute on an element it did not create (H4). A slot
  * element belongs to the View that holds it, its content to the Composer.
  *
  * @internal
@@ -515,9 +518,26 @@ const PART_MARKER = "data-bonsai-part";
 const PART_SELECTOR = `[${PART_MARKER}]`;
 /** Elements of declared slots, attributed to a Composer (Foundation §3, Composer §1.3). */
 const slots = new WeakSet();
+/** Elements rendered by the server and adopted by their `root` (ADR-46). */
+const roots = new WeakSet();
 /** Records the element of a declared slot once attributed to its Composer. */
 function markSlot(element) {
     slots.add(element);
+}
+/** Records an element adopted by its `root` as the element of a part (ADR-46). */
+function markRoot(element) {
+    roots.add(element);
+}
+/** Whether `element` is the element of a part: marked, a slot, or adopted by its `root`. */
+function isPart(element) {
+    return element.hasAttribute(PART_MARKER) || roots.has(element) || slots.has(element);
+}
+/** Innermost part element containing `element`, itself included; `null` outside any part. */
+function closestPart(element) {
+    let node = element;
+    while (node !== null && !isPart(node))
+        node = node.parentElement;
+    return node;
 }
 /**
  * Element of the part that owns `element` (I40): the innermost part, except
@@ -527,10 +547,10 @@ function markSlot(element) {
  * @internal
  */
 function ownerPartOf(element) {
-    const innermost = element.closest(PART_SELECTOR);
+    const innermost = closestPart(element);
     if (innermost === element && slots.has(element)) {
         // A slot is a descendant of its holder's element: it always has a parent.
-        return element.parentElement.closest(PART_SELECTOR);
+        return closestPart(element.parentElement);
     }
     return innermost;
 }
@@ -551,7 +571,19 @@ function partElement(part, selector) {
  * @internal
  */
 function holdsAttributedContent(element) {
-    return slots.has(element) || element.querySelector(PART_SELECTOR) !== null;
+    return slots.has(element) || element.querySelector(PART_SELECTOR) !== null ||
+        Array.from(element.querySelectorAll("*")).some((node) => slots.has(node));
+}
+/**
+ * Elements of the container `container` that match every selector and are
+ * free (ADR-46): neither a part, nor inside another part than the container.
+ *
+ * @internal
+ */
+function freeElements(container, selectors) {
+    const [first, ...others] = selectors;
+    return Array.from(container.querySelectorAll(first)).filter((element) => !isPart(element) && ownerPartOf(element) === container &&
+        others.every((selector) => element.matches(selector)));
 }
 
 /**
@@ -560,6 +592,8 @@ function holdsAttributedContent(element) {
  *
  * @internal
  */
+/** UI key that designates the element of the part itself, whatever its selector (ADR-46). */
+const ROOT_KEY = "root";
 function registerHostSources(state, { record, element }) {
     for (const [type, declaration] of Object.entries(record.declaration.dom ?? {})) {
         const local = typeof declaration === "string" ? declaration : declaration.local;
@@ -577,10 +611,15 @@ function registerHostSources(state, { record, element }) {
             const hits = [];
             if (keys !== undefined) {
                 for (const [key, selector] of Object.entries(keys)) {
+                    if (key === ROOT_KEY)
+                        continue;
                     const hit = target.closest(selector);
                     if (hit !== null && element.contains(hit))
                         hits.push(key);
                 }
+                // ADR-46: `root` designates every target of the part, after the keys of its elements.
+                if (ROOT_KEY in keys)
+                    hits.push(ROOT_KEY);
                 ui = hits[0] ?? null;
             }
             // D20: cancelled at capture by declaration, never by the treatment, whatever its outcome.
@@ -611,7 +650,7 @@ function registerHostSources(state, { record, element }) {
                 if (names === undefined)
                     return read;
                 // Declared values come with keys: the key designates the target, so its element is found.
-                const control = target.closest(keys[key]);
+                const control = key === ROOT_KEY ? element : target.closest(keys[key]);
                 for (const name of names) {
                     const value = Reflect.get(control, name);
                     read[name] = name === "checked" ? value === true : typeof value === "string" ? value : "";
@@ -666,6 +705,22 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
             if (host === null) {
                 throw new BonsaiError("NOT_MATERIALIZED", `${container.handle.label} is not materialized (9.10)`);
             }
+            const root = record.declaration.root;
+            if (root !== undefined) {
+                // ADR-46: an element rendered by the server, found in the container, adopted as it is.
+                const selectors = placement.root === undefined ? [root] : [root, placement.root];
+                const found = freeElements(host, selectors);
+                if (found.length !== 1) {
+                    throw new BonsaiError("ROOT_ELEMENT_NOT_FOUND", `root "${selectors.join(" + ")}" of "${portion}" matches ${found.length} free elements ` +
+                        `of ${container.handle.label}, expected exactly one`, { component: record.declaration.name });
+                }
+                const element = found[0];
+                adopted.add(element);
+                markRoot(element);
+                part.element = element;
+                registerHostSources(state, { record, element });
+                return;
+            }
             let element;
             if (placement.host !== undefined) {
                 // A declared slot: exactly one existing element of the container (Foundation §3).
@@ -674,7 +729,6 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
                     throw new BonsaiError("SLOT_NOT_UNIQUE", `slot "${placement.host}" matches ${matches.length} elements of ${container.handle.label}, expected exactly one`);
                 }
                 element = matches[0];
-                element.setAttribute("data-bonsai-part", portion);
                 // The slot element stays the holder's; its content is the Composer's (I40).
                 markSlot(element);
             }

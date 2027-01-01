@@ -72,7 +72,7 @@ export class ProfileView extends View<TProfileContract>
       signOut: ".AccountPage-signOut"
     };
   }
-  override get template() {
+  override get markup() {
     return `<section class="AccountPage"><h1 class="AccountPage-title">Mon compte</h1>` +
       `<p class="AccountPage-greeting"></p>` +
       `<h2 class="AccountPage-ordersTitle">Mes commandes</h2><div class="AccountPage-orders">` +

@@ -16,7 +16,7 @@ export class EmptyCartView extends View<TEmptyContract> implements TViewCallback
   get uiElements() {
     return {};
   }
-  override get template() {
+  override get markup() {
     return `<div class="EmptyCartNotice">` +
       `<p class="EmptyCartNotice-message">Votre panier est vide.</p>` +
       `<a class="EmptyCartNotice-catalogLink" href="${href.home}" data-link="${href.home}">` +

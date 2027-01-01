@@ -19,7 +19,7 @@
 >
 > - **Feature** : `class extends Feature<TEntity, TChannel, "ns", TDependencies>` avec `static readonly channel: TChannelToken<TChannel, "ns">` et `get dependencies()` d'instance, qui renvoie la constante de ses dépendances (`listens`, `queries`, `dependsOn` — ADR-09, I93). Pas de `static namespace` (I68).
 > - **Manifest applicatif** : `new Application({ foundation, features, document }).start()` où `features satisfies StrictManifest<AppManifest>` (ADR-08).
-> - **View** : `extends View<TViewContract<TFeatures, TUI>>` + `implements TViewCallbacks<TContract>` (I88). Trois getters : `features` / `uiEvents` / `uiElements` ; optionnels : `template`, `composers`.
+> - **View** : `extends View<TViewContract<TFeatures, TUI>>` + `implements TViewCallbacks<TContract>` (I88). Trois getters : `features` / `uiEvents` / `uiElements` ; optionnels : `markup`, `composers`.
 > - **Helper UI** : `ui<TElement>()(events, options?)` curryfié (I85).
 > - **Query côté Feature** : `context.query(OtherFeature.channel, "name", params)` — token typé explicite, déclaré dans ses `queries` (ADR-14, I17).
 > - **Query côté View et Composer** : `context.query("ns:name", params)` — clé plate namespacée (I80).
@@ -639,7 +639,7 @@ utilisés dans les sélecteurs CSS.
 Les éléments qui servent de **slots** aux Composers utilisent un `id` avec le
 suffixe `-slot`. Le slot est un conteneur structurel pur : il n'a pas de rôle
 visuel propre. Son sélecteur doit désigner **exactement un élément** du
-contenant (l'ancre de la Foundation, ou le contenu produit par le `template`
+contenant (l'ancre de la Foundation, ou le contenu produit par le `markup`
 de la View) ; sinon l'effet de matérialisation échoue et l'échec est consigné
 dans la trace.
 
@@ -667,7 +667,7 @@ class AppFoundation extends Foundation {
 }
 ```
 
-Usage dans une View : le slot est un élément de son `template`, et sa clé est
+Usage dans une View : le slot est un élément de son `markup`, et sa clé est
 **distincte** des clés d'interface (D13 ; une collision est refusée à la
 création de la View) :
 
@@ -676,7 +676,7 @@ get uiElements() {
   return { itemList: ".LayoutMain-itemList" };
 }
 
-get template() {
+get markup() {
   return `<ul class="LayoutMain-itemList"></ul>
           <aside id="sidebar-slot"></aside>
           <section id="content-slot"></section>`;
@@ -698,7 +698,7 @@ la View ne doit pas y projeter (I40 ; ⚠️ le code ne l'empêche pas encore, v
 
 Une View n'a pas d'élément racine à désigner : le noyau crée sa **part**, un
 élément `<div data-bonsai-part="{clé}">` inséré dans le slot de son Composer à
-la position décidée par `resolve(context)`, puis y projette son `template`
+la position décidée par `resolve(context)`, puis y projette son `markup`
 (I31, I34). Il n'y a donc ni `rootElement`, ni convention `#name-view`.
 
 ```typescript
@@ -715,7 +715,13 @@ class HeaderComposer extends Composer<THeaderComposerContract> {
 ```
 
 `data-bonsai-part` appartient au framework : ne pas l'écrire, ne pas le cibler
-en CSS. Le style s'accroche aux classes du `template`.
+en CSS. Le style s'accroche aux classes du `markup`.
+
+**Exception : un HTML rendu par un autre serveur** ([ADR-46](../adr/ADR-46-element-racine-de-la-view.md)).
+Une View qui déclare `uiElements.root` n'a pas de `markup` : elle adopte
+l'élément que ce serveur a rendu dans le slot, sans enveloppe ni attribut. Quand
+une même View est composée plusieurs fois, chaque entrée désigne son élément par
+`root`, dans le vocabulaire du serveur (`[data-field-id="…"]`).
 
 #### 4.3.3 Récapitulatif `id`
 
@@ -762,7 +768,7 @@ pilotés par JavaScript (projections PDR, Behaviors).
 ### 4.6 Exemple complet HTML
 
 Le document servi ne contient que l'ancre et ses slots ; les parts des Views
-sont créées par le noyau et remplies par leur `template` :
+sont créées par le noyau et remplies par leur `markup` :
 
 ```html
 <!DOCTYPE html>
@@ -866,7 +872,7 @@ class FieldsComposer extends Composer<TFieldsComposerContract> {
 La View qui contient le formulaire déclare ce slot unique :
 
 ```typescript
-get template()  { return `<form class="NodeEditForm"><div id="fields-slot"></div>…</form>`; }
+get markup()    { return `<form class="NodeEditForm"><div id="fields-slot"></div>…</form>`; }
 get composers() { return { fields: { slot: "#fields-slot", composer: FieldsComposer } } as const; }
 ```
 

@@ -82,7 +82,7 @@ export class ProductView extends View<TProductContract>
   get uiElements() {
     return productElements;
   }
-  override get template() {
+  override get markup() {
     return `<article class="ProductPage">` +
       `<a class="ProductPage-backLink" href="${href.home}" data-link="${href.home}">` +
       `← Catalogue</a><div class="ProductPage-details"></div></article>`;

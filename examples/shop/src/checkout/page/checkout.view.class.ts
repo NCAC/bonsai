@@ -56,7 +56,7 @@ export class CheckoutView extends View<TFrameContract>
   get uiElements() {
     return { progress: ".CheckoutPage-progress" };
   }
-  override get template() {
+  override get markup() {
     return `<section class="CheckoutPage"><h1 class="CheckoutPage-title">Commande</h1>` +
       `<p class="CheckoutPage-progress"></p><div class="CheckoutPage-step"></div></section>`;
   }

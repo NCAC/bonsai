@@ -80,7 +80,7 @@ export class CartView extends View<TCartContract>
   get uiElements() {
     return cartElements;
   }
-  override get template() {
+  override get markup() {
     return `<section class="CartPage"><h1 class="CartPage-title">Panier</h1>` +
       `<div class="CartPage-lines"></div>` +
       `<p class="CartPage-summary">Total : <strong class="CartPage-total"></strong></p>` +

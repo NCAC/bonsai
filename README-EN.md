@@ -106,7 +106,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
   get features()   { return features; }
   get uiEvents()   { return uiEvents; }
   get uiElements() { return uiElements; }
-  get template()   { return `<button data-ui="addButton">Add</button> <span data-ui="total">0.00</span>`; }
+  get markup()     { return `<button data-ui="addButton">Add</button> <span data-ui="total">0.00</span>`; }
 
   // Required by `events: ["click"]` on addButton (checked at compile time).
   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
@@ -238,7 +238,7 @@ The documentation is written in **French** — the design language of the projec
 | 🌱 **Theory** | [docs/theorie.md](docs/theorie.md) — vocabulary, axioms, guarantees, decisions; authoritative over everything else |
 | 📐 **Spec** | [docs/spec/](docs/spec/README.md) — contracts, signatures, invariants |
 | 📋 **ADRs** | [35 decisions](docs/adr/README.md) — every architectural trade-off |
-| 📖 **Guides** | [Coding conventions](docs/guides/) — TypeScript style, framework style, testing |
+| 📖 **Guides** | [Rendering](docs/guides/RENDERING-GUIDE.md) and [forms](docs/guides/FORMS-GUIDE.md), run by gates (French); [coding conventions](docs/guides/) — TypeScript style, framework style, testing |
 | 🚪 **Strates** | [ADR-31](docs/adr/ADR-31-strates-perimetre-v1.md) — delivery roadmap & gates |
 | 🗂️ **Index** | [docs/README.md](docs/README.md) — entry point of the whole documentation |
 | 🛠️ **Build** | [lib/BUILD-EN.md](lib/BUILD-EN.md), [lib/DEVELOPER-GUIDE-EN.md](lib/DEVELOPER-GUIDE-EN.md) |

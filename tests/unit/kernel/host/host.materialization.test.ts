@@ -91,7 +91,8 @@ describe("M6.2 — declared slots and UI keys", () => {
       });
     });
     const section = document.querySelector("section")!;
-    expect(section.getAttribute("data-bonsai-part")).toBe("main");
+    // ADR-46: the slot is recorded by the kernel, no attribute is written on the host's element.
+    expect(section.hasAttribute("data-bonsai-part")).toBe(false);
     expect(section.textContent).toBe("hello");
     expect(document.querySelector("aside")!.hasAttribute("data-bonsai-part")).toBe(false);
   });

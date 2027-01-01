@@ -45,7 +45,7 @@ export class PaymentStepView extends View<TPaymentContract>
   get uiElements() {
     return { ...formElements("PaymentForm"), back: ".PaymentForm-back" };
   }
-  override get template() {
+  override get markup() {
     return `<form class="PaymentForm" novalidate>` +
       input(
         "PaymentForm",

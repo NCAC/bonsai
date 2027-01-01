@@ -191,7 +191,7 @@
     Les niveaux N1/N2 de l'ADR-21 sont un choix d'API subordonné à cette imputation,
     jamais une propriété sur des nœuds ; les réactions au même fait partagent son admission.
   mode: run
-  # Strate 2b (ADR-21) : ni `template`, ni `composers`, ni `behaviors` sur la classe ; réactions dans l'unité
+  # Strate 2b (ADR-21) : ni `markup`, ni `composers`, ni `behaviors` sur la classe ; réactions dans l'unité
   # de la View, après elle, dans l'ordre du tuple ; sa partie d'état défaite et détruite avec la View.
   # Exclusion du contenu des slots par les mêmes chemins que la View (ADR-41).
   # Livré : behavior.reactions.test.ts, behavior.types.test.ts, gate strate-2.local-state-behavior.

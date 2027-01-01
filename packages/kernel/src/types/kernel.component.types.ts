@@ -91,6 +91,12 @@ export type TComponentDeclaration = {
    */
   readonly ui?: boolean;
   /**
+   * Selector of an element rendered by the server that is the component's part
+   * (ADR-46): resolved in the container, adopted and never created. Absent: the
+   * part is created, or adopted by its portion (H1).
+   */
+  readonly root?: string;
+  /**
    * Host events admitted in the component's part, by type, with the local
    * message that receives them (D10, D16). Only occurrences whose innermost
    * part is the component's own are admitted.
@@ -103,7 +109,8 @@ export type TComponentDeclaration = {
 /**
  * Admission of a host event type with the UI keys it can be attributed to: the
  * payload is `{ type, ui }` (plus `data`, see below); `ui` is the first key, in declaration order, whose selector matches
- * the target or an ancestor inside the part; without `keys`, it is the target's
+ * the target or an ancestor inside the part — the key `root` designates the element of the part itself,
+ * hence every target, and comes after the other keys (ADR-46); without `keys`, it is the target's
  * `data-ui` attribute. When several keys designate the target (D13), the
  * payload also carries `matches`: every such key, in declaration order, with
  * its own captured `data`; the occurrence is still admitted once.
@@ -173,5 +180,10 @@ export type TCreateOptions = {
      * Without it, the part is a new element created in the container.
      */
     readonly host?: string;
+    /**
+     * Narrows the element adopted for a component that declares `root` (ADR-46):
+     * the element must match both selectors. Identifies one instance among several.
+     */
+    readonly root?: string;
   };
 };

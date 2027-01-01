@@ -73,7 +73,7 @@ class ProductView extends View<TProductContract> {
   get uiElements() {
     return { name: ".name" };
   }
-  get template() {
+  get markup() {
     return `<span class="name"></span>`;
   }
   override get templates() {
@@ -103,7 +103,7 @@ class FilterView extends View<TFilterContract> {
   get uiElements() {
     return { name: ".name" };
   }
-  get template() {
+  get markup() {
     return `<span class="name"></span>`;
   }
 }
@@ -117,7 +117,7 @@ class EmptyView extends View<TEmptyContract> {
   get uiElements() {
     return { name: ".name" };
   }
-  get template() {
+  get markup() {
     return `<span class="name"></span>`;
   }
 }
