@@ -114,17 +114,19 @@ const features = {
     queries: ["todos"] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 const uiEvents = {
   list: ui<HTMLDivElement>()([]),
   remove: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }),
   title: ui<HTMLElement>()(["click"], { data: ["itemId"] })
 } satisfies TUIContract;
+type TUiEvents = typeof uiEvents;
 const uiElements = {
   list: "[data-ui='list']",
   remove: ".remove",
   title: ".title"
-} satisfies TUIElements<typeof uiEvents>;
-type TContract = TViewContract<typeof features, typeof uiEvents>;
+} satisfies TUIElements<TUiEvents>;
+type TContract = TViewContract<TFeatures, TUiEvents>;
 
 const templates = {
   list: bind<TContract>()({
@@ -135,8 +137,9 @@ const templates = {
     select: (todos) => ({ todos })
   })
 } as const;
+type TTemplates = typeof templates;
 
-class TodoView extends View<TContract> implements TViewCallbacks<TContract, typeof templates> {
+class TodoView extends View<TContract> implements TViewCallbacks<TContract, TTemplates> {
   get features() {
     return features;
   }
@@ -165,8 +168,10 @@ const mount = () => {
   const composerFeatures = {
     todo: { feature: TodoFeature, listens: [] as const, queries: [] as const }
   };
+  type TComposerFeatures = typeof composerFeatures;
   const composerViews = { todo: TodoView };
-  type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+  type TComposerViews = typeof composerViews;
+  type TSlotContract = TComposerContract<TComposerFeatures, TComposerViews>;
   class Host extends Composer<TSlotContract> {
     get features() {
       return composerFeatures;

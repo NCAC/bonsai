@@ -1,7 +1,7 @@
 /**
- * Gate — les exemples du guide des formulaires s'exécutent tels qu'il les
- * montre (docs/guides/FORMS-GUIDE.md, ADR-25) : état de saisie local (ADR-17),
- * valeur capturée avec le fait (ADR-44), soumission seule en Command (D18).
+ * Gate — the examples of the forms guide run as it shows them
+ * (docs/guides/FORMS-GUIDE.md, ADR-25): a local state of the input (ADR-17),
+ * the value captured with the fact (ADR-44), only the submission as a Command (D18).
  *
  * @jest-environment jsdom
  */
@@ -35,19 +35,21 @@ import {
 /** A Composer that always shows one View. */
 function single(ViewClass: TViewClass) {
   const views = { only: ViewClass };
-  return class Single extends Composer<TComposerContract<{}, typeof views>> {
+  type TViews = typeof views;
+  return class Single extends Composer<TComposerContract<{}, TViews>> {
     get features() {
       return {};
     }
     get views() {
       return views;
     }
-    resolve(_context: TComposeContext<TComposerContract<{}, typeof views>>) {
-      return [{ view: "only", key: "only" }] as TComposition<TComposerContract<{}, typeof views>>;
+    resolve(_context: TComposeContext<TComposerContract<{}, TViews>>) {
+      return [{ view: "only", key: "only" }] as TComposition<TComposerContract<{}, TViews>>;
     }
   };
 }
 
+/** The page: one slot per pattern of the guide. */
 class Page extends Foundation {
   get composers() {
     return {
@@ -59,6 +61,7 @@ class Page extends Foundation {
   }
 }
 
+// ─── Test harness ───────────────────────────────────────────────────────────
 let app: Application;
 const $ = <TElement extends Element>(selector: string): TElement =>
   document.querySelector(selector) as unknown as TElement;
@@ -93,8 +96,8 @@ beforeEach(() => {
   app.start();
 });
 
-describe("Guide des formulaires — pattern B : l'état de saisie dans la View", () => {
-  it("la saisie reste locale et se projette ; seule la soumission valide commande", () => {
+describe("Forms guide — pattern B: the state of the input in the View", () => {
+  it("the input stays local and is projected; only a valid submission commands", () => {
     type("#newsletter [data-ui='emailInput']", "ada");
     expect($("#newsletter [data-ui='errorMsg']").textContent).toBe("Email invalide");
     expect($("#newsletter [data-ui='emailInput']").getAttribute("data-state")).toBe("invalid");
@@ -108,8 +111,8 @@ describe("Guide des formulaires — pattern B : l'état de saisie dans la View",
   });
 });
 
-describe("Guide des formulaires — pattern C : un Behavior réutilisable", () => {
-  it("le Behavior valide avec ses paramètres et commande lui-même depuis la soumission", () => {
+describe("Forms guide — pattern C: a reusable Behavior", () => {
+  it("the Behavior validates with its parameters and commands itself from the submission", () => {
     type("#contact [data-ui='contactName']", "A");
     expect($("#contact [data-ui='contactNameError']").textContent).toBe("Nom trop court");
     type("#contact [data-ui='contactName']", "Ada");
@@ -125,8 +128,8 @@ describe("Guide des formulaires — pattern C : un Behavior réutilisable", () =
   });
 });
 
-describe("Guide des formulaires — pattern D : wizard en étapes", () => {
-  it("l'étape validée passe par l'Entity, et le Composer montre l'étape suivante", () => {
+describe("Forms guide — pattern D: a wizard in steps", () => {
+  it("the validated step goes through the Entity, and the Composer shows the next step", () => {
     $<HTMLButtonElement>("#checkout button").click(); // champs vides : rien ne part
     expect($("#checkout [name=address]")).not.toBeNull();
     type("#checkout [name=address]", "1 rue des Lilas");
@@ -138,8 +141,8 @@ describe("Guide des formulaires — pattern D : wizard en étapes", () => {
   });
 });
 
-describe("Guide des formulaires — §5 : validation contre le domaine", () => {
-  it("une Query synchrone dans le handler de saisie dit si le nom est pris", () => {
+describe("Forms guide — §5: validation against the domain", () => {
+  it("a synchronous Query in the handler of the input says whether the name is taken", () => {
     type("#registration input", "ad");
     expect($("#registration em").textContent).toBe("Min. 3 caractères");
     type("#registration input", "grace");
@@ -149,24 +152,24 @@ describe("Guide des formulaires — §5 : validation contre le domaine", () => {
   });
 });
 
-describe("Guide des formulaires — le guide montre le code de cette gate", () => {
+describe("Forms guide — the guide shows the code of this gate", () => {
   /** Sections of a source of the gate, by their `// ─── Name — …` marker. */
   const sections = (file: string): string[] =>
     readFileSync(join(__dirname, file), "utf8").split(/\n\/\/ ─── .+? ─+\n/).slice(1).map((
       section
     ) => section.trim());
-  // Blancs ignorés : le formateur range les arguments d'un fichier .ts un par ligne (S9),
-  // et ceux d'un bloc Markdown sur une ligne ; le code, lui, doit être le même.
+  // Whitespace ignored: the formatter lays out the arguments of a .ts file one per
+  // line (S9), and those of a Markdown block on one line; the code must be the same.
   const code = (text: string): string => text.replace(/\s+/g, "");
   const guide = code(readFileSync(join(__dirname, "../../docs/guides/FORMS-GUIDE.md"), "utf8"));
 
-  it("chaque section de l'interface figure dans le guide", () => {
+  it("each section of the interface appears in the guide", () => {
     for (const section of sections("guide.forms.interface.ts")) {
       expect(guide).toContain(code(section));
     }
   });
 
-  it("le domaine des patterns B et D figure dans le guide", () => {
+  it("the domain of the patterns B and D appears in the guide", () => {
     const [newsletter, , checkout] = sections("guide.forms.domain.ts");
     expect(guide).toContain(code(newsletter!));
     expect(guide).toContain(code(checkout!));

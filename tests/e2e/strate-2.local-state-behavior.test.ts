@@ -132,14 +132,16 @@ const draftFeatures = {
     queries: ["count"] as const
   }
 } satisfies TFeatureContract;
+type TDraftFeatures = typeof draftFeatures;
 const draftUi = {
   save: ui<HTMLButtonElement>()(["click"]),
   counter: ui<HTMLElement>()([]),
   total: ui<HTMLElement>()([])
 };
+type TDraftUi = typeof draftUi;
 type TDraftContract = TBehaviorContract<
-  typeof draftFeatures,
-  typeof draftUi,
+  TDraftFeatures,
+  TDraftUi,
   { limit: number },
   { saves: number }
 >;
@@ -153,8 +155,9 @@ const draftTemplates = {
     select: (count, local) => `${count} saved, ${local.saves} here`
   })
 } as const;
+type TDraftTemplates = typeof draftTemplates;
 class DraftBehavior extends Behavior<TDraftContract>
-  implements TBehaviorCallbacks<TDraftContract, typeof draftTemplates>
+  implements TBehaviorCallbacks<TDraftContract, TDraftTemplates>
 {
   get features() {
     return draftFeatures;
@@ -194,13 +197,15 @@ const formFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TFormFeatures = typeof formFeatures;
 const formUi = {
   next: ui<HTMLButtonElement>()(["click"]),
   reset: ui<HTMLButtonElement>()(["click"]),
   label: ui<HTMLElement>()([]),
   steps: ui<HTMLElement>()([])
 };
-type TFormContract = TViewContract<typeof formFeatures, typeof formUi, {}, { step: number }>;
+type TFormUi = typeof formUi;
+type TFormContract = TViewContract<TFormFeatures, TFormUi, {}, { step: number }>;
 const formTemplates = {
   steps: bindLocal<TFormContract>()({
     template: Text,
@@ -208,8 +213,9 @@ const formTemplates = {
     select: (local) => `step ${local.step}`
   })
 } as const;
+type TFormTemplates = typeof formTemplates;
 class FormView extends View<TFormContract>
-  implements TViewCallbacks<TFormContract, typeof formTemplates>
+  implements TViewCallbacks<TFormContract, TFormTemplates>
 {
   get features() {
     return formFeatures;
@@ -261,8 +267,10 @@ const composerFeatures = {
     queries: ["generation"] as const
   }
 };
+type TComposerFeatures = typeof composerFeatures;
 const composerViews = { form: FormView };
-type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+type TComposerViews = typeof composerViews;
+type TSlotContract = TComposerContract<TComposerFeatures, TComposerViews>;
 class FormComposer extends Composer<TSlotContract> {
   get features() {
     return composerFeatures;

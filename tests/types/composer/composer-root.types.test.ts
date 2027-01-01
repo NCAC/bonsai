@@ -17,7 +17,8 @@ import { type TUIContract, type TUIElements, type TViewContract, ui, View } from
 import { describe, it } from "@jest/globals";
 
 const fieldUi = { input: ui<HTMLInputElement>()([]) } satisfies TUIContract;
-type TFieldContract = TViewContract<{}, typeof fieldUi, { readonly fieldId: string }>;
+type TFieldUi = typeof fieldUi;
+type TFieldContract = TViewContract<{}, TFieldUi, { readonly fieldId: string }>;
 
 class AdoptedField extends View<TFieldContract> {
   get features() {
@@ -47,15 +48,17 @@ class CreatedField extends View<TFieldContract> {
 }
 
 const views = { adopted: AdoptedField, created: CreatedField } as const;
-type TContract = TComposerContract<{}, typeof views>;
+type TViews = typeof views;
+type TContract = TComposerContract<{}, TViews>;
 
 describe("ADR-46 — root, types", () => {
   it("root is optional in uiElements, even when it is a UI key", () => {
     const withRootKey = { root: ui<HTMLElement>()(["click"]), input: ui<HTMLInputElement>()([]) };
-    const without: TUIElements<typeof withRootKey> = { input: ".Field-input" };
-    const withSelector: TUIElements<typeof withRootKey> = { root: ".Field", input: ".Field-input" };
+    type TWithRootKey = typeof withRootKey;
+    const without: TUIElements<TWithRootKey> = { input: ".Field-input" };
+    const withSelector: TUIElements<TWithRootKey> = { root: ".Field", input: ".Field-input" };
     // @ts-expect-error — every other key still needs its selector
-    const missing: TUIElements<typeof withRootKey> = { root: ".Field" };
+    const missing: TUIElements<TWithRootKey> = { root: ".Field" };
     void [without, withSelector, missing];
   });
 

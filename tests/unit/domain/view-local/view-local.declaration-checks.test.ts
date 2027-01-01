@@ -33,6 +33,8 @@ import {
   uiEvents,
   WizardView
 } from "./view-local.fixtures";
+type TUiEvents = typeof uiEvents;
+type TFeatures = typeof features;
 
 /** A View of the same contract with other bindings. */
 const withTemplates = (declared: unknown): typeof WizardView =>
@@ -118,7 +120,7 @@ describe("View local state — declarations (ADR-17)", () => {
   });
 
   it("I42 — a View without local state has neither local nor updateLocal in its contexts", () => {
-    type TPlain = TViewContract<typeof features, typeof uiEvents>;
+    type TPlain = TViewContract<TFeatures, TUiEvents>;
     const keys: string[][] = [];
     class PlainView extends View<TPlain> {
       get features() {

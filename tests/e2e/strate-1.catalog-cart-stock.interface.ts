@@ -39,11 +39,13 @@ export const badgeFeatures = {
     queries: ["total"] as const
   }
 } satisfies TFeatureContract;
+type TBadgeFeatures = typeof badgeFeatures;
 export const badgeUiEvents = { level: ui<HTMLElement>()([]) } satisfies TUIContract;
+type TBadgeUiEvents = typeof badgeUiEvents;
 export const badgeUiElements = { level: "[data-ui='level']" } satisfies TUIElements<
-  typeof badgeUiEvents
+  TBadgeUiEvents
 >;
-export type TBadgeContract = TViewContract<typeof badgeFeatures, typeof badgeUiEvents>;
+export type TBadgeContract = TViewContract<TBadgeFeatures, TBadgeUiEvents>;
 export class StockBadgeView extends View<TBadgeContract> implements TViewCallbacks<TBadgeContract> {
   get features() {
     return badgeFeatures;
@@ -61,8 +63,9 @@ export class StockBadgeView extends View<TBadgeContract> implements TViewCallbac
     this.getUI("level").text(String(context.query("stock:total", null)));
   }
 }
+type TStockBadgeViewClass = typeof StockBadgeView;
 export class BadgeComposer
-  extends Composer<TComposerContract<Record<string, never>, { badge: typeof StockBadgeView }>>
+  extends Composer<TComposerContract<Record<string, never>, { badge: TStockBadgeViewClass }>>
 {
   get features() {
     return {};
@@ -91,16 +94,18 @@ export const productFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TProductFeatures = typeof productFeatures;
 export const productUiEvents = {
   card: ui<HTMLDivElement>()([]),
   add: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
+type TProductUiEvents = typeof productUiEvents;
 export const productUiElements = { card: "[data-ui='card']", add: ".add" } satisfies TUIElements<
-  typeof productUiEvents
+  TProductUiEvents
 >;
 export type TProductContract = TViewContract<
-  typeof productFeatures,
-  typeof productUiEvents,
+  TProductFeatures,
+  TProductUiEvents,
   { productId: string }
 >;
 
@@ -112,9 +117,10 @@ export const productTemplates = {
     on: ["catalog:productsChanged"]
   })
 } as const;
+type TProductTemplates = typeof productTemplates;
 
 export class ProductView extends View<TProductContract>
-  implements TViewCallbacks<TProductContract, typeof productTemplates>
+  implements TViewCallbacks<TProductContract, TProductTemplates>
 {
   get features() {
     return productFeatures;
@@ -149,15 +155,17 @@ export const summaryFeatures = {
     queries: ["count", "total"] as const
   }
 } satisfies TFeatureContract;
+type TSummaryFeatures = typeof summaryFeatures;
 export const summaryUiEvents = {
   count: ui<HTMLElement>()([]),
   total: ui<HTMLElement>()([])
 } satisfies TUIContract;
+type TSummaryUiEvents = typeof summaryUiEvents;
 export const summaryUiElements = {
   count: "[data-ui='count']",
   total: "[data-ui='total']"
-} satisfies TUIElements<typeof summaryUiEvents>;
-export type TSummaryContract = TViewContract<typeof summaryFeatures, typeof summaryUiEvents>;
+} satisfies TUIElements<TSummaryUiEvents>;
+export type TSummaryContract = TViewContract<TSummaryFeatures, TSummaryUiEvents>;
 export class CartSummaryView extends View<TSummaryContract>
   implements TViewCallbacks<TSummaryContract>
 {
@@ -178,6 +186,7 @@ export class CartSummaryView extends View<TSummaryContract>
     this.getUI("total").text(context.query("cart:total", null).toFixed(2));
   }
 }
+type TCartSummaryViewClass = typeof CartSummaryView;
 
 // ─── Composers and Foundation ───────────────────────────────────────────────
 
@@ -188,10 +197,12 @@ export const catalogComposerFeatures = {
     queries: ["products"] as const
   }
 };
+type TCatalogComposerFeatures = typeof catalogComposerFeatures;
 export const catalogViews = { product: ProductView };
+type TCatalogViews = typeof catalogViews;
 export type TCatalogComposer = TComposerContract<
-  typeof catalogComposerFeatures,
-  typeof catalogViews
+  TCatalogComposerFeatures,
+  TCatalogViews
 >;
 export class CatalogComposer extends Composer<TCatalogComposer> {
   get features() {
@@ -210,7 +221,7 @@ export class CatalogComposer extends Composer<TCatalogComposer> {
   }
 }
 export class SummaryComposer
-  extends Composer<TComposerContract<Record<string, never>, { summary: typeof CartSummaryView }>>
+  extends Composer<TComposerContract<Record<string, never>, { summary: TCartSummaryViewClass }>>
 {
   get features() {
     return {};

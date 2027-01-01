@@ -1,6 +1,6 @@
 /**
- * Gate de l'ADR-46 — le domaine : les champs d'un formulaire d'édition, dont
- * un autre serveur a déjà rendu le HTML.
+ * Gate of ADR-46 — the domain: the fields of an edit form, whose HTML another
+ * server has already rendered.
  */
 
 import {
@@ -12,32 +12,40 @@ import {
   type TFeatureDependencies
 } from "@bonsai/core";
 
+/** A field of the form, as the domain knows it. */
 export type TField = {
   readonly id: string;
   readonly type: "text" | "media";
   readonly value: string;
 };
 
+/** The Channel: edit or remove a field; the list of the fields. */
 export type TFieldsChannel = {
   commands: { edit: { id: string; value: string }; remove: { id: string } };
   events: { changed: { id: string; value: string }; removed: { id: string } };
   queries: { list: { params: null; result: readonly TField[] } };
 };
 
+/** The state: the fields, in their order. */
 type TFieldsState = { fields: TField[] };
 
+/** The Entity of the fields. */
 export class FieldsEntity extends Entity<TFieldsState, "fields:edit" | "fields:remove"> {
   protected defineInitialState(): TFieldsState {
     return { fields: [] };
   }
 }
 
+/** The fields depend on no other Feature. */
 const fieldsDependencies = {} as const satisfies TFeatureDependencies;
-type TFieldsContext = TFeatureContext<TFieldsChannel, FieldsEntity, typeof fieldsDependencies>;
+type TFieldsDependencies = typeof fieldsDependencies;
+/** What a handler of the Feature receives. */
+type TFieldsContext = TFeatureContext<TFieldsChannel, FieldsEntity, TFieldsDependencies>;
 
+/** The fields of the form: edited and removed through Commands. */
 export class FieldsFeature
-  extends Feature<FieldsEntity, TFieldsChannel, "fields", typeof fieldsDependencies>
-  implements TFeatureCallbacks<TFieldsChannel, FieldsEntity, typeof fieldsDependencies>
+  extends Feature<FieldsEntity, TFieldsChannel, "fields", TFieldsDependencies>
+  implements TFeatureCallbacks<TFieldsChannel, FieldsEntity, TFieldsDependencies>
 {
   static readonly channel: TChannelToken<TFieldsChannel, "fields"> = {
     namespace: "fields",

@@ -73,15 +73,16 @@ type TOrdersChannel = {
 const ordersFeatureDependencies = {
   adapters: { listens: [ConnectivityAdapter.channel] }
 } as const satisfies TFeatureDependencies;
+type TOrdersFeatureDependencies = typeof ordersFeatureDependencies;
 type TOrdersContext = TFeatureContext<
   TOrdersChannel,
   OrdersEntity,
-  typeof ordersFeatureDependencies
+  TOrdersFeatureDependencies
 >;
 
 class OrdersFeature
-  extends Feature<OrdersEntity, TOrdersChannel, "orders", typeof ordersFeatureDependencies>
-  implements TFeatureCallbacks<TOrdersChannel, OrdersEntity, typeof ordersFeatureDependencies>
+  extends Feature<OrdersEntity, TOrdersChannel, "orders", TOrdersFeatureDependencies>
+  implements TFeatureCallbacks<TOrdersChannel, OrdersEntity, TOrdersFeatureDependencies>
 {
   static readonly channel: TChannelToken<TOrdersChannel, "orders"> = {
     namespace: "orders",
@@ -156,6 +157,7 @@ const features = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 const adapters = {
   viewport: {
     adapter: ViewportAdapter,
@@ -164,18 +166,20 @@ const adapters = {
     queries: ["breakpoint"] as const
   }
 } satisfies TAdapterContract;
+type TAdapters = typeof adapters;
 const uiEvents = {
   breakpoint: ui<HTMLElement>()([]),
   status: ui<HTMLElement>()([]),
   products: ui<HTMLButtonElement>()(["click"])
 };
+type TUiEvents = typeof uiEvents;
 const uiElements = {
   breakpoint: "[data-ui='breakpoint']",
   status: "[data-ui='status']",
   products: "[data-ui='products']"
 };
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TShopContract = TViewContract<typeof features, typeof uiEvents, {}, {}, typeof adapters>;
+type TShopContract = TViewContract<TFeatures, TUiEvents, {}, {}, TAdapters>;
 
 const text: TProjectionTemplate<string | null, HTMLElement> = {
   create: (value) => document.createTextNode(value ?? "none"),
@@ -198,9 +202,10 @@ const shopTemplates = {
     on: ["orders:statusChanged"]
   })
 } as const;
+type TShopTemplates = typeof shopTemplates;
 
 class ShopView extends View<TShopContract>
-  implements TViewCallbacks<TShopContract, typeof shopTemplates>
+  implements TViewCallbacks<TShopContract, TShopTemplates>
 {
   get features() {
     return features;
@@ -226,8 +231,9 @@ class ShopView extends View<TShopContract>
 }
 
 const views = { shop: ShopView };
+type TViews = typeof views;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TSlot = TComposerContract<{}, typeof views>;
+type TSlot = TComposerContract<{}, TViews>;
 class ShopComposer extends Composer<TSlot> {
   get features() {
     return {};

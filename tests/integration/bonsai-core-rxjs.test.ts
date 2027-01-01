@@ -28,8 +28,9 @@ describe("@bonsai/core integration — rxjs + valibot", () => {
         Valibot.maxValue(150)
       )
     });
+    type TSchema = typeof schema;
 
-    type SchemaType = Valibot.InferInput<typeof schema>;
+    type SchemaType = Valibot.InferInput<TSchema>;
 
     const payload: SchemaType = {
       name: "Alice",

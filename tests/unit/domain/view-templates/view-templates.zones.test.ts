@@ -124,8 +124,10 @@ describe("View template bindings (ADR-26)", () => {
     const composerFeatures = {
       list: { feature: ListFeature, listens: [] as const, queries: [] as const }
     };
+    type TComposerFeatures = typeof composerFeatures;
     const composerViews = { list: Missing };
-    type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+    type TComposerViews = typeof composerViews;
+    type TSlotContract = TComposerContract<TComposerFeatures, TComposerViews>;
     class Host extends Composer<TSlotContract> {
       get features() {
         return composerFeatures;

@@ -26,8 +26,9 @@ const adapters = {
     queries: ["position"] as const
   }
 } satisfies TAdapterContract;
+type TAdapters = typeof adapters;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TContract = TViewContract<{}, {}, {}, {}, typeof adapters>;
+type TContract = TViewContract<{}, {}, {}, {}, TAdapters>;
 
 // Never executed: the calls are only type-checked.
 const viewCalls = (context: TFactContext<TContract>): void => {

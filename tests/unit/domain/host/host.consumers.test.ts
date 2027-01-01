@@ -39,18 +39,20 @@ const adapters = {
     queries: ["location"] as const
   }
 } satisfies TAdapterContract;
+type TAdapters = typeof adapters;
 const uiEvents = {
   label: ui<HTMLElement>()([]),
   open: ui<HTMLButtonElement>()(["click"]),
   back: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
+type TUiEvents = typeof uiEvents;
 const uiElements = {
   label: "[data-ui='label']",
   open: "[data-ui='open']",
   back: "[data-ui='back']"
-} satisfies TUIElements<typeof uiEvents>;
+} satisfies TUIElements<TUiEvents>;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TNavContract = TViewContract<{}, typeof uiEvents, {}, {}, typeof adapters>;
+type TNavContract = TViewContract<{}, TUiEvents, {}, {}, TAdapters>;
 
 const seen: { locations: string[]; composed: string[] } = { locations: [], composed: [] };
 
@@ -96,9 +98,11 @@ const composerAdapters = {
     queries: ["location"] as const
   }
 };
+type TComposerAdapters = typeof composerAdapters;
 const views = { nav: NavView };
+type TViews = typeof views;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TSlot = TComposerContract<{}, typeof views, typeof composerAdapters>;
+type TSlot = TComposerContract<{}, TViews, TComposerAdapters>;
 class NavComposer extends Composer<TSlot> {
   get features() {
     return {};

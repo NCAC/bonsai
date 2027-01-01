@@ -1,5 +1,5 @@
 /**
- * Test — the document adapter (sheet « document », ADR-37): title, metadata
+ * Test — the document adapter (sheet `docs/adaptateurs/document.md`, ADR-37): title, metadata
  * and attributes of the root element, global shortcuts (D10), projections of
  * the domain (A4.d).
  *
@@ -12,6 +12,7 @@ import { DocumentAdapter, documentProjections } from "@bonsai/host";
 import type { TChannelToken } from "@bonsai/kernel";
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import { drive, type TDrive } from "../../../helpers/drive";
+type TDriveType = typeof drive;
 
 // ─── A small domain: a cart that counts its items ───────────────────────────
 
@@ -77,7 +78,7 @@ const listened = ["shortcut", "projectionResult", "refreshed", "failed"].map((ev
 
 let current: TDrive | null = null;
 const start = (
-  adapter: NonNullable<Parameters<typeof drive>[1]>["adapters"] = [DocumentAdapter],
+  adapter: NonNullable<Parameters<TDriveType>[1]>["adapters"] = [DocumentAdapter],
   features: Record<string, unknown> = {}
 ): TDrive => {
   current = drive(features as never, { document, adapters: adapter, listen: listened });

@@ -118,13 +118,15 @@ const features = {
     queries: ["count"] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 const uiEvents = {
   count: ui<HTMLElement>()([]),
   add: ui<HTMLButtonElement>()(["click"]),
   bad: ui<HTMLButtonElement>()(["click"])
 };
+type TUiEvents = typeof uiEvents;
 const uiElements = { count: "[data-ui='count']", add: "[data-ui='add']", bad: "[data-ui='bad']" };
-type TCartContract = TViewContract<typeof features, typeof uiEvents>;
+type TCartContract = TViewContract<TFeatures, TUiEvents>;
 const countText: TProjectionTemplate<number, HTMLElement> = {
   create: (count) => document.createTextNode(String(count)),
   setup: (container) => container,
@@ -140,9 +142,10 @@ const cartTemplates = {
     on: ["cart:itemsChanged"]
   })
 } as const;
+type TCartTemplates = typeof cartTemplates;
 
 class CartView extends View<TCartContract>
-  implements TViewCallbacks<TCartContract, typeof cartTemplates>
+  implements TViewCallbacks<TCartContract, TCartTemplates>
 {
   get features() {
     return features;
@@ -169,8 +172,9 @@ class CartView extends View<TCartContract>
 }
 
 const views = { cart: CartView };
+type TViews = typeof views;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TSlot = TComposerContract<{}, typeof views>;
+type TSlot = TComposerContract<{}, TViews>;
 class ShopComposer extends Composer<TSlot> {
   get features() {
     return {};

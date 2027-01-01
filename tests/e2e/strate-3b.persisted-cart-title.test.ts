@@ -8,13 +8,13 @@
  *   - at startup it depends on `cartStorage` (C.1): it reads the saved items in
  *     `onInit` and is published with them — no Event, which would not reach the
  *     Views created afterwards (D8);
- *   - the document projects the cart onto the title, « (2) Mon panier »: from
+ *   - the document projects the cart onto the title, "(2) Mon panier": from
  *     its Query once started, then from its Events (A4.d) — a subclass of
  *     `DocumentAdapter`; the View binds the count to the same Query;
  *   - a View adds an item on a click; the global shortcut `Mod+Enter`, declared
  *     on the document, is relayed by the document to the cart (D10, D18) and
  *     shown by the View, which may not command on an Event;
- *   - « reload »: the Application stops, the page is emptied, a new Application
+ *   - "reload": the Application stops, the page is emptied, a new Application
  *     starts on the same storage — the cart and the title are back.
  *
  * No mock, a real DOM (jsdom), through Application.
@@ -164,6 +164,7 @@ const features = {
     queries: ["count"] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 const adapters = {
   document: {
     adapter: ShopDocument,
@@ -172,14 +173,16 @@ const adapters = {
     queries: [] as const
   }
 } satisfies TAdapterContract;
+type TAdapters = typeof adapters;
 const uiEvents = {
   add: ui<HTMLButtonElement>()(["click"]),
   count: ui<HTMLElement>()([]),
   hint: ui<HTMLElement>()([])
 };
+type TUiEvents = typeof uiEvents;
 const uiElements = { add: "[data-ui='add']", count: "[data-ui='count']", hint: "[data-ui='hint']" };
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TCartViewContract = TViewContract<typeof features, typeof uiEvents, {}, {}, typeof adapters>;
+type TCartViewContract = TViewContract<TFeatures, TUiEvents, {}, {}, TAdapters>;
 
 /** The count, as a text: projected at creation from the Query, then on each addition. */
 const countText: TProjectionTemplate<number, HTMLElement> = {
@@ -197,9 +200,10 @@ const cartTemplates = {
     on: ["cart:itemAdded"]
   })
 } as const;
+type TCartTemplates = typeof cartTemplates;
 
 class CartView extends View<TCartViewContract>
-  implements TViewCallbacks<TCartViewContract, typeof cartTemplates>
+  implements TViewCallbacks<TCartViewContract, TCartTemplates>
 {
   get features() {
     return features;
@@ -229,10 +233,12 @@ class CartView extends View<TCartViewContract>
 }
 
 const views = { cart: CartView };
+type TViews = typeof views;
 const composerFeatures = {
   cart: { feature: CartFeature, listens: [] as const, queries: [] as const }
 };
-type TSlot = TComposerContract<typeof composerFeatures, typeof views>;
+type TComposerFeatures = typeof composerFeatures;
+type TSlot = TComposerContract<TComposerFeatures, TViews>;
 class ShopComposer extends Composer<TSlot> {
   get features() {
     return composerFeatures;

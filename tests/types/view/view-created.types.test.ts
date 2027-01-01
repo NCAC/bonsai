@@ -19,8 +19,10 @@ import { CartFeature } from "./view-contract.fixtures";
 const features = {
   cart: { feature: CartFeature, listens: [], triggers: ["addItem"], queries: ["count"] }
 } as const;
+type TFeatures = typeof features;
 const cartUi = { count: ui<HTMLElement>()([]) } satisfies TUIContract;
-type TContract = TViewContract<typeof features, typeof cartUi>;
+type TCartUi = typeof cartUi;
+type TContract = TViewContract<TFeatures, TCartUi>;
 
 describe("ADR-47 — onCreated, types", () => {
   it("is optional in TViewCallbacks", () => {

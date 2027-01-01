@@ -1,12 +1,12 @@
 /**
- * Gate de l'ADR-46 — Bonsai anime des régions d'une page qu'un autre serveur a
- * rendue, sans aucun attribut propre à Bonsai dans ce HTML :
+ * Gate of ADR-46 — Bonsai animates regions of a page that another server
+ * rendered, without any attribute of Bonsai in that HTML:
  *
- *   - chaque View adopte l'élément que désignent `uiElements.root` et le `root`
- *     de son entrée, dans le slot ; le HTML n'est pas modifié (zéro mutation) ;
- *   - plusieurs instances d'une même View vivent dans un slot, une par élément ;
- *   - les faits, `getUI` et la destruction agissent sur l'élément adopté ;
- *   - ce qui est ambigu ou contradictoire est refusé.
+ *   - each View adopts the element that `uiElements.root` and the `root` of its
+ *     entry designate, in the slot; the HTML is not modified (zero mutation);
+ *   - several instances of the same View live in a slot, one per element;
+ *   - the facts, `getUI` and the destruction act on the adopted element;
+ *   - what is ambiguous or contradictory is refused.
  *
  * @jest-environment jsdom
  */
@@ -29,8 +29,9 @@ import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import { resetDOM } from "../helpers/dom-setup";
 import { FieldsFeature, type TField } from "./foreign-html.domain";
 import { FieldsComposer, MediaFieldView, TextFieldView } from "./foreign-html.interface";
+type TApplicationClass = typeof Application;
 
-/** Le HTML d'un autre serveur : aucun attribut de Bonsai. */
+/** The HTML of another server: no attribute of Bonsai. */
 const SERVER_HTML = `
 <form class="EditForm" id="fields">
   <div class="TextField" data-field-id="title">
@@ -45,12 +46,14 @@ const SERVER_HTML = `
   <p class="EditForm-help">Aide rendue par le serveur.</p>
 </form>`;
 
+/** The state of the domain that matches the HTML of the server. */
 const FIELDS: readonly TField[] = [
   { id: "title", type: "text", value: "Bonsai" },
   { id: "cover", type: "media", value: "cover.png" },
   { id: "summary", type: "text", value: "" }
 ];
 
+/** A Foundation whose slot `#fields` holds the given Composer. */
 const pageWith = (composer: abstract new () => Composer<any>) =>
   class Page extends Foundation {
     get composers() {
@@ -58,9 +61,11 @@ const pageWith = (composer: abstract new () => Composer<any>) =>
     }
   };
 
-type TTrace = NonNullable<ConstructorParameters<typeof Application>[0]>["onTrace"];
+/** The trace entries, to collect the failures. */
+type TTrace = NonNullable<ConstructorParameters<TApplicationClass>[0]>["onTrace"];
 type TTraceEntry = Parameters<NonNullable<TTrace>>[0];
 
+// ─── Test harness: start an Application, collect its failures, drive the DOM ─
 let app: Application | null = null;
 let failures: string[] = [];
 const start = (composer: abstract new () => Composer<any> = FieldsComposer): Application => {
@@ -80,7 +85,7 @@ const start = (composer: abstract new () => Composer<any> = FieldsComposer): App
   app.start({ serverState: { fields: { fields: FIELDS } } });
   return app;
 };
-/** L'erreur qui a fait échouer le démarrage (§2.5). */
+/** The error that made the startup fail (§2.5). */
 const startupCause = (composer: abstract new () => Composer<any>): string => {
   try {
     start(composer);
@@ -107,8 +112,8 @@ afterEach(() => {
   app = null;
 });
 
-describe("Gate ADR-46 — un HTML rendu par un autre serveur", () => {
-  it("adopte chaque champ sans modifier le HTML : ni attribut, ni nœud, ni texte", () => {
+describe("Gate ADR-46 — HTML rendered by another server", () => {
+  it("adopts each field without modifying the HTML: no attribute, no node, no text", () => {
     const before = Array.from(document.querySelectorAll("#fields *"));
     const observer = new MutationObserver(() => undefined);
     observer.observe(document.body, {
@@ -126,7 +131,7 @@ describe("Gate ADR-46 — un HTML rendu par un autre serveur", () => {
     expect(document.querySelector("[data-bonsai-part]")).toBeNull();
   });
 
-  it("chaque instance d'une même View anime son propre élément", () => {
+  it("each instance of the same View animates its own element", () => {
     start();
     type("[data-field-id='summary'] input", "Un framework");
     expect($("[data-field-id='summary'] .TextField-count").textContent).toBe("12");
@@ -136,14 +141,14 @@ describe("Gate ADR-46 — un HTML rendu par un autre serveur", () => {
     expect(failures).toEqual([]);
   });
 
-  it("root désigne l'élément adopté : un clic n'importe où dans le champ, getUI(\"root\") y écrit", () => {
+  it("root designates the adopted element: a click anywhere in the field, getUI(\"root\") writes on it", () => {
     start();
     $<HTMLElement>("[data-field-id='title'] label").click();
     expect($("[data-field-id='title']").getAttribute("data-state")).toBe("active");
     expect($("[data-field-id='summary']").hasAttribute("data-state")).toBe(false);
   });
 
-  it("un champ retiré du domaine emporte son élément ; les autres et le HTML du serveur restent", () => {
+  it("a field removed from the domain takes its element away; the others and the HTML of the server stay", () => {
     start();
     $<HTMLElement>("[data-field-id='title'] .TextField-remove").click();
     expect(document.querySelector("[data-field-id='title']")).toBeNull();
@@ -153,7 +158,7 @@ describe("Gate ADR-46 — un HTML rendu par un autre serveur", () => {
     expect($("[data-field-id='summary'] .TextField-count").textContent).toBe("2");
   });
 
-  it("une View unique dans son slot n'a besoin que de son propre sélecteur", () => {
+  it("a View alone in its slot needs only its own selector", () => {
     start(composing({ media: MediaFieldView }, () => [
       { view: "media", key: "cover", params: { fieldId: "cover" } }
     ]));
@@ -161,7 +166,7 @@ describe("Gate ADR-46 — un HTML rendu par un autre serveur", () => {
     expect(document.querySelectorAll("#fields .MediaField")).toHaveLength(1);
   });
 
-  it("un élément que le serveur n'a pas rendu : ROOT_ELEMENT_NOT_FOUND, la View n'existe pas", () => {
+  it("an element the server did not render: ROOT_ELEMENT_NOT_FOUND, the View does not exist", () => {
     $("[data-field-id='summary']").remove();
     start();
     expect(failures).toEqual([
@@ -174,23 +179,28 @@ describe("Gate ADR-46 — un HTML rendu par un autre serveur", () => {
   });
 });
 
-// ─── Ce qui est refusé ──────────────────────────────────────────────────────
+// ─── What is refused ───────────────────────────────────────────────────────
 
-/** Un Composer qui compose toujours la même liste d'entrées. */
-function composing(views: Readonly<Record<string, TViewClass>>, entries: () => readonly object[]) {
-  return class Fixed extends Composer<TComposerContract<{}, typeof views>> {
+/** A Composer that always composes the same list of entries. */
+type TCatalogue = Readonly<Record<string, TViewClass>>;
+/** The contract of a Composer over any catalogue of Views. */
+type TFixedContract = TComposerContract<{}, TCatalogue>;
+
+function composing(views: TCatalogue, entries: () => readonly object[]) {
+  return class Fixed extends Composer<TFixedContract> {
     get features() {
       return {};
     }
     get views() {
       return views;
     }
-    resolve(_context: TComposeContext<TComposerContract<{}, typeof views>>) {
-      return entries() as TComposition<TComposerContract<{}, typeof views>>;
+    resolve(_context: TComposeContext<TFixedContract>) {
+      return entries() as TComposition<TFixedContract>;
     }
   };
 }
 
+/** A View without a root, for the refusals. */
 class PlainView extends View<TViewContract<{}, {}>> {
   get features() {
     return {};
@@ -203,8 +213,8 @@ class PlainView extends View<TViewContract<{}, {}>> {
   }
 }
 
-describe("Gate ADR-46 — refus", () => {
-  it("une View à root composée deux fois sans root d'entrée : AMBIGUOUS_ROOT", () => {
+describe("Gate ADR-46 — refusals", () => {
+  it("a View with a root composed twice without a root in its entries: AMBIGUOUS_ROOT", () => {
     expect(
       startupCause(composing({ text: TextFieldView }, () => [
         { view: "text", key: "a", params: { fieldId: "title" } },
@@ -213,7 +223,7 @@ describe("Gate ADR-46 — refus", () => {
     ).toMatch(/AMBIGUOUS_ROOT.*View "text" is composed 2 times/);
   });
 
-  it("un root d'entrée pour une View qui n'en déclare pas : INVALID_ROOT", () => {
+  it("a root in an entry for a View that declares none: INVALID_ROOT", () => {
     expect(
       startupCause(
         composing({ plain: PlainView }, () => [{ view: "plain", key: "p", root: ".TextField" }])
@@ -221,7 +231,7 @@ describe("Gate ADR-46 — refus", () => {
     ).toMatch(/INVALID_ROOT.*entry "p" .* gives a root to View "plain"/);
   });
 
-  it("deux entrées qui désignent le même élément : la seconde ne trouve pas d'élément libre", () => {
+  it("two entries that designate the same element: the second finds no free element", () => {
     start(composing({ text: TextFieldView }, () => [
       { view: "text", key: "a", params: { fieldId: "title" }, root: "[data-field-id='title']" },
       { view: "text", key: "b", params: { fieldId: "title" }, root: "[data-field-id='title']" }
@@ -231,7 +241,7 @@ describe("Gate ADR-46 — refus", () => {
     ]);
   });
 
-  it("markup et uiElements.root ensemble : INVALID_ROOT", () => {
+  it("markup and uiElements.root together: INVALID_ROOT", () => {
     class Both extends View<TViewContract<{}, {}>> {
       get features() {
         return {};
@@ -250,7 +260,7 @@ describe("Gate ADR-46 — refus", () => {
       .toMatch(/INVALID_ROOT.*Both declares both markup and uiElements\.root/);
   });
 
-  it("un Behavior qui donne un sélecteur à root : INVALID_ROOT", () => {
+  it("a Behavior that gives root a selector: INVALID_ROOT", () => {
     class Selecting extends Behavior<TViewContract<{}, {}>> {
       get features() {
         return {};
@@ -272,13 +282,14 @@ describe("Gate ADR-46 — refus", () => {
   });
 });
 
-// ─── root sans sélecteur, et réconciliation ─────────────────────────────────
+// ─── root without a selector, and reconciliation ───────────────────────────
 
-describe("Gate ADR-46 — root sans sélecteur, réconciliation", () => {
-  it("sans sélecteur, root désigne l'élément créé par Bonsai : ses faits, sa valeur, getUI", () => {
+describe("Gate ADR-46 — root without a selector, reconciliation", () => {
+  it("without a selector, root designates the element Bonsai created: its facts, its value, getUI", () => {
     const seen: string[] = [];
     const rootUi = { root: ui<HTMLInputElement>()(["input"], { capture: ["value"] }) };
-    class Created extends View<TViewContract<{}, typeof rootUi>> {
+    type TRootUi = typeof rootUi;
+    class Created extends View<TViewContract<{}, TRootUi>> {
       get features() {
         return {};
       }
@@ -306,13 +317,15 @@ describe("Gate ADR-46 — root sans sélecteur, réconciliation", () => {
     expect(part.textContent).toBe("vu");
   });
 
-  it("un root d'entrée qui change recrée l'instance sur son nouvel élément ; inchangé, elle reste", () => {
+  it("a root of an entry that changes recreates the instance on its new element; unchanged, it stays", () => {
     let target = "title";
     const views = { text: TextFieldView };
+    type TViews = typeof views;
     const composerFeatures = {
       fields: { feature: FieldsFeature, listens: ["changed"], queries: [] }
     } as const;
-    type TContract = TComposerContract<typeof composerFeatures, typeof views>;
+    type TComposerFeatures = typeof composerFeatures;
+    type TContract = TComposerContract<TComposerFeatures, TViews>;
     class Moving extends Composer<TContract> {
       get features() {
         return composerFeatures;
@@ -332,22 +345,23 @@ describe("Gate ADR-46 — root sans sélecteur, réconciliation", () => {
     start(Moving);
     $<HTMLElement>("[data-field-id='title'] label").click();
     type("[data-field-id='title'] input", "abc");
-    // Même root : l'instance reste, son élément aussi.
+    // The same root: the instance stays, and so does its element.
     expect($("[data-field-id='title']").getAttribute("data-state")).toBe("active");
     target = "summary";
     type("[data-field-id='title'] input", "abcd");
-    // Nouveau root : l'ancienne instance part avec son élément, la nouvelle adopte le sien.
+    // A new root: the former instance leaves with its element, the new one adopts its own.
     expect(document.querySelector("[data-field-id='title']")).toBeNull();
     $<HTMLElement>("[data-field-id='summary'] label").click();
     expect($("[data-field-id='summary']").getAttribute("data-state")).toBe("active");
     expect(failures).toEqual([]);
   });
 
-  it("G7 — une View qui échoue à sa création annule la recomposition : l'instance garde son élément", () => {
+  it("G7 — a View that fails at its creation cancels the recomposition: the instance keeps its element", () => {
     let broken = false;
     const brokenUi = { fields: ui<HTMLElement>()(["click"]) };
-    // Sa clé de slot est aussi une clé UI : son initialisation échoue (D13).
-    class Broken extends View<TViewContract<{}, typeof brokenUi>> {
+    type TBrokenUi = typeof brokenUi;
+    // Its slot key is also a UI key: its initialization fails (D13).
+    class Broken extends View<TViewContract<{}, TBrokenUi>> {
       get features() {
         return {};
       }
@@ -366,10 +380,12 @@ describe("Gate ADR-46 — root sans sélecteur, réconciliation", () => {
       onFieldsClick(): void {}
     }
     const views = { text: TextFieldView, broken: Broken };
+    type TViews = typeof views;
     const composerFeatures = {
       fields: { feature: FieldsFeature, listens: ["changed"], queries: [] }
     } as const;
-    type TContract = TComposerContract<typeof composerFeatures, typeof views>;
+    type TComposerFeatures = typeof composerFeatures;
+    type TContract = TComposerContract<TComposerFeatures, TViews>;
     class Switching extends Composer<TContract> {
       get features() {
         return composerFeatures;
@@ -392,7 +408,7 @@ describe("Gate ADR-46 — root sans sélecteur, réconciliation", () => {
     broken = true;
     type("[data-field-id='title'] input", "x");
     expect(failures).toEqual([expect.stringMatching(/SLOT_KEY_COLLISION/)]);
-    // La recomposition est annulée : le champ garde son instance, qui répond toujours.
+    // The recomposition is cancelled: the field keeps its instance, which still responds.
     $<HTMLElement>("[data-field-id='title'] label").click();
     expect($("[data-field-id='title']").getAttribute("data-state")).toBe("active");
   });

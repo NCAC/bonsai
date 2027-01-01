@@ -1,41 +1,41 @@
 /**
- * Tests de type — Verrou compile-time du contrat View (ADR-14 + ADR-15)
+ * Type tests — compile-time lock of the View contract (ADR-14, ADR-15)
  *
- * Ces tests ne s'exécutent **pas** au runtime — ils vérifient que TypeScript
- * rejette correctement tout usage de View qui sort du contrat modulaire
- * déclaré dans le pattern ADR-14. Si un `@ts-expect-error` ne déclenche
- * plus d'erreur (parce que le typage a été relâché), le compilateur lève
- * « Unused '@ts-expect-error' directive » → la régression est détectée immédiatement.
+ * These tests do **not** run: they check that TypeScript
+ * rejects every use of a View that leaves the modular contract
+ * declared by the pattern of ADR-14. If a `@ts-expect-error` no longer raises
+ * an error (because the typing was loosened), the compiler reports
+ * "Unused '@ts-expect-error' directive": the regression is caught at once.
  *
- * Couvre :
- *   - trigger("ns:cmd", payload) : clé namespacée doit être dans
- *     TFlatTriggers<features> ; payload typé via TCommandPayloadFor.
- *   - request("ns:req", params) : clé namespacée doit être dans
- *     TFlatRequests<features> ; params + result typés.
- *   - implements TViewCallbacks<TContract> : handler manquant ou payload mal typé
- *     → erreur compile (channel handlers ET DOM handlers — symétrie I88).
- *   - I73 : CartFeature/UserFeature déclarent `static readonly channel:
- *     TChannelToken<TChannel, NS>` (cf. view-contract.fixtures.ts) — porteur de TYPE consommé
- *     sans instance ; les Views typent leurs appels via ce token.
- *   - I75 : aucun `any` / `unknown` dans la surface publique exercée — les
- *     génériques de View, TFeatureContract, TUIContract, TChannelToken sont
- *     strictement typés (le fichier compile sous `--strict` sans cast).
- *   - I76 : `Channel<TChannel>` accepte uniquement `keyof TChannel['commands' |
- *     'events' | 'queries']` — testé indirectement via les `@ts-expect-error`
- *     sur `trigger`/`request` qui dépendent structurellement de `Channel<TChannel>`.
- *   - I77 : `View.trigger("ns:cmd")` rejette toute clé hors `TFlatTriggers<TFeatures>`
- *     (cf. callKO_triggerUnknownNamespace/UnknownCommand/ListenAsTrigger).
- *   - I78 : `View.getUI(key)` rejette toute clé hors `keyof TContract["ui"]` — la
- *     contrainte est sur la signature elle-même de `View.getUI` ; toute clé
- *     littérale absente du contrat est rejetée par le compilateur.
- *   - I80 : Channel privé — aucun TChannelToken dans la surface consommateur.
- *   - I84 : events: ["click"] sur un élément impose onXxxClick.
- *   - I85 : `ui<TElement>()(events)` est l'unique helper officiel — chaque fixture
- *     du fichier utilise la forme curryfiée.
- *   - I86 : champ `events` toujours présent (tableau, possiblement vide),
- *     sous-typé à `TEventsFor<TElement>` sans doublons.
- *   - I87 : clé d'objet ≡ namespace de la Feature référencée.
- *   - Doublons et restriction sémantique des events (ADR-15), D20 : voir view-contract.ui-events.types.test.ts.
+ * Covers:
+ *   - trigger("ns:cmd", payload): the namespaced key must be in
+ *     TFlatTriggers<features>; the payload is typed by TCommandPayloadFor.
+ *   - request("ns:req", params): the namespaced key must be in
+ *     TFlatRequests<features>; params and result are typed.
+ *   - implements TViewCallbacks<TContract>: a missing handler or a mistyped payload
+ *     is a compile error (channel handlers AND DOM handlers — symmetry I88).
+ *   - I73: CartFeature and UserFeature declare `static readonly channel:
+ *     TChannelToken<TChannel, NS>` (see view-contract.fixtures.ts) — a carrier of the TYPE, used
+ *     without an instance; the Views type their calls through this token.
+ *   - I75: no `any` or `unknown` in the public surface exercised — the
+ *     generics of View, TFeatureContract, TUIContract, TChannelToken are
+ *     strictly typed (the file compiles under `--strict` without a cast).
+ *   - I76: `Channel<TChannel>` accepts only `keyof TChannel['commands' |
+ *     'events' | 'queries']` — tested indirectly by the `@ts-expect-error`
+ *     on `trigger` and `request`, which depend structurally on `Channel<TChannel>`.
+ *   - I77: `View.trigger("ns:cmd")` rejects any key outside `TFlatTriggers<TFeatures>`
+ *     (see callKO_triggerUnknownNamespace/UnknownCommand/ListenAsTrigger).
+ *   - I78: `View.getUI(key)` rejects any key outside `keyof TContract["ui"]` — the
+ *     constraint is on the signature of `View.getUI` itself; any literal key
+ *     absent from the contract is rejected by the compiler.
+ *   - I80: private Channel — no TChannelToken in the consumer surface.
+ *   - I84: events: ["click"] on an element requires onXxxClick.
+ *   - I85: `ui<TElement>()(events)` is the only official helper — each fixture
+ *     of the file uses the curried form.
+ *   - I86: the field `events` is always there (an array, possibly empty),
+ *     subtyped to `TEventsFor<TElement>`, without duplicates.
+ *   - I87: the object key ≡ the namespace of the Feature referenced.
+ *   - Duplicates and semantic restriction of the events (ADR-15), D20: see view-contract.ui-events.types.test.ts.
  *
  * @jest-environment node
  */
@@ -56,7 +56,7 @@ import {
 import { describe, it } from "@jest/globals";
 import { CartFeature, TCartChannel, UserFeature } from "./view-contract.fixtures";
 
-// ─── View qui déclare cart pour les trois lanes ─────────────────────────────
+// ─── A View that declares cart for the three lanes ─────────────────────────
 
 const cartOnlyFeatures = {
   cart: {
@@ -66,18 +66,20 @@ const cartOnlyFeatures = {
     queries: ["count"] as const
   }
 } satisfies TFeatureContract;
+type TCartOnlyFeatures = typeof cartOnlyFeatures;
 
 const cartOnlyUiEvents = {
   count: ui<HTMLElement>()([])
 } satisfies TUIContract;
+type TCartOnlyUiEvents = typeof cartOnlyUiEvents;
 
 const cartOnlyUiElements = {
   count: "[data-ui='count']"
-} satisfies TUIElements<typeof cartOnlyUiEvents>;
+} satisfies TUIElements<TCartOnlyUiEvents>;
 
 type TCartOnlyContract = TViewContract<
-  typeof cartOnlyFeatures,
-  typeof cartOnlyUiEvents
+  TCartOnlyFeatures,
+  TCartOnlyUiEvents
 >;
 
 class CartOnlyView extends View<TCartOnlyContract> implements TViewCallbacks<TCartOnlyContract> {
@@ -91,47 +93,47 @@ class CartOnlyView extends View<TCartOnlyContract> implements TViewCallbacks<TCa
     return cartOnlyUiElements;
   }
 
-  // ── trigger() — clé namespacée déclarée, payload bien typé ─────────────
+  // ── trigger() — a declared namespaced key, a well-typed payload ──────────
   callOK_trigger(context: TFactContext<TCartOnlyContract>): void {
     context.trigger("cart:addItem", { productId: "abc", quantity: 1 }); // ✅
   }
 
   callKO_triggerUnknownNamespace(context: TFactContext<TCartOnlyContract>): void {
-    // @ts-expect-error — "user:signIn" n'est pas dans features.user (user absent).
+    // @ts-expect-error — "user:signIn" is not in features.user (user is absent).
     context.trigger("user:signIn", { email: "x@y" });
   }
 
   callKO_triggerUnknownCommand(context: TFactContext<TCartOnlyContract>): void {
-    // @ts-expect-error — "cart:noSuchCommand" n'existe pas dans cart.triggers.
+    // @ts-expect-error — "cart:noSuchCommand" does not exist in cart.triggers.
     context.trigger("cart:noSuchCommand", { productId: "x", quantity: 1 });
   }
 
   callKO_triggerWrongPayload(context: TFactContext<TCartOnlyContract>): void {
-    // @ts-expect-error — quantity doit être un number.
+    // @ts-expect-error — quantity must be a number.
     context.trigger("cart:addItem", { productId: "x", quantity: "1" });
   }
 
   callKO_triggerListenAsTrigger(context: TFactContext<TCartOnlyContract>): void {
-    // @ts-expect-error — "cart:itemAdded" est dans listens, pas triggers.
+    // @ts-expect-error — "cart:itemAdded" is in listens, not in triggers.
     context.trigger("cart:itemAdded", { productId: "x" });
   }
 
-  // ── request() — clé namespacée déclarée, params + result typés ─────────
+  // ── request() — a declared namespaced key, typed params and result ───────
   callOK_request(context: TFactContext<TCartOnlyContract>): number {
     return context.query("cart:count", undefined); // ✅
   }
 
   callKO_requestUnknownNamespace(context: TFactContext<TCartOnlyContract>): void {
-    // @ts-expect-error — "user:getProfile" n'est pas déclaré dans cart.queries.
+    // @ts-expect-error — "user:getProfile" is not declared in cart.queries.
     context.query("user:getProfile", undefined);
   }
 
   callKO_requestUnknownName(context: TFactContext<TCartOnlyContract>): void {
-    // @ts-expect-error — "cart:nope" n'est pas dans cart.queries.
+    // @ts-expect-error — "cart:nope" is not in cart.queries.
     context.query("cart:nope", undefined);
   }
 
-  // ── handler channel — payload inféré depuis TCartChannel.events.itemAdded ─
+  // ── channel handler — payload inferred from TCartChannel.events.itemAdded ─
   onCartItemAddedEvent(
     payload: { productId: string },
     _context: TEventContext<TCartOnlyContract>
@@ -140,7 +142,7 @@ class CartOnlyView extends View<TCartOnlyContract> implements TViewCallbacks<TCa
   }
 }
 
-// ─── View qui ne déclare que listens — trigger et request vides ────────────
+// ─── A View that declares only listens — empty trigger and request ─────────
 
 const listenOnlyFeatures = {
   cart: {
@@ -150,15 +152,17 @@ const listenOnlyFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TListenOnlyFeatures = typeof listenOnlyFeatures;
 
 const listenOnlyUiEvents = {} as const satisfies TUIContract;
+type TListenOnlyUiEvents = typeof listenOnlyUiEvents;
 const listenOnlyUiElements = {} as const satisfies TUIElements<
-  typeof listenOnlyUiEvents
+  TListenOnlyUiEvents
 >;
 
 type TListenOnlyContract = TViewContract<
-  typeof listenOnlyFeatures,
-  typeof listenOnlyUiEvents
+  TListenOnlyFeatures,
+  TListenOnlyUiEvents
 >;
 
 class ListenOnlyView extends View<TListenOnlyContract>
@@ -175,7 +179,7 @@ class ListenOnlyView extends View<TListenOnlyContract>
   }
 
   callKO_anyTrigger(context: TFactContext<TListenOnlyContract>): void {
-    // @ts-expect-error — features.cart.triggers est vide, aucune clé valide.
+    // @ts-expect-error — features.cart.triggers is empty: no key is valid.
     context.trigger("cart:addItem", { productId: "x", quantity: 1 });
   }
 
@@ -185,7 +189,7 @@ class ListenOnlyView extends View<TListenOnlyContract>
   ): void {}
 }
 
-// ─── Handler payload mismatch détecté par implements TViewCallbacks ───────
+// ─── A mismatched handler payload, caught by implements TViewCallbacks ─────
 
 const handlerFeatures = {
   cart: {
@@ -195,18 +199,20 @@ const handlerFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type THandlerFeatures = typeof handlerFeatures;
 
 const handlerUiEvents = {} as const satisfies TUIContract;
+type THandlerUiEvents = typeof handlerUiEvents;
 const handlerUiElements = {} as const satisfies TUIElements<
-  typeof handlerUiEvents
+  THandlerUiEvents
 >;
 
 type THandlerContract = TViewContract<
-  typeof handlerFeatures,
-  typeof handlerUiEvents
+  THandlerFeatures,
+  THandlerUiEvents
 >;
 
-// DOIT compiler — payload typé par implements.
+// MUST compile — the payload is typed by implements.
 class CartHandlerOK extends View<THandlerContract> implements TViewCallbacks<THandlerContract> {
   get features() {
     return handlerFeatures;
@@ -223,7 +229,7 @@ class CartHandlerOK extends View<THandlerContract> implements TViewCallbacks<THa
   }
 }
 
-// Régression : payload mal typé → l'implements rejette la signature.
+// Regression: a mistyped payload — implements rejects the signature.
 class CartHandlerKO extends View<THandlerContract> implements TViewCallbacks<THandlerContract> {
   get features() {
     return handlerFeatures;
@@ -235,14 +241,14 @@ class CartHandlerKO extends View<THandlerContract> implements TViewCallbacks<THa
     return handlerUiElements;
   }
 
-  // @ts-expect-error — { wrong: number } n'est pas { productId: string }.
+  // @ts-expect-error — { wrong: number } is not { productId: string }.
   onCartItemAddedEvent(payload: { wrong: number }): void {
     void payload.wrong;
   }
 }
 
-// Régression : handler manquant pour clé déclarée → l'implements rejette la classe.
-// @ts-expect-error — onCartItemAddedEvent absent alors qu'il est requis par TViewCallbacks.
+// Regression: a missing handler for a declared key — implements rejects the class.
+// @ts-expect-error — onCartItemAddedEvent is missing, though TViewCallbacks requires it.
 class CartHandlerMissing extends View<THandlerContract>
   implements TViewCallbacks<THandlerContract>
 {
@@ -258,22 +264,24 @@ class CartHandlerMissing extends View<THandlerContract>
   // onCartItemAddedEvent intentionnellement absent
 }
 
-// ─── I84 / I88 — DOM handlers requis si events: [...] non-vide ──────────────
+// ─── I84, I88 — DOM handlers required when events: [...] is not empty ──────
 
 const uiHandlerFeatures = {} as const satisfies TFeatureContract;
+type TUiHandlerFeatures = typeof uiHandlerFeatures;
 const uiHandlerUiEvents = {
   saveButton: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
+type TUiHandlerUiEvents = typeof uiHandlerUiEvents;
 const uiHandlerUiElements = {
   saveButton: "#save"
-} satisfies TUIElements<typeof uiHandlerUiEvents>;
+} satisfies TUIElements<TUiHandlerUiEvents>;
 
 type TUIHandlerContract = TViewContract<
-  typeof uiHandlerFeatures,
-  typeof uiHandlerUiEvents
+  TUiHandlerFeatures,
+  TUiHandlerUiEvents
 >;
 
-// DOIT compiler — handler DOM présent.
+// MUST compile — the DOM handler is there.
 class UIHandlerOK extends View<TUIHandlerContract> implements TViewCallbacks<TUIHandlerContract> {
   get features() {
     return uiHandlerFeatures;
@@ -288,8 +296,8 @@ class UIHandlerOK extends View<TUIHandlerContract> implements TViewCallbacks<TUI
   onSaveButtonClick(_fact: TFact, _context: TFactContext<TUIHandlerContract>): void {}
 }
 
-// Régression : handler DOM manquant alors que events: ["click"] déclaré → rejet compile (I84/I88).
-// @ts-expect-error — onSaveButtonClick absent alors qu'il est requis par TUICallbacks (events: ["click"]).
+// Regression: a missing DOM handler while events: ["click"] is declared — rejected (I84, I88).
+// @ts-expect-error — onSaveButtonClick is missing, though TUICallbacks requires it (events: ["click"]).
 class UIHandlerMissing extends View<TUIHandlerContract>
   implements TViewCallbacks<TUIHandlerContract>
 {
@@ -305,19 +313,19 @@ class UIHandlerMissing extends View<TUIHandlerContract>
   // onSaveButtonClick intentionnellement absent
 }
 
-// ─── I87 — Validation stricte clé/namespace au site d'usage ─────────────────
+// ─── I87 — strict check of key and namespace, where they are used ──────────
 //
-// Note : `[NS in string]: TFeatureContractEntry<NS>` ne déclenche pas la
-// validation per-key au `satisfies` (TypeScript ne distribue pas le mapped
-// type sur les clés littérales pour les contraintes index-signature).
-// L'enforcement de I87 se fait au site d'**usage** : si la clé d'objet ne
-// correspond pas au namespace de la Feature référencée, les helpers
-// `TCommandPayloadFor` / `TFlatTriggers` / `TEventPayloadFor` retournent
-// `never` lors de l'extraction, ce qui rejette l'appel `context.trigger(...)`
-// au compile-time.
+// Note: `[NS in string]: TFeatureContractEntry<NS>` does not trigger the
+// per-key check at `satisfies` (TypeScript does not distribute the mapped
+// type over the literal keys for index-signature constraints).
+// I87 is enforced where the key is **used**: if the object key does not
+// match the namespace of the Feature referenced, the helpers
+// `TCommandPayloadFor`, `TFlatTriggers` and `TEventPayloadFor` return
+// `never` on extraction, which rejects the call `context.trigger(...)`
+// at compile time.
 //
-// Le test `callKO_triggerListenAsTrigger` ci-dessus illustre ce mécanisme :
-// "cart:itemAdded" est dans listens (pas triggers) → never → erreur compile.
+// The test `callKO_triggerListenAsTrigger` above shows the mechanism:
+// "cart:itemAdded" is in listens (not in triggers) → never → a compile error.
 
 const _key_namespace_loose = {
   cart: {
@@ -328,12 +336,12 @@ const _key_namespace_loose = {
   }
 } satisfies TFeatureContract;
 
-// ─── Tests Jest factices — la vraie preuve est compile-time ─────────────────
+// ─── Placeholder Jest tests — the real proof is at compile time ────────────
 
 describe("View contract — compile-time enforcement (ADR-14)", () => {
   it("trigger/request/listen + DOM contracts hold at the type level", () => {
-    // Si ce fichier compile, toutes les contraintes ci-dessus sont satisfaites.
-    // Les @ts-expect-error attestent les rejets côté TypeScript.
+    // If this file compiles, every constraint above holds.
+    // The @ts-expect-error directives attest the rejections by TypeScript.
     void CartOnlyView;
     void ListenOnlyView;
     void CartHandlerOK;
@@ -345,7 +353,7 @@ describe("View contract — compile-time enforcement (ADR-14)", () => {
   });
 });
 
-// Empêche TS d'enlever les déclarations inutilisées dans certains réglages stricts.
+// Keeps TypeScript from dropping the unused declarations under some strict settings.
 export type _Pin =
   | typeof CartOnlyView
   | typeof ListenOnlyView

@@ -38,8 +38,10 @@ const innerFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TInnerFeatures = typeof innerFeatures;
 const innerUiEvents = { button: ui<HTMLButtonElement>()(["click"]) };
-type TInnerContract = TViewContract<typeof innerFeatures, typeof innerUiEvents>;
+type TInnerUiEvents = typeof innerUiEvents;
+type TInnerContract = TViewContract<TInnerFeatures, TInnerUiEvents>;
 
 class InnerView extends View<TInnerContract> implements TViewCallbacks<TInnerContract> {
   get features() {
@@ -60,7 +62,8 @@ class InnerView extends View<TInnerContract> implements TViewCallbacks<TInnerCon
 }
 
 const innerViews = { inner: InnerView };
-type TInnerSlotContract = TComposerContract<Record<string, never>, typeof innerViews>;
+type TInnerViews = typeof innerViews;
+type TInnerSlotContract = TComposerContract<Record<string, never>, TInnerViews>;
 class InnerComposer extends Composer<TInnerSlotContract> {
   get features() {
     return {};
@@ -83,13 +86,15 @@ const outerFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TOuterFeatures = typeof outerFeatures;
 const outerUiEvents = {
   title: ui<HTMLElement>()([]),
   box: ui<HTMLElement>()([]),
   holder: ui<HTMLElement>()(["click"]),
   ghost: ui<HTMLElement>()([])
 };
-type TOuterContract = TViewContract<typeof outerFeatures, typeof outerUiEvents>;
+type TOuterUiEvents = typeof outerUiEvents;
+type TOuterContract = TViewContract<TOuterFeatures, TOuterUiEvents>;
 
 /** What the outer View does on the next Event, and what it saw. */
 const outer: { action: (view: OuterView) => void; clicks: number } = {
@@ -129,7 +134,8 @@ class OuterView extends View<TOuterContract> implements TViewCallbacks<TOuterCon
 }
 
 const outerViews = { outer: OuterView };
-type TOuterSlotContract = TComposerContract<Record<string, never>, typeof outerViews>;
+type TOuterViews = typeof outerViews;
+type TOuterSlotContract = TComposerContract<Record<string, never>, TOuterViews>;
 class OuterComposer extends Composer<TOuterSlotContract> {
   get features() {
     return {};

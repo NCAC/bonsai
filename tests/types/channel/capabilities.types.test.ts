@@ -66,16 +66,15 @@ class PricingFeature extends Feature<CounterEntity, TPricingChannel, "pricing"> 
 const cartFeatureDependencies = {
   queries: [PricingFeature.channel]
 } as const satisfies TFeatureDependencies;
+type TCartFeatureDependencies = typeof cartFeatureDependencies;
 
 type TCartFeatureContext = TFeatureContext<
   TCartChannel,
   CounterEntity,
-  typeof cartFeatureDependencies
+  TCartFeatureDependencies
 >;
 
-class CartFeature
-  extends Feature<CounterEntity, TCartChannel, "cart", typeof cartFeatureDependencies>
-{
+class CartFeature extends Feature<CounterEntity, TCartChannel, "cart", TCartFeatureDependencies> {
   static readonly channel: TChannelToken<TCartChannel, "cart"> = {
     namespace: "cart"
   };

@@ -100,8 +100,10 @@ export class OtherView extends RowView {
 export const features = {
   list: { feature: ListFeature, listens: ["rowsChanged"] as const, queries: ["rows"] as const }
 };
+type TFeatures = typeof features;
 export const views = { row: RowView, other: OtherView };
-export type TSlotContract = TComposerContract<typeof features, typeof views>;
+type TViews = typeof views;
+export type TSlotContract = TComposerContract<TFeatures, TViews>;
 /** What the next composition does: set by a test, reset by the beforeEach. failOther: creating an OtherView fails inside the Composer's unit (C.1). */
 export const scenario: {
   failOther: boolean;

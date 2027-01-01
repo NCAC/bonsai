@@ -34,6 +34,7 @@ const valid = {
     triggers: [cartStore.channel]
   }
 } as const satisfies TFeatureDependencies;
+type TValid = typeof valid;
 
 const interfaceAdapter = {
   // @ts-expect-error — the history adapter belongs to the user interface (A4.b)
@@ -55,15 +56,16 @@ const adapterInDependsOn = {
   adapters: { queries: [cartStore.channel] },
   dependsOn: [cartStore.channel]
 } as const satisfies TFeatureDependencies;
-const startsAfterCartStore: TValidFeatureDependencies<typeof adapterInDependsOn> =
-  adapterInDependsOn;
+type TAdapterInDependsOn = typeof adapterInDependsOn;
+const startsAfterCartStore: TValidFeatureDependencies<TAdapterInDependsOn> = adapterInDependsOn;
 
 const unqueriedAdapterInDependsOn = {
   adapters: { listens: [cartStore.channel] },
   dependsOn: [cartStore.channel]
 } as const satisfies TFeatureDependencies;
+type TUnqueriedAdapterInDependsOn = typeof unqueriedAdapterInDependsOn;
 // @ts-expect-error — a startup dependency is a Query made at startup: cartStore is only listened to
-const waitsWithoutQuerying: TValidFeatureDependencies<typeof unqueriedAdapterInDependsOn> =
+const waitsWithoutQuerying: TValidFeatureDependencies<TUnqueriedAdapterInDependsOn> =
   unqueriedAdapterInDependsOn;
 
 const interfaceAdapterInDependsOn = {
@@ -71,7 +73,7 @@ const interfaceAdapterInDependsOn = {
   dependsOn: [HistoryAdapter.channel]
 } as const satisfies TFeatureDependencies;
 
-type TContext = TFeatureContext<{ commands: {}; events: {}; queries: {} }, never, typeof valid>;
+type TContext = TFeatureContext<{ commands: {}; events: {}; queries: {} }, never, TValid>;
 // Never executed: the calls are only type-checked.
 const calls = (context: TContext): void => {
   context.trigger(

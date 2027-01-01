@@ -70,7 +70,7 @@ export class CartEntity extends Entity<TCartState, "cart:addItem"> {
   }
 }
 
-// ─── Channel definition (ADR-14 — I74 : co-localisé dans le fichier feature) ─
+// ─── Channel definition (ADR-14 — I74: in the same file as the Feature) ────
 
 export type TCartChannel = {
   commands: {
@@ -92,8 +92,8 @@ type TCartFeatureDependencies = typeof cartFeatureDependencies;
 // ─── Feature ────────────────────────────────────────────────────────────────
 
 /**
- * CartFeature — `TSelfNamespace = "cart"` ancre la classe à la clé du manifest
- * applicatif (ADR-08 — I72). Plus de `static namespace`.
+ * CartFeature — `TSelfNamespace = "cart"` ties the class to the key of the
+ * application manifest (ADR-08 — I72). No `static namespace` any more.
  */
 export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", TCartFeatureDependencies>
   implements TFeatureCallbacks<TCartChannel, CartEntity, TCartFeatureDependencies>
@@ -130,9 +130,9 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", TCart
   }
 }
 
-// ─── View (ADR-14 — pattern modulaire) ────────────────────────────────────
+// ─── View (ADR-14 — the modular pattern) ──────────────────────────────────
 
-// Étape 1 — Feature contract (Feature-groupé)
+// Step 1 — the Feature contract (grouped by Feature)
 const cartViewFeatures = {
   cart: {
     feature: CartFeature,
@@ -141,30 +141,32 @@ const cartViewFeatures = {
     queries: ["itemCount", "total"] as const
   }
 } satisfies TFeatureContract;
+type TCartViewFeatures = typeof cartViewFeatures;
 
-// Étape 2 — UI contract (events DOM + phantom TElement)
+// Step 2 — the UI contract (DOM events and a phantom TElement)
 const cartViewUiEvents = {
   itemCount: ui<HTMLElement>()([]),
   total: ui<HTMLElement>()([]),
   addButton: ui<HTMLButtonElement>()(["click"]),
   emptyMessage: ui<HTMLElement>()([])
 } satisfies TUIContract;
+type TCartViewUiEvents = typeof cartViewUiEvents;
 
-// Étape 3 — sélecteurs CSS (overridable ADR-21)
+// Step 3 — the CSS selectors (overridable, ADR-21)
 const cartViewUiElements = {
   itemCount: "[data-ui='itemCount']",
   total: "[data-ui='total']",
   addButton: "[data-ui='addButton']",
   emptyMessage: "[data-ui='emptyMessage']"
-} satisfies TUIElements<typeof cartViewUiEvents>;
+} satisfies TUIElements<TCartViewUiEvents>;
 
-// Étape 4 — type composé
+// Step 4 — the composed type
 type TCartViewContract = TViewContract<
-  typeof cartViewFeatures,
-  typeof cartViewUiEvents
+  TCartViewFeatures,
+  TCartViewUiEvents
 >;
 
-// Étape 5 — classe (un générique, un implements)
+// Step 5 — the class (one generic, one implements)
 export class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartViewContract> {
   get features() {
     return cartViewFeatures;
@@ -176,7 +178,7 @@ export class CartView extends View<TCartViewContract> implements TViewCallbacks<
     return cartViewUiElements;
   }
 
-  // Contenu initial de la partie attribuée par le Composer.
+  // The static markup of the part that the Composer attributes.
   get markup() {
     return (
       `<span data-ui="itemCount">0</span>` +
@@ -186,12 +188,12 @@ export class CartView extends View<TCartViewContract> implements TViewCallbacks<
     );
   }
 
-  // I48 UI — fait de l'hôte admis dans la partie (events: ["click"] sur addButton)
+  // I48 UI — a fact of the host admitted in the part (events: ["click"] on addButton)
   onAddButtonClick(_fact: TFact, context: TFactContext<TCartViewContract>): void {
     context.trigger("cart:addItem", { productId: "prod", quantity: 1, price: 9.99 });
   }
 
-  // I48 channel — la View projette ce que la Feature a décidé ; elle ne tient pas d'état
+  // I48 channel — the View projects what the Feature decided; it holds no state
   onCartItemAddedEvent(
     _payload: { item: TCartItem },
     context: TEventContext<TCartViewContract>
@@ -211,12 +213,14 @@ const mainComposerFeatures = {
     queries: [] as const
   }
 };
+type TMainComposerFeatures = typeof mainComposerFeatures;
 
 const mainComposerViews = { cart: CartView };
+type TMainComposerViews = typeof mainComposerViews;
 
 type TMainComposerContract = TComposerContract<
-  typeof mainComposerFeatures,
-  typeof mainComposerViews
+  TMainComposerFeatures,
+  TMainComposerViews
 >;
 
 export class MainComposer extends Composer<TMainComposerContract> {
@@ -235,7 +239,7 @@ export class MainComposer extends Composer<TMainComposerContract> {
 // ─── Foundation ─────────────────────────────────────────────────────────────
 
 export class AppFoundation extends Foundation {
-  // ADR-20 — un emplacement existant de l'ancre, et le Composer qui le remplit.
+  // ADR-20 — an existing slot of the anchor, and the Composer that fills it.
   get composers() {
     return {
       main: { slot: "[data-region='main']", composer: MainComposer }

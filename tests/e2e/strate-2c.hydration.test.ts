@@ -110,9 +110,11 @@ const features = {
     queries: ["items"] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 const uiEvents = { list: ui<HTMLElement>()([]), add: ui<HTMLButtonElement>()(["click"]) };
+type TUiEvents = typeof uiEvents;
 const uiElements = { list: "[data-ui='list']", add: "[data-ui='add']" };
-type TCartContract = TViewContract<typeof features, typeof uiEvents>;
+type TCartContract = TViewContract<TFeatures, TUiEvents>;
 
 /** The list of the items: `<li data-item="socks">socks</li>`, kept by key (ADR-23). */
 const itemList: TProjectionTemplate<readonly string[], ProjectionList<string, Text>> = {
@@ -149,9 +151,10 @@ const cartTemplates = {
     on: ["cart:itemAdded"]
   })
 } as const;
+type TCartTemplates = typeof cartTemplates;
 
 class CartView extends View<TCartContract>
-  implements TViewCallbacks<TCartContract, typeof cartTemplates>
+  implements TViewCallbacks<TCartContract, TCartTemplates>
 {
   get features() {
     return features;
@@ -189,8 +192,9 @@ class NoteView extends View<TViewContract<{}, {}>> {
 }
 
 const views = { cart: CartView, note: NoteView };
+type TViews = typeof views;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TSlot = TComposerContract<{}, typeof views>;
+type TSlot = TComposerContract<{}, TViews>;
 class ShopComposer extends Composer<TSlot> {
   get features() {
     return {};

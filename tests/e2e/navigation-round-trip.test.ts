@@ -44,17 +44,19 @@ const features = {
     queries: ["currentRoute"] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 const uiEvents = {
   current: ui<HTMLElement>()([]),
   toA: ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] }),
   toB: ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] })
 } satisfies TUIContract;
+type TUiEvents = typeof uiEvents;
 const uiElements = {
   current: "[data-ui='current']",
   toA: "[data-ui='toA']",
   toB: "[data-ui='toB']"
-} satisfies TUIElements<typeof uiEvents>;
-type TContract = TViewContract<typeof features, typeof uiEvents>;
+} satisfies TUIElements<TUiEvents>;
+type TContract = TViewContract<TFeatures, TUiEvents>;
 
 class NavView extends View<TContract> implements TViewCallbacks<TContract> {
   get features() {
@@ -84,8 +86,10 @@ class NavView extends View<TContract> implements TViewCallbacks<TContract> {
 const composerFeatures = {
   router: { feature: RouterFeature, listens: [] as const, queries: [] as const }
 };
+type TComposerFeatures = typeof composerFeatures;
 const views = { nav: NavView };
-type TSlotContract = TComposerContract<typeof composerFeatures, typeof views>;
+type TViews = typeof views;
+type TSlotContract = TComposerContract<TComposerFeatures, TViews>;
 class NavComposer extends Composer<TSlotContract> {
   get features() {
     return composerFeatures;
