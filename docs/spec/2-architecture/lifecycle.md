@@ -106,12 +106,12 @@ La fin de la racine vient **de l'hôte** (A0.d, §7.4). Aucun composant ne reço
 
 ## 4. Points de décision des composants
 
-Il n'existe **aucun hook de montage ou de démontage** (`onAttach`, `onDetach`, `mount`, `onMount`, `onUnmount` sont retirés) : un hook de ce type ferait exécuter du code applicatif pendant la cascade ou avant la validation.
+Il n'existe **aucun hook de montage ou de démontage** (`onAttach`, `onDetach`, `mount`, `onMount`, `onUnmount` sont retirés) : un hook de ce type ferait exécuter du code applicatif sur le DOM pendant la cascade ou avant la validation. `onCreated` ([ADR-47](../../adr/ADR-47-creation-de-la-view.md)) n'en est pas un : il s'exécute dans l'unité de création et n'y fait que **préparer** des écritures, engagées après la validation (C.3), comme n'importe quel handler ; il n'a pas de pendant à la destruction.
 
 | Composant | Point de décision | Contexte |
 | --- | --- | --- |
 | **Feature** | `onInit(context)` au démarrage ; handlers de Command, d'Event, de Query et de notification d'Entity | `TFeatureContext` (`mutate`, `emit`, `query`) ou `TFeatureQueryContext` (`query`) |
-| **View** | Handlers des faits du DOM et des Events écoutés | `TFactContext` (`trigger`, `query`) ou `TEventContext` (`query`, sans `trigger`, D18) |
+| **View** | `onCreated(context)` à sa création ; handlers des faits du DOM et des Events écoutés | `TFactContext` (`trigger`, `query`), ou `TEventContext` et `TCreatedContext` (`query`, sans `trigger`, D18) |
 | **Composer** | `resolve(context)` à sa création, puis à chaque Event déclaré | `TComposeContext` (`query`) ; il ne commande ni n'émet (D12) |
 | **Foundation** | Aucun : elle déclare ses slots par `get composers()`, lu une fois au démarrage (I67) | — |
 | **Behavior** | Inclus dans le traitement de la View qui le porte (strate 2b) | — |

@@ -6,6 +6,7 @@ import type {
   TQueryResultFor
 } from "@bonsai/feature";
 import type {
+  TCreatedCallbacks,
   TEventCallbacks,
   TLocalCallbacks,
   TUICallbacks
@@ -216,7 +217,7 @@ export type TBindLocal<TContract extends TViewContract> = {
 /**
  * Single `implements` clause of a View (ADR-14, I88): the handlers of the
  * Events it listens to and of the host events it declares, and the optional
- * N1 callbacks of its local state (ADR-17). With the type of its `templates`,
+ * N1 callbacks of its local state (ADR-17), and `onCreated` (ADR-47). With the type of its `templates`,
  * the handler of an Event cited in an `on` becomes optional (I82 amended, ADR-26).
  */
 export type TViewCallbacks<TContract extends TViewContract, TTemplates = null> =
@@ -225,4 +226,5 @@ export type TViewCallbacks<TContract extends TViewContract, TTemplates = null> =
     TTemplateEvents<TTemplates>
   >
   & TUICallbacks<TContract["ui"], TContract>
-  & TLocalCallbacks<TContract>;
+  & TLocalCallbacks<TContract>
+  & TCreatedCallbacks<TContract>;

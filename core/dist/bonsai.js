@@ -19016,6 +19016,8 @@ function channelHandlerName(namespace, event) {
 function localHandlerName(key) {
     return `onLocal${capitalize(key)}Updated`;
 }
+/** ADR-47 — handler of the creation of a View or a Behavior: its first projection. */
+const CREATED_HANDLER = "onCreated";
 /**
  * Names of the methods an instance inherits from its subclasses, up to (and
  * excluding) the abstract base: the candidates for I48 handler discovery.
@@ -19447,6 +19449,8 @@ class PresentationPart {
         const write = (label, apply) => {
             context.project(part, `${key}.${label}`, (root) => apply(isRoot ? root : uiElementOf({ part: root, key, selector, component })));
         };
+        // ADR-47: each write first compares the value in place, so that re-projecting
+        // what is already there (the HTML of the server, at adoption) changes nothing (H4).
         return {
             text: (value) => {
                 const guarded = `ui.${key}.text()`;
@@ -19459,20 +19463,27 @@ class PresentationPart {
                 });
                 write("text", (element) => {
                     refuseAttributedContent({ node: element, write: guarded, component });
-                    element.textContent = value;
+                    if (element.textContent !== value)
+                        element.textContent = value;
                 });
             },
             attribute: (name, value) => write(`attr:${name}`, (element) => {
-                element.setAttribute(name, value);
+                if (element.getAttribute(name) !== value)
+                    element.setAttribute(name, value);
             }),
             toggleClass: (className, force) => write(`class:${className}`, (element) => {
+                // With `force`, the DOM leaves a class already in the requested state untouched.
                 element.classList.toggle(className, force);
             }),
             visible: (show) => write("visible", (element) => {
-                element.style.display = show ? "" : "none";
+                const display = show ? "" : "none";
+                if (element.style.display !== display)
+                    element.style.display = display;
             }),
             style: (property, value) => write(`style:${property}`, (element) => {
-                element.style.setProperty(property, value);
+                if (element.style.getPropertyValue(property) !== value) {
+                    element.style.setProperty(property, value);
+                }
             })
         };
     }
@@ -20008,6 +20019,8 @@ function describeView(parameters) {
                         each.run(context, () => each.project(context, each.bindings, true, part));
                     }
                 }
+                // ADR-47: the first projection, the View's first, then its Behaviors'.
+                treat(context, { parts, reactions: createdReactions(parts, context), rerun: new Map() });
                 for (const [key, { slot, composer }] of Object.entries(composers())) {
                     if (key in view.uiEvents) {
                         throw new BonsaiError("SLOT_KEY_COLLISION", `slot key "${key}" collides with a UI key (D13)`);
@@ -20143,6 +20156,20 @@ function treat(context, { parts, reactions, rerun }) {
             part.run(context, () => part.project(context, bindings, false));
         }
     });
+}
+/** ADR-47 — the `onCreated` handler of each part that declares one, with its context. */
+function createdReactions(parts, context) {
+    const reactions = [];
+    for (const part of parts) {
+        const handler = part.receiver[CREATED_HANDLER];
+        if (typeof handler !== "function")
+            continue;
+        reactions.push({
+            part,
+            action: () => handler.call(part.receiver, part.eventContext(context))
+        });
+    }
+    return reactions;
 }
 
 /**

@@ -84,6 +84,8 @@ export type {
 } from "./ui/view.dom-events.types";
 
 export type {
+  TCreatedCallbacks,
+  TCreatedContext,
   TDOMEventFor,
   TEventCallbacks,
   TEventContext,

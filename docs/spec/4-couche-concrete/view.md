@@ -78,8 +78,9 @@ Les handlers sont **découverts par leur nom** (I48) et reçoivent un **contexte
 | Fait de l'hôte dans la part | `on{Clé}{Événement}(fact, context)` | `TFactContext<TContract>` | `query`, `trigger` |
 | Event d'une Feature | `on{Ns}{Event}Event(payload, context)` | `TEventContext<TContract>` | `query` |
 | Changement d'une clé de l'état local | `onLocal{Key}Updated(update, context)` | `TLocalContext<TContract>` | `query` |
+| Création de la View ou du Behavior | `onCreated(context)`, facultatif ([ADR-47](../../adr/ADR-47-creation-de-la-view.md)) | `TCreatedContext<TContract>` | `query` |
 
-Si le contrat déclare `local` (annexe B), `TFactContext` et `TEventContext` offrent aussi `local` et `updateLocal`, `TLocalContext` seulement `local` (annexe B).
+Si le contrat déclare `local` (annexe B), `TFactContext`, `TEventContext` et `TCreatedContext` offrent aussi `local` et `updateLocal`, `TLocalContext` seulement `local` (annexe B).
 
 ```typescript
 // Donnée, jamais l'événement natif ; `data` : attributs capturés à l'admission (ADR-23) ;
@@ -103,9 +104,10 @@ onCartItemAddedEvent(payload: { item: TCartItem }, context: TEventContext<TCartV
 
 - **Droit de commander (D18).** Un Event, son relais local ou un effet corrélé à lui n'ouvre aucun droit ; un fait de l'hôte **indépendant** (monde fermé, C.4) ou une continuation d'une réaction qui avait le droit l'ouvre. Le type le garantit pour l'Event ; le noyau le vérifie à l'exécution pour le reste (`NOT_AUTHORIZED`).
 - **Initialisation.** Elle continue l'unité du créateur. Une View créée par un Composer en réaction à un Event n'a donc aucun droit de Command à l'initialisation : charger les données d'une page vient d'une Feature qui réagit à `router:routeChanged` (D17), non de la View.
+- **`onCreated` : la première projection** ([ADR-47](../../adr/ADR-47-creation-de-la-view.md)). Appelé une fois, dans l'initialisation, après le `markup` et les bindings, avant la création des Composers de la part ; la View d'abord, puis ses Behaviors. Il lit l'état du domaine par Query et l'écrit par `getUI` : une View créée pendant la navigation affiche aussitôt la bonne valeur, au lieu du contenu de son `markup` jusqu'au premier Event. Ses écritures sont des effets préparés, engagés après la validation (C.3) : ce n'est pas un hook de montage. Il n'a pas de pendant à la destruction.
 - **`context.query`** : synchrone, lecture seule ; l'échec d'une Query fait échouer l'unité (G7).
 - Handlers manquants : erreur de compilation par `implements TViewCallbacks<TContract>` (I82, I84, I88) et, à la description, `Missing handler "…"`.
-- Supprimés : `this.trigger`, `this.request`, `mount()`, `onAttach()`, `rootElement`, `TProjectionNode.element()`.
+- Supprimés : `this.trigger`, `this.request`, `mount()`, `onAttach()` (remplacé par `onCreated`, sans élément brut), `rootElement`, `TProjectionNode.element()`.
 
 ## 4. Projection : `getUI`
 
