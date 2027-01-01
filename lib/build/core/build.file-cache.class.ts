@@ -73,7 +73,7 @@ export class BuildCache {
         const cacheContent = await fs.readFile(this.cachePath, "utf-8");
         const cacheData = JSON.parse(cacheContent);
 
-        // Convertir l'objet en Map
+        // The object as a Map
         this.cache = new Map(Object.entries(cacheData));
         this.logger.debug(
           `[CACHE] Cache chargé depuis le disque avec ${this.cache.size} entrées`

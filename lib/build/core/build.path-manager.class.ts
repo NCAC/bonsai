@@ -13,7 +13,7 @@ export class PathManager {
   private static instance: PathManager;
 
   /**
-   * Chemin racine de l'application Bonsai
+   * Root path of the Bonsai repository
    */
   private readonly _rootPath: string;
 
@@ -84,7 +84,7 @@ export class PathManager {
         return currentDirectory;
       }
 
-      // Remonter d'un niveau
+      // One level up
       const parentDirectory = dirname(currentDirectory);
 
       // Cannot go further up: stop
@@ -104,7 +104,7 @@ export class PathManager {
   }
 
   /**
-   * Chemin racine de l'application
+   * Root path of the repository
    */
   get rootPath(): string {
     return this._rootPath;
@@ -142,7 +142,7 @@ export class PathManager {
    * Absolute path from a path relative to the root of the repository
    *
    * @param relativePath Path relative to the root of the repository
-   * @returns Chemin absolu
+   * @returns The absolute path
    */
   public resolve(...relativePath: string[]): string {
     return join(this._rootPath, ...relativePath);

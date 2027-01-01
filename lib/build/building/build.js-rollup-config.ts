@@ -58,7 +58,7 @@ export function createComponentJsRollupConfig(
         extensions: [".ts", ".js", ".json"],
         preferBuiltins: true
       }),
-      // Convertir CommonJS en ES modules
+      // Convert CommonJS into ES modules
       commonjs(),
       typescript({
         tsconfig: join(rootPath, "tsconfig.json"),

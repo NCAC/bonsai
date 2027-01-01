@@ -40,7 +40,7 @@ export class BuildOrchestrator {
   }
 
   /**
-   * Obtenir l'instance de l'orchestrateur
+   * Returns the instance of the orchestrator
    */
   public static me(): BuildOrchestrator {
     if (!BuildOrchestrator.instance) {

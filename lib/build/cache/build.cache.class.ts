@@ -211,7 +211,7 @@ export class BuildCache {
       this.logger.debug(
         `Nettoyage du cache: ${removedCount} entrées obsolètes supprimées`
       );
-      // Remplacer saveCache() par saveCacheAsync() (asynchrone)
+      // saveCacheAsync() replaces saveCache() (asynchronous)
       this.saveCacheAsync();
     }
   }
@@ -258,7 +258,7 @@ export class BuildCache {
   }
 
   /**
-   * Obtenir l'instance singleton de LibraryCache
+   * Returns the singleton instance of LibraryCache
    */
   public static getLibraryCacheSingleton(): LibraryCache {
     // Uses the global singleton of the registry and the default lockfile path

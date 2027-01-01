@@ -28,7 +28,7 @@ export function hashString(content: string): string {
  * Computes the hash of an object
  *
  * @param value Object to hash
- * @returns Hash de l'objet
+ * @returns The hash of the object
  */
 export function hashObject(value: any): string {
   const content = JSON.stringify(value, Object.keys(value).sort());
@@ -40,7 +40,7 @@ export function hashObject(value: any): string {
  *
  * @param packageName Package name
  * @param filePath File path
- * @param suffix Suffixe optionnel (ex: "js", "dts")
+ * @param suffix Optional suffix (for example "js", "dts")
  * @returns Cache key
  */
 export function generateCacheKey(

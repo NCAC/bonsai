@@ -4,7 +4,7 @@
  * For each `🟢 Accepted` ADR whose line `Invariants impactés` is not empty:
  *   - extracts the IDs `I<N>` of that line
  *   - checks that each ID is cited by the convention `[I<N>]` in at least one
- *     fichier sous `tests/`
+ *     file under `tests/`
  *   - reports the ADR as a candidate for the promotion to `Tested`
  *
  * The criterion C-Sem (semantics without invariants) cannot be checked
@@ -13,11 +13,11 @@
  * The criterion C-Proc (process, structure) is ignored here — by definition,
  * no promotion is expected.
  *
- * Sortie : 0 toujours (script informatif, jamais bloquant).
+ * Exit code: always 0 (an informative script, never blocking).
  *
  * Usage : `npx tsx lib/adr-tested-status.cli.ts`
  *
- * @see ADR-32 — Statut `Tested` comme gate de preuve d'architecture
+ * @see ADR-32 — the status `Tested` as a gate of architectural proof
  */
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -206,7 +206,7 @@ function main(): void {
 
   console.log(lines.join("\n"));
 
-  // Toujours exit 0 — script purement informatif (cf. ADR-32).
+  // Always exit 0 — a purely informative script (see ADR-32).
   process.exit(0);
 }
 

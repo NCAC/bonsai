@@ -60,7 +60,7 @@ export class Logger {
   }
 
   /**
-   * Log de niveau debug
+   * Logs at the debug level
    */
   public debug(message: string): void {
     if (this.currentLogLevel <= LogLevel.DEBUG) {
@@ -69,7 +69,7 @@ export class Logger {
   }
 
   /**
-   * Log de niveau info
+   * Logs at the info level
    */
   public info(message: string): void {
     if (this.currentLogLevel <= LogLevel.INFO) {
@@ -78,7 +78,7 @@ export class Logger {
   }
 
   /**
-   * Log de niveau warn
+   * Logs at the warn level
    */
   public warn(message: string): void {
     if (this.currentLogLevel <= LogLevel.WARN) {
@@ -87,7 +87,7 @@ export class Logger {
   }
 
   /**
-   * Log de niveau error
+   * Logs at the error level
    */
   public error(message: string, error?: unknown): void {
     if (this.currentLogLevel <= LogLevel.ERROR) {
