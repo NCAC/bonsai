@@ -1,7 +1,7 @@
 /**
  * @bonsai/view - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
- * Date: 2026-12-31T12:10:30.362Z
+ * Date: 2027-01-01T12:48:02.863Z
  */
 import { holdsAttributedContent, partElement, wasAdopted, capture, describeComponent, DESCRIBE } from '@bonsai/kernel';
 import { BonsaiError } from '@bonsai/error';
@@ -1141,7 +1141,7 @@ function checkTemplates(parameters) {
             fail("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part; it excludes the keys ${keys.filter((key) => key !== "root").join(", ")}.`);
         }
         if (initial !== "") {
-            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `template` must stay empty.");
+            fail("ROOT_TEMPLATE_EXCLUSIVE", "templates.root covers the whole part; `markup` must stay empty.");
         }
     }
     return keys.map((key) => {
@@ -1441,21 +1441,23 @@ class PresentationPart {
                 suggestion: "Project this zone through its template, or remove the binding."
             });
         }
-        const selector = __classPrivateFieldGet(this, _PresentationPart_selectors, "f")[key];
+        // ADR-46: `root` is the element of the part itself, whatever its selector.
+        const isRoot = key === "root";
+        const selector = isRoot ? "" : __classPrivateFieldGet(this, _PresentationPart_selectors, "f")[key];
         if (selector === undefined) {
             throw new BonsaiError("UNKNOWN_UI_KEY", `Unknown UI key "${key}". Declared keys: ${Object.keys(__classPrivateFieldGet(this, _PresentationPart_selectors, "f")).join(", ")}`);
         }
         const part = context.resolve(context.designation());
         const component = this.constructor.name;
         const write = (label, apply) => {
-            context.project(part, `${key}.${label}`, (root) => apply(uiElementOf({ part: root, key, selector, component })));
+            context.project(part, `${key}.${label}`, (root) => apply(isRoot ? root : uiElementOf({ part: root, key, selector, component })));
         };
         return {
             text: (value) => {
                 const guarded = `ui.${key}.text()`;
                 // I32: refused in the handler when the part is materialized, so that the unit fails (G7).
                 context.checkPart(part, (root) => {
-                    const element = partElement(root, selector);
+                    const element = isRoot ? root : partElement(root, selector);
                     if (element !== null) {
                         refuseAttributedContent({ node: element, write: guarded, component });
                     }
@@ -1911,7 +1913,8 @@ function admitDomEvents(parameters) {
         }
         if (entry.events.length === 0)
             continue;
-        const selector = selectors[uiKey];
+        // ADR-46: `root` designates the element of the part itself, with or without a selector.
+        const selector = uiKey === "root" ? selectors[uiKey] ?? "" : selectors[uiKey];
         if (selector === undefined) {
             throw new BonsaiError("MISSING_UI_ELEMENT", `UI key "${uiKey}" declared in uiEvents but missing in uiElements.`);
         }
@@ -1953,7 +1956,7 @@ function admitDomEvents(parameters) {
  * the description drives it through its runtime (`TPartRuntime`).
  */
 function describeView(parameters) {
-    const { component, initial, composers, parts } = parameters;
+    const { component, initial, composers, parts, root } = parameters;
     const [view] = parts;
     checkKeys(parts, component);
     // I48 UI — one handler per declared (key, event) of each part, merged per host event type.
@@ -1966,6 +1969,7 @@ function describeView(parameters) {
     return {
         name: component,
         ui: true,
+        ...(root === undefined ? {} : { root }),
         dom,
         queriedNamespaces: describeQueriedNamespaces(parts),
         listens: describeListens(parts),
@@ -2209,6 +2213,12 @@ class View extends PresentationPart {
             entries: this.behaviors,
             component: this.constructor.name
         }).map((behavior) => behavior[DESCRIBE_PART]({ initial: "", allowRoot: false, hostRoot }, Behavior.prototype));
+        const root = readRoot({
+            initial,
+            view: view.selectors,
+            behaviors,
+            component: this.constructor.name
+        });
         const templated = behaviors.find((behavior) => behavior.bindings.length > 0);
         if (hostRoot && templated !== undefined) {
             throw new BonsaiError("ROOT_TEMPLATE_EXCLUSIVE", `templates.root covers the whole part of ${this.constructor.name}; ` +
@@ -2218,12 +2228,13 @@ class View extends PresentationPart {
             component: this.constructor.name,
             initial,
             composers: () => this.composers,
-            parts: [view, ...behaviors]
+            parts: [view, ...behaviors],
+            ...(root === undefined ? {} : { root })
         });
     }
 }
 /**
- * 1.0.0-rc.2 — `get markup()` is renamed `get markup()`, so that "template"
+ * 1.0.0-rc.2 — `get template()` is renamed `get markup()`, so that "template"
  * only names what projects data (`templates`, the `template` of a binding).
  * A View that still declares it would silently lose its markup: it is refused.
  */
@@ -2231,6 +2242,27 @@ function refuseRenamedTemplate(view, component) {
     if ("template" in view) {
         throw new BonsaiError("RENAMED_DECLARATION", `${component} declares \`template\`, renamed \`markup\` in 1.0.0-rc.2`, { component, suggestion: "Rename `get template()` to `get markup()`." });
     }
+}
+/**
+ * ADR-46 — the selector of the View's root, when it adopts an element rendered
+ * by the server. `markup` is HTML rendered by Bonsai, `root` HTML rendered
+ * elsewhere: a View declares one or the other. A Behavior has no element of
+ * its own, so it gives `root` no selector.
+ */
+function readRoot(parameters) {
+    const { initial, view, behaviors, component } = parameters;
+    const selecting = behaviors.find((behavior) => behavior.selectors["root"] !== undefined);
+    if (selecting !== undefined) {
+        throw new BonsaiError("INVALID_ROOT", `Behavior ${selecting.name} of ${component} gives root a selector; only a View adopts an element (ADR-46).`, { component, suggestion: "Remove root from the uiElements of the Behavior." });
+    }
+    const root = view["root"];
+    if (root !== undefined && initial !== "") {
+        throw new BonsaiError("INVALID_ROOT", `${component} declares both markup and uiElements.root (ADR-46).`, {
+            component,
+            suggestion: "Keep markup for HTML rendered by Bonsai, uiElements.root for HTML rendered elsewhere."
+        });
+    }
+    return root;
 }
 
 /**

@@ -69,7 +69,8 @@ export function admitDomEvents(parameters: {
       values[uiKey] = [...capture];
     }
     if (entry.events.length === 0) continue;
-    const selector = selectors[uiKey];
+    // ADR-46: `root` designates the element of the part itself, with or without a selector.
+    const selector = uiKey === "root" ? selectors[uiKey] ?? "" : selectors[uiKey];
     if (selector === undefined) {
       throw new BonsaiError(
         "MISSING_UI_ELEMENT",

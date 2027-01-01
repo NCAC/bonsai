@@ -20,7 +20,7 @@
 1. [Rôle](#1-rôle)
 2. [Déclarations](#2-déclarations)
 3. [Handlers et contextes](#3-handlers-et-contextes)
-4. [Projection : `getUI`](#4-projection--getui)
+4. [Projection : `getUI`](#4-projection--getui) · [4.1 `get templates()`](#41-rendu-déclaratif--get-templates) · [4.2 `uiElements.root`](#42-élément-rendu-par-un-autre-serveur--uielementsroot)
 5. [Faits de l'hôte](#5-faits-de-lhôte)
 6. [Composition : slots et Composers](#6-composition--slots-et-composers)
 7. [Contrats typés](#7-contrats-typés)
@@ -60,7 +60,7 @@ class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartVi
 | `features` | oui | Contrat vers les Features (I81) |
 | `adapters` | non | Contrat vers les adaptateurs de l'hôte (ADR-36, strate 3a), même forme que `features` avec `adapter` à la place de `feature` (`TAdapterContract`). Les clés plates (`"history:back"`) sont typées sur les deux réunis ; un namespace déclaré des deux côtés est refusé (`DUPLICATE_CHANNEL`). Seuls les adaptateurs de l'interface acceptent des `triggers` d'une View (A4.b) |
 | `uiEvents` | oui | `TUIContract` : clé → `ui<TElement>()([événements])` (I85, I86), avec `{ cancelDefault: [événements] }` en option (§5, D20) |
-| `uiElements` | oui | `TUIElements` : clé → sélecteur (ADR-21) ; une clé de `uiEvents` à événements doit y figurer |
+| `uiElements` | oui | `TUIElements` : clé → sélecteur (ADR-21) ; une clé de `uiEvents` à événements doit y figurer. `root`, réservée et facultative, désigne l'élément de la View ; avec un sélecteur, la View adopte un élément rendu par un autre serveur (§4.2, ADR-46) |
 | `markup` | non | HTML statique de la part, écrit une fois à la création : le squelette qui place les clés UI, les slots et les zones des templates ; vide par défaut. Il ne lit ni les paramètres de création ni le domaine : ce qui en dépend passe par `templates`. Une View qui déclare encore `template`, son ancien nom, est refusée au démarrage (`RENAMED_DECLARATION`, ADR-45) |
 | `templates` | non | Rendu déclaratif (§4.1) : par clé UI, un template alimenté par une Query et relancé par des Events (`bind`), ou aussi par l'état local (`bindLocal`) ; `null` par défaut |
 | `localState` | non | État de présentation initial de la View ([annexe B](#annexe-b--localstate), ADR-17) |
@@ -152,6 +152,41 @@ class CartView extends View<TCartContract> implements TViewCallbacks<TCartContra
 - **Hydratation ([ADR-39](../../adr/ADR-39-hydratation-mise-en-oeuvre.md)).** Sur une part rendue par le serveur, `setup` adopte les nœuds existants au lieu de `create` ; la première projection n'écrit que ce qui diffère.
 - **Templates Pug.** Un template se compile depuis Pug (`tools/pug-compiler`, [5-rendu.md §4-§5](../5-rendu.md#4-principes-de-conception-du-compilateur)) : `each` devient une `ProjectionList` à clés (`data-item-id`), `if` une `ProjectionSwitch` ; l'élément cliqué d'une liste s'identifie par capture (§5, ADR-23).
 - **Typage.** `implements TViewCallbacks<TContract, typeof templates>` exige un handler pour chaque Event écouté, sauf ceux qu'un binding cite dans `on` : le binding les traite (I82). La donnée que prépare `select` doit avoir exactement le type du template ; sinon l'erreur cite la dernière surcharge de `bind`, sans pointer la propriété fautive.
+
+### 4.2 Élément rendu par un autre serveur : `uiElements.root`
+
+Une page rendue par un serveur quelconque (PHP, Java, Python…) peut confier certaines régions à
+Bonsai ([ADR-46](../../adr/ADR-46-element-racine-de-la-view.md)). La View ne les écrit pas : elle
+**adopte** l'élément que le serveur a rendu dans son slot, désigné par `uiElements.root`.
+
+```typescript
+const fieldUi = {
+  root: ui<HTMLElement>()(["click"]),                           // tout le champ
+  input: ui<HTMLInputElement>()(["input"], { capture: ["value"] })
+} satisfies TUIContract;
+
+class TextFieldView extends View<TViewContract<typeof features, typeof fieldUi, { fieldId: string }>> {
+  get uiEvents()   { return fieldUi; }
+  get uiElements() { return { root: ".TextField", input: ".TextField-input" }; }  // pas de markup
+  onRootClick(): void { this.getUI("root").attribute("data-state", "active"); }
+}
+```
+
+| Règle | Comportement |
+| --- | --- |
+| `root` | Clé réservée du contrat UI : l'élément de la View, comme dans `templates.root`. Facultative dans `uiElements`. |
+| Avec un sélecteur | L'élément est cherché **dans le slot attribué par le Composer**, jamais dans le document. Il doit y être unique et libre : ni une part, ni dans la part d'une autre View. Il devient la part de la View, sans enveloppe. |
+| Sans sélecteur | `root` désigne l'élément créé par Bonsai. Utile pour les faits de toute la part. |
+| `markup` | Exclusif de `uiElements.root` : l'un est le HTML produit par Bonsai, l'autre le HTML produit ailleurs. Les deux ensemble : `INVALID_ROOT`. |
+| Faits | `root` désigne toute cible de la part. Il vient **après** les autres clés : un clic sur un bouton de la View va à la clé du bouton, un clic ailleurs à `root`. |
+| `getUI("root")` | Écrit sur l'élément de la View (attributs, classes, texte), sous les mêmes gardes (I32). |
+| Aucune mutation | Le noyau n'écrit rien sur l'élément adopté, ni sur le slot : l'appartenance est tenue en mémoire (H4). |
+| Élément absent | La matérialisation échoue (`ROOT_ELEMENT_NOT_FOUND`), et la View est détruite logiquement (C.3). Une View à `root` n'est jamais créée côté client. |
+| Plusieurs instances | Chaque entrée de composition porte son propre `root`, combiné au sélecteur de la View ([composer.md §2](composer.md#2-api)). |
+| Behavior | Un Behavior n'a pas d'élément : il peut déclarer la clé `root`, pas lui donner de sélecteur (`INVALID_ROOT`). |
+
+Les zones des templates d'une View à `root` s'hydratent par `setup()`, qui suppose la structure du
+template : sur un HTML écrit librement, la View anime son élément par `getUI` et ses handlers (N1).
 
 ## 5. Faits de l'hôte
 

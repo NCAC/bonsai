@@ -11,6 +11,9 @@ import type { TRootState } from "../root.state";
 import { admit } from "../units/root.admission";
 import { ownerPartOf } from "./root.part-ownership";
 
+/** UI key that designates the element of the part itself, whatever its selector (ADR-46). */
+const ROOT_KEY = "root";
+
 export function registerHostSources(
   state: TRootState,
   { record, element }: { readonly record: TComponentRecord; readonly element: Element }
@@ -30,9 +33,12 @@ export function registerHostSources(
       const hits: string[] = [];
       if (keys !== undefined) {
         for (const [key, selector] of Object.entries(keys)) {
+          if (key === ROOT_KEY) continue;
           const hit = target.closest(selector);
           if (hit !== null && element.contains(hit)) hits.push(key);
         }
+        // ADR-46: `root` designates every target of the part, after the keys of its elements.
+        if (ROOT_KEY in keys) hits.push(ROOT_KEY);
         ui = hits[0] ?? null;
       }
       // D20: cancelled at capture by declaration, never by the treatment, whatever its outcome.
@@ -64,7 +70,7 @@ export function registerHostSources(
         const names = key === null ? undefined : values?.[key];
         if (names === undefined) return read;
         // Declared values come with keys: the key designates the target, so its element is found.
-        const control = target.closest(keys![key!]!)!;
+        const control = key === ROOT_KEY ? element : target.closest(keys![key!]!)!;
         for (const name of names) {
           const value: unknown = Reflect.get(control, name);
           read[name] = name === "checked" ? value === true : typeof value === "string" ? value : "";

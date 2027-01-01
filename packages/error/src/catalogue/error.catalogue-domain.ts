@@ -82,6 +82,12 @@ export const DOMAIN_ERRORS = {
     remedy:
       "Restore a snapshot taken by getSnapshot() of an Application with the same Features; read `cause` for the detail."
   },
+  AMBIGUOUS_ROOT: {
+    rule: "ADR-46",
+    when:
+      "A View that declares `uiElements.root` is composed several times, and one of its entries has no `root`.",
+    remedy: "Give each entry of that View a `root` that identifies its element."
+  },
   DUPLICATE_KEY: {
     rule: "T3",
     when: "Two entries of a composition, or two items of a list, have the same key.",

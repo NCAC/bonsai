@@ -109,10 +109,14 @@ export type TUIContract = Readonly<Record<string, TAnyUIEntry>>;
  *
  * Keys must match `TUI`: no orphan key is possible. A selector must be
  * provided for every entry declared in `uiEvents` — missing → compile error.
+ *
+ * `root` is reserved (ADR-46) and always optional: it designates the element
+ * of the View itself. With a selector, the View adopts that element, rendered
+ * by the server in its slot, instead of writing `markup`.
  */
-export type TUIElements<TUI extends TUIContract> = {
-  readonly [Key in keyof TUI]: string;
-};
+export type TUIElements<TUI extends TUIContract> =
+  & { readonly [Key in Exclude<keyof TUI, "root">]: string }
+  & { readonly root?: string };
 
 /** Extracts the HTMLElement subtype of a TUIEntry through the phantom. */
 export type ExtractElement<TEntry extends TAnyUIEntry> = TEntry extends

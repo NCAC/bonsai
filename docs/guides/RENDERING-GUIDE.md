@@ -441,3 +441,6 @@ app.start({ serverState: { tasks: { tasks: [{ id: "t1", title: "Arroser l'érabl
 - [view.md §4.1](../spec/4-couche-concrete/view.md#41-rendu-déclaratif--get-templates) :
   `get templates()` dans la spécification de la View.
 - [Guide des formulaires](FORMS-GUIDE.md) : l'état local et la capture des saisies.
+- [view.md §4.2](../spec/4-couche-concrete/view.md#42-élément-rendu-par-un-autre-serveur--uielementsroot) :
+  animer le HTML rendu par un autre serveur, avec `uiElements.root` à la place du `markup`
+  (ADR-46).

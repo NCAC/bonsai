@@ -1,7 +1,7 @@
 /**
  * @bonsai/composer - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
- * Date: 2026-12-28T16:57:27.883Z
+ * Date: 2027-01-01T12:48:05.250Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { mergeConsumedChannels } from '@bonsai/feature';
@@ -1266,6 +1266,21 @@ class Composer {
                     return context.query(key.slice(0, separatorIndex), key.slice(separatorIndex + 1), params);
                 })
             });
+            // One description per View to create, read once (I81): its root is checked, then it is created.
+            const described = new Map();
+            const describe = (entry) => {
+                const known = described.get(entry.key);
+                if (known !== undefined)
+                    return known;
+                const ViewClass = views[entry.view];
+                const declaration = describeComponent(new ViewClass());
+                described.set(entry.key, declaration);
+                return declaration;
+            };
+            const declaredRoot = (entry) => {
+                const current = present.get(entry.key);
+                return current?.view === entry.view ? current.declaredRoot : describe(entry).root;
+            };
             const keys = new Set();
             for (const entry of composition) {
                 if (keys.has(entry.key)) {
@@ -1276,12 +1291,13 @@ class Composer {
                     throw new BonsaiError("UNKNOWN_VIEW", `View "${entry.view}" is not in the catalogue of ${this.constructor.name}`);
                 }
             }
+            checkRoots({ composition, declaredRoot, composer: this.constructor.name });
             // Destroy what disappeared or changed (T3); the previous Views stay until the unit validates.
             const kept = new Set();
             for (const [key, current] of [...present]) {
                 const wanted = composition.find((composed) => composed.key === key);
                 if (wanted !== undefined && wanted.view === current.view &&
-                    stable(wanted.params) === current.params) {
+                    stable(wanted.params) === current.params && wanted.root === current.root) {
                     kept.add(key);
                     continue;
                 }
@@ -1296,19 +1312,22 @@ class Composer {
                 if (kept.has(entry.key))
                     return;
                 const next = composition.slice(index + 1).find((composed) => kept.has(composed.key));
-                const ViewClass = views[entry.view];
-                const handle = context.create(describeComponent(new ViewClass()), {
+                const declaration = describe(entry);
+                const handle = context.create(declaration, {
                     params: entry.params,
                     part: {
                         resource: slot,
                         portion: entry.key,
-                        ...(next === undefined ? {} : { before: next.key })
+                        ...(next === undefined ? {} : { before: next.key }),
+                        ...(entry.root === undefined ? {} : { root: entry.root })
                     }
                 });
                 const created = {
                     handle,
                     view: entry.view,
                     params: stable(entry.params),
+                    root: entry.root,
+                    declaredRoot: declaration.root,
                     materialize: `materialize ${slot.label}/${entry.key}`,
                     createdBy: context.cause.id
                 };
@@ -1374,6 +1393,27 @@ class Composer {
             locals: { $effects: engaged },
             init: (context) => pruneServerParts(context, reconcile(context))
         };
+    }
+}
+/**
+ * ADR-46 — the `root` of the entries: only for a View that declares
+ * `uiElements.root`, and required on each entry of such a View composed
+ * several times, since one selector would then match several elements.
+ */
+function checkRoots(parameters) {
+    const { composition, declaredRoot, composer } = parameters;
+    const counts = new Map();
+    for (const entry of composition)
+        counts.set(entry.view, (counts.get(entry.view) ?? 0) + 1);
+    for (const entry of composition) {
+        const declared = declaredRoot(entry);
+        if (entry.root !== undefined && declared === undefined) {
+            throw new BonsaiError("INVALID_ROOT", `entry "${entry.key}" of ${composer} gives a root to View "${entry.view}", which declares no uiElements.root (ADR-46)`, { component: composer });
+        }
+        if (declared !== undefined && entry.root === undefined && counts.get(entry.view) > 1) {
+            throw new BonsaiError("AMBIGUOUS_ROOT", `View "${entry.view}" is composed ${counts.get(entry.view)} times by ${composer}; ` +
+                `entry "${entry.key}" has no root to identify its element (ADR-46)`, { component: composer, suggestion: "Give each entry of this View its own root." });
+        }
     }
 }
 

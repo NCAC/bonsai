@@ -10,7 +10,7 @@ import type { TCausalContext, TCreateOptions } from "../../types/kernel.componen
 import type { TComponentRecord, TResourceRecord, TUnit } from "../root.records.types";
 import type { TRootState } from "../root.state";
 import { registerHostSources } from "./root.host-sources";
-import { markSlot } from "./root.part-ownership";
+import { freeElements, markRoot, markSlot } from "./root.part-ownership";
 
 /** Elements of parts adopted from a server rendering (ADR-24 H1, ADR-39). */
 const adopted = new WeakSet<Element>();
@@ -59,6 +59,28 @@ export function preparePartMaterialization(
           `${container.handle.label} is not materialized (9.10)`
         );
       }
+      const root = record.declaration.root;
+      if (root !== undefined) {
+        // ADR-46: an element rendered by the server, found in the container, adopted as it is.
+        const selectors = placement.root === undefined ? [root] : [root, placement.root];
+        const found = freeElements(host, selectors);
+        if (found.length !== 1) {
+          throw new BonsaiError(
+            "ROOT_ELEMENT_NOT_FOUND",
+            `root "${
+              selectors.join(" + ")
+            }" of "${portion}" matches ${found.length} free elements ` +
+              `of ${container.handle.label}, expected exactly one`,
+            { component: record.declaration.name }
+          );
+        }
+        const element = found[0]!;
+        adopted.add(element);
+        markRoot(element);
+        part.element = element;
+        registerHostSources(state, { record, element });
+        return;
+      }
       let element: Element;
       if (placement.host !== undefined) {
         // A declared slot: exactly one existing element of the container (Foundation §3).
@@ -70,7 +92,6 @@ export function preparePartMaterialization(
           );
         }
         element = matches[0]!;
-        element.setAttribute("data-bonsai-part", portion);
         // The slot element stays the holder's; its content is the Composer's (I40).
         markSlot(element);
       } else {

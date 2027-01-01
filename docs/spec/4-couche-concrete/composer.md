@@ -93,6 +93,7 @@ class MainComposer extends Composer<TMainContract> {
 | T3, réconciliation | Même `key` et même View : instance conservée (optimisation). `params` différents : destruction puis recréation, car ce sont des paramètres de création. `key` absente : destruction, avec sa descendance. Les clés sont uniques dans une composition. |
 | C.3, échec de création | La matérialisation de la part d'une View est un effet du Composer (D12), qui en reçoit le bilan d'engagement (`$effects`). Une View dont l'élément n'a pas pu être créé, matérialisation en échec ou non tentée, est détruite logiquement avec sa descendance ; l'erreur figure dans la trace avec son contexte causal (G7), sans nouvel essai ni handler applicatif. Seule l'instance visée par le bilan est détruite : une View recréée depuis sous la même clé relève d'un bilan ultérieur. Le prochain Event déclaré relance `resolve` à partir de l'état du domaine. |
 | Répétition | Une entrée de `composers` correspond à un seul slot ; une recherche qui ne trouve pas exactement un élément est refusée à l'exécution. N zones composées passent par N Views, chacune avec son slot ; une liste purement visuelle relève de la projection de la View. |
+| Élément rendu par le serveur ([ADR-46](../../adr/ADR-46-element-racine-de-la-view.md)) | Une entrée peut porter `root`, à côté de `params`, pour une View qui déclare `uiElements.root` (contrôlé par le type) : l'élément de cette instance, cherché dans le slot, doit satisfaire les deux sélecteurs. Obligatoire sur chaque entrée d'une telle View composée plusieurs fois. Exemple : `{ view: field.type, key: field.id, params: { fieldId: field.id }, root: \`[data-field-id="${field.id}"]\` }` |
 
 **Quand `resolve` est appelée.** Par Bonsai seulement, à deux moments : pendant l'initialisation du Composer, dans l'unité de validation de son créateur (au démarrage pour les Composers de la Foundation) ; puis pendant le traitement de chaque Event déclaré dans `listens`, qui forme sa propre unité de validation. Jamais au retour d'une Query, sur un fait de l'hôte, sur un résultat de composition, ni à la demande du code applicatif.
 
@@ -106,9 +107,9 @@ class MainComposer extends Composer<TMainContract> {
 
 | Étape | Comportement livré |
 | --- | --- |
-| Validation | Une clé dupliquée, ou une View hors du catalogue, fait échouer l'unité (aucune trace dans le slot, registre interne restauré, G7) |
-| Conserver | Même `key`, même View, `params` égaux (comparaison indépendante de l'ordre des champs) |
-| Détruire | `key` disparue, View différente ou `params` différents ; les descendants partent avec elle, de bas en haut |
+| Validation | Une clé dupliquée, une View hors du catalogue, un `root` donné à une View qui n'en déclare pas (`INVALID_ROOT`), ou une View à `root` composée plusieurs fois dont une entrée n'a pas de `root` (`AMBIGUOUS_ROOT`), fait échouer l'unité (aucune trace dans le slot, registre interne restauré, G7) |
+| Conserver | Même `key`, même View, `params` égaux (comparaison indépendante de l'ordre des champs), même `root` |
+| Détruire | `key` disparue, View différente, `params` ou `root` différents ; les descendants partent avec elle, de bas en haut |
 | Créer | Nouvelle `key` : `create(description de la View, { params, part: { resource: slot, portion: key, before? } })` ; `before` est la clé de la prochaine View conservée, ce qui place chaque View explicitement (ordre du tableau) |
 | Journal | La table interne des Views présentes est modifiée avec un `journal` d'annulation : un échec de l'unité la restaure |
 

@@ -20,10 +20,20 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Added
 
+- **Animer le HTML d'un autre serveur** (ADR-46) : une View qui déclare `uiElements.root` adopte
+  l'élément qu'un serveur quelconque a rendu dans son slot, sans `markup`, sans enveloppe et sans
+  écrire un seul attribut. Une entrée de composition porte son propre `root` quand une même View est
+  composée plusieurs fois (un formulaire à plusieurs champs du même type) ; le type n'accepte ce
+  champ que pour une View à `root`. `root` sans sélecteur donne accès aux faits et à `getUI` de
+  l'élément de la View, en repli des autres clés. Nouvelles erreurs `ROOT_ELEMENT_NOT_FOUND`,
+  `INVALID_ROOT`, `AMBIGUOUS_ROOT`. Gate `tests/e2e/foreign-html.test.ts`, qui vérifie aussi
+  l'absence de toute mutation du HTML adopté
 - **Guide du rendu** (`docs/guides/RENDERING-GUIDE.md`) : `getUI` dans un handler (N1), `get templates()` avec `bind<TContract>()` et un template écrit à la main (N2), template Pug compilé et `bindLocal<TContract>()` (N3), adoption d'un HTML rendu par le serveur. Ses exemples sont exécutés par la gate `tests/e2e/guide.rendering.test.ts`, qui vérifie aussi que le guide montre son code
 
 ### Changed
 
+- **L'élément d'un slot ne porte plus `data-bonsai-part`** (ADR-41 révisé, ADR-46) : le noyau le
+  reconnaît en mémoire et n'écrit rien sur un élément qu'il n'a pas créé
 - **`view.md`** : `get templates()` décrit dans le corps de la spécification (§4.1), avec `templates` et `localState` au tableau des déclarations ; il n'apparaissait que dans l'annexe A, marquée remplacée, avec un type périmé. Bandeaux de `5-rendu.md` (hydratation livrée), `formulaires.md` et ADR-25 (patterns livrés, guide exécuté) corrigés
 
 ---
