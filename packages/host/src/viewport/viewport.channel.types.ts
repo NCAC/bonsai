@@ -38,7 +38,7 @@ export type TViewportReading = TViewportSize & {
 type TObserved = { readonly classification: TNotificationClassification };
 
 /**
- * The Channel of the viewport adapter (sheet « viewport »).
+ * The Channel of the viewport adapter (sheet `docs/adaptateurs/viewport.md`).
  *
  *   - Commands: `refresh` (common trunk) only: it changes nothing of the host.
  *   - Queries: `size`, `orientation`, `breakpoint`, `prefersDark`,

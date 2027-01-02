@@ -39,19 +39,21 @@ type TCartChannel = {
 const cartFeatureDependencies = {
   listens: [null as unknown as TChannelToken<TCartChannel, "cart">]
 } as const satisfies TFeatureDependencies;
+type TCartFeatureDependencies = typeof cartFeatureDependencies;
 
 const saveUi = {
   saveButton: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
+type TSaveUi = typeof saveUi;
 
-type TSaveViewContract = TViewContract<Record<never, never>, typeof saveUi>;
+type TSaveViewContract = TViewContract<Record<never, never>, TSaveUi>;
 
 // ─── Feature : TFeatureContract ↔ TFeatureCallbacks ──────────────────────────
 
 describe("Contract/Callbacks symmetry — I88", () => {
   it("Feature: both halves of the pair are exposed by @bonsai/feature", () => {
     type TContract = TFeatureContract;
-    type TCallbacks = TFeatureCallbacks<TCartChannel, TAnyEntity, typeof cartFeatureDependencies>;
+    type TCallbacks = TFeatureCallbacks<TCartChannel, TAnyEntity, TCartFeatureDependencies>;
     const _contract: TContract | null = null;
     const _callbacks: TCallbacks | null = null;
     void _contract;

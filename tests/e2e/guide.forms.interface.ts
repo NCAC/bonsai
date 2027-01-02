@@ -1,6 +1,6 @@
 /**
- * Guide des formulaires — l'interface de ses exemples, telle que le guide la
- * montre (docs/guides/FORMS-GUIDE.md). Exécutée par guide.forms.test.ts.
+ * Forms guide — the interface of its examples, as the guide shows it
+ * (docs/guides/FORMS-GUIDE.md). Run by guide.forms.test.ts.
  */
 
 import {
@@ -32,8 +32,9 @@ import {
   type TShipping
 } from "./guide.forms.domain";
 
-// ─── Pattern B — formulaire simple : l'état de saisie dans la View ──────────
+// ─── 1. Pattern B — a simple form: the state of the input in the View ──────
 
+/** The newsletter: the View subscribes, and listens to the confirmation. */
 const newsletterViewFeatures = {
   newsletter: {
     feature: NewsletterFeature,
@@ -42,30 +43,37 @@ const newsletterViewFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TNewsletterViewFeatures = typeof newsletterViewFeatures;
 
+/** The field, the form, and where the error and the confirmation show. */
 const newsletterViewUiEvents = {
   emailInput: ui<HTMLInputElement>()(["input"], { capture: ["value"] }), // fact.value (ADR-44)
   form: ui<HTMLFormElement>()(["submit"], { cancelDefault: ["submit"] }), // D20
   errorMsg: ui<HTMLSpanElement>()([]),
   successMsg: ui<HTMLDivElement>()([])
 } satisfies TUIContract;
+type TNewsletterViewUiEvents = typeof newsletterViewUiEvents;
 
+/** The selector of each key. */
 const newsletterViewUiElements = {
   emailInput: "[data-ui='emailInput']",
   form: "[data-ui='form']",
   errorMsg: "[data-ui='errorMsg']",
   successMsg: "[data-ui='successMsg']"
-} satisfies TUIElements<typeof newsletterViewUiEvents>;
+} satisfies TUIElements<TNewsletterViewUiEvents>;
 
+/** The input, its error, and whether it was submitted: presentation only. */
 type TNewsletterLocal = { email: string; error: string | null; isSubmitted: boolean };
 
+/** The contract of the View. */
 type TNewsletterViewContract = TViewContract<
-  typeof newsletterViewFeatures,
-  typeof newsletterViewUiEvents,
+  TNewsletterViewFeatures,
+  TNewsletterViewUiEvents,
   {}, // paramètres de création : aucun
   TNewsletterLocal // état local (ADR-17)
 >;
 
+/** The newsletter form: validates locally, submits once valid. */
 export class NewsletterView extends View<TNewsletterViewContract>
   implements TViewCallbacks<TNewsletterViewContract>
 {
@@ -105,11 +113,11 @@ export class NewsletterView extends View<TNewsletterViewContract>
       });
       return;
     }
-    // Seule la soumission franchit la frontière, depuis le handler d'un fait (D18).
+    // Only the submission crosses the boundary, from the handler of a fact (D18).
     context.trigger("newsletter:subscribe", { email });
   }
 
-  // N1 : en fin de traitement, une fois par clé de l'état local qui a changé.
+  // N1: at the end of the treatment, once per key of the local state that changed.
   onLocalErrorUpdated({ actual }: TLocalUpdate<string | null>): void {
     this.getUI("errorMsg").text(actual ?? "");
     this.getUI("emailInput").attribute("data-state", actual === null ? "valid" : "invalid");
@@ -119,7 +127,7 @@ export class NewsletterView extends View<TNewsletterViewContract>
     this.getUI("successMsg").visible(actual);
   }
 
-  // Un handler d'Event projette et interroge ; il ne commande pas (D18).
+  // A handler of an Event projects and queries; it does not command (D18).
   onNewsletterSubscribedEvent(
     _payload: { email: string },
     context: TEventContext<TNewsletterViewContract>
@@ -130,16 +138,20 @@ export class NewsletterView extends View<TNewsletterViewContract>
   }
 }
 
-// ─── Pattern C — formulaire réutilisable : un Behavior ──────────────────────
+// ─── 2. Pattern C — a reusable form: a Behavior ────────────────────────────
 
+/** A field of the form. */
 type TField = keyof TContactFields;
+/** The fields of the form, in their order. */
 const FIELDS = ["name", "email", "message"] as const;
 
+/** The values typed and their errors: the local state of the Behavior. */
 type TContactFormLocal = {
   values: TContactFields;
   errors: Record<TField, string | null>;
 };
 
+/** The contact: the Behavior sends the message. */
 const contactFormFeatures = {
   contact: {
     feature: ContactFeature,
@@ -148,7 +160,9 @@ const contactFormFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TContactFormFeatures = typeof contactFormFeatures;
 
+/** The fields and the form, inside the part of the View that carries the Behavior. */
 const contactFormUi = {
   contactForm: ui<HTMLFormElement>()(["submit"], { cancelDefault: ["submit"] }),
   nameField: ui<HTMLInputElement>()(["input"], { capture: ["value"] }),
@@ -158,15 +172,17 @@ const contactFormUi = {
   emailError: ui<HTMLElement>()([]),
   messageError: ui<HTMLElement>()([])
 } satisfies TUIContract;
+type TContactFormUi = typeof contactFormUi;
 
+/** The contract of the Behavior, with its parameters. */
 type TContactFormContract = TBehaviorContract<
-  typeof contactFormFeatures,
-  typeof contactFormUi,
+  TContactFormFeatures,
+  TContactFormUi,
   { minMessage: number }, // paramètres : des valeurs seulement (A3.d)
   TContactFormLocal // sa partie de l'état local de la View
 >;
 
-/** Validation pure : une fonction du module, pas un état du Behavior. */
+/** Pure validation: a function of the module, not a state of the Behavior. */
 function check(
   field: TField,
   value: string,
@@ -177,6 +193,7 @@ function check(
   return value.length < minMessage ? "Message trop court" : null;
 }
 
+/** The contact form as a Behavior: reusable by any View with the same elements. */
 export class ContactFormBehavior extends Behavior<TContactFormContract>
   implements TBehaviorCallbacks<TContactFormContract>
 {
@@ -195,7 +212,7 @@ export class ContactFormBehavior extends Behavior<TContactFormContract>
       nameError: "[data-ui='contactNameError']",
       emailError: "[data-ui='contactEmailError']",
       messageError: "[data-ui='contactMessageError']"
-    } satisfies TUIElements<typeof contactFormUi>;
+    } satisfies TUIElements<TContactFormUi>;
   }
   override get localState(): TContactFormLocal {
     return {
@@ -261,7 +278,7 @@ export class ContactFormBehavior extends Behavior<TContactFormContract>
     context.updateLocal((draft) => {
       draft.errors = errors;
     });
-    // Le Behavior commande lui-même, depuis le fait de soumission (D18).
+    // The Behavior commands itself, from the fact of the submission (D18).
     if (FIELDS.every((field) => errors[field] === null)) {
       context.trigger("contact:submitContact", { ...values });
     }
@@ -272,6 +289,7 @@ export class ContactFormBehavior extends Behavior<TContactFormContract>
   }
 }
 
+/** The contact: the page listens to the confirmation. */
 const contactPageFeatures = {
   contact: {
     feature: ContactFeature,
@@ -280,9 +298,14 @@ const contactPageFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TContactPageFeatures = typeof contactPageFeatures;
+/** Where the confirmation shows. */
 const contactPageUi = { successMsg: ui<HTMLElement>()([]) } satisfies TUIContract;
-type TContactPageContract = TViewContract<typeof contactPageFeatures, typeof contactPageUi>;
+type TContactPageUi = typeof contactPageUi;
+/** The contract of the page. */
+type TContactPageContract = TViewContract<TContactPageFeatures, TContactPageUi>;
 
+/** The contact page: carries the form Behavior, shows the confirmation. */
 export class ContactPageView extends View<TContactPageContract>
   implements TViewCallbacks<TContactPageContract>
 {
@@ -304,14 +327,15 @@ export class ContactPageView extends View<TContactPageContract>
   override get behaviors() {
     return [ContactFormBehavior.with({ minMessage: 10 })] as const;
   }
-  // L'Event de confirmation actualise le rendu, sans nouvelle Command (D18).
+  // The Event of the confirmation updates the rendering, without a new Command (D18).
   onContactContactSubmittedEvent(_payload: { email: string }): void {
     this.getUI("successMsg").visible(true);
   }
 }
 
-// ─── Pattern D — wizard : saisie locale, étapes validées dans l'Entity ──────
+// ─── 3. Pattern D — a wizard: local input, steps validated in the Entity ───
 
+/** The checkout: the step submits the shipping data. */
 const shippingStepViewFeatures = {
   checkout: {
     feature: CheckoutFeature,
@@ -320,21 +344,26 @@ const shippingStepViewFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TShippingStepViewFeatures = typeof shippingStepViewFeatures;
 
+/** The fields and the form of the step. */
 const shippingStepViewUiEvents = {
   addressField: ui<HTMLInputElement>()(["input"], { capture: ["value"] }),
   cityField: ui<HTMLInputElement>()(["input"], { capture: ["value"] }),
   zipField: ui<HTMLInputElement>()(["input"], { capture: ["value"] }),
   nextBtn: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
+type TShippingStepViewUiEvents = typeof shippingStepViewUiEvents;
 
+/** The contract of the step, with its local input. */
 type TShippingStepViewContract = TViewContract<
-  typeof shippingStepViewFeatures,
-  typeof shippingStepViewUiEvents,
+  TShippingStepViewFeatures,
+  TShippingStepViewUiEvents,
   {},
   { values: TShipping }
 >;
 
+/** The shipping step: local input, validated by the Entity on submission. */
 export class ShippingStepView extends View<TShippingStepViewContract>
   implements TViewCallbacks<TShippingStepViewContract>
 {
@@ -384,14 +413,14 @@ export class ShippingStepView extends View<TShippingStepViewContract>
   }
   onNextBtnClick(_fact: TFact, context: TFactContext<TShippingStepViewContract>): void {
     const { values } = context.local;
-    // L'étape validée franchit la frontière : Command, puis Entity.
+    // The validated step crosses the boundary: a Command, then the Entity.
     if (Object.values(values).every((value) => value.length > 0)) {
       context.trigger("checkout:completeShipping", { ...values });
     }
   }
 }
 
-/** Les étapes suivantes, réduites ici à leur présence. */
+/** The next steps, reduced here to their presence. */
 export class PaymentStepView extends View<TViewContract<{}, {}>> {
   get features() {
     return {};
@@ -407,6 +436,7 @@ export class PaymentStepView extends View<TViewContract<{}, {}>> {
   }
 }
 
+/** The checkout: the Composer follows the current step. */
 const checkoutComposerFeatures = {
   checkout: {
     feature: CheckoutFeature,
@@ -415,12 +445,17 @@ const checkoutComposerFeatures = {
     queries: ["currentStep"] as const
   }
 } satisfies TFeatureContract;
+type TCheckoutComposerFeatures = typeof checkoutComposerFeatures;
+/** One View per step. */
 const checkoutComposerViews = { shipping: ShippingStepView, payment: PaymentStepView };
+type TCheckoutComposerViews = typeof checkoutComposerViews;
+/** The contract of the Composer. */
 type TCheckoutComposerContract = TComposerContract<
-  typeof checkoutComposerFeatures,
-  typeof checkoutComposerViews
+  TCheckoutComposerFeatures,
+  TCheckoutComposerViews
 >;
 
+/** Shows the View of the current step. */
 export class CheckoutComposer extends Composer<TCheckoutComposerContract> {
   get features() {
     return checkoutComposerFeatures;
@@ -436,8 +471,9 @@ export class CheckoutComposer extends Composer<TCheckoutComposerContract> {
   }
 }
 
-// ─── §5 — validation contre le domaine, dans le handler de saisie ──────────
+// ─── 4. §5 — validation against the domain, in the handler of the input ────
 
+/** The registration: the View asks whether a name is taken. */
 const registrationViewFeatures = {
   registration: {
     feature: RegistrationFeature,
@@ -446,10 +482,12 @@ const registrationViewFeatures = {
     queries: ["usernameAvailable"] as const
   }
 } satisfies TFeatureContract;
+/** The field of the name, and where its availability shows. */
 const registrationViewUi = {
   usernameInput: ui<HTMLInputElement>()(["input"], { capture: ["value"] }),
   usernameError: ui<HTMLElement>()([])
 } satisfies TUIContract;
+/** The contract of the View. */
 type TRegistrationViewContract = TViewContract<
   typeof registrationViewFeatures,
   typeof registrationViewUi,
@@ -457,6 +495,7 @@ type TRegistrationViewContract = TViewContract<
   { username: string; error: string | null }
 >;
 
+/** The registration form: checks the name against the domain as it is typed. */
 export class RegistrationView extends View<TRegistrationViewContract>
   implements TViewCallbacks<TRegistrationViewContract>
 {
@@ -480,7 +519,7 @@ export class RegistrationView extends View<TRegistrationViewContract>
     context: TFactContext<TRegistrationViewContract>
   ): void {
     const username = fact.value;
-    // Query synchrone, dans le handler du fait : aucune minuterie, aucun debounce (G5, A5.a).
+    // A synchronous Query, in the handler of the fact: no timer, no debounce (G5, A5.a).
     const available = username.length >= 3 &&
       context.query("registration:usernameAvailable", { username });
     context.updateLocal((draft) => {

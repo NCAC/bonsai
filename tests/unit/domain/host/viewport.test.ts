@@ -1,5 +1,5 @@
 /**
- * Test — the viewport adapter (sheet « viewport », ADR-38): size coalesced to
+ * Test — the viewport adapter (sheet `docs/adaptateurs/viewport.md`, ADR-38): size coalesced to
  * one Event per frame, breakpoints by minimal width, orientation, preferences
  * and declared media queries, unknown when the host cannot evaluate them.
  *
@@ -9,6 +9,7 @@
 import { ViewportAdapter } from "@bonsai/host";
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import { drive, type TDrive } from "../../../helpers/drive";
+type TDriveType = typeof drive;
 
 const events = [
   "resized",
@@ -56,8 +57,7 @@ const nextFrame = (): Promise<void> => new Promise((resolve) => setTimeout(resol
 
 let current: TDrive | null = null;
 const start = (
-  adapter: NonNullable<NonNullable<Parameters<typeof drive>[1]>["adapters"]>[number] =
-    ViewportAdapter
+  adapter: NonNullable<NonNullable<Parameters<TDriveType>[1]>["adapters"]>[number] = ViewportAdapter
 ): TDrive => {
   current = drive({}, { document, adapters: [adapter], listen: listened });
   return current;

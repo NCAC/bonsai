@@ -9,6 +9,7 @@
 
 import { Application, type TFeaturesManifest } from "@bonsai/application";
 import type { Root, TComponentHandle, TManifestEntry, TTraceEntry } from "@bonsai/kernel";
+type TApplicationClass = typeof Application;
 
 export type TDrive = {
   readonly application: Application;
@@ -37,13 +38,13 @@ export function drive(
     listen?: ReadonlyArray<{ namespace: string; event: string }>;
     components?: readonly TManifestEntry[];
     causalBound?: number;
-    foundation?: ConstructorParameters<typeof Application>[0] extends infer Options
+    foundation?: ConstructorParameters<TApplicationClass>[0] extends infer Options
       ? (Options extends { foundation?: infer FoundationClass } ? FoundationClass : never)
       : never;
     document?: Document;
     anchor?: string;
     router?: boolean;
-    adapters?: ConstructorParameters<typeof Application>[0] extends infer Options
+    adapters?: ConstructorParameters<TApplicationClass>[0] extends infer Options
       ? (Options extends { adapters?: infer Adapters } ? Adapters : never)
       : never;
     /** Technical sink of the trace; `null` by default, so that failures under test stay off the console. */

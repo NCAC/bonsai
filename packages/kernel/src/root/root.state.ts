@@ -18,8 +18,10 @@ import type {
   TUnit
 } from "./root.records.types";
 
+/** Where a root stands: created, starting, started, or abandoned after a failed startup. */
 export type TRootLifecycle = "created" | "starting" | "started" | "abandoned";
 
+/** The whole state of a root: its registry, its components, its trace, its current unit. */
 export type TRootState = {
   readonly id: string;
   readonly causalBound: number;
@@ -50,6 +52,7 @@ export type TRootState = {
 
 let rootCounter = 0;
 
+/** Creates the state of a new root from its options. */
 export function createRootState(options: TRootOptions): TRootState {
   const state = {
     id: `r${++rootCounter}`,
@@ -95,6 +98,7 @@ export function nextId(state: Pick<TRootState, "id" | "counter">, prefix: string
   return `${state.id}:${prefix}${++state.counter}`;
 }
 
+/** Appends an entry to the trace, a ring buffer, and passes it to the listener, if any (ADR-40). */
 export function recordTrace(state: TRootState, entry: TTraceEntry): void {
   state.trace.push(entry);
   if (state.trace.length > state.traceLimit) state.trace.shift(); // ADR-40: a ring buffer

@@ -31,8 +31,9 @@ const templates = {
   }),
   header: { template: OrderHeaderTemplate }      // statique : projeté une fois
 } as const;
+type TTemplates = typeof templates;
 
-class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartViewContract, typeof templates> {
+class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartViewContract, TTemplates> {
   override get templates() { return templates; }
 }
 ```

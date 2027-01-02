@@ -24,9 +24,9 @@ export async function cleanOutputDirectory(path: string): Promise<void> {
       }
     }
 
-    logger.debug(`Dossier nettoyé: ${path}`);
+    logger.debug(`Folder emptied: ${path}`);
   } catch (error) {
-    logger.error(`Erreur lors du nettoyage de ${path}:`, error);
+    logger.error(`Error while emptying ${path}:`, error);
   }
 }
 

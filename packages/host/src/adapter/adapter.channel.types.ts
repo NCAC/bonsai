@@ -43,6 +43,7 @@ export type TAdapterChannelDefinition = {
 
 /** Names of the lanes that the base class handles itself (common trunk). */
 export type TTrunkCommand = "refresh";
+/** Events that the base class emits itself: the result of a refresh. */
 export type TTrunkEvent = "refreshed" | "failed";
 
 /** Commands of the Channel that the adapter describes as operations on the host. */

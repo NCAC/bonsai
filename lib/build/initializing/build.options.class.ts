@@ -3,7 +3,7 @@ import minimist from "minimist";
 import * as v from "valibot";
 
 /**
- * Schéma de validation pour les options de build
+ * Validation schema of the build options
  */
 export const buildOptionsSchema = v.object({
   watch: v.optional(v.boolean(), true),
@@ -16,12 +16,13 @@ export const buildOptionsSchema = v.object({
 });
 
 /**
- * Type dérivé du schéma pour les options de build
+ * The build options, as the schema types them
  */
-export type TBuildOptions = v.InferOutput<typeof buildOptionsSchema>;
+type TBuildOptionsSchema = typeof buildOptionsSchema;
+export type TBuildOptions = v.InferOutput<TBuildOptionsSchema>;
 
 /**
- * Classe pour gérer les options de build
+ * The build options, parsed once from the command line
  */
 export class BuildOptions {
   private static instance: BuildOptions;
@@ -29,7 +30,7 @@ export class BuildOptions {
   private logger: Logger;
 
   /**
-   * Constructeur privé pour le singleton
+   * Private constructor of the singleton
    */
   private constructor() {
     this.logger = Logger.me();
@@ -37,7 +38,7 @@ export class BuildOptions {
   }
 
   /**
-   * Obtenir l'instance des options de build
+   * Returns the instance of the build options
    */
   public static me(): BuildOptions {
     if (!BuildOptions.instance) {
@@ -47,12 +48,12 @@ export class BuildOptions {
   }
 
   /**
-   * Analyser les arguments de ligne de commande
+   * Parses the arguments of the command line
    */
   private parseCommandLineArgs(): TBuildOptions {
     const args = minimist(process.argv.slice(2));
 
-    // Conversion des arguments en options valides
+    // Arguments converted into valid options
     const rawOptions: Partial<TBuildOptions> = {
       watch: args.hasOwnProperty("no-watch") ? !args["no-watch"] : true,
       clean: args.clean || false,
@@ -64,38 +65,38 @@ export class BuildOptions {
     };
 
     try {
-      // Validation du schéma
+      // Validation against the schema
       const validatedOptions = v.parse(buildOptionsSchema, rawOptions);
 
       if (validatedOptions.silent && validatedOptions.verbose) {
         this.logger.warn(
-          "Les options silent et verbose sont mutuellement exclusives. silent sera ignoré."
+          "The options silent and verbose exclude each other. silent is ignored."
         );
         validatedOptions.silent = false;
       }
 
-      this.logger.info("Options de build validées:");
+      this.logger.info("Build options validated:");
 
       return validatedOptions;
     } catch (error) {
       this.logger.error(
-        "Erreur lors de la validation des options de build:",
+        "Error while validating the build options:",
         error
       );
-      // Retourner les options par défaut en cas d'erreur
+      // On error, the default options
       return v.parse(buildOptionsSchema, {});
     }
   }
 
   /**
-   * Obtenir toutes les options de build
+   * Returns every build option
    */
   public get all(): TBuildOptions {
     return this.options;
   }
 
   /**
-   * Mise à jour des options de build
+   * Updates the build options
    */
   public update(newOptions: Partial<TBuildOptions>): void {
     try {
@@ -105,38 +106,38 @@ export class BuildOptions {
       });
     } catch (error) {
       this.logger.error(
-        "Erreur lors de la mise à jour des options de build:",
+        "Error while updating the build options:",
         error
       );
     }
   }
 
   /**
-   * Afficher un résumé des options de build
+   * Shows a summary of the build options
    */
   public displaySummary(): void {
-    this.logger.info("=== Options de build ===");
+    this.logger.info("=== Build options ===");
 
-    // Afficher les autres options
+    // The other options
     if (this.options.clean) {
-      this.logger.info("Nettoyage préalable: Activé");
+      this.logger.info("Clean first: on");
     }
     if (this.options.forceRebuild) {
-      this.logger.info("Reconstruction forcée: Activée");
+      this.logger.info("Forced rebuild: on");
     }
     if (this.options.verbose) {
-      this.logger.info("Mode verbeux: Activé");
+      this.logger.info("Verbose mode: on");
     }
     if (!this.options.useCache) {
-      this.logger.info("Cache: Désactivé");
+      this.logger.info("Cache: off");
     }
     if (this.options.clearCache) {
-      this.logger.info("Vidage du cache: Activé");
+      this.logger.info("Empty the cache: on");
     }
 
-    // Surveillance des fichiers
+    // Watching the files
     this.logger.info(
-      `Surveillance des fichiers pour rebuild: ${this.options.watch ? "Activée" : "Désactivée"}`
+      `Watching the files to rebuild: ${this.options.watch ? "on" : "off"}`
     );
   }
 }

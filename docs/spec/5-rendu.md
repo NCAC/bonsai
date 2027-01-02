@@ -457,6 +457,7 @@ const cartViewUiEvents = {
   increaseQuantityButton:  ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onIncreaseQuantityButtonClick
   decreaseQuantityButton:  ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }), // → onDecreaseQuantityButtonClick
 } satisfies TUIContract;
+type TCartViewUiEvents = typeof cartViewUiEvents;
 
 // ── Module 3 — TUIElements : sélecteurs CSS, 1:1 avec uiEvents ──
 const cartViewUiElements = {
@@ -464,7 +465,7 @@ const cartViewUiElements = {
   removeButton:       "[data-ui='removeButton']",
   increaseQuantityButton:  "[data-ui='increaseQuantityButton']",
   decreaseQuantityButton:  "[data-ui='decreaseQuantityButton']",
-} satisfies TUIElements<typeof cartViewUiEvents>;
+} satisfies TUIElements<TCartViewUiEvents>;
 
 class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartViewContract> {
   get features()   { return cartViewFeatures;   }

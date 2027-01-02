@@ -17,6 +17,6 @@ export class CacheStrategyFactory {
     if (type === "package") {
       return PackageCache.me();
     }
-    throw new Error(`Type de cache inconnu: ${type}`);
+    throw new Error(`Unknown cache type: ${type}`);
   }
 }

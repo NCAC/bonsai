@@ -279,7 +279,7 @@ function describeListens(
 }
 
 /**
- * One treatment (théorie 16.7, ADR-17): the reactions, the View's first, then
+ * One treatment (theory §16.7, ADR-17): the reactions, the View's first, then
  * the N1 callbacks of each part whose local state changed, then one pass on
  * the bindings re-run by the Event or by those changes — all in the same unit.
  */

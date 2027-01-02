@@ -1,8 +1,9 @@
 /**
- * Gate — les exemples du guide du rendu s'exécutent tels qu'il les montre
- * (docs/guides/RENDERING-GUIDE.md, ADR-22, ADR-26) : `getUI` dans un handler
- * (N1), template écrit à la main (N2), template Pug compilé (N3), `bind` et
- * `bindLocal`, et l'adoption d'un DOM rendu par le serveur (ADR-39).
+ * Gate — the examples of the rendering guide run as it shows them
+ * (docs/guides/RENDERING-GUIDE.md, ADR-22, ADR-26): `getUI` in `onCreated` and
+ * the handlers (N1), a template written by hand (N2), a compiled Pug template
+ * (N3), `bind` and `bindLocal`, and the adoption of a DOM rendered by the server
+ * (ADR-39).
  *
  * @jest-environment jsdom
  */
@@ -26,19 +27,21 @@ import { RemainingView, SummaryView, TaskListView } from "./guide.rendering.inte
 /** A Composer that always shows one View. */
 function single(ViewClass: TViewClass) {
   const views = { only: ViewClass };
-  return class Single extends Composer<TComposerContract<{}, typeof views>> {
+  type TViews = typeof views;
+  return class Single extends Composer<TComposerContract<{}, TViews>> {
     get features() {
       return {};
     }
     get views() {
       return views;
     }
-    resolve(_context: TComposeContext<TComposerContract<{}, typeof views>>) {
-      return [{ view: "only", key: "only" }] as TComposition<TComposerContract<{}, typeof views>>;
+    resolve(_context: TComposeContext<TComposerContract<{}, TViews>>) {
+      return [{ view: "only", key: "only" }] as TComposition<TComposerContract<{}, TViews>>;
     }
   };
 }
 
+/** The page: one slot per level of the guide. */
 class Page extends Foundation {
   get composers() {
     return {
@@ -49,8 +52,10 @@ class Page extends Foundation {
   }
 }
 
+/** The HTML of the page before any View. */
 const SHELL = `<div id="remaining"></div><div id="summary"></div><div id="list"></div>`;
 
+// ─── Test harness: start an Application, drive the DOM ─────────────────────
 let app: Application | null = null;
 const start = (serverState?: Record<string, unknown>): Application => {
   app = new Application({
@@ -86,18 +91,18 @@ afterEach(() => {
   app = null;
 });
 
-describe("Guide du rendu — N1 : getUI dans onCreated et les handlers", () => {
-  it("onCreated écrit l'état du domaine à la création ; ensuite le handler écrit", () => {
+describe("Rendering guide — N1: getUI in onCreated and the handlers", () => {
+  it("onCreated writes the state of the domain at creation; then the handler writes", () => {
     start({ tasks: { tasks: [{ id: "t1", title: "Arroser l'érable", done: false }] } });
-    // Sans attendre un Event : le markup disait 0, le domaine dit 1.
+    // Without waiting for an Event: the markup said 0, the domain says 1.
     expect(text("#remaining [data-ui='count']")).toBe("1");
     add("Tailler le genévrier");
     expect(text("#remaining [data-ui='count']")).toBe("2");
   });
 });
 
-describe("Guide du rendu — N2 : un template écrit à la main", () => {
-  it("la Query est lue à la création, puis relancée par les Events de `on`", () => {
+describe("Rendering guide — N2: a template written by hand", () => {
+  it("the Query is read at creation, then run again by the Events of `on`", () => {
     start();
     expect(text("#summary [data-ui='summary']")).toBe("0 à faire");
     add("Tailler le genévrier");
@@ -106,8 +111,8 @@ describe("Guide du rendu — N2 : un template écrit à la main", () => {
   });
 });
 
-describe("Guide du rendu — N3 : un template Pug compilé", () => {
-  it("la liste suit le domaine ; `if` montre l'état vide", () => {
+describe("Rendering guide — N3: a compiled Pug template", () => {
+  it("the list follows the domain; `if` shows the empty state", () => {
     start();
     expect(text("#list .empty")).toBe("Rien à faire.");
     add("Arroser l'érable");
@@ -116,7 +121,7 @@ describe("Guide du rendu — N3 : un template Pug compilé", () => {
     expect($("#list .empty")).toBeNull();
   });
 
-  it("chaque élément est réconcilié par sa clé : un changement réécrit le même nœud", () => {
+  it("each item is reconciled by its key: a change rewrites the same node", () => {
     start();
     add("Arroser l'érable");
     add("Tailler le genévrier");
@@ -128,7 +133,7 @@ describe("Guide du rendu — N3 : un template Pug compilé", () => {
     expect(text("#summary [data-ui='summary']")).toBe("1 à faire");
   });
 
-  it("bindLocal rejoue le binding quand l'état local change, sans Event", () => {
+  it("bindLocal runs the binding again when the local state changes, without an Event", () => {
     start();
     add("Arroser l'érable");
     add("Tailler le genévrier");
@@ -140,9 +145,9 @@ describe("Guide du rendu — N3 : un template Pug compilé", () => {
   });
 });
 
-describe("Guide du rendu — hydratation : adopter le DOM du serveur", () => {
-  it("le client adopte les parts rendues sans réécrire un seul nœud", () => {
-    // « Le serveur » : la même Application rend la page, puis s'arrête.
+describe("Rendering guide — hydration: adopting the DOM of the server", () => {
+  it("the client adopts the rendered parts without rewriting a single node", () => {
+    // "The server": the same Application renders the page, then stops.
     start({ tasks: { tasks: [{ id: "t1", title: "Arroser l'érable", done: false }] } });
     const serverHtml = document.body.innerHTML;
     app!.stop();
@@ -160,13 +165,13 @@ describe("Guide du rendu — hydratation : adopter le DOM du serveur", () => {
     expect(mutations).toEqual([]);
     expect($("#list li[data-item-id='t1']")).toBe(before);
     expect(text("#summary [data-ui='summary']")).toBe("1 à faire");
-    // Les parts adoptées sont vivantes.
+    // The adopted parts are alive.
     click("#list li[data-item-id='t1'] button.toggle");
     expect(text("#summary [data-ui='summary']")).toBe("0 à faire");
   });
 });
 
-describe("Guide du rendu — le guide montre le code de cette gate", () => {
+describe("Rendering guide — the guide shows the code of this gate", () => {
   /** The sections of a file, each one opened by a `// ─── Title ───` line. */
   const sections = (file: string): string[] =>
     readFileSync(join(__dirname, file), "utf8")
@@ -179,7 +184,7 @@ describe("Guide du rendu — le guide montre le code de cette gate", () => {
     readFileSync(join(__dirname, "../../docs/guides/RENDERING-GUIDE.md"), "utf8")
   );
 
-  it("chaque section de l'interface et du domaine figure dans le guide", () => {
+  it("each section of the interface and of the domain appears in the guide", () => {
     for (const file of ["guide.rendering.interface.ts", "guide.rendering.domain.ts"]) {
       for (const section of sections(file)) {
         expect(guide).toContain(code(section));
@@ -187,7 +192,7 @@ describe("Guide du rendu — le guide montre le code de cette gate", () => {
     }
   });
 
-  it("le template Pug figure dans le guide", () => {
+  it("the Pug template appears in the guide", () => {
     const pug = readFileSync(join(__dirname, "guide.rendering.task-list.template.pug"), "utf8");
     expect(guide).toContain(code(pug));
   });

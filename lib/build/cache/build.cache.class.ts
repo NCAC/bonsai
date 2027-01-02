@@ -1,8 +1,8 @@
-// 1. Bibliothèques standard Node.js
+// 1. Node.js standard libraries
 import { join } from "node:path";
-// 2. Dépendances externes
+// 2. External dependencies
 import fileSystem from "fs-extra";
-// 3. Modules internes du framework
+// 3. Internal modules of the framework
 import { hashFileContent } from "@build/cache/build.hash";
 import { LibraryCache } from "@build/cache/build.library-cache.class";
 import { PackageCache } from "@build/cache/build.package-cache.class";
@@ -14,7 +14,7 @@ import {
 import { Logger } from "@build/monitoring/build.logger.class";
 
 /**
- * Interface pour une entrée de cache
+ * An entry of the cache
  */
 interface ICacheEntry {
   hash: string;
@@ -24,7 +24,7 @@ interface ICacheEntry {
 }
 
 /**
- * Classe pour gérer le cache de build
+ * BuildCache: the build cache of the components, on disk
  */
 export class BuildCache {
   private static instance: BuildCache;
@@ -36,18 +36,18 @@ export class BuildCache {
   private static libraryCacheInstance: LibraryCache | null = null;
 
   /**
-   * Constructeur privé pour le singleton
+   * Private constructor of the singleton
    */
   private constructor(cacheDirectory: string = ".bonsai-cache") {
     this.pathManager = PathManager.me();
     this.cacheDirectory = join(this.pathManager.rootPath, cacheDirectory);
     this.logger = Logger.me();
-    // Suppression de l'appel à la méthode synchrone initCache()
-    // L'initialisation doit être faite via waitReady() (asynchrone)
+    // No synchronous call to initCache() here:
+    // the initialization goes through waitReady() (asynchronous)
   }
 
   /**
-   * Obtenir l'instance du cache
+   * Returns the instance of the cache
    */
   public static me(cacheDirectory?: string): BuildCache {
     if (!BuildCache.instance) {
@@ -57,11 +57,11 @@ export class BuildCache {
   }
 
   /**
-   * Initialiser le cache de façon asynchrone et robuste.
-   * Cette méthode est appelée au démarrage pour charger le cache depuis le disque.
-   * Elle garantit la création du dossier cache et la lecture du fichier index si présent.
-   * Utilise fs-extra pour la robustesse et la compatibilité cross-plateforme.
-   * \u26a0\ufe0f Utilisez toujours waitReady() pour garantir l'initialisation asynchrone du cache avant tout accès. L'appel direct au constructeur est interdit (singleton).
+   * Initializes the cache, asynchronously and robustly.
+   * Called at startup to load the cache from the disk.
+   * It creates the cache folder and reads the index file, if any.
+   * Uses fs-extra, for robustness and cross-platform compatibility.
+   * \u26a0\ufe0f Always await waitReady() before any access to the cache. Calling the constructor directly is forbidden (singleton).
    */
   private async initCacheAsync(): Promise<void> {
     try {
@@ -73,28 +73,28 @@ export class BuildCache {
         this.cacheMap = new Map(Object.entries(cacheIndex));
       }
     } catch (error) {
-      this.logger.warn(`Erreur lors de l'initialisation du cache: ${error}`);
+      this.logger.warn(`Error while initializing the cache: ${error}`);
       this.cacheEnabled = false;
     }
   }
 
   /**
-   * Attendre que le cache soit prêt (asynchrone, à utiliser dans le build orchestrator).
-   * Permet de garantir que le cache est chargé avant tout accès.
+   * Waits until the cache is ready (asynchronous, for the build orchestrator).
+   * Guarantees that the cache is loaded before any access.
    */
   public async waitReady(): Promise<void> {
     await this.initCacheAsync();
   }
 
   /**
-   * Activer ou désactiver le cache
+   * Enables or disables the cache
    */
   public setEnabled(enabled: boolean): void {
     this.cacheEnabled = enabled;
   }
 
   /**
-   * Vérifier si une entrée est valide dans le cache
+   * Whether an entry of the cache is still valid
    */
   public isValid(
     key: string,
@@ -107,11 +107,11 @@ export class BuildCache {
     if (!entry) return false;
 
     try {
-      // Vérifier si le fichier a été modifié
+      // Was the file changed?
       const currentHash = hashFileContent(filePath);
       if (currentHash !== entry.hash) return false;
 
-      // Vérifier si les dépendances ont été modifiées
+      // Were its dependencies changed?
       for (const dependency of dependencies) {
         if (!fileSystem.existsSync(dependency)) continue;
 
@@ -127,14 +127,14 @@ export class BuildCache {
       return true;
     } catch (error) {
       this.logger.debug(
-        `Erreur lors de la vérification du cache pour ${key}: ${error}`
+        `Error while checking the cache for ${key}: ${error}`
       );
       return false;
     }
   }
 
   /**
-   * Mettre à jour une entrée dans le cache
+   * Updates an entry of the cache
    */
   public update(
     key: string,
@@ -147,14 +147,14 @@ export class BuildCache {
       const hash = hashFileContent(filePath);
       const dependenciesHashes: Record<string, string> = {};
 
-      // Calculer les hashes des dépendances
+      // The hashes of the dependencies
       for (const dependency of dependencies) {
         if (fileSystem.existsSync(dependency)) {
           dependenciesHashes[dependency] = hashFileContent(dependency);
         }
       }
 
-      // Mettre à jour l'entrée de cache
+      // Update the entry
       this.cacheMap.set(key, {
         hash,
         timestamp: Date.now(),
@@ -162,17 +162,17 @@ export class BuildCache {
         dependenciesHashes
       });
 
-      // Enregistrer périodiquement le cache
+      // Save the cache from time to time
       this.saveCacheAsync();
     } catch (error) {
       this.logger.debug(
-        `Erreur lors de la mise à jour du cache pour ${key}: ${error}`
+        `Error while updating the cache for ${key}: ${error}`
       );
     }
   }
 
   /**
-   * Sauvegarder le cache sur disque (asynchrone, robuste, atomique).
+   * Saves the cache on disk (asynchronous, robust, atomic).
    */
   public async saveCacheAsync(): Promise<void> {
     if (!this.cacheEnabled) return;
@@ -185,14 +185,14 @@ export class BuildCache {
           spaces: 2
         }
       );
-      // Log supprimé : sauvegarde normale
+      // No log: an ordinary save
     } catch (error) {
-      this.logger.warn(`Erreur lors de la sauvegarde du cache: ${error}`);
+      this.logger.warn(`Error while saving the cache: ${error}`);
     }
   }
 
   /**
-   * Nettoyer les entrées obsolètes du cache
+   * Removes the stale entries of the cache
    */
   public cleanOldEntries(maxAgeMs: number = 7 * 24 * 60 * 60 * 1000): void {
     if (!this.cacheEnabled) return;
@@ -209,15 +209,15 @@ export class BuildCache {
 
     if (removedCount > 0) {
       this.logger.debug(
-        `Nettoyage du cache: ${removedCount} entrées obsolètes supprimées`
+        `Cache cleaned: ${removedCount} stale entries removed`
       );
-      // Remplacer saveCache() par saveCacheAsync() (asynchrone)
+      // saveCacheAsync() replaces saveCache() (asynchronous)
       this.saveCacheAsync();
     }
   }
 
   /**
-   * Obtenir une statistique du cache
+   * Returns statistics of the cache
    */
   public getStats(): { size: number; entriesCount: number } {
     let totalSize = 0;
@@ -234,7 +234,7 @@ export class BuildCache {
       }
     } catch (error) {
       this.logger.debug(
-        `Erreur lors du calcul des statistiques du cache: ${error}`
+        `Error while computing the statistics of the cache: ${error}`
       );
     }
 
@@ -245,23 +245,23 @@ export class BuildCache {
   }
 
   /**
-   * Vider complètement le cache
+   * Empties the cache entirely
    */
   public clearCache(): void {
     try {
       fileSystem.emptyDirSync(this.cacheDirectory);
       this.cacheMap.clear();
-      this.logger.info("Cache vidé avec succès");
+      this.logger.info("Cache emptied successfully");
     } catch (error) {
-      this.logger.error("Erreur lors du vidage du cache:", error);
+      this.logger.error("Error while emptying the cache:", error);
     }
   }
 
   /**
-   * Obtenir l'instance singleton de LibraryCache
+   * Returns the singleton instance of LibraryCache
    */
   public static getLibraryCacheSingleton(): LibraryCache {
-    // Utilise le singleton global du registry et le chemin lockfile par défaut
+    // Uses the global singleton of the registry and the default lockfile path
     const lockFilePath = PathManager.me().resolve("pnpm-lock.yaml");
     return LibraryCache.me(lockFilePath, componentsRegistry);
   }

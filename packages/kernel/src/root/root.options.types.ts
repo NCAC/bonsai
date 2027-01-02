@@ -1,5 +1,6 @@
 import type { TTraceEntry } from "../types/kernel.trace.types";
 
+/** The options of a root, fixed by the Application at its creation. */
 export type TRootOptions = {
   /** Causal bound fixed by the Manifest (D9). */
   readonly causalBound: number;

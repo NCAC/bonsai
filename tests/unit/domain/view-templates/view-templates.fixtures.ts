@@ -102,6 +102,7 @@ export const features = {
     queries: ["items", "label"] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 export const uiEvents = {
   items: ui<HTMLElement>()([]),
   title: ui<HTMLElement>()([]),
@@ -109,14 +110,15 @@ export const uiEvents = {
   flash: ui<HTMLElement>()([]),
   add: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
+type TUiEvents = typeof uiEvents;
 export const uiElements = {
   items: "[data-ui='items']",
   title: "[data-ui='title']",
   footer: "[data-ui='footer']",
   flash: "[data-ui='flash']",
   add: "[data-ui='add']"
-} satisfies TUIElements<typeof uiEvents>;
-export type TContract = TViewContract<typeof features, typeof uiEvents, { upper?: boolean }>;
+} satisfies TUIElements<TUiEvents>;
+export type TContract = TViewContract<TFeatures, TUiEvents, { upper?: boolean }>;
 
 // ─── Hand-written templates (the Pug compiler comes with lot 4) ──────────────
 
@@ -186,12 +188,11 @@ export const templates = {
   }),
   footer: { template: FooterTemplate }
 } as const;
+type TTemplates = typeof templates;
 
 export const seen: { handled: string[] } = { handled: [] };
 
-export class ListView extends View<TContract>
-  implements TViewCallbacks<TContract, typeof templates>
-{
+export class ListView extends View<TContract> implements TViewCallbacks<TContract, TTemplates> {
   get features() {
     return features;
   }
@@ -234,8 +235,10 @@ export const mount = (
   const composerFeatures = {
     list: { feature: ListFeature, listens: [] as const, queries: [] as const }
   };
+  type TComposerFeatures = typeof composerFeatures;
   const composerViews = { list: ViewClass };
-  type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+  type TComposerViews = typeof composerViews;
+  type TSlotContract = TComposerContract<TComposerFeatures, TComposerViews>;
   class Host extends Composer<TSlotContract> {
     get features() {
       return composerFeatures;

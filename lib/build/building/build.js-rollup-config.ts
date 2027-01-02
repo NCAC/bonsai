@@ -45,7 +45,7 @@ export function createComponentJsRollupConfig(
       format: "es",
       sourcemap: false,
       preserveModules: false,
-      // Ajouter un banner pour documenter le bundle
+      // A banner that documents the bundle
       banner: `/**
  * ${component.name} - Version ${component.packageJson.version}
  * Bundled by Bonsai Build System
@@ -53,12 +53,12 @@ export function createComponentJsRollupConfig(
  */`
     },
     plugins: [
-      // Résoudre les dépendances externes
+      // Resolve the external dependencies
       nodeResolve({
         extensions: [".ts", ".js", ".json"],
         preferBuiltins: true
       }),
-      // Convertir CommonJS en ES modules
+      // Convert CommonJS into ES modules
       commonjs(),
       typescript({
         tsconfig: join(rootPath, "tsconfig.json"),
@@ -126,8 +126,8 @@ export function createFrameworkJsRollupConfig(
         })
       ])
     ],
-    // ADR-29 : TOUT inliner — zéro dépendance transitive
-    // valibot (Tier 1), immer (Tier 2), rxjs (Tier 3) + tous les @bonsai/*
+    // ADR-29: inline EVERYTHING — no transitive dependency
+    // valibot (Tier 1), immer (Tier 2), rxjs (Tier 3), and every @bonsai/*
     external: [],
     onwarn(warning, defaultHandler) {
       if (warning.code === "CIRCULAR_DEPENDENCY") return;

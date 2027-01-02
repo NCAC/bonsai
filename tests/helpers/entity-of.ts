@@ -1,9 +1,9 @@
 /**
- * Accès de test à l'Entity d'une Feature.
+ * Test access to the Entity of a Feature.
  *
- * `Feature.entity` est `protected` (I6) : aucun code applicatif ne peut y
- * accéder. Les tests unitaires qui observent l'état après un Command passent
- * par ce helper — cast structurel explicite, réservé à `tests/`.
+ * `Feature.entity` is `protected` (I6): no application code can reach it.
+ * The unit tests that observe the state after a Command go through this
+ * helper — an explicit structural cast, reserved for `tests/`.
  */
 
 import type { TAnyEntity } from "@bonsai/entity";

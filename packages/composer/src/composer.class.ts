@@ -48,6 +48,11 @@ const stable = (value: unknown): string =>
         : nested
   );
 
+/**
+ * Composer — the pure decider of a slot (D12): from the state of the domain,
+ * it resolves which Views the slot holds, under which keys and with which
+ * parameters, and the kernel reconciles them by key (T3).
+ */
 export abstract class Composer<TContract extends TComposerContract = TComposerContract> {
   /** Features it listens to and queries (no `triggers`, D12). */
   abstract get features(): TContract["features"];

@@ -1,35 +1,34 @@
 /**
- * Configuration globale pour les tests Jest
+ * Global setup of the Jest tests
  *
- * Ce fichier est exécuté avant chaque suite de tests
- * et permet de configurer l'environnement de test global.
+ * Run before each test suite: it prepares the global test environment.
  */
 
 import { jest } from "@jest/globals";
 
-// Configuration des timeouts globaux
+// Global timeouts
 jest.setTimeout(30000);
 
-// Nettoyage des modules entre les tests
+// Mocks reset between two tests
 beforeEach(() => {
   jest.clearAllMocks();
   jest.restoreAllMocks();
 });
 
-// Configuration pour les tests async
+// Environment of the asynchronous tests
 process.env.NODE_ENV = "test";
 
-// Supprimer les warnings Node.js non pertinents en test
+// Silence the Node.js warnings that do not matter in tests
 const originalConsoleWarn = console.warn;
 console.warn = (...args: any[]) => {
-  // Filtrer certains warnings spécifiques aux tests
+  // Filter some warnings specific to tests
   if (args[0]?.includes?.("punycode") || args[0]?.includes?.("DEP0040")) {
     return;
   }
   originalConsoleWarn.apply(console, args);
 };
 
-// Helper global pour les tests
+// Global helper of the tests
 declare global {
   namespace jest {
     interface Matchers<R> {
@@ -38,7 +37,7 @@ declare global {
   }
 }
 
-// Matcher customisé pour vérifier le type
+// Custom matcher that checks a type
 expect.extend({
   toBeTypeOf(received: any, expectedType: string) {
     const actualType = typeof received;

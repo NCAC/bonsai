@@ -62,11 +62,13 @@ Le Composer déclare ses dépendances et le catalogue fini des Views qu'il peut 
 const mainFeatures = {
   router: { feature: RouterFeature, listens: ["routeChanged"],   queries: ["currentRoute"] },
   auth:   { feature: AuthFeature,   listens: ["sessionChanged"], queries: ["session"] },
-} satisfies TComposerFeatures;     // pas de lane `triggers` : D12
+} satisfies TComposerFeatures;
+type TMainFeatures = typeof mainFeatures;     // pas de lane `triggers` : D12
 
 const mainViews = { login: LoginView, product: ProductView, cart: CartView } as const;
+type TMainViews = typeof mainViews;
 
-type TMainContract = TComposerContract<typeof mainFeatures, typeof mainViews>;
+type TMainContract = TComposerContract<TMainFeatures, TMainViews>;
 
 class MainComposer extends Composer<TMainContract> {
   get features() { return mainFeatures; }

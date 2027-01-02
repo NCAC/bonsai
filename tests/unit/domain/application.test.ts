@@ -266,7 +266,8 @@ describe("Application on the kernel — lot M6.1", () => {
 
 describe("Application — technical sink and adapters of the host", () => {
   /** An Application whose component `crash` fails on `go`, admitted after startup. */
-  function crashing(): { app: Application; go: () => void } {
+  type TCrashing = { app: Application; go: () => void };
+  function crashing(): TCrashing {
     let handle!: TComponentHandle;
     const app = new Application({
       components: [{
@@ -297,7 +298,7 @@ describe("Application — technical sink and adapters of the host", () => {
 
       const scope = globalThis as { __DEV__?: boolean };
       scope.__DEV__ = false;
-      let production: ReturnType<typeof crashing>;
+      let production: TCrashing;
       try {
         production = crashing();
       } finally {

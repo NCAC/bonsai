@@ -21,7 +21,7 @@ export function validateSchema(
       if (!/^I\d+$/.test(alias)) errors.push(`${line.id} : alias invalide "${alias}"`);
       if (ids.has(alias)) {
         errors.push(
-          `${line.id} : alias ${alias} entre en collision avec un identifiant existant`
+          `${line.id}: alias ${alias} collides with an existing identifier`
         );
       }
       ids.add(alias);
@@ -36,28 +36,28 @@ export function validateSchema(
     for (const parent of line.parents ?? []) {
       if (!ids.has(parent)) errors.push(`${at} parent inconnu ${parent}`);
     }
-    if (!line.enonce) errors.push(`${at} énoncé manquant`);
-    if (!line.roles?.length) errors.push(`${at} aucun rôle`);
+    if (!line.enonce) errors.push(`${at} missing statement`);
+    if (!line.roles?.length) errors.push(`${at} no role`);
     else if (line.roles.includes("*") && line.roles.length > 1) {
-      errors.push(`${at} "*" ne se combine pas avec d'autres rôles`);
+      errors.push(`${at} "*" does not combine with other roles`);
     }
     for (const role of line.roles ?? []) {
       if (role !== "*" && !(ROLES as readonly string[]).includes(role)) {
-        errors.push(`${at} rôle inconnu "${role}"`);
+        errors.push(`${at} unknown role "${role}"`);
       }
     }
-    if (line.nature === "D" && !line.why) errors.push(`${at} décision sans "pourquoi"`);
+    if (line.nature === "D" && !line.why) errors.push(`${at} decision without a "why"`);
     if (line.why?.startsWith("À compléter")) {
-      warnings.push(`${at} "pourquoi" à compléter`);
+      warnings.push(`${at} "why" to complete`);
     }
     if (line.mode !== null && !MODES.includes(line.mode)) {
-      errors.push(`${at} mode invalide "${line.mode}"`);
+      errors.push(`${at} invalid mode "${line.mode}"`);
     }
     if (line.state !== null && !STATES.includes(line.state)) {
-      errors.push(`${at} état invalide "${line.state}"`);
+      errors.push(`${at} invalid state "${line.state}"`);
     }
     if (line.mode === null || line.state === null) {
-      warnings.push(`${at} mode/état non qualifiés`);
+      warnings.push(`${at} mode and state not qualified`);
     }
   }
 }
@@ -74,17 +74,17 @@ export function validateProofs(
     const citation = citations.get(line.id);
     const total = (citation?.typeTests.size ?? 0) + (citation?.runtimeTests.size ?? 0);
     if (line.state === "livre" && line.mode !== "revue" && total === 0) {
-      report.errors.push(`${line.id} : déclaré livré sans aucun test qui le cite`);
+      report.errors.push(`${line.id}: declared delivered without any test that cites it`);
     }
     if (line.state === "livre" && line.mode === "type" && !citation?.typeTests.size) {
-      report.warnings.push(`${line.id} : mode "type" sans test de type`);
+      report.warnings.push(`${line.id}: mode "type" without a type test`);
     }
     if (
       (line.mode === "boot" || line.mode === "run") &&
       line.state === "livre" &&
       !citation?.runtimeTests.size
     ) {
-      report.warnings.push(`${line.id} : mode "${line.mode}" sans test runtime`);
+      report.warnings.push(`${line.id}: mode "${line.mode}" without a runtime test`);
     }
   }
 }

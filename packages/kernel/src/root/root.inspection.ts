@@ -18,6 +18,7 @@ export type TChannelRegistryEntry = {
   readonly events: Readonly<Record<string, readonly string[]>>;
 };
 
+/** A read-only view of a root, for the DevTools and the tests. */
 export type TRootInspection = {
   /** The living Channels, in the order of their creation. */
   channels(): TChannelRegistryEntry[];
@@ -34,6 +35,7 @@ export type TRootInspection = {
   checkEntity(namespace: string, candidate: unknown): { readonly error: unknown } | null;
 };
 
+/** Builds the read-only view of a root; it reads the state, never changes it. */
 export function inspectRoot(state: TRootState): TRootInspection {
   const living = () => Array.from(state.registry.values()).filter((channel) => channel.alive);
   const recordOf = (namespace: string) => {

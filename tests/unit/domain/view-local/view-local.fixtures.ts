@@ -34,6 +34,7 @@ export const features = {
     queries: ["label"] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 export const uiEvents = {
   label: ui<HTMLElement>()([]),
   title: ui<HTMLElement>()([]),
@@ -45,6 +46,7 @@ export const uiEvents = {
   keep: ui<HTMLButtonElement>()(["click"]),
   submit: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
+type TUiEvents = typeof uiEvents;
 export const uiElements = {
   label: "[data-ui='label']",
   title: "[data-ui='title']",
@@ -55,12 +57,12 @@ export const uiElements = {
   fail: "[data-ui='fail']",
   keep: "[data-ui='keep']",
   submit: "[data-ui='submit']"
-} satisfies TUIElements<typeof uiEvents>;
+} satisfies TUIElements<TUiEvents>;
 
 export type TWizardLocal = { step: number; upper: boolean; errors: string[] };
 export type TContract = TViewContract<
-  typeof features,
-  typeof uiEvents,
+  TFeatures,
+  TUiEvents,
   { start?: number },
   TWizardLocal
 >;
@@ -99,6 +101,7 @@ export const templates = {
     select: (local) => `${local.step}:${local.errors.join("|")}`
   })
 } as const;
+type TTemplates = typeof templates;
 
 /** Observation points of the Views under test, reset per test. */
 export const seen: {
@@ -112,9 +115,7 @@ export const seen: {
   fail: boolean;
 } = { updates: [], loop: false, fail: false };
 
-export class WizardView extends View<TContract>
-  implements TViewCallbacks<TContract, typeof templates>
-{
+export class WizardView extends View<TContract> implements TViewCallbacks<TContract, TTemplates> {
   get features() {
     return features;
   }
@@ -202,8 +203,10 @@ export const mount = (
   const composerFeatures = {
     list: { feature: ListFeature, listens: ["renamed"] as const, queries: [] as const }
   };
+  type TComposerFeatures = typeof composerFeatures;
   const composerViews = { wizard: ViewClass as typeof WizardView };
-  type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+  type TComposerViews = typeof composerViews;
+  type TSlotContract = TComposerContract<TComposerFeatures, TComposerViews>;
   class Host extends Composer<TSlotContract> {
     get features() {
       return composerFeatures;

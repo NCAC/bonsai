@@ -2,8 +2,8 @@
  * TEST GATE — Strate 0 : Cart round-trip E2E
  *
  * ╔═══════════════════════════════════════════════════════════════════╗
- * ║  Ce test est le CRITÈRE DE GATE de la strate 0 (ADR-31).     ║
- * ║  La strate 0 n'est PAS livrée tant que ce test ne passe pas.   ║
+ * ║  This test is the GATE CRITERION of stratum 0 (ADR-31).       ║
+ * ║  Stratum 0 is NOT delivered until this test passes.           ║
  * ╚═══════════════════════════════════════════════════════════════════╝
  *
  * Full scenario with a DOM:
@@ -20,20 +20,20 @@
  *      → N1 projection: this.getUI("itemCount").text(count), engaged after validation
  *   6. DOM assertion: the item count is updated, and no unit failed
  *
- * Invariants prouvés (par transitivité) :
+ * Invariants proved (by transitivity):
  *   I1, I10, I11, I22, I25, I31, I39, I48, I51
- *   I73 — CartFeature déclare `static readonly channel: TChannelToken<TChannel, "cart">`
- *         (cf. tests/fixtures/cart-feature.fixture.ts — sans cette déclaration,
- *         Application.start() ne peut pas câbler le Channel propre).
- *   I74 — `TChannelDefinition` co-localisé dans le fichier `.feature.ts` du
- *         domaine (CartEntity + CartFeature + CartView dans le même fichier).
- *   I83 — Pattern modulaire ADR-14 en 5 étapes appliqué à CartView : features
- *         (TFeatureContract) + uiEvents (TUIContract) + uiElements (TUIElements)
- *         + TViewContract dérivé + View<TContract> + implements TViewCallbacks<TContract>.
- *   I85 — Le helper `ui<TElement>()(events)` curryfié est l'unique forme de
- *         construction des `TUIEntry` dans la fixture.
- *   I86 — Champ `events` toujours présent et toujours un tableau (`[]` ou
- *         `["click"]`) — la fixture l'exerce dans les deux modes.
+ *   I73 — CartFeature declares `static readonly channel: TChannelToken<TChannel, "cart">`
+ *         (see tests/fixtures/cart-feature.fixture.ts — without this declaration,
+ *         Application.start() cannot wire its own Channel).
+ *   I74 — `TChannelDefinition` lives in the `.feature.ts` file of the
+ *         domain (CartEntity, CartFeature and CartView in the same file).
+ *   I83 — The modular pattern of ADR-14 in 5 steps, applied to CartView: features
+ *         (TFeatureContract), uiEvents (TUIContract), uiElements (TUIElements),
+ *         the derived TViewContract, View<TContract>, implements TViewCallbacks<TContract>.
+ *   I85 — The curried helper `ui<TElement>()(events)` is the only way the
+ *         fixture builds a `TUIEntry`.
+ *   I86 — The field `events` is always there and always an array (`[]` or
+ *         `["click"]`) — the fixture exercises both.
  *   + ADR-15, ADR-09, ADR-19, ADR-02, ADR-14, ADR-18
  *
  * @jest-environment jsdom
@@ -48,7 +48,7 @@ describe("🚪 GATE Strate 0 — Cart round-trip E2E [ADR-31]", () => {
   beforeEach(() => {
     resetDOM();
 
-    // Simuler un DOM pré-rendu (PDR : le HTML existe déjà)
+    // A DOM rendered beforehand (PDR: the HTML already exists)
     document.body.innerHTML = `
       <header data-region="header">
         <h1>Bonsai Cart</h1>
@@ -59,7 +59,7 @@ describe("🚪 GATE Strate 0 — Cart round-trip E2E [ADR-31]", () => {
   });
 
   it("click addButton → trigger → handle → mutate → emit → N1 projection → DOM updated", () => {
-    // ── 1. Bootstrap : Features, puis Foundation → Composer → View ────
+    // ── 1. Bootstrap: the Features, then Foundation → Composer → View ──
     const app = new Application({
       features: { cart: CartFeature },
       foundation: AppFoundation,
@@ -67,7 +67,7 @@ describe("🚪 GATE Strate 0 — Cart round-trip E2E [ADR-31]", () => {
     });
     app.start();
 
-    // ── 2. La View existe dans l'emplacement déclaré, avec son gabarit ─
+    // ── 2. The View exists in the declared slot, with its markup ──────
     const main = document.querySelector("[data-region='main']")!;
     expect(main.children).toHaveLength(1); // la partie de la View, créée par le Composer
     const addButton = document.querySelector("[data-ui='addButton']") as HTMLElement;
@@ -76,18 +76,18 @@ describe("🚪 GATE Strate 0 — Cart round-trip E2E [ADR-31]", () => {
     const emptyMessage = document.querySelector("[data-ui='emptyMessage']") as HTMLElement;
     expect(itemCount.textContent).toBe("0");
 
-    // ── 3. Premier click : fait → trigger → Command → mutate → Event → projection
+    // ── 3. First click: fact → trigger → Command → mutate → Event → projection
     addButton.click();
     expect(itemCount.textContent).toBe("1");
     expect(total.textContent).toBe("9.99");
     expect(emptyMessage.style.display).toBe("none");
 
-    // ── 4. Deuxième click : l'état est celui de la Feature, pas de la View
+    // ── 4. Second click: the state is the Feature's, not the View's
     addButton.click();
     expect(itemCount.textContent).toBe("2");
     expect(total.textContent).toBe("19.98");
 
-    // ── 5. Aucune unité n'a échoué ────────────────────────────────────
+    // ── 5. No unit failed ─────────────────────────────────────────────
     expect(app.root!.trace.filter((entry) => entry.type === "unit-failed")).toEqual([]);
   });
 });

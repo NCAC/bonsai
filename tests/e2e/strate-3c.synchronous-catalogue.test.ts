@@ -65,23 +65,28 @@ class OrdersEntity extends Entity<{ online: boolean }, "orders:connectivity"> {
     return { online: true };
   }
 }
+/** The Channel of the orders: `statusChanged` with the connection; the status as a text. */
 type TOrdersChannel = {
   commands: Record<never, never>;
   events: { statusChanged: { online: boolean } };
   queries: { status: { params: null; result: string } };
 };
+/** The orders listen to the connectivity adapter. */
 const ordersFeatureDependencies = {
   adapters: { listens: [ConnectivityAdapter.channel] }
 } as const satisfies TFeatureDependencies;
+type TOrdersFeatureDependencies = typeof ordersFeatureDependencies;
+/** What a handler of the Feature receives. */
 type TOrdersContext = TFeatureContext<
   TOrdersChannel,
   OrdersEntity,
-  typeof ordersFeatureDependencies
+  TOrdersFeatureDependencies
 >;
 
+/** The orders: follow the connection, online or offline. */
 class OrdersFeature
-  extends Feature<OrdersEntity, TOrdersChannel, "orders", typeof ordersFeatureDependencies>
-  implements TFeatureCallbacks<TOrdersChannel, OrdersEntity, typeof ordersFeatureDependencies>
+  extends Feature<OrdersEntity, TOrdersChannel, "orders", TOrdersFeatureDependencies>
+  implements TFeatureCallbacks<TOrdersChannel, OrdersEntity, TOrdersFeatureDependencies>
 {
   static readonly channel: TChannelToken<TOrdersChannel, "orders"> = {
     namespace: "orders",
@@ -125,6 +130,7 @@ class ShopScroll extends ScrollAdapter {
     });
   }
 }
+/** The document of the shop: its `lang` attribute follows the first preferred language. */
 class ShopDocument extends DocumentAdapter {
   protected override get projections() {
     return documentProjections({
@@ -142,6 +148,7 @@ class ShopDocument extends DocumentAdapter {
   }
 }
 
+/** The orders, for their status; the router, to navigate. */
 const features = {
   orders: {
     feature: OrdersFeature,
@@ -156,6 +163,8 @@ const features = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
+/** The viewport: the View shows the current breakpoint. */
 const adapters = {
   viewport: {
     adapter: ViewportAdapter,
@@ -164,19 +173,24 @@ const adapters = {
     queries: ["breakpoint"] as const
   }
 } satisfies TAdapterContract;
+type TAdapters = typeof adapters;
+/** The breakpoint, the status, and the button to the products. */
 const uiEvents = {
   breakpoint: ui<HTMLElement>()([]),
   status: ui<HTMLElement>()([]),
   products: ui<HTMLButtonElement>()(["click"])
 };
+type TUiEvents = typeof uiEvents;
+/** The selector of each key. */
 const uiElements = {
   breakpoint: "[data-ui='breakpoint']",
   status: "[data-ui='status']",
   products: "[data-ui='products']"
 };
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TShopContract = TViewContract<typeof features, typeof uiEvents, {}, {}, typeof adapters>;
+type TShopContract = TViewContract<TFeatures, TUiEvents, {}, {}, TAdapters>;
 
+/** A text, projected from a string. */
 const text: TProjectionTemplate<string | null, HTMLElement> = {
   create: (value) => document.createTextNode(value ?? "none"),
   setup: (container) => container,
@@ -184,6 +198,7 @@ const text: TProjectionTemplate<string | null, HTMLElement> = {
     container.textContent = value ?? "none";
   }
 };
+/** The breakpoint and the status, projected from their Queries. */
 const shopTemplates = {
   breakpoint: bind<TShopContract>()({
     template: text,
@@ -198,9 +213,11 @@ const shopTemplates = {
     on: ["orders:statusChanged"]
   })
 } as const;
+type TShopTemplates = typeof shopTemplates;
 
+/** The shop: shows the breakpoint and the status, navigates to the products. */
 class ShopView extends View<TShopContract>
-  implements TViewCallbacks<TShopContract, typeof shopTemplates>
+  implements TViewCallbacks<TShopContract, TShopTemplates>
 {
   get features() {
     return features;
@@ -225,9 +242,12 @@ class ShopView extends View<TShopContract>
   }
 }
 
+/** The only View of the slot. */
 const views = { shop: ShopView };
+type TViews = typeof views;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TSlot = TComposerContract<{}, typeof views>;
+type TSlot = TComposerContract<{}, TViews>;
+/** Always composes the shop. */
 class ShopComposer extends Composer<TSlot> {
   get features() {
     return {};
@@ -239,6 +259,7 @@ class ShopComposer extends Composer<TSlot> {
     return [{ view: "shop", key: "shop" }];
   }
 }
+/** The page: one slot for the shop. */
 class ShopFoundation extends Foundation {
   get composers() {
     return { main: { slot: "#main", composer: ShopComposer } } as const;
@@ -248,6 +269,7 @@ class ShopFoundation extends Foundation {
 // ─── Gate ────────────────────────────────────────────────────────────────────
 
 let application: Application<any> | null = null;
+// ─── Test harness: a fake host for the viewport and the scroll ─────────────
 const scrollRequests: ScrollToOptions[] = [];
 const resizeTo = (width: number): void => {
   Object.defineProperty(

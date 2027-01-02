@@ -12,7 +12,7 @@ import type {
 
 /**
  * What the environment adapter knows of the user's preferences (sheet
- * « environnement »): preferred languages, normalized; time zone and regional
+ * `docs/adaptateurs/environnement.md`): preferred languages, normalized; time zone and regional
  * format, `null` when the host does not give them.
  */
 export type TEnvironmentReading = {
@@ -53,7 +53,7 @@ type TEnvironmentReaction = TAdapterReaction<
 
 /**
  * EnvironmentAdapter — languages, time zone and regional format of the user
- * (sheet « environnement », ADR-38). An adapter of the domain, one per root.
+ * (sheet `docs/adaptateurs/environnement.md`, ADR-38). An adapter of the domain, one per root.
  *
  * No operation of the model changes them: by the closed world (C.4), a
  * `languagechange` notification is an independent fact. Its only extension

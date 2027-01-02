@@ -1,14 +1,14 @@
 /**
- * Tests de type — événements d'interface déclarés par `ui<TElement>()(events)` (ADR-15)
+ * Type tests — interface events declared by `ui<TElement>()(events)` (ADR-15)
  *
- * Ces tests ne s'exécutent **pas** au runtime : un `@ts-expect-error` qui ne
- * déclenche plus d'erreur fait échouer `pnpm tsc:check:tests`.
+ * These tests do **not** run: a `@ts-expect-error` that no longer raises
+ * an error fails `pnpm tsc:check:tests`.
  *
- * Couvre :
- *   - I90 (ADR-15) : doublons dans events[] → HasNoDuplicates retourne never.
- *   - I89/I91 (ADR-15) : TEventsFor<TElement> — events incohérents avec le
- *     sous-type d'élément → erreur compile ; fallback HTMLElement permissif.
- *   - D20 : `cancelDefault` limité aux événements déclarés de la clé.
+ * Covers:
+ *   - I90 (ADR-15): duplicates in events[] — HasNoDuplicates returns never.
+ *   - I89, I91 (ADR-15): TEventsFor<TElement> — events inconsistent with the
+ *     subtype of the element are a compile error; the HTMLElement fallback is permissive.
+ *   - D20: `cancelDefault` is limited to the events declared by the key.
  *
  * @jest-environment node
  */
@@ -26,19 +26,19 @@ import {
 } from "@bonsai/view";
 import { describe, it } from "@jest/globals";
 
-// ─── ADR-15 — HasNoDuplicates : doublons dans events[] → never ────────────
+// ─── ADR-15 — HasNoDuplicates: duplicates in events[] → never ─────────────
 
-// ❌ Doublon → HasNoDuplicates<TEvents> extends false → paramètre de type never (I90).
-// @ts-expect-error — "submit" apparaît deux fois → never.
+// ❌ A duplicate → HasNoDuplicates<TEvents> extends false → a type parameter of never (I90).
+// @ts-expect-error — "submit" appears twice → never.
 const _duplicates_ko = ui<HTMLFormElement>()(["submit", "submit"]);
 
-// ✅ Pas de doublon → compilation normale.
+// ✅ No duplicate → it compiles.
 const _duplicates_ok = ui<HTMLFormElement>()(["submit", "reset"]);
 
-// ─── ADR-15 — TEventsFor<TElement> : restriction sémantique par sous-type ──────
+// ─── ADR-15 — TEventsFor<TElement>: semantic restriction by subtype ────────────
 
-// ✅ Cas positifs — events cohérents avec le sous-type déclaré.
-// La vérification est que ces lignes compilent sans erreur.
+// ✅ Positive cases — events consistent with the declared subtype.
+// The check is that these lines compile without an error.
 const _semantic_button_ok = ui<HTMLButtonElement>()([
   "click",
   "mouseenter",
@@ -49,34 +49,34 @@ const _semantic_video_ok = ui<HTMLVideoElement>()(["play", "pause", "ended"]); /
 const _semantic_div_ok = ui<HTMLDivElement>()(["scroll", "click"]); // TUIScrollEvents ✅
 const _semantic_generic_ok = ui<HTMLElement>()(["scroll", "click", "keydown"]); // TUIBaseEvents | TUIScrollEvents ✅
 
-// ❌ Cas négatifs — events sémantiquement incohérents avec le sous-type.
-// @ts-expect-error — "change" n'est pas dans TUIBaseEvents (HTMLButtonElement ne porte pas de valeur — I89/I91).
+// ❌ Negative cases — events semantically inconsistent with the subtype.
+// @ts-expect-error — "change" is not in TUIBaseEvents (an HTMLButtonElement carries no value — I89, I91).
 const _semantic_ko_1 = ui<HTMLButtonElement>()(["change"]);
 
-// @ts-expect-error — "scroll" n'est pas dans TUIBaseEvents | TUIFormValueEvents (HTMLInputElement — I91).
+// @ts-expect-error — "scroll" is not in TUIBaseEvents | TUIFormValueEvents (HTMLInputElement — I91).
 const _semantic_ko_2 = ui<HTMLInputElement>()(["scroll"]);
 
-// @ts-expect-error — "play" n'est pas dans TUIBaseEvents (HTMLButtonElement — I91).
+// @ts-expect-error — "play" is not in TUIBaseEvents (HTMLButtonElement — I91).
 const _semantic_ko_3 = ui<HTMLButtonElement>()(["play"]);
 
-// ─── D20 : annulation déclarée de l'action par défaut ───────────────────────
+// ─── D20: the declared cancellation of the default action ──────────────────
 
 const _cancel_ok = ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] });
 const _cancel_ok_entry: TUIEntry<HTMLAnchorElement, readonly ["click"]> = _cancel_ok;
 
-// @ts-expect-error — "keydown" n'est pas un événement déclaré de la clé (D20).
+// @ts-expect-error — "keydown" is not an event declared by the key (D20).
 const _cancel_ko_undeclared = ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["keydown"] });
 
-// @ts-expect-error — "clic" n'est pas un événement (I89).
+// @ts-expect-error — "clic" is not an event (I89).
 const _cancel_ko_typo = ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["clic"] });
 
 const _cancel_contract = {
   go: ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"] })
 } satisfies TUIContract;
 
-// ─── I89/I91 — un contrat de View réunit les entrées de tous les éléments ───
+// ─── I89, I91 — a View contract gathers the entries of every element ───────
 
-// ✅ Un formulaire : valeur, soumission, bascule, média — chaque entrée garde les événements de son élément.
+// ✅ A form: value, submission, toggle, media — each entry keeps the events of its element.
 const formEvents = {
   field: ui<HTMLInputElement>()(["input", "change"]),
   form: ui<HTMLFormElement>()(["submit"], { cancelDefault: ["submit"] }),
@@ -84,9 +84,10 @@ const formEvents = {
   clip: ui<HTMLVideoElement>()(["ended"]),
   editor: ui<HTMLElement>()(["input"]) // élément générique (contenteditable) : union large (I91)
 } satisfies TUIContract;
-type TFormContract = TViewContract<{}, typeof formEvents>;
+type TFormEvents = typeof formEvents;
+type TFormContract = TViewContract<{}, TFormEvents>;
 
-// ✅ Les handlers exigés suivent les événements de chaque entrée (I84).
+// ✅ The required handlers follow the events of each entry (I84).
 class FormView extends View<TFormContract> implements TViewCallbacks<TFormContract> {
   get features() {
     return {};
@@ -111,7 +112,7 @@ class FormView extends View<TFormContract> implements TViewCallbacks<TFormContra
   onEditorInput(_fact: TFact, _context: TFactContext<TFormContract>): void {}
 }
 
-// @ts-expect-error — onFormSubmit manque : le handler d'un événement déclaré est exigé (I84).
+// @ts-expect-error — onFormSubmit is missing: the handler of a declared event is required (I84).
 class FormViewMissing extends View<TFormContract> implements TViewCallbacks<TFormContract> {
   get features() {
     return {};
@@ -135,48 +136,49 @@ class FormViewMissing extends View<TFormContract> implements TViewCallbacks<TFor
   onEditorInput(): void {}
 }
 
-// ✅ getUI garde l'élément de chaque entrée du contrat.
+// ✅ getUI keeps the element of each entry of the contract.
 type TEquals<TLeft, TRight> = [TLeft] extends [TRight] ? ([TRight] extends [TLeft] ? true : false)
   : false;
 const _field_element: TEquals<ExtractElement<TFormContract["ui"]["field"]>, HTMLInputElement> =
   true;
 const _form_element: TEquals<ExtractElement<TFormContract["ui"]["form"]>, HTMLFormElement> = true;
 
-// ─── ADR-44 — capture des valeurs d'un contrôle de formulaire ───────────────
+// ─── ADR-44 — capture of the values of a form control ──────────────────────
 
 const captureEvents = {
   name: ui<HTMLInputElement>()(["input"], { capture: ["value"] }),
   terms: ui<HTMLInputElement>()(["change"], { capture: ["checked"] }),
   plain: ui<HTMLInputElement>()(["input"])
 } satisfies TUIContract;
-type TCaptureContract = TViewContract<{}, typeof captureEvents>;
+type TCaptureEvents = typeof captureEvents;
+type TCaptureContract = TViewContract<{}, TCaptureEvents>;
 type TNameHandler = TViewCallbacks<TCaptureContract>["onNameInput"];
 type TTermsHandler = TViewCallbacks<TCaptureContract>["onTermsChange"];
 type TPlainHandler = TViewCallbacks<TCaptureContract>["onPlainInput"];
 
-// ✅ Le fait porte, typées, les valeurs que sa clé capture.
+// ✅ The fact carries, typed, the values that its key captures.
 const _value: TEquals<Parameters<TNameHandler>[0]["value"], string> = true;
 const _checked: TEquals<Parameters<TTermsHandler>[0]["checked"], boolean> = true;
-// @ts-expect-error — sans capture, le fait ne porte pas de valeur (ADR-44).
+// @ts-expect-error — without capture, the fact carries no value (ADR-44).
 type _no_value = Parameters<TPlainHandler>[0]["value"];
 
-// @ts-expect-error — un div n'a pas de valeur à capturer (TCaptureFor).
+// @ts-expect-error — a div has no value to capture (TCaptureFor).
 const _capture_div = ui<HTMLDivElement>()(["click"], { capture: ["value"] });
-// @ts-expect-error — un select n'a pas d'état coché.
+// @ts-expect-error — a select has no checked state.
 const _capture_select = ui<HTMLSelectElement>()(["change"], { capture: ["checked"] });
 
-// @ts-expect-error — un conteneur (div) n'a pas de valeur : "input" lui reste refusé (I91).
+// @ts-expect-error — a container (div) has no value: "input" stays refused to it (I91).
 const _container_ko = ui<HTMLDivElement>()(["input"]);
 
-// ─── Tests Jest factices — la vraie preuve est compile-time ─────────────────
+// ─── Placeholder Jest tests — the real proof is at compile time ────────────
 
 describe("View contract — compile-time enforcement (ADR-14)", () => {
-  it("ADR-15 : HasNoDuplicates — doublons dans events[] → erreur compile (I90)", () => {
+  it("ADR-15: HasNoDuplicates — duplicates in events[] are a compile error (I90)", () => {
     void _duplicates_ko;
     void _duplicates_ok;
   });
 
-  it("I89/I91 : un contrat de View réunit input, submit, toggle, média et l'élément générique", () => {
+  it("I89, I91: a View contract gathers input, submit, toggle, media and the generic element", () => {
     void FormView;
     void FormViewMissing;
     void _container_ko;
@@ -188,7 +190,7 @@ describe("View contract — compile-time enforcement (ADR-14)", () => {
     void _capture_select;
   });
 
-  it("D20 : cancelDefault limité aux événements déclarés de la clé", () => {
+  it("D20: cancelDefault is limited to the events declared by the key", () => {
     void _cancel_ok;
     void _cancel_ok_entry;
     void _cancel_ko_undeclared;
@@ -196,7 +198,7 @@ describe("View contract — compile-time enforcement (ADR-14)", () => {
     void _cancel_contract;
   });
 
-  it("ADR-15 : TEventsFor<TElement> — restriction sémantique par sous-type (I89/I91)", () => {
+  it("ADR-15: TEventsFor<TElement> — semantic restriction by subtype (I89, I91)", () => {
     void _semantic_button_ok;
     void _semantic_input_ok;
     void _semantic_video_ok;
@@ -208,7 +210,7 @@ describe("View contract — compile-time enforcement (ADR-14)", () => {
   });
 });
 
-// Empêche TS d'enlever les déclarations inutilisées dans certains réglages stricts.
+// Keeps TypeScript from dropping the unused declarations under some strict settings.
 export type _Pin =
   | typeof _duplicates_ko
   | typeof _duplicates_ok

@@ -40,6 +40,11 @@ Workflow : [ADR-33](docs/adr/ADR-33-workflow-git-ci.md)
 
 ### Changed
 
+- **Guide de style du code : S10 et S11** : le code se lit comme un texte (programmation lettrée :
+  chaque étape d'une construction nommée, un commentaire d'intention, pas de `typeof` dans un
+  argument de type, sections numérotées) ; commentaires et titres de tests en anglais international
+  et technique, la documentation restant en français. Le guide du framework fixe l'ordre canonique
+  d'un fichier de composant (§1.1). Périmètre étendu à `lib/` et `examples/`
 - **`getUI` n'écrit que ce qui change** (ADR-47) : `text`, `attribute`, `visible` et `style`
   comparent d'abord la valeur en place. Réécrire le HTML rendu par un serveur ne le modifie pas
 - **L'élément d'un slot ne porte plus `data-bonsai-part`** (ADR-41 révisé, ADR-46) : le noyau le

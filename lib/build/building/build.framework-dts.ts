@@ -9,13 +9,13 @@ import { rollup } from "rollup";
 import { createDtsRollupConfig, postProcessDts } from "./build.dts-config";
 
 /**
- * Passe DTS du framework — génère un bonsai.d.ts flat via rollup-plugin-dts
+ * DTS pass of the framework — generates a flat bonsai.d.ts with rollup-plugin-dts
  *
- * Flux (reproduit le PoC ADR-29) :
- *   1. tsc --emitDeclarationOnly → .d.ts individuels dans .dts-temp/
- *   2. rollup + rollup-plugin-dts → bonsai.d.ts (bundle unique, tout inliné)
- *   3. Post-processing : suppression des /// <reference path> parasites
- *   4. Nettoyage du répertoire temporaire
+ * Flow (reproduces the proof of concept of ADR-29):
+ *   1. tsc --emitDeclarationOnly → one .d.ts per file in .dts-temp/
+ *   2. rollup + rollup-plugin-dts → bonsai.d.ts (a single bundle, everything inlined)
+ *   3. Post-processing: removal of the stray /// <reference path>
+ *   4. Removal of the temporary folder
  */
 export async function buildFrameworkDts(framework: TFramework): Promise<void> {
   const logger = Logger.me();
@@ -24,17 +24,17 @@ export async function buildFrameworkDts(framework: TFramework): Promise<void> {
   const temporaryTsconfig = join(rootPath, ".dts-tsconfig.json");
 
   try {
-    // Récupérer tous les composants depuis le registry
+    // Every component, from the registry
     const components = ComponentsRegistry.me().organizedComponents;
     if (!components) {
       throw new Error(
-        "ComponentsRegistry non initialisé — appeler collect() d'abord"
+        "ComponentsRegistry not initialized — call collect() first"
       );
     }
 
     const allPackages = [...components.libraries, ...components.packages];
 
-    // ── 1. Construire les paths tsc et les includes ───────
+    // ── 1. The tsc paths and includes ─────────────────────
     const tscPaths: Record<string, string[]> = {};
     const includes: string[] = [
       relative(rootPath, framework.sourcePath) + "/**/*.ts"
@@ -42,7 +42,7 @@ export async function buildFrameworkDts(framework: TFramework): Promise<void> {
 
     for (const packageInformation of allPackages) {
       if (packageInformation.isTypesOnly) {
-        // Types-only : résolution vers l'index.d.ts original (convention)
+        // Types only: resolved to the original index.d.ts (convention)
         const indexRel = relative(rootPath, join(packageInformation.rootPath, "index"));
         tscPaths[packageInformation.name] = [`./${indexRel}`];
       } else {
@@ -55,7 +55,7 @@ export async function buildFrameworkDts(framework: TFramework): Promise<void> {
       }
     }
 
-    // ── 2. Écrire le tsconfig temporaire ──────────────────
+    // ── 2. Write the temporary tsconfig ───────────────────
     const tsconfigContent = {
       compilerOptions: {
         declaration: true,
@@ -81,7 +81,7 @@ export async function buildFrameworkDts(framework: TFramework): Promise<void> {
     );
 
     // ── 3. tsc --emitDeclarationOnly ──────────────────────
-    logger.debug("Génération des .d.ts individuels (tsc)...");
+    logger.debug("Generating the .d.ts file of each module (tsc)...");
     try {
       execSync(`npx tsc -p "${temporaryTsconfig}"`, {
         cwd: rootPath,
@@ -89,27 +89,27 @@ export async function buildFrameworkDts(framework: TFramework): Promise<void> {
         encoding: "utf-8"
       });
     } catch (tscError: any) {
-      // tsc peut émettre des .d.ts même avec des erreurs non-bloquantes
+      // tsc can emit .d.ts files even with non-blocking errors
       const barrelDts = join(
         temporaryDirectory,
         relative(rootPath, framework.sourceFile).replace(/\.ts$/, ".d.ts")
       );
       if (fs.existsSync(barrelDts)) {
         logger.warn(
-          "tsc a émis des erreurs mais les .d.ts ont été générés — on continue"
+          "tsc reported errors but generated the .d.ts files — going on"
         );
       } else {
         throw new Error(
-          `tsc --emitDeclarationOnly a échoué sans produire de .d.ts : ${
+          `tsc --emitDeclarationOnly failed without producing any .d.ts: ${
             tscError.stderr?.toString().slice(0, 500) || tscError.message
           }`
         );
       }
     }
 
-    // ── 4. Construire les paths rollup-plugin-dts ─────────
-    // Types-only : résolution originale (déjà .d.ts)
-    // Réguliers : pointer vers les .d.ts générés dans .dts-temp/
+    // ── 4. The rollup-plugin-dts paths ────────────────────
+    // Types only: the original resolution (already .d.ts)
+    // Regular packages: the .d.ts files generated in .dts-temp/
     const dtsPaths: Record<string, string[]> = {};
     for (const packageInformation of allPackages) {
       if (packageInformation.isTypesOnly) {
@@ -146,8 +146,8 @@ export async function buildFrameworkDts(framework: TFramework): Promise<void> {
     await dtsBundle.close();
 
     // ── 6. Post-processing ────────────────────────────────
-    // Collecter les namespaces publics des wrappers (champ `namespace` du package.json)
-    // Ex : ["RXJS", "Valibot"] — utilisé pour renommer les alias rollup internes
+    // The public namespaces of the wrappers (field `namespace` of the package.json)
+    // For example ["RXJS", "Valibot"] — used to rename the internal rollup aliases
     const knownNamespaces = allPackages
       .map((packageInformation) => packageInformation.namespace)
       .filter((namespace): namespace is string =>
@@ -160,12 +160,12 @@ export async function buildFrameworkDts(framework: TFramework): Promise<void> {
     );
     if (removedReferences > 0) {
       logger.debug(
-        `Post-processing : ${removedReferences} triple-slash reference(s) supprimée(s)`
+        `Post-processing: ${removedReferences} triple-slash reference(s) removed`
       );
     }
     if (Object.keys(renamedNamespaces).length > 0) {
       logger.info(
-        `Post-processing : namespaces renommés — ${
+        `Post-processing: namespaces renamed — ${
           Object.entries(
             renamedNamespaces
           )

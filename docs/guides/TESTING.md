@@ -111,7 +111,6 @@ tests/
 ├── helpers/
 │   ├── drive.ts                     # sonde de la racine : send / ask / received / failures
 │   ├── entity-of.ts                 # accès de test à Feature#entity (protected, I6)
-│   ├── create-test-app.ts
 │   └── dom-setup.ts
 └── setup.ts
 ```
@@ -404,9 +403,8 @@ avec un vrai DOM jsdom, via la fixture partagée `tests/fixtures/cart-feature.fi
 un lien → route → adresse → retour arrière), ce sont les tests qui prouvent que
 l'assemblage complet fonctionne de bout en bout.
 
-`tests/helpers/create-test-app.ts` et `tests/helpers/dom-setup.ts` factorisent
-le bootstrap d'application et le montage DOM communs à ces tests — ce sont des
-fichiers `tests/` internes au projet, pas un package publié.
+`tests/helpers/dom-setup.ts` factorise le montage DOM commun à ces tests : c'est
+un fichier `tests/` interne au projet, pas un package publié.
 
 ---
 

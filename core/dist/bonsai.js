@@ -15541,6 +15541,7 @@ class RouteEntity extends Entity {
     }
 }
 
+const routerFeatureDependencies = {};
 /**
  * RouterFeature — the Feature of navigation provided by the framework (D15).
  *
@@ -15559,7 +15560,6 @@ class RouteEntity extends Entity {
  * traversal here as `navigate` with the mode `"pop"`, when it is established
  * independent (C.4).
  */
-const routerFeatureDependencies = {};
 class RouterFeature extends Feature {
     get dependencies() {
         return routerFeatureDependencies;
@@ -15602,6 +15602,7 @@ RouterFeature.channel = {
  * the causal context where it was born (`context`, ADR-04). `cause` keeps its
  * standard `Error.cause` meaning: the original error being reported.
  */
+/** Raised when the transport refuses a message: unknown target, undeclared message, no unit… */
 class TransportError extends BonsaiError {
     constructor(code, message, cause) {
         super(code, message, { cause });
@@ -15710,6 +15711,7 @@ function copy(value, seen) {
     }
     return Object.freeze(target);
 }
+/** Captures a transmitted value: a detached deep copy, deeply frozen (G2, A3.d). */
 function capture(value) {
     return copy(value, new Map());
 }
@@ -15757,6 +15759,7 @@ function describeComponent(instance, options) {
  */
 /** Name of the startup unit's owner: its failure is thrown, not reported. */
 const STARTUP_OWNER = "root";
+/** Reports one entry of the trace on the console, if no component receives it (O2). */
 function reportToConsole(entry, output = console) {
     switch (entry.type) {
         case "unit-failed":
@@ -15796,6 +15799,7 @@ function reportToConsole(entry, output = console) {
  * @internal
  */
 let rootCounter = 0;
+/** Creates the state of a new root from its options. */
 function createRootState(options) {
     const state = {
         id: `r${++rootCounter}`,
@@ -15839,6 +15843,7 @@ function createRootState(options) {
 function nextId(state, prefix) {
     return `${state.id}:${prefix}${++state.counter}`;
 }
+/** Appends an entry to the trace, a ring buffer, and passes it to the listener, if any (ADR-40). */
 function recordTrace(state, entry) {
     state.trace.push(entry);
     if (state.trace.length > state.traceLimit)
@@ -15859,10 +15864,12 @@ function recordTrace(state, entry) {
  *
  * @internal
  */
+/** The causal context of a new origin: a fact admitted from the host, or the startup (A5). */
 function originContext(state, kind) {
     const id = nextId(state, "m");
     return Object.freeze({ id, parentId: null, originId: id, originKind: kind, depth: 0 });
 }
+/** The causal context of a message caused by another: same origin, one level deeper (D9). */
 function childContext(state, parent) {
     return Object.freeze({
         id: nextId(state, "m"),
@@ -16145,6 +16152,12 @@ function freeElements(container, selectors) {
  */
 /** UI key that designates the element of the part itself, whatever its selector (ADR-46). */
 const ROOT_KEY = "root";
+/**
+ * Admits the host events that a component declares on its part: a fact is
+ * admitted to the innermost part that owns its target (D10, I40).
+ *
+ * @internal
+ */
 function registerHostSources(state, { record, element }) {
     for (const [type, declaration] of Object.entries(record.declaration.dom ?? {})) {
         const local = typeof declaration === "string" ? declaration : declaration.local;
@@ -16313,6 +16326,12 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
  *
  * @internal
  */
+/**
+ * Creates a component inside the current unit: its record, its Channel if it
+ * has one, its subscriptions, then its initialization (§2.5).
+ *
+ * @internal
+ */
 function createComponent(state, scope) {
     return initializeComponent(state, declareComponent(state, scope), scope);
 }
@@ -16469,6 +16488,12 @@ function attributePart(state, { record, placement, cause, unit }) {
 /**
  * Destruction of a component and its descendants: a cascade, bottom-up,
  * provisional until the unit validates (C.7).
+ *
+ * @internal
+ */
+/**
+ * Destroys a component and its descendants, bottom up, inside the current unit;
+ * its parts leave the host once the unit validates (T3, A4.e).
  *
  * @internal
  */
@@ -16667,6 +16692,12 @@ function createReadContext(state, { self, cause, unit }) {
  * @internal
  */
 enablePatches();
+/**
+ * The context given to a component for one validation unit: its operations
+ * are valid only while that unit is open (A5.a).
+ *
+ * @internal
+ */
 function createUnitContext(state, { self, cause, unit }) {
     const guard = () => {
         if (state.currentUnit !== unit || !unit.open) {
@@ -17052,7 +17083,7 @@ function runUnit(state, { owner, cause, body, right = false }) {
     if (failure === null && unit.poisoned !== null) {
         // The author intercepted a Query failure: the unit fails anyway (G7).
         failure = {
-            error: new TransportError("UNRECOVERABLE", "Query refusée ou en échec : l'unité est annulée et ne peut pas reprendre localement (G7)", unit.poisoned.error)
+            error: new TransportError("UNRECOVERABLE", "Query refused or failed: the unit is cancelled and cannot resume locally (G7)", unit.poisoned.error)
         };
     }
     if (failure === null)
@@ -17147,6 +17178,7 @@ function reportLongRun(state, report) {
     }
 }
 
+/** Builds the read-only view of a root; it reads the state, never changes it. */
 function inspectRoot(state) {
     const living = () => Array.from(state.registry.values()).filter((channel) => channel.alive);
     const recordOf = (namespace) => {
@@ -17440,6 +17472,14 @@ class ClosedWorld {
 }
 _ClosedWorld_engaged = new WeakMap(), _ClosedWorld_host = new WeakMap();
 
+/**
+ * The listeners of the notifications of an adapter (C.4, D19, ADR-38): each
+ * occurrence admitted by the source is captured, qualified at the moment of its
+ * admission, and admitted — at once, or, with `coalesce: "frame"`, the last one
+ * of each frame of display, the others abandoned and counted.
+ *
+ * @internal
+ */
 function notificationListeners(host, closedWorld, admit) {
     /** Admits one captured occurrence, qualified at the moment of its admission (C.4). */
     const admitNotification = (name, notification, captured, coalesced) => {
@@ -17487,6 +17527,12 @@ function notificationListeners(host, closedWorld, admit) {
 }
 
 const TRUNK_EVENTS = ["refreshed", "failed"];
+/**
+ * The declaration of an adapter to the kernel: its Channel, its operations as
+ * Commands whose results come back as correlated facts, and its notifications.
+ *
+ * @internal
+ */
 function declareAdapter(runtime) {
     const { description, dependencies, namespace, part, root, signal } = runtime;
     const host = runtime.window;
@@ -17821,7 +17867,7 @@ function claimHost(host, owner, claims) {
 
 /**
  * ConnectivityAdapter — the network connection as the host reports it (sheet
- * « connectivité », ADR-38). An adapter of the domain, one per root.
+ * `docs/adaptateurs/connectivite.md`, ADR-38). An adapter of the domain, one per root.
  *
  * No operation of the model takes the host online or offline: by the closed
  * world (C.4), each `online` / `offline` notification is an independent fact,
@@ -17970,6 +18016,24 @@ const named = (payload) => {
     }
     return payload;
 };
+/**
+ * DocumentAdapter — the adapter of the document outside the body (sheet
+ * `docs/adaptateurs/document.md`, ADR-37): title, metadata of the head, attributes of the root
+ * element (`lang`, `dir`…), and the global shortcuts of D10.
+ *
+ * An adapter of the user interface, one per host (B.2): only components of
+ * the user interface address it or receive its Events (A4.b). It receives the
+ * Events of the domain to project them (A4.d): a subclass declares them by
+ * the extension point `projections`.
+ *
+ *   - Commands `document:setTitle|setMeta|setRootAttribute|refresh`, engaged after validation.
+ *   - Queries `document:title|meta|rootAttribute`, on the integrated observation only.
+ *   - Events `document:shortcut|projectionResult|refreshed|failed`.
+ *
+ * A declared shortcut pressed anywhere in the document is admitted here as an
+ * independent fact; any other key press stays a fact of the part where it
+ * occurs. Fullscreen is out of strate 3b (ADR-37).
+ */
 class DocumentAdapter extends Adapter {
     /** Derived from the projections: a subclass declares them there, never here (B.4). */
     get dependencies() {
@@ -18145,7 +18209,7 @@ builtin(DocumentAdapter);
 
 /**
  * EnvironmentAdapter — languages, time zone and regional format of the user
- * (sheet « environnement », ADR-38). An adapter of the domain, one per root.
+ * (sheet `docs/adaptateurs/environnement.md`, ADR-38). An adapter of the domain, one per root.
  *
  * No operation of the model changes them: by the closed world (C.4), a
  * `languagechange` notification is an independent fact. Its only extension
@@ -18225,6 +18289,12 @@ EnvironmentAdapter.channel = Object.freeze({
 });
 builtin(EnvironmentAdapter);
 
+const historyDependencies = {
+    listens: [RouterFeature.channel],
+    triggers: [RouterFeature.channel]
+};
+/** The next observation: a new location reached by `mode`. */
+const advance = (previous, location, mode) => Object.freeze({ location, mode, sequence: previous.sequence + 1 });
 /**
  * HistoryAdapter — the adapter of the address and of the session history
  * (theory annex A.4, B.3; sheet `docs/adaptateurs/historique.md`; ADR-36).
@@ -18257,12 +18327,6 @@ builtin(EnvironmentAdapter);
  * follows it for a change of fragment); a traversal is closed by the host
  * notification or after `traversalTimeoutMs` (open point of the sheet, rubric 30).
  */
-const historyDependencies = {
-    listens: [RouterFeature.channel],
-    triggers: [RouterFeature.channel]
-};
-/** The next observation: a new location reached by `mode`. */
-const advance = (previous, location, mode) => Object.freeze({ location, mode, sequence: previous.sequence + 1 });
 class HistoryAdapter extends Adapter {
     get dependencies() {
         return historyDependencies;
@@ -18372,6 +18436,26 @@ const confirmExit = (event) => {
     event.preventDefault();
     event.returnValue = "";
 };
+/**
+ * LifecycleAdapter — the adapter of the life of the page (sheet
+ * `docs/adaptateurs/cycle-de-vie.md`, ADR-37): visibility, focus of the window, freezing, restoration from
+ * the back-forward cache, closing, and the exit guard.
+ *
+ * An adapter of the domain, one per root. Its signals are always of unknown
+ * antecedent (C.4): nothing tells whether the user, the system or a script
+ * hid the page. They are integrated, then announced; they grant no right to
+ * command (D18), and a Feature reacts to them by its own Events.
+ *
+ *   - Commands `lifecycle:guardExit|releaseExit|refresh`, engaged after validation.
+ *   - Queries `lifecycle:visibility|hasFocus`, on the integrated observation only.
+ *   - Events `lifecycle:hidden|visible|focused|blurred|frozen|resumed|restored|closing`,
+ *     `guardResult`, `refreshed`, `failed`.
+ *
+ * Known limits (sheet, rubric 30): a closing may end the page before any final
+ * delivery; the guard must be set beforehand, and `closing` guarantees neither
+ * a veto nor a last save. The focus of an element outside a View is not the
+ * focus of the window (18.30).
+ */
 class LifecycleAdapter extends Adapter {
     get dependencies() {
         return {};
@@ -18476,6 +18560,32 @@ LifecycleAdapter.channel = Object
 builtin(LifecycleAdapter);
 
 const finite = (value, fallback) => typeof value === "number" && Number.isFinite(value) ? value : fallback;
+/**
+ * ScrollAdapter — the scrolling of the window and its restoration (sheet
+ * `docs/adaptateurs/defilement.md`, ADR-38).
+ *
+ * An adapter of the user interface, one per host (B.2): the scrolling of a
+ * container inside a part belongs to its View (D10). A `scroll` of the host
+ * carries no identifier of operation: it is of unknown antecedent, even right
+ * after a `scroll:to`, and it is coalesced to one per frame (D19).
+ *
+ * Its extension point is `projections`, as for the document (ADR-37):
+ *
+ * ```ts
+ * class ShopScroll extends ScrollAdapter {
+ *   protected override get projections() {
+ *     return scrollProjections({
+ *       dependencies: { listens: [RouterFeature.channel] },
+ *       on: { router: { routeChanged: ({ mode }, scroll) => mode === "push" && scroll.toTop() } }
+ *     });
+ *   }
+ * }
+ * ```
+ *
+ * The restoration on a traversal of the history stays the browser's
+ * (`scroll:restore` sets its mode); remembering a position by entry of the
+ * history is out of strate 3c (ADR-38).
+ */
 class ScrollAdapter extends Adapter {
     /** Derived from the projections: a subclass declares them there, never here (B.4). */
     get dependencies() {
@@ -18612,6 +18722,28 @@ const withEntries = (observation, changes) => {
     }
     return Object.freeze({ entries: Object.freeze(entries), unavailable: observation.unavailable });
 };
+/**
+ * StorageAdapter — the common base of the local and session storage adapters
+ * (sheets `docs/adaptateurs/stockage-local.md` and `docs/adaptateurs/stockage-session.md`, ADR-37).
+ *
+ * An adapter of the domain with several instances, one per key prefix, whose
+ * perimeters never extend one another (B.3). It exchanges JSON values: it
+ * serializes on writing, parses on reading, and keeps what it knows of each
+ * entry — present, known to be absent, or unavailable.
+ *
+ *   - Commands `<ns>:set|remove|clear|refresh`, engaged after validation (C.3).
+ *   - Queries `<ns>:get|keys`, on the integrated observation only (C.5).
+ *   - Events `<ns>:changed|changedElsewhere|refreshed|failed`.
+ *
+ * A change made by another document reaches it as a `storage` notification of
+ * unknown antecedent: it is integrated and announced, and grants no right to
+ * command (D18). The source is fixed by the class (`area`), never by the
+ * application (B.4).
+ *
+ * Known limits: a `clear` interrupted by the host has removed some entries and
+ * is announced by `failed`, the observation unchanged (a `refresh` reads the
+ * host again); `get` returns the union of the value types of the entries.
+ */
 class StorageAdapter extends ScopedAdapter {
     /** The perimeter of an instance is its key prefix (B.3). */
     static perimeter(params) {
@@ -18775,7 +18907,7 @@ StorageAdapter.part = "domain";
 
 /**
  * LocalStorageAdapter — the local storage of the host, one instance per key
- * prefix (sheet « stockage local », ADR-37). Shared by the documents of the
+ * prefix (sheet `docs/adaptateurs/stockage-local.md`, ADR-37). Shared by the documents of the
  * same origin, kept after the window is closed.
  *
  * ```ts
@@ -18789,7 +18921,7 @@ LocalStorageAdapter.category = "localStorage";
 LocalStorageAdapter.area = "localStorage";
 /**
  * SessionStorageAdapter — the session storage of the host, one instance per
- * key prefix (sheet « stockage de session », ADR-37). Kept for the session of
+ * key prefix (sheet `docs/adaptateurs/stockage-session.md`, ADR-37). Kept for the session of
  * the window only.
  */
 class SessionStorageAdapter extends StorageAdapter {
@@ -18822,6 +18954,15 @@ const orderBreakpoints = (declared) => {
     }
     return ordered;
 };
+/**
+ * ViewportAdapter — dimensions, breakpoints, orientation, preferences of the
+ * user and declared media queries (sheet `docs/adaptateurs/viewport.md`, ADR-38).
+ *
+ * An adapter of the domain, one per root, which changes nothing of the host.
+ * Its notifications are of unknown antecedent (C.4): a Feature may integrate
+ * them, never treat them as a decision of the user. `resized` is coalesced to
+ * one per frame of display (D19).
+ */
 class ViewportAdapter extends Adapter {
     get dependencies() {
         return {};
@@ -19589,7 +19730,7 @@ var _Behavior_params;
 /** @internal Gives a Behavior instance the parameters its View declared. */
 const GIVE_PARAMS = Symbol("bonsai.giveParams");
 /**
- * Behavior — reusable, blind part of the code of a View (ADR-21, théorie 16.7).
+ * Behavior — reusable, blind part of the code of a View (ADR-21, theory §16.7).
  * Same declarations as a View (`features`, `uiEvents`, `uiElements`,
  * `localState`, `templates` on its own keys) and the same handler contexts;
  * no `template`, no `composers`, no `behaviors`: it has no part.
@@ -19753,6 +19894,7 @@ _a$1 = ProjectionList, _ProjectionList_container = new WeakMap(), _ProjectionLis
 var _ProjectionSwitch_instances, _a, _ProjectionSwitch_start, _ProjectionSwitch_end, _ProjectionSwitch_branch, _ProjectionSwitch_nodes, _ProjectionSwitch_first, _ProjectionSwitch_findEnd, _ProjectionSwitch_mismatch;
 const START = /^bonsai-if:(-?\d+)$/;
 const END = "/bonsai-if";
+/** The conditional zone of a template: the active branch between two comment markers. */
 class ProjectionSwitch {
     /** Markers and content of a branch, as `create()` of a template inserts them. */
     static create(branch, content) {
@@ -20139,7 +20281,7 @@ function describeListens(parts) {
     });
 }
 /**
- * One treatment (théorie 16.7, ADR-17): the reactions, the View's first, then
+ * One treatment (theory §16.7, ADR-17): the reactions, the View's first, then
  * the N1 callbacks of each part whose local state changed, then one pass on
  * the bindings re-run by the Event or by those changes — all in the same unit.
  */
@@ -20367,6 +20509,11 @@ function bindLocal() {
 const stable = (value) => JSON.stringify(value ?? null, (_key, nested) => nested !== null && typeof nested === "object" && !Array.isArray(nested)
     ? Object.fromEntries(Object.entries(nested).sort(([left], [right]) => (left < right ? -1 : 1)))
     : nested);
+/**
+ * Composer — the pure decider of a slot (D12): from the state of the domain,
+ * it resolves which Views the slot holds, under which keys and with which
+ * parameters, and the kernel reconciles them by key (T3).
+ */
 class Composer {
     /**
      * Adapters of the host it listens to and queries (ADR-36), same shape as
@@ -20541,6 +20688,10 @@ function checkRoots(parameters) {
     }
 }
 
+/**
+ * Foundation — the root of the presentation (D3): it admits the body of the
+ * document and declares its slots, each given to a Composer.
+ */
 class Foundation {
     /** @internal Description given to the kernel by the Application. */
     [DESCRIBE](options) {
@@ -20684,7 +20835,7 @@ function checkFeatureAdapterReferences(feature, dependencies, adapters) {
     }
 }
 
-/** The DevTools, and the sink through which the Application feeds their listeners. */
+/** Creates the DevTools of an Application, reading its root once started (ADR-40). */
 function createDevTools(rootOf) {
     const listeners = new Set();
     const started = () => {
@@ -20772,6 +20923,11 @@ function createDevTools(rootOf) {
 }
 
 var _Application_instances, _Application_manifest, _Application_components, _Application_causalBound, _Application_onTrace, _Application_foundation, _Application_document, _Application_anchor, _Application_router, _Application_adapters, _Application_stop, _Application_release, _Application_started, _Application_root, _Application_featureInstances, _Application_serverState, _Application_traceLimit, _Application_devTools, _Application_startRoot, _Application_traceSink, _Application_validateManifest;
+/**
+ * The Application: the single entry point of a Bonsai program. It takes the
+ * Manifest of the Features and the Foundation, starts the root (§2.5, C.1),
+ * adopts the state rendered by the server (ADR-24), and stops everything.
+ */
 class Application {
     constructor(options) {
         _Application_instances.add(this);

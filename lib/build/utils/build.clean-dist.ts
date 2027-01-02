@@ -3,56 +3,56 @@ import fs from "fs-extra";
 import path from "path";
 
 /**
- * Nettoie le dossier dist d'un package spécifique
+ * Empties the dist folder of one package
  *
- * @param packagePath Chemin absolu vers le package
- * @returns Promise qui se résout quand le nettoyage est terminé
+ * @param packagePath Absolute path of the package
+ * @returns A promise resolved once the folder is emptied
  */
 async function cleanPackageDist(packagePath: string): Promise<void> {
   try {
     const distPath = path.join(packagePath, "dist");
 
-    // Vérifier si le dossier dist existe
+    // Does the dist folder exist?
     if (await fs.pathExists(distPath)) {
-      console.log(`Nettoyage du dossier: ${distPath}`);
-      // Supprimer le dossier dist
+      console.log(`Emptying the folder ${distPath}`);
+      // Remove the dist folder
       await fs.remove(distPath);
-      // Recréer un dossier dist vide
+      // Create it again, empty
       await fs.ensureDir(distPath);
     }
   } catch (error) {
-    console.error(`Erreur lors du nettoyage de ${packagePath}/dist:`, error);
+    console.error(`Error while emptying ${packagePath}/dist:`, error);
     throw error;
   }
 }
 
 /**
- * Nettoie tous les dossiers dist des packages et du framework à partir des informations de ComponentsAnalyzer
+ * Empties the dist folders of every package and of the framework, as ComponentsAnalyzer lists them
  *
- * @param components Résultat de ComponentsAnalyzer.analyze()
- * @returns Promise qui se résout quand le nettoyage est terminé
+ * @param components The result of ComponentsAnalyzer.analyze()
+ * @returns A promise resolved once every folder is emptied
  */
 export async function cleanAllDistFromComponents(
   components: TOrganizedComponents
 ): Promise<void> {
   try {
-    console.log("Démarrage du nettoyage de tous les dossiers dist...");
+    console.log("Emptying every dist folder...");
 
-    // Nettoyer le framework
+    // The framework
     if (components.framework?.rootPath) {
       await cleanPackageDist(components.framework.rootPath);
     }
 
-    // Nettoyer tous les packages
+    // Every package
     const cleanPromises = components.packages.map((packageInformation) =>
       cleanPackageDist(packageInformation.rootPath)
     );
 
     await Promise.all(cleanPromises);
 
-    console.log("Nettoyage de tous les dossiers dist terminé avec succès");
+    console.log("Every dist folder emptied successfully");
   } catch (error) {
-    console.error("Erreur lors du nettoyage des dossiers dist:", error);
+    console.error("Error while emptying the dist folders:", error);
     throw error;
   }
 }

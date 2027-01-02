@@ -36,6 +36,8 @@ import {
   uiElements,
   uiEvents
 } from "../../unit/domain/view-local/view-local.fixtures";
+type TUiEvents = typeof uiEvents;
+type TFeatures = typeof features;
 
 const template = <TData>(): TProjectionTemplate<TData> => ({
   create: () => ({}) as Node,
@@ -52,13 +54,13 @@ type _ok_shape = TViewContract<
   { step: number; tags: string[] }
 >;
 // @ts-expect-error — a local state holds serializable values only: no function
-type _ko_function = TViewContract<typeof features, typeof uiEvents, {}, { onDone: () => void }>;
+type _ko_function = TViewContract<TFeatures, TUiEvents, {}, { onDone: () => void }>;
 // @ts-expect-error — no Date either (TJsonSerializable)
-type _ko_date = TViewContract<typeof features, typeof uiEvents, {}, { at: Date }>;
+type _ko_date = TViewContract<TFeatures, TUiEvents, {}, { at: Date }>;
 
 // ─── Contexts ───────────────────────────────────────────────────────────────
 
-type TPlain = TViewContract<typeof features, typeof uiEvents>;
+type TPlain = TViewContract<TFeatures, TUiEvents>;
 
 const _contexts = (
   fact: TFactContext<TContract>,

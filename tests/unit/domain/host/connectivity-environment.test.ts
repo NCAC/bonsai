@@ -1,6 +1,6 @@
 /**
- * Test — the connectivity and environment adapters (sheets « connectivité »
- * et « environnement », ADR-38): closed world, independent facts, observation
+ * Test — the connectivity and environment adapters (sheets `docs/adaptateurs/connectivite.md`
+ * and `docs/adaptateurs/environnement.md`, ADR-38): closed world, independent facts, observation
  * integrated, refresh as the only fresh reading.
  *
  * @jest-environment jsdom
@@ -9,6 +9,7 @@
 import { ConnectivityAdapter, EnvironmentAdapter } from "@bonsai/host";
 import { afterEach, describe, expect, it } from "@jest/globals";
 import { drive, type TDrive } from "../../../helpers/drive";
+type TDriveType = typeof drive;
 
 const listened = [
   ...["online", "offline", "refreshed", "failed"].map((event) => ({
@@ -22,7 +23,7 @@ const listened = [
 ];
 
 let current: TDrive | null = null;
-const start = (adapters: NonNullable<Parameters<typeof drive>[1]>["adapters"]): TDrive => {
+const start = (adapters: NonNullable<Parameters<TDriveType>[1]>["adapters"]): TDrive => {
   current = drive({}, { document, adapters, listen: listened });
   return current;
 };

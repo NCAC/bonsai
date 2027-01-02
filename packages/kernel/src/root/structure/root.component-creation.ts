@@ -23,6 +23,12 @@ import { nextId, type TRootState } from "../root.state";
 import { captureInUnit, failUnit } from "../units/root.unit-failure";
 import { preparePartMaterialization } from "./root.part-materialization";
 
+/**
+ * Creates a component inside the current unit: its record, its Channel if it
+ * has one, its subscriptions, then its initialization (§2.5).
+ *
+ * @internal
+ */
 export function createComponent(
   state: TRootState,
   scope: TUnitScope & {

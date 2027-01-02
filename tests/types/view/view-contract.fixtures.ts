@@ -1,7 +1,7 @@
 /** Fixtures shared by the type tests of the View contract (tests/types/view/). */
 import { type TChannelToken } from "@bonsai/kernel";
 
-// ─── Fixtures : deux Features factices avec leurs TChannel ───────────────
+// ─── Fixtures: two placeholder Features with their TChannel ──────────────
 
 export type TCartChannel = {
   readonly commands: { addItem: { productId: string; quantity: number } };

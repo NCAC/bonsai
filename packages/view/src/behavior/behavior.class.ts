@@ -11,7 +11,7 @@ import type {
 export const GIVE_PARAMS = Symbol("bonsai.giveParams");
 
 /**
- * Behavior — reusable, blind part of the code of a View (ADR-21, théorie 16.7).
+ * Behavior — reusable, blind part of the code of a View (ADR-21, theory §16.7).
  * Same declarations as a View (`features`, `uiEvents`, `uiElements`,
  * `localState`, `templates` on its own keys) and the same handler contexts;
  * no `template`, no `composers`, no `behaviors`: it has no part.

@@ -8,6 +8,12 @@
 import type { TComponentRecord, TResourceRecord, TUnitScope } from "../root.records.types";
 import type { TRootState } from "../root.state";
 
+/**
+ * Destroys a component and its descendants, bottom up, inside the current unit;
+ * its parts leave the host once the unit validates (T3, A4.e).
+ *
+ * @internal
+ */
 export function destroyComponent(
   state: TRootState,
   { record, cause, unit }: TUnitScope & { readonly record: TComponentRecord }

@@ -33,7 +33,8 @@ import {
 
 /** A small Behavior on its own keys, without Features. */
 const hintUi = { hint: ui<HTMLElement>()(["click"], { cancelDefault: ["click"] }) };
-type THintContract = TBehaviorContract<{}, typeof hintUi>;
+type THintUi = typeof hintUi;
+type THintContract = TBehaviorContract<{}, THintUi>;
 class HintBehavior extends Behavior<THintContract> {
   get features() {
     return {};

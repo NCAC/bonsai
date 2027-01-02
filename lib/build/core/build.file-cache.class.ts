@@ -5,7 +5,7 @@ import { promises as fs } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Structure d'une entrée de cache
+ * An entry of the cache
  */
 type TCacheEntry = {
   hash: string;
@@ -13,7 +13,7 @@ type TCacheEntry = {
 };
 
 /**
- * Classe gérant le cache de build pour éviter de reconstruire des fichiers inchangés
+ * FileCache: the build cache, so that unchanged files are not built again
  */
 export class BuildCache {
   private static instance: BuildCache;
@@ -24,7 +24,7 @@ export class BuildCache {
   private initialized = false;
 
   /**
-   * Constructeur privé pour le singleton
+   * Private constructor of the singleton
    */
   private constructor() {
     this.logger = Logger.me();
@@ -37,7 +37,7 @@ export class BuildCache {
   }
 
   /**
-   * Obtenir l'instance du cache
+   * Returns the instance of the cache
    */
   public static me(): BuildCache {
     if (!BuildCache.instance) {
@@ -47,20 +47,20 @@ export class BuildCache {
   }
 
   /**
-   * Initialiser le cache
+   * Initializes the cache
    */
   public async initialize(clearCache = false): Promise<void> {
     if (this.initialized && !clearCache) return;
 
     try {
-      // Créer le dossier de cache s'il n'existe pas
+      // Create the cache folder if it does not exist
       await fs.mkdir(join(this.pathManager.rootPath, ".bonsai-cache"), {
         recursive: true
       });
 
       if (clearCache) {
         this.logger.info(
-          "[CACHE] Vidage explicite du cache de build (--clear-cache)"
+          "[CACHE] Build cache emptied on request (--clear-cache)"
         );
         this.cache.clear();
         await this.saveCache();
@@ -68,43 +68,43 @@ export class BuildCache {
         return;
       }
 
-      // Charger le cache existant
+      // Load the existing cache
       try {
         const cacheContent = await fs.readFile(this.cachePath, "utf-8");
         const cacheData = JSON.parse(cacheContent);
 
-        // Convertir l'objet en Map
+        // The object as a Map
         this.cache = new Map(Object.entries(cacheData));
         this.logger.debug(
-          `[CACHE] Cache chargé depuis le disque avec ${this.cache.size} entrées`
+          `[CACHE] Cache loaded from the disk with ${this.cache.size} entries`
         );
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
           this.logger.warn(
-            `[CACHE] Erreur lors du chargement du cache: ${error}`
+            `[CACHE] Error while loading the cache: ${error}`
           );
         }
         this.logger.info(
-          "[CACHE] Aucun cache trouvé, création d'un cache vierge (premier build ou cache supprimé)"
+          "[CACHE] No cache found: creating an empty one (first build, or cache removed)"
         );
       }
 
       this.initialized = true;
     } catch (error) {
       this.logger.error(
-        `[CACHE] Erreur lors de l'initialisation du cache: ${error}`
+        `[CACHE] Error while initializing the cache: ${error}`
       );
-      // Continuer sans cache en cas d'erreur
+      // On error, go on without a cache
       this.initialized = true;
     }
   }
 
   /**
-   * Sauvegarder le cache sur disque
+   * Saves the cache on disk
    */
   private async saveCache(): Promise<void> {
     try {
-      // Convertir la Map en objet pour le JSON
+      // The Map as an object, for JSON
       const cacheObject = Object.fromEntries(this.cache.entries());
       await fs.writeFile(
         this.cachePath,
@@ -114,14 +114,14 @@ export class BuildCache {
           2
         )
       );
-      this.logger.debug(`Cache sauvegardé avec ${this.cache.size} entrées`);
+      this.logger.debug(`Cache saved with ${this.cache.size} entries`);
     } catch (error) {
-      this.logger.error(`Erreur lors de la sauvegarde du cache: ${error}`);
+      this.logger.error(`Error while saving the cache: ${error}`);
     }
   }
 
   /**
-   * Calculer le hash d'un fichier
+   * Computes the hash of a file
    */
   private async calculateFileHash(filePath: string): Promise<string> {
     try {
@@ -129,15 +129,15 @@ export class BuildCache {
       return createHash("md5").update(content).digest("hex");
     } catch (error) {
       this.logger.error(
-        `Erreur lors du calcul du hash pour ${filePath}: ${error}`
+        `Error while computing the hash of ${filePath}: ${error}`
       );
-      // En cas d'erreur, retourner un hash unique pour forcer un rebuild
+      // On error, a unique hash, to force a rebuild
       return Date.now().toString();
     }
   }
 
   /**
-   * Vérifier si un fichier doit être rebuilder
+   * Whether a file must be built again
    */
   public async shouldRebuild(
     filePath: string,
@@ -147,27 +147,27 @@ export class BuildCache {
       await this.initialize();
     }
 
-    // Si le fichier de sortie n'existe pas, rebuild
+    // No output file: build it
     try {
       await fs.access(outPath);
     } catch {
       return true;
     }
 
-    // Calculer le hash actuel du fichier
+    // The current hash of the file
     const currentHash = await this.calculateFileHash(filePath);
 
-    // Vérifier s'il existe dans le cache
+    // Is it in the cache?
     const cacheEntry = this.cache.get(filePath);
 
     if (!cacheEntry || cacheEntry.hash !== currentHash) {
-      // Mettre à jour le cache
+      // Update the cache
       this.cache.set(filePath, {
         hash: currentHash,
         timestamp: Date.now()
       });
 
-      // Sauvegarder le cache (de manière asynchrone)
+      // Save the cache (asynchronously)
       this.saveCache().catch(() => {});
 
       return true;
@@ -177,7 +177,7 @@ export class BuildCache {
   }
 
   /**
-   * Invalider une entrée du cache
+   * Invalidates an entry of the cache
    */
   public async invalidateEntry(filePath: string): Promise<void> {
     if (!this.initialized) {
@@ -189,14 +189,14 @@ export class BuildCache {
   }
 
   /**
-   * Invalider toutes les entrées du cache pour un dossier
+   * Invalidates every entry of the cache under a folder
    */
   public async invalidateFolder(folderPath: string): Promise<void> {
     if (!this.initialized) {
       await this.initialize();
     }
 
-    // Supprimer toutes les entrées dont le chemin commence par folderPath
+    // Remove every entry whose path starts with folderPath
     for (const path of this.cache.keys()) {
       if (path.startsWith(folderPath)) {
         this.cache.delete(path);

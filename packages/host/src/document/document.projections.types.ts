@@ -6,7 +6,7 @@ import type { TDocumentChannel, TDocumentObservation } from "./document.channel.
  * Projections of the domain onto the document (A4.d, B.5, ADR-37): the only
  * extension point of `DocumentAdapter`. A subclass declares the Channels it
  * listens to and queries, and what each Event projects: the title
- * « (3) Mon panier » from `cart:itemAdded`. The dependencies of the document
+ * "(3) My cart" from `cart:itemAdded`. The dependencies of the document
  * are derived from it (B.4, ADR-36).
  */
 

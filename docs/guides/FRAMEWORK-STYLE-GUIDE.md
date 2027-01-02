@@ -40,6 +40,7 @@
 ## 📋 Table des matières
 
 1. [Principe directeur : Types d'abord, récompense ensuite](#1-principe-directeur--types-dabord-récompense-ensuite)
+   - [1.1 Ordre canonique d'un fichier de composant (S10)](#11-ordre-canonique-dun-fichier-de-composant-s10)
 2. [Conventions API TypeScript](#2-conventions-api-typescript)
 3. [Conventions de nommage](#3-conventions-de-nommage)
    - [3.4 Architecture de dossiers — par domaine, pas par type](#34-architecture-de-dossiers--par-domaine-pas-par-type)
@@ -141,6 +142,107 @@ Les **sélecteurs CSS**, les `id`, les `data-*` sont des **détails d'implément
 qui vivent dans `get uiElements()` — overridables par le Composer (ADR-21, ADR-14).
 Les modules contractuels (`TFeatureContract`, `TUIContract`, `TChannelDefinition`,
 `TStructure` et `TIntent` d'`Entity<TStructure, TIntent>`) sont le contrat immuable.
+
+### 1.1 Ordre canonique d'un fichier de composant (S10)
+
+Le fichier d'un composant suit les trois temps du §1 : déclarer les modules du contrat, composer le
+contrat, implémenter. Chaque module est une constante nommée, suivie de son type nommé ; chaque
+section porte un titre numéroté et chaque déclaration un commentaire d'intention, en anglais
+([S10, S11](CODE-STYLE-GUIDE.md#2-lisibilité-humaine)).
+
+| Composant | Sections, dans cet ordre |
+| --- | --- |
+| **View**, **Behavior** | 1. Features · 2. Adaptateurs · 3. UI · 4. Éléments · 5. Paramètres et état local · 6. Contrat · 7. Templates · 8. La classe |
+| **Composer** | 1. Features · 2. Views du catalogue · 3. Contrat · 4. La classe |
+| **Feature** | 1. Channel (Commands, Events, Queries) · 2. Dépendances · 3. Contexte · 4. La classe |
+| **Entity** | 1. État · 2. Intents · 3. La classe |
+
+Une section sans objet est omise, et la numérotation se resserre.
+
+Dans la classe, les membres suivent aussi un ordre fixe, chaque groupe précédé d'un commentaire :
+
+1. les **déclarations** (`features`, `adapters`, `uiEvents`, `uiElements`, `markup`, `templates`,
+   `localState`, `composers`, `behaviors`) ;
+2. **`onCreated`** (ADR-47) ;
+3. les **handlers d'Event**, puis les **callbacks de l'état local** ;
+4. les **handlers de faits** de l'hôte ;
+5. les **méthodes privées** (`#…`), dans l'ordre de leur premier appel.
+
+```ts
+/**
+ * The header: the brand, the cart and the account, always visible, and the
+ * menu of the categories, folded behind its button below the first breakpoint.
+ */
+
+// ─── 1. Features: what the header listens to and queries ───────────────────
+
+/** The cart, for its number of items; the account, for the name of the user. */
+const headerFeatures = {
+  cart: { feature: CartFeature, listens: ["changed"], triggers: [], queries: ["summary"] },
+  account: { feature: AccountFeature, listens: ["userChanged"], triggers: [], queries: ["user"] }
+} as const satisfies TFeatureContract;
+type THeaderFeatures = typeof headerFeatures;
+
+// ─── 2. UI: the elements the header writes or listens to ──────────────────
+
+const headerUi = {
+  /** The number of items in the cart, kept up to date. */
+  cartCount: ui<HTMLElement>()([]),
+  /** The button that unfolds the menu on a small screen. */
+  menuToggle: ui<HTMLButtonElement>()(["click"])
+} satisfies TUIContract;
+type THeaderUi = typeof headerUi;
+
+// ─── 3. Elements: the ROCS class of each key ───────────────────────────────
+
+const headerElements = {
+  cartCount: ".ShopNavigation-cartCount",
+  menuToggle: ".CategoryMenu-toggle"
+} satisfies TUIElements<THeaderUi>;
+
+// ─── 4. Parameters and local state ─────────────────────────────────────────
+
+/** The header receives nothing from its Composer. */
+type THeaderParams = Record<never, never>;
+/** Whether the menu is unfolded: a presentation state, not the domain's. */
+type THeaderLocal = { menuOpen: boolean };
+
+// ─── 5. Contract ───────────────────────────────────────────────────────────
+
+type THeaderContract = TViewContract<THeaderFeatures, THeaderUi, THeaderParams, THeaderLocal>;
+
+// ─── 6. The View ───────────────────────────────────────────────────────────
+
+export class HeaderView extends View<THeaderContract> implements TViewCallbacks<THeaderContract> {
+  // Declarations
+  get features() {
+    return headerFeatures;
+  }
+  // …
+
+  // Creation: the first projection (ADR-47)
+  onCreated(context: TCreatedContext<THeaderContract>): void {
+    this.#showCart(context);
+  }
+
+  // Events of the domain
+  onCartChangedEvent(_payload: unknown, context: TEventContext<THeaderContract>): void {
+    this.#showCart(context);
+  }
+
+  // Facts of the host
+  onMenuToggleClick(_fact: TFact, context: TFactContext<THeaderContract>): void {
+    context.updateLocal((draft) => {
+      draft.menuOpen = !draft.menuOpen;
+    });
+  }
+
+  // Private
+  #showCart(context: TEventContext<THeaderContract>): void {
+    this.getUI("cartCount").text(String(context.query("cart:summary", null).count));
+  }
+}
+```
 
 ---
 

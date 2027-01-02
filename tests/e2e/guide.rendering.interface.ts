@@ -1,8 +1,8 @@
 /**
- * Gate du guide du rendu — l'interface (docs/guides/RENDERING-GUIDE.md) : la
- * même liste de tâches projetée aux trois niveaux, `getUI` dans un handler (N1),
- * un template écrit à la main (N2), un template Pug compilé (N3). Les sections
- * marquées `// ───` figurent telles quelles dans le guide.
+ * Gate of the rendering guide — the interface (docs/guides/RENDERING-GUIDE.md):
+ * the same list of tasks projected at the three levels, `getUI` in `onCreated`
+ * and the handlers (N1), a template written by hand (N2), a compiled Pug
+ * template (N3). The sections opened by `// ───` appear as they are in the guide.
  */
 
 import {
@@ -24,8 +24,9 @@ import type { TFilter } from "./guide.rendering.domain";
 import { TasksFeature } from "./guide.rendering.domain";
 import { GuideRenderingTaskListTemplate } from "./guide.rendering.task-list.template";
 
-// ─── Niveau 1 : getUI dans un handler ───────────────────────────────────────
+// ─── 1. Level 1: getUI in onCreated and in the handlers ────────────────────
 
+/** The tasks: the View listens to their changes and queries the number left. */
 const remainingFeatures = {
   tasks: {
     feature: TasksFeature,
@@ -34,9 +35,16 @@ const remainingFeatures = {
     queries: ["remaining"] as const
   }
 } satisfies TFeatureContract;
-const remainingUi = { count: ui<HTMLElement>()([]) } satisfies TUIContract;
-type TRemainingContract = TViewContract<typeof remainingFeatures, typeof remainingUi>;
+type TRemainingFeatures = typeof remainingFeatures;
 
+/** The only element the View writes: the counter. */
+const remainingUi = { count: ui<HTMLElement>()([]) } satisfies TUIContract;
+type TRemainingUi = typeof remainingUi;
+
+/** The contract: the Features and the UI above. */
+type TRemainingContract = TViewContract<TRemainingFeatures, TRemainingUi>;
+
+/** Shows the number of tasks left, written by getUI. */
 export class RemainingView extends View<TRemainingContract>
   implements TViewCallbacks<TRemainingContract>
 {
@@ -52,34 +60,38 @@ export class RemainingView extends View<TRemainingContract>
   override get markup() {
     return `<p>Reste <strong data-ui="count">0</strong> tâche(s)</p>`;
   }
-  // N1 : à la création, la View lit l'état du domaine et l'écrit (ADR-47)…
+
+  // At its creation, the View reads the state of the domain and writes it (ADR-47)…
   onCreated(context: TCreatedContext<TRemainingContract>): void {
     this.#show(context.query("tasks:remaining", null));
   }
-  // … puis le handler de l'Event écrit chaque changement.
+
+  // … then the handler of the Event writes each change.
   onTasksChangedEvent({ remaining }: { remaining: number }): void {
     this.#show(remaining);
   }
+
   #show(remaining: number): void {
     this.getUI("count").text(String(remaining));
   }
 }
 
-// ─── Niveau 2 : un template écrit à la main ─────────────────────────────────
+// ─── 2. Level 2: a template written by hand ────────────────────────────────
 
-/** Le texte d'un compteur : créé, adopté sur un DOM pré-rendu, puis projeté. */
+/** The text of a counter: created, adopted on a DOM rendered beforehand, then projected. */
 const remainingText: TProjectionTemplate<number, HTMLElement> = {
-  // SPA : le contenu créé depuis les données, inséré dans l'élément de la clé.
+  // SPA: the content created from the data, inserted in the element of the key.
   create: (remaining) => document.createTextNode(`${remaining} à faire`),
-  // Hydratation : l'élément rendu par le serveur est adopté tel quel.
+  // Hydration: the element rendered by the server is adopted as it is.
   setup: (element) => element,
-  // Chaque projection écrit seulement ce qui change.
+  // Each projection writes only what changes.
   project: (element, remaining) => {
     const text = `${remaining} à faire`;
     if (element.textContent !== text) element.textContent = text;
   }
 };
 
+/** The tasks, for the number left. */
 const summaryFeatures = {
   tasks: {
     feature: TasksFeature,
@@ -88,21 +100,29 @@ const summaryFeatures = {
     queries: ["remaining"] as const
   }
 } satisfies TFeatureContract;
-const summaryUi = { summary: ui<HTMLElement>()([]) } satisfies TUIContract;
-type TSummaryContract = TViewContract<typeof summaryFeatures, typeof summaryUi>;
+type TSummaryFeatures = typeof summaryFeatures;
 
+/** The element that the template fills. */
+const summaryUi = { summary: ui<HTMLElement>()([]) } satisfies TUIContract;
+type TSummaryUi = typeof summaryUi;
+
+/** The contract: the Features and the UI above. */
+type TSummaryContract = TViewContract<TSummaryFeatures, TSummaryUi>;
+
+/** The key of the binding is a UI key: the template fills the element `summary`. */
 const summaryTemplates = {
-  // La clé du binding est une clé UI : le template remplit l'élément `summary`.
   summary: bind<TSummaryContract>()({
     template: remainingText,
-    query: "tasks:remaining", // lue à la création, puis à chaque Event de `on`
+    query: "tasks:remaining", // read at creation, then on each Event of `on`
     params: null,
     on: ["tasks:changed"]
   })
 } as const;
+type TSummaryTemplates = typeof summaryTemplates;
 
+/** Shows the number of tasks left, projected by its template. */
 export class SummaryView extends View<TSummaryContract>
-  implements TViewCallbacks<TSummaryContract, typeof summaryTemplates>
+  implements TViewCallbacks<TSummaryContract, TSummaryTemplates>
 {
   get features() {
     return summaryFeatures;
@@ -121,9 +141,9 @@ export class SummaryView extends View<TSummaryContract>
   }
 }
 
-// ─── Niveau 3 : un template Pug compilé ─────────────────────────────────────
+// ─── 3. Level 3: a compiled Pug template ───────────────────────────────────
 
-/** Les données du template Pug (`//- @data`) : ce que `select` prépare. */
+/** The data of the Pug template (`//- @data`): what `select` prepares. */
 export type TTaskListData = {
   readonly empty: boolean;
   readonly tasks: readonly {
@@ -134,6 +154,7 @@ export type TTaskListData = {
   }[];
 };
 
+/** The tasks: the View adds and toggles them, and lists them by filter. */
 const listFeatures = {
   tasks: {
     feature: TasksFeature,
@@ -142,7 +163,9 @@ const listFeatures = {
     queries: ["list"] as const
   }
 } satisfies TFeatureContract;
+type TListFeatures = typeof listFeatures;
 
+/** The list, its buttons, and the form that adds a task. */
 const listUi = {
   list: ui<HTMLElement>()([]),
   toggle: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }),
@@ -150,24 +173,23 @@ const listUi = {
   title: ui<HTMLInputElement>()(["input"], { capture: ["value"] }),
   form: ui<HTMLFormElement>()(["submit"], { cancelDefault: ["submit"] })
 } satisfies TUIContract;
+type TListUi = typeof listUi;
 
+/** The filter and the title being typed: a presentation state, not the domain's. */
 type TListLocal = { filter: TFilter; title: string };
-type TListContract = TViewContract<
-  typeof listFeatures,
-  typeof listUi,
-  Record<never, never>,
-  TListLocal
->;
 
+/** The contract, with the local state. */
+type TListContract = TViewContract<TListFeatures, TListUi, Record<never, never>, TListLocal>;
+
+/** `bindLocal`: the binding also reads the local state, and runs again when `filter` changes. */
 const listTemplates = {
-  // `bindLocal` : le binding lit aussi l'état local, et se rejoue quand `filter` change.
   list: bindLocal<TListContract>()({
     template: GuideRenderingTaskListTemplate,
     query: "tasks:list",
     params: (_params, local) => ({ filter: local.filter }),
     local: ["filter"],
     on: ["tasks:changed"],
-    // `select` dérive la présentation, sans effet (A4.d).
+    // `select` derives the presentation, without any effect (A4.d).
     select: (tasks) => ({
       empty: tasks.length === 0,
       tasks: tasks.map((task) => ({
@@ -179,9 +201,11 @@ const listTemplates = {
     })
   })
 } as const;
+type TListTemplates = typeof listTemplates;
 
+/** The list of the tasks, its filter, and the form that adds one. */
 export class TaskListView extends View<TListContract>
-  implements TViewCallbacks<TListContract, typeof listTemplates>
+  implements TViewCallbacks<TListContract, TListTemplates>
 {
   get features() {
     return listFeatures;
@@ -211,6 +235,7 @@ export class TaskListView extends View<TListContract>
     return { filter: "all", title: "" };
   }
 
+  // The title is kept in the local state as it is typed.
   onTitleInput(fact: TFact<never, "value">, context: TFactContext<TListContract>): void {
     context.updateLocal((draft) => {
       draft.title = fact.value.trim();
@@ -219,7 +244,7 @@ export class TaskListView extends View<TListContract>
   onFormSubmit(_fact: TFact, context: TFactContext<TListContract>): void {
     context.trigger("tasks:add", { title: context.local.title });
   }
-  // La tâche cliquée est l'élément `data-item-id` qui contient le bouton (capture, ADR-23).
+  // The task clicked is the element `data-item-id` that holds the button (capture, ADR-23).
   onToggleClick(fact: TFact<"itemId">, context: TFactContext<TListContract>): void {
     if (fact.data.itemId !== null) context.trigger("tasks:toggle", { id: fact.data.itemId });
   }

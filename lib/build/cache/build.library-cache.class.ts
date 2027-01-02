@@ -54,7 +54,7 @@ export class LibraryCache implements ICacheStrategy<{ libraryName: string }> {
         this.cacheStore = new Map(Object.entries(JSON.parse(data)));
         // eslint-disable-next-line no-console
         console.info(
-          `[CACHE][DEBUG] library-cache.json chargé (${this.cacheStore.size} entrées)`
+          `[CACHE][DEBUG] library-cache.json loaded (${this.cacheStore.size} entries)`
         );
       } else {
         // eslint-disable-next-line no-console
@@ -65,7 +65,7 @@ export class LibraryCache implements ICacheStrategy<{ libraryName: string }> {
       }
     } catch (error) {
       // eslint-disable-next-line no-console
-      console.warn(`[CACHE][DEBUG] Erreur lors du chargement du cache:`, error);
+      console.warn(`[CACHE][DEBUG] Error while loading the cache:`, error);
       this.cacheStore = new Map();
     }
   }
@@ -85,12 +85,12 @@ export class LibraryCache implements ICacheStrategy<{ libraryName: string }> {
       );
       // eslint-disable-next-line no-console
       console.info(
-        `[CACHE][DEBUG] library-cache.json écrit (${this.cacheStore.size} entrées)`
+        `[CACHE][DEBUG] library-cache.json written (${this.cacheStore.size} entries)`
       );
     } catch (error) {
       // eslint-disable-next-line no-console
       console.error(
-        `[CACHE] Erreur lors de l'écriture du cache library-cache.json :`,
+        `[CACHE] Error while writing the cache library-cache.json:`,
         error
       );
     }
@@ -102,7 +102,7 @@ export class LibraryCache implements ICacheStrategy<{ libraryName: string }> {
   public async getLibraryVersion(libraryName: string): Promise<string | null> {
     const organized = this.componentsRegistry.organizedComponents;
     if (!organized) {
-      throw new Error("Le registry n'a pas encore collecté les composants");
+      throw new Error("The registry has not collected the components yet");
     }
     const packageInformation = [...organized.libraries, ...organized.packages].find(
       (packageInformation) => packageInformation.name === libraryName
@@ -193,7 +193,7 @@ export class LibraryCache implements ICacheStrategy<{ libraryName: string }> {
       await this.saveCacheToDisk();
     } catch (error) {
       console.error(
-        `[CACHE] Erreur lors de l'écriture du cache library-cache.json :`,
+        `[CACHE] Error while writing the cache library-cache.json:`,
         error
       );
       return false;

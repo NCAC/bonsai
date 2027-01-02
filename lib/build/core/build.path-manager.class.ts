@@ -2,61 +2,61 @@ import fileSystem from "fs-extra";
 import { dirname, join } from "node:path";
 
 /**
- * Gestionnaire de chemins pour l'application Bonsai.
- * Cette classe est responsable de fournir les chemins vers les différentes
- * parties de l'application de manière centralisée.
+ * PathManager: the paths of the Bonsai repository.
+ * The single place that gives the paths of the different
+ * parts of the repository.
  *
- * Elle est implémentée comme un singleton pour garantir l'unicité
- * des chemins dans toute l'application.
+ * It is a singleton, so that every part of the build
+ * sees the same paths.
  */
 export class PathManager {
   private static instance: PathManager;
 
   /**
-   * Chemin racine de l'application Bonsai
+   * Root path of the Bonsai repository
    */
   private readonly _rootPath: string;
 
   /**
-   * Chemin vers le dossier des packages
+   * Path of the packages folder
    */
   private readonly _packagesPath: string;
 
   /**
-   * Chemin vers le dossier des outils
+   * Path of the tools folder
    */
   private readonly _toolsPath: string;
 
   /**
-   * Chemin vers le dossier lib
+   * Path of the lib folder
    */
   private readonly _libPath: string;
 
   /**
-   * Chemin vers le framework Bonsai
+   * Path of the Bonsai framework
    */
   private readonly _frameworkPath: string;
 
   /**
-   * Constructeur privé pour empêcher l'instanciation directe
+   * Private constructor: no direct instantiation
    */
   private constructor() {
-    // Déterminer le chemin racine de façon fiable
+    // Find the root path reliably
     this._rootPath = this.findRootPath();
 
-    // Initialiser les autres chemins
+    // The other paths
     this._packagesPath = join(this._rootPath, "packages");
     this._toolsPath = join(this._rootPath, "tools");
     this._libPath = join(this._rootPath, "lib");
     this._frameworkPath = join(this._rootPath, "core");
 
     console.log(
-      `PathManager initialisé avec le chemin racine: ${this._rootPath}`
+      `PathManager initialized with the root path ${this._rootPath}`
     );
   }
 
   /**
-   * Méthode pour accéder à l'instance unique du PathManager
+   * Returns the single instance of the PathManager
    */
   public static me(): PathManager {
     if (!PathManager.instance) {
@@ -66,16 +66,16 @@ export class PathManager {
   }
 
   /**
-   * Trouve le chemin racine de l'application Bonsai
-   * en recherchant des fichiers/dossiers caractéristiques
+   * Finds the root path of the Bonsai repository,
+   * by looking for the files and folders that mark it
    */
   private findRootPath(): string {
-    // Commencer par le répertoire de travail actuel
+    // Start from the current working directory
     let currentDirectory = process.cwd();
 
-    // Monter dans l'arborescence jusqu'à trouver le dossier racine
+    // Walk up the tree until the root folder is found
     while (currentDirectory !== "/") {
-      // Vérifier si c'est le dossier racine de bonsai en cherchant des fichiers/dossiers caractéristiques
+      // Is it the root of Bonsai? Look for the files and folders that mark it
       if (
         fileSystem.existsSync(join(currentDirectory, "bonsai-components.yaml")) &&
         fileSystem.existsSync(join(currentDirectory, "packages")) &&
@@ -84,10 +84,10 @@ export class PathManager {
         return currentDirectory;
       }
 
-      // Remonter d'un niveau
+      // One level up
       const parentDirectory = dirname(currentDirectory);
 
-      // Si on ne peut plus remonter, arrêter la recherche
+      // Cannot go further up: stop
       if (parentDirectory === currentDirectory) {
         break;
       }
@@ -95,77 +95,77 @@ export class PathManager {
       currentDirectory = parentDirectory;
     }
 
-    // Si on n'a pas trouvé, utiliser le répertoire courant
-    // avec un avertissement
+    // Not found: the current directory,
+    // with a warning
     console.warn(
-      `⚠️ Impossible de déterminer le chemin racine de Bonsai. Utilisation de ${process.cwd()} par défaut.`
+      `⚠️ Cannot find the root path of Bonsai. Using ${process.cwd()} instead.`
     );
     return process.cwd();
   }
 
   /**
-   * Chemin racine de l'application
+   * Root path of the repository
    */
   get rootPath(): string {
     return this._rootPath;
   }
 
   /**
-   * Chemin vers le dossier des packages
+   * Path of the packages folder
    */
   get packagesPath(): string {
     return this._packagesPath;
   }
 
   /**
-   * Chemin vers le dossier des outils
+   * Path of the tools folder
    */
   get toolsPath(): string {
     return this._toolsPath;
   }
 
   /**
-   * Chemin vers le dossier lib
+   * Path of the lib folder
    */
   get libraryPath(): string {
     return this._libPath;
   }
 
   /**
-   * Chemin vers le framework Bonsai
+   * Path of the Bonsai framework
    */
   get frameworkPath(): string {
     return this._frameworkPath;
   }
 
   /**
-   * Crée un chemin absolu à partir d'un chemin relatif à la racine de l'application
+   * Absolute path from a path relative to the root of the repository
    *
-   * @param relativePath Chemin relatif à la racine de l'application
-   * @returns Chemin absolu
+   * @param relativePath Path relative to the root of the repository
+   * @returns The absolute path
    */
   public resolve(...relativePath: string[]): string {
     return join(this._rootPath, ...relativePath);
   }
 
   /**
-   * Crée un chemin absolu vers un package à partir du nom du package
+   * Absolute path of a package, from its name
    *
-   * @param packageName Nom du package (avec ou sans @bonsai/)
-   * @returns Chemin absolu vers le package
+   * @param packageName Name of the package (with or without @bonsai/)
+   * @returns Absolute path of the package
    */
   public resolvePackage(packageName: string): string {
-    // Supprimer le préfixe @bonsai/ s'il existe
+    // Remove the prefix @bonsai/, if any
     const normalizedName = packageName.replace(/^@bonsai\//, "");
     return join(this._packagesPath, normalizedName);
   }
 
   /**
-   * Crée un chemin absolu vers un fichier dans un package
+   * Absolute path of a file inside a package
    *
-   * @param packageName Nom du package (avec ou sans @bonsai/)
-   * @param relativePath Chemin relatif dans le package
-   * @returns Chemin absolu vers le fichier dans le package
+   * @param packageName Name of the package (with or without @bonsai/)
+   * @param relativePath Path relative to the package
+   * @returns Absolute path of the file inside the package
    */
   public resolvePackageFile(
     packageName: string,
@@ -175,10 +175,10 @@ export class PathManager {
   }
 
   /**
-   * Vérifie si un chemin existe
+   * Whether a path exists
    *
-   * @param filePath Chemin à vérifier
-   * @returns true si le chemin existe, false sinon
+   * @param filePath Path to check
+   * @returns true if the path exists, false otherwise
    */
   public exists(filePath: string): boolean {
     return fileSystem.existsSync(filePath);

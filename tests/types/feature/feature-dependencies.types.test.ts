@@ -156,7 +156,8 @@ describe("Declared dependencies of a Feature (P2, I17)", () => {
       listens: [catalogToken],
       queries: [catalogToken, stockToken]
     } as const satisfies TFeatureDependencies;
-    type TWiderContext = TFeatureContext<TCartChannel, CounterEntity, typeof widerDependencies>;
+    type TWiderDependencies = typeof widerDependencies;
+    type TWiderContext = TFeatureContext<TCartChannel, CounterEntity, TWiderDependencies>;
 
     abstract class LyingFeature
       extends Feature<CounterEntity, TCartChannel, "cart", TCartFeatureDependencies>
@@ -216,9 +217,10 @@ describe("Declared dependencies of a Feature (P2, I17)", () => {
       queries: [catalogToken],
       dependsOn: [stockToken]
     } as const satisfies TFeatureDependencies;
+    type TDependencies = typeof dependencies;
 
     abstract class StartupFeature extends // @ts-expect-error TS2344 — "stock" is in dependsOn but not in queries
-    Feature<CounterEntity, TCartChannel, "cart", typeof dependencies> {}
+    Feature<CounterEntity, TCartChannel, "cart", TDependencies> {}
     void StartupFeature;
   });
 

@@ -39,11 +39,17 @@ export const badgeFeatures = {
     queries: ["total"] as const
   }
 } satisfies TFeatureContract;
+type TBadgeFeatures = typeof badgeFeatures;
+/** The level of the stock, written by the badge. */
 export const badgeUiEvents = { level: ui<HTMLElement>()([]) } satisfies TUIContract;
+type TBadgeUiEvents = typeof badgeUiEvents;
+/** The selector of the level. */
 export const badgeUiElements = { level: "[data-ui='level']" } satisfies TUIElements<
-  typeof badgeUiEvents
+  TBadgeUiEvents
 >;
-export type TBadgeContract = TViewContract<typeof badgeFeatures, typeof badgeUiEvents>;
+/** The contract of the badge. */
+export type TBadgeContract = TViewContract<TBadgeFeatures, TBadgeUiEvents>;
+/** Shows the total level of the stock, on each change. */
 export class StockBadgeView extends View<TBadgeContract> implements TViewCallbacks<TBadgeContract> {
   get features() {
     return badgeFeatures;
@@ -61,8 +67,10 @@ export class StockBadgeView extends View<TBadgeContract> implements TViewCallbac
     this.getUI("level").text(String(context.query("stock:total", null)));
   }
 }
+type TStockBadgeViewClass = typeof StockBadgeView;
+/** Always composes the badge of the stock. */
 export class BadgeComposer
-  extends Composer<TComposerContract<Record<string, never>, { badge: typeof StockBadgeView }>>
+  extends Composer<TComposerContract<Record<string, never>, { badge: TStockBadgeViewClass }>>
 {
   get features() {
     return {};
@@ -91,19 +99,25 @@ export const productFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TProductFeatures = typeof productFeatures;
+/** The card of a product and its button that adds it to the cart. */
 export const productUiEvents = {
   card: ui<HTMLDivElement>()([]),
   add: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
+type TProductUiEvents = typeof productUiEvents;
+/** The selector of each key. */
 export const productUiElements = { card: "[data-ui='card']", add: ".add" } satisfies TUIElements<
-  typeof productUiEvents
+  TProductUiEvents
 >;
+/** The contract of a product card, with the product as parameter. */
 export type TProductContract = TViewContract<
-  typeof productFeatures,
-  typeof productUiEvents,
+  TProductFeatures,
+  TProductUiEvents,
   { productId: string }
 >;
 
+/** The card, projected from the product. */
 export const productTemplates = {
   card: bind<TProductContract>()({
     template: ProductCardTemplate,
@@ -112,9 +126,11 @@ export const productTemplates = {
     on: ["catalog:productsChanged"]
   })
 } as const;
+type TProductTemplates = typeof productTemplates;
 
+/** A product card: adds the product to the cart. */
 export class ProductView extends View<TProductContract>
-  implements TViewCallbacks<TProductContract, typeof productTemplates>
+  implements TViewCallbacks<TProductContract, TProductTemplates>
 {
   get features() {
     return productFeatures;
@@ -149,15 +165,21 @@ export const summaryFeatures = {
     queries: ["count", "total"] as const
   }
 } satisfies TFeatureContract;
+type TSummaryFeatures = typeof summaryFeatures;
+/** The count and the total of the cart. */
 export const summaryUiEvents = {
   count: ui<HTMLElement>()([]),
   total: ui<HTMLElement>()([])
 } satisfies TUIContract;
+type TSummaryUiEvents = typeof summaryUiEvents;
+/** The selector of each key. */
 export const summaryUiElements = {
   count: "[data-ui='count']",
   total: "[data-ui='total']"
-} satisfies TUIElements<typeof summaryUiEvents>;
-export type TSummaryContract = TViewContract<typeof summaryFeatures, typeof summaryUiEvents>;
+} satisfies TUIElements<TSummaryUiEvents>;
+/** The contract of the summary. */
+export type TSummaryContract = TViewContract<TSummaryFeatures, TSummaryUiEvents>;
+/** The summary of the cart. */
 export class CartSummaryView extends View<TSummaryContract>
   implements TViewCallbacks<TSummaryContract>
 {
@@ -178,6 +200,7 @@ export class CartSummaryView extends View<TSummaryContract>
     this.getUI("total").text(context.query("cart:total", null).toFixed(2));
   }
 }
+type TCartSummaryViewClass = typeof CartSummaryView;
 
 // ─── Composers and Foundation ───────────────────────────────────────────────
 
@@ -188,11 +211,16 @@ export const catalogComposerFeatures = {
     queries: ["products"] as const
   }
 };
+type TCatalogComposerFeatures = typeof catalogComposerFeatures;
+/** One View per product. */
 export const catalogViews = { product: ProductView };
+type TCatalogViews = typeof catalogViews;
+/** The contract of the catalogue Composer. */
 export type TCatalogComposer = TComposerContract<
-  typeof catalogComposerFeatures,
-  typeof catalogViews
+  TCatalogComposerFeatures,
+  TCatalogViews
 >;
+/** One product card per product of the catalogue, keyed by its identifier. */
 export class CatalogComposer extends Composer<TCatalogComposer> {
   get features() {
     return catalogComposerFeatures;
@@ -209,8 +237,9 @@ export class CatalogComposer extends Composer<TCatalogComposer> {
     }));
   }
 }
+/** Always composes the summary of the cart. */
 export class SummaryComposer
-  extends Composer<TComposerContract<Record<string, never>, { summary: typeof CartSummaryView }>>
+  extends Composer<TComposerContract<Record<string, never>, { summary: TCartSummaryViewClass }>>
 {
   get features() {
     return {};
@@ -222,6 +251,7 @@ export class SummaryComposer
     return [{ view: "summary" as const, key: "summary" }];
   }
 }
+/** The page: the catalogue and the summary. */
 export class Page extends Foundation {
   get composers() {
     return {
@@ -235,6 +265,7 @@ export class Page extends Foundation {
 
 export const select = <TElement extends Element>(selector: string): TElement =>
   document.querySelector(selector) as TElement;
+// ─── Test harness: read and drive the page ─────────────────────────────────
 export const card = (id: string): HTMLElement => select(`article[data-product-id='${id}']`);
 export const cards = (): string[] =>
   Array.from(document.querySelectorAll("article")).map((element) =>

@@ -13,7 +13,7 @@ import {
 import { cleanOutputDirectory, ensureOutputDirectoryExists } from "./build.output-directory";
 
 /**
- * Classe principale pour le build des composants
+ * Builder: builds the components, one bundle each
  */
 export class Builder {
   private static instance: Builder;
@@ -23,7 +23,7 @@ export class Builder {
   private watchers: Map<string, { close: () => Promise<void> }> = new Map();
 
   /**
-   * Constructeur privé pour le singleton
+   * Private constructor of the singleton
    */
   private constructor() {
     this.logger = Logger.me();
@@ -31,7 +31,7 @@ export class Builder {
   }
 
   /**
-   * Obtenir l'instance du builder
+   * Returns the instance of the builder
    */
   public static me(): Builder {
     if (!Builder.instance) {
@@ -41,33 +41,33 @@ export class Builder {
   }
 
   /**
-   * Construire une bibliothèque externe
-   * Génère un bundle JS et DTS isolé dans une IIFE avec toutes les fonctionnalités exportées à plat
+   * Builds an external library
+   * Generates a JS and DTS bundle, isolated in an IIFE, with every feature exported flat
    */
   public async buildLibrary(component: TPackage): Promise<boolean> {
     const componentName = component.name;
     this.logger.info(`Building library: ${componentName}`);
 
     try {
-      // Nettoyer le dossier de sortie si demandé
+      // Empty the output folder, if asked
       if (this.buildOptions.all.clean) {
         await cleanOutputDirectory(component.distPath);
       }
 
-      // S'assurer que le dossier de sortie existe
+      // Make sure the output folder exists
       await ensureOutputDirectoryExists(component.outJsFile);
 
-      // Créer la configuration Rollup — passe JS uniquement (format ES)
-      // La passe DTS est effectuée globalement dans buildFramework (ADR-29)
+      // The Rollup configuration — JavaScript pass only (ES format)
+      // The DTS pass runs once, for everything, in buildFramework (ADR-29)
       const jsRollupConfig = createComponentJsRollupConfig(component, {
         rootPath: this.pathManager.rootPath,
-        // Utiliser le chemin dist + nom de fichier sans le "dist/" au milieu
+        // The dist path and the file name, without a "dist/" in the middle
         file: join(component.distPath, component.outJsFile.split("/").pop() || ""),
         importHelpers: true
       });
 
-      // Effectuer le build JS
-      this.logger.info(`Génération du bundle JS pour ${componentName}...`);
+      // Build the JavaScript
+      this.logger.info(`Generating the JavaScript bundle of ${componentName}...`);
       const jsBundle = await rollup(jsRollupConfig);
       await jsBundle.write(jsRollupConfig.output as any);
       await jsBundle.close();
@@ -76,7 +76,7 @@ export class Builder {
       return true;
     } catch (error) {
       this.logger.error(
-        `Erreur lors du build de la library ${componentName}:`,
+        `Error while building the library ${componentName}:`,
         error
       );
       return false;
@@ -92,12 +92,12 @@ export class Builder {
     this.logger.info(`📝 Building types-only package: ${componentName}`);
 
     try {
-      // Nettoyer le dossier de sortie si demandé
+      // Empty the output folder, if asked
       if (this.buildOptions.all.clean) {
         await cleanOutputDirectory(component.distPath);
       }
 
-      // S'assurer que le dossier de sortie existe
+      // Make sure the output folder exists
       await ensureOutputDirectoryExists(component.outDtsFile);
 
       // For types-only packages, we need to copy the existing index.d.ts
@@ -151,7 +151,7 @@ export class Builder {
       return true;
     } catch (error) {
       this.logger.error(
-        `Erreur lors du build du package types-only ${componentName}:`,
+        `Error while building the types-only package ${componentName}:`,
         error
       );
       return false;
@@ -168,23 +168,23 @@ export class Builder {
         return await this.buildTypesOnlyPackage(component);
       }
 
-      // Nettoyer le dossier de sortie si demandé
+      // Empty the output folder, if asked
       if (this.buildOptions.all.clean) {
         await cleanOutputDirectory(component.distPath);
       }
 
-      // S'assurer que le dossier de sortie existe
+      // Make sure the output folder exists
       await ensureOutputDirectoryExists(component.outJsFile);
 
-      // Créer la configuration Rollup pour le bundle JS
+      // The Rollup configuration of the JavaScript bundle
       const jsRollupConfig = createComponentJsRollupConfig(component, {
         rootPath: this.pathManager.rootPath,
         file: component.outJsFile,
         importHelpers: false
       });
 
-      // Effectuer le build JS
-      this.logger.info(`Génération du bundle pour ${componentName}...`);
+      // Build the JavaScript
+      this.logger.info(`Generating the bundle of ${componentName}...`);
       const bundle = await rollup(jsRollupConfig);
       await bundle.write(jsRollupConfig.output as any);
       await bundle.close();
@@ -193,7 +193,7 @@ export class Builder {
       return true;
     } catch (error) {
       this.logger.error(
-        `Erreur lors du build du package ${componentName}:`,
+        `Error while building the package ${componentName}:`,
         error
       );
       return false;
@@ -226,26 +226,26 @@ export class Builder {
         });
 
         this.logger.info(
-          `Passe JS — Génération du bundle ESM ${
-            dev ? "de développement" : "de production"
-          } pour ${frameworkName}...`
+          `JavaScript pass — generating the ESM bundle (${
+            dev ? "development" : "production"
+          }) of ${frameworkName}...`
         );
         const jsBundle = await rollup(jsRollupConfig);
         await jsBundle.write(jsRollupConfig.output as any);
         await jsBundle.close();
-        this.logger.success(`Passe JS terminée — ${file}`);
+        this.logger.success(`JavaScript pass done — ${file}`);
       }
 
-      // ── Passe 2 : DTS — bundle des déclarations TypeScript ──
-      this.logger.info("Passe DTS — Bundling des déclarations TypeScript...");
+      // ── Pass 2: DTS — bundle of the TypeScript declarations ──
+      this.logger.info("DTS pass — bundling the TypeScript declarations...");
       await buildFrameworkDts(framework);
-      this.logger.success(`Passe DTS terminée — ${framework.outDtsFile}`);
+      this.logger.success(`DTS pass done — ${framework.outDtsFile}`);
 
       this.logger.success(`Framework ${frameworkName} built successfully`);
       return true;
     } catch (error) {
       this.logger.error(
-        `Erreur lors du build du framework ${frameworkName}:`,
+        `Error while building the framework ${frameworkName}:`,
         error
       );
       return false;

@@ -38,20 +38,22 @@ const features = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 
 const uiEvents = {
   remove: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] }),
   plain: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
-const uiElements = { remove: ".remove", plain: ".plain" } satisfies TUIElements<typeof uiEvents>;
-type TSlotContract = TViewContract<typeof features, typeof uiEvents>;
+type TUiEvents = typeof uiEvents;
+const uiElements = { remove: ".remove", plain: ".plain" } satisfies TUIElements<TUiEvents>;
+type TSlotContract = TViewContract<TFeatures, TUiEvents>;
 
 // The data names are kept literally in the entry.
 const _names: readonly "itemId"[] | undefined = uiEvents.remove.data;
 
 // The handler receives the typed data: string | null.
 type TRemoveFact = Parameters<
-  TUIEntryHandlers<"remove", typeof uiEvents.remove, TSlotContract>["onRemoveClick"]
+  TUIEntryHandlers<"remove", TUiEvents["remove"], TSlotContract>["onRemoveClick"]
 >[0];
 const _read = (fact: TRemoveFact): string | null => fact.data.itemId;
 // @ts-expect-error — a name the key does not capture
@@ -60,7 +62,7 @@ const _readUnknown = (fact: TRemoveFact): unknown => fact.data.rowId;
 
 // A key without capture: data is empty.
 type TPlainFact = Parameters<
-  TUIEntryHandlers<"plain", typeof uiEvents.plain, TSlotContract>["onPlainClick"]
+  TUIEntryHandlers<"plain", TUiEvents["plain"], TSlotContract>["onPlainClick"]
 >[0];
 // @ts-expect-error — nothing captured on "plain"
 const _readPlain = (fact: TPlainFact): unknown => fact.data.itemId;

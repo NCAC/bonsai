@@ -17,6 +17,7 @@ export type TApplicationSnapshot = {
   readonly entities: Readonly<Record<string, unknown>>;
 };
 
+/** What the DevTools let a developer observe of a started Application (ADR-40). */
 export type TBonsaiDevTools = {
   /** Observes the trace as it is written; returns the unsubscription. */
   onTrace(listener: (entry: TTraceEntry) => void): () => void;
@@ -39,10 +40,13 @@ export type TBonsaiDevTools = {
 };
 
 /** The DevTools, and the sink through which the Application feeds their listeners. */
-export function createDevTools(rootOf: () => Root | null): {
+export type TDevToolsBinding = {
   readonly devTools: TBonsaiDevTools;
   readonly sink: (entry: TTraceEntry) => void;
-} {
+};
+
+/** Creates the DevTools of an Application, reading its root once started (ADR-40). */
+export function createDevTools(rootOf: () => Root | null): TDevToolsBinding {
   const listeners = new Set<(entry: TTraceEntry) => void>();
   const started = (): Root => {
     const root = rootOf();

@@ -36,7 +36,7 @@ export function checkSpecTable(
     }
     if (shown !== expected) {
       report.errors.push(
-        `${id} : la table de la spec affiche « ${shown} », le registre dit « ${expected} » (docs/spec/reference/invariants.md)`
+        `${id}: the table of the spec shows "${shown}", the registry says "${expected}" (docs/spec/reference/invariants.md)`
       );
     }
   }

@@ -1,5 +1,5 @@
 /**
- * Test — the lifecycle adapter (sheet « cycle de vie », ADR-37): signals of
+ * Test — the lifecycle adapter (sheet `docs/adaptateurs/cycle-de-vie.md`, ADR-37): signals of
  * unknown antecedent, observation integrated, exit guard held on the host.
  *
  * @jest-environment jsdom

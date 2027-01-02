@@ -62,11 +62,13 @@ import { resetDOM } from "../helpers/dom-setup";
 // ─── Domain ──────────────────────────────────────────────────────────────────
 
 type TDraftState = { count: number; generation: number };
+/** The state: the number of saves, and the generation, which a reset starts over. */
 class DraftEntity extends Entity<TDraftState, "draft:addSave" | "draft:startOver"> {
   protected defineInitialState(): TDraftState {
     return { count: 0, generation: 1 };
   }
 }
+/** The Channel: save a step or reset; `saved`, `resetDone`; the count and the generation. */
 type TDraftChannel = {
   commands: { save: { step: number }; reset: null };
   events: { saved: { step: number }; resetDone: null };
@@ -75,10 +77,12 @@ type TDraftChannel = {
     generation: { params: null; result: number };
   };
 };
+/** The drafts depend on no other Feature. */
 const draftFeatureDependencies = {} as const satisfies TFeatureDependencies;
 
 type TDraftFeatureDependencies = typeof draftFeatureDependencies;
 
+/** The drafts: counts the saves; a reset starts a new generation. */
 class DraftFeature extends Feature<DraftEntity, TDraftChannel, "draft", TDraftFeatureDependencies>
   implements TFeatureCallbacks<TDraftChannel, DraftEntity, TDraftFeatureDependencies>
 {
@@ -114,9 +118,12 @@ class DraftFeature extends Feature<DraftEntity, TDraftChannel, "draft", TDraftFe
 
 // ─── Interface ───────────────────────────────────────────────────────────────
 
+/** The Commands the Feature received, as the tests observe them. */
 const commands: string[] = [];
+/** The order in which the View and its Behavior react, as the tests observe it. */
 const order: string[] = [];
 
+/** A text node projected from a string. */
 const Text: TProjectionTemplate<string, { text: Text }> = {
   create: (value) => document.createTextNode(value),
   setup: (container) => ({ text: container.firstChild as Text }),
@@ -132,17 +139,22 @@ const draftFeatures = {
     queries: ["count"] as const
   }
 } satisfies TFeatureContract;
+type TDraftFeatures = typeof draftFeatures;
+/** The button that saves, the counter of the Behavior, and the total. */
 const draftUi = {
   save: ui<HTMLButtonElement>()(["click"]),
   counter: ui<HTMLElement>()([]),
   total: ui<HTMLElement>()([])
 };
+type TDraftUi = typeof draftUi;
+/** The contract of the Behavior: its parameter (the limit of saves) and its local state. */
 type TDraftContract = TBehaviorContract<
-  typeof draftFeatures,
-  typeof draftUi,
+  TDraftFeatures,
+  TDraftUi,
   { limit: number },
   { saves: number }
 >;
+/** The total: the saves of the domain, and those made here (the local state). */
 const draftTemplates = {
   total: bindLocal<TDraftContract>()({
     template: Text,
@@ -153,8 +165,10 @@ const draftTemplates = {
     select: (count, local) => `${count} saved, ${local.saves} here`
   })
 } as const;
+type TDraftTemplates = typeof draftTemplates;
+/** A reusable Behavior: counts its saves locally, commands a save, fails beyond its limit. */
 class DraftBehavior extends Behavior<TDraftContract>
-  implements TBehaviorCallbacks<TDraftContract, typeof draftTemplates>
+  implements TBehaviorCallbacks<TDraftContract, TDraftTemplates>
 {
   get features() {
     return draftFeatures;
@@ -194,13 +208,18 @@ const formFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TFormFeatures = typeof formFeatures;
+/** The buttons next and reset, the label and the steps. */
 const formUi = {
   next: ui<HTMLButtonElement>()(["click"]),
   reset: ui<HTMLButtonElement>()(["click"]),
   label: ui<HTMLElement>()([]),
   steps: ui<HTMLElement>()([])
 };
-type TFormContract = TViewContract<typeof formFeatures, typeof formUi, {}, { step: number }>;
+type TFormUi = typeof formUi;
+/** The contract of the form, with its local step. */
+type TFormContract = TViewContract<TFormFeatures, TFormUi, {}, { step: number }>;
+/** The step, projected from the local state. */
 const formTemplates = {
   steps: bindLocal<TFormContract>()({
     template: Text,
@@ -208,8 +227,10 @@ const formTemplates = {
     select: (local) => `step ${local.step}`
   })
 } as const;
+type TFormTemplates = typeof formTemplates;
+/** A form in steps that carries the draft Behavior. */
 class FormView extends View<TFormContract>
-  implements TViewCallbacks<TFormContract, typeof formTemplates>
+  implements TViewCallbacks<TFormContract, TFormTemplates>
 {
   get features() {
     return formFeatures;
@@ -254,6 +275,7 @@ class FormView extends View<TFormContract>
   }
 }
 
+/** The drafts: the Composer listens to them. */
 const composerFeatures = {
   draft: {
     feature: DraftFeature,
@@ -261,8 +283,13 @@ const composerFeatures = {
     queries: ["generation"] as const
   }
 };
+type TComposerFeatures = typeof composerFeatures;
+/** The only View of the slot. */
 const composerViews = { form: FormView };
-type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+type TComposerViews = typeof composerViews;
+/** The contract of the Composer. */
+type TSlotContract = TComposerContract<TComposerFeatures, TComposerViews>;
+/** Always composes the form. */
 class FormComposer extends Composer<TSlotContract> {
   get features() {
     return composerFeatures;
@@ -274,12 +301,14 @@ class FormComposer extends Composer<TSlotContract> {
     return [{ view: "form", key: `form-${context.query("draft:generation", null)}` }];
   }
 }
+/** The page: one slot for the form. */
 class Page extends Foundation {
   get composers() {
     return { main: { slot: "#main", composer: FormComposer } } as const;
   }
 }
 
+// ─── Test harness ───────────────────────────────────────────────────────────
 const start = (): void => {
   new Application({ foundation: Page, features: { draft: DraftFeature }, document, onTrace: null })
     .start();

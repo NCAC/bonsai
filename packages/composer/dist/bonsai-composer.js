@@ -1,7 +1,7 @@
 /**
  * @bonsai/composer - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
- * Date: 2027-01-01T12:48:05.250Z
+ * Date: 2027-01-01T20:45:22.282Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { mergeConsumedChannels } from '@bonsai/feature';
@@ -1243,6 +1243,11 @@ enablePatches();
 const stable = (value) => JSON.stringify(value ?? null, (_key, nested) => nested !== null && typeof nested === "object" && !Array.isArray(nested)
     ? Object.fromEntries(Object.entries(nested).sort(([left], [right]) => (left < right ? -1 : 1)))
     : nested);
+/**
+ * Composer — the pure decider of a slot (D12): from the state of the domain,
+ * it resolves which Views the slot holds, under which keys and with which
+ * parameters, and the kernel reconciles them by key (T3).
+ */
 class Composer {
     /**
      * Adapters of the host it listens to and queries (ADR-36), same shape as
