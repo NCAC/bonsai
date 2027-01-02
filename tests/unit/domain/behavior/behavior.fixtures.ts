@@ -63,11 +63,12 @@ export const trackingUi = {
   counter: ui<HTMLElement>()([]),
   badge: ui<HTMLElement>()([])
 } satisfies TUIContract;
+type TTrackingUi = typeof trackingUi;
 export const trackingElements = {
   tracked: "[data-ui='next']",
   counter: "[data-ui='counter']",
   badge: "[data-ui='badge']"
-} satisfies TUIElements<typeof trackingUi>;
+} satisfies TUIElements<TTrackingUi>;
 export type TTrackingContract = TBehaviorContract<
   typeof trackingFeatures,
   typeof trackingUi,
@@ -81,9 +82,10 @@ export const trackingTemplates = {
     select: (local) => `#${local.clicks}`
   })
 } as const;
+type TTrackingTemplates = typeof trackingTemplates;
 
 export class TrackingBehavior extends Behavior<TTrackingContract>
-  implements TBehaviorCallbacks<TTrackingContract, typeof trackingTemplates>
+  implements TBehaviorCallbacks<TTrackingContract, TTrackingTemplates>
 {
   get features() {
     return trackingFeatures;
@@ -132,21 +134,23 @@ export const viewFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TViewFeatures = typeof viewFeatures;
 export const viewUi = {
   next: ui<HTMLButtonElement>()(["click"]),
   fail: ui<HTMLButtonElement>()(["click"]),
   label: ui<HTMLElement>()([]),
   steps: ui<HTMLElement>()([])
 } satisfies TUIContract;
+type TViewUi = typeof viewUi;
 export const viewElements = {
   next: "[data-ui='next']",
   fail: "[data-ui='fail']",
   label: "[data-ui='label']",
   steps: "[data-ui='steps']"
-} satisfies TUIElements<typeof viewUi>;
+} satisfies TUIElements<TViewUi>;
 export type TPanelContract = TViewContract<
-  typeof viewFeatures,
-  typeof viewUi,
+  TViewFeatures,
+  TViewUi,
   {},
   { step: number }
 >;
@@ -157,9 +161,10 @@ export const viewTemplates = {
     select: (local) => `step ${local.step}`
   })
 } as const;
+type TViewTemplatesType = typeof viewTemplates;
 
 export class PanelView extends View<TPanelContract>
-  implements TViewCallbacks<TPanelContract, typeof viewTemplates>
+  implements TViewCallbacks<TPanelContract, TViewTemplatesType>
 {
   get features() {
     return viewFeatures;
@@ -213,8 +218,10 @@ export const mount = (ViewClass: typeof PanelView = PanelView, views = { current
   const composerFeatures = {
     list: { feature: ListFeature, listens: ["renamed"] as const, queries: [] as const }
   };
+  type TComposerFeatures = typeof composerFeatures;
   const composerViews = { panel: ViewClass };
-  type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+  type TComposerViews = typeof composerViews;
+  type TSlotContract = TComposerContract<TComposerFeatures, TComposerViews>;
   class Host extends Composer<TSlotContract> {
     get features() {
       return composerFeatures;

@@ -1,55 +1,20 @@
 /**
- * Helpers de test Bonsai — Configuration DOM
+ * Test helpers — DOM setup
  *
- * Configure l'environnement DOM pour les tests qui en ont besoin.
- * Les tests unitaires strate 0 de Channel/Entity/Feature n'en ont pas besoin.
- * Les tests de View/Composer/Foundation/E2E en ont besoin.
+ * Prepares the DOM for the tests that need one: those of View, Composer,
+ * Foundation, and the end-to-end tests. The tests of the kernel, the Entity and
+ * the Feature need none.
  *
  * @jest-environment jsdom
  */
 
 /**
- * Nettoie le DOM entre les tests.
- * Appeler dans beforeEach() des tests qui manipulent le DOM.
+ * Empties the DOM between two tests.
+ * Call it in the beforeEach() of the tests that touch the DOM.
  */
 export function resetDOM(): void {
   document.body.innerHTML = "";
   document.head.innerHTML = "";
-}
-
-/**
- * Crée un élément DOM minimal pour servir de rootElement à une View.
- * Insère l'élément dans document.body et retourne le sélecteur CSS.
- */
-export function createRootElement(
-  tag: string = "div",
-  selector: string = "[data-view-root]"
-): HTMLElement {
-  const element = document.createElement(tag);
-  // Parse le selector pour appliquer l'attribut
-  const attributeMatch = selector.match(/\[([^\]=]+)(?:="([^"]*)")?\]/);
-  if (attributeMatch) {
-    element.setAttribute(attributeMatch[1], attributeMatch[2] ?? "");
-  }
-  const classMatch = selector.match(/\.([a-zA-Z0-9_-]+)/);
-  if (classMatch) {
-    element.classList.add(classMatch[1]);
-  }
-  const idMatch = selector.match(/#([a-zA-Z0-9_-]+)/);
-  if (idMatch) {
-    element.id = idMatch[1];
-  }
-  document.body.appendChild(element);
-  return element;
-}
-
-/**
- * Crée un DOM préexistant simulant du SSR (HTML rendu côté serveur).
- * Utile pour tester la PDR (Projection DOM Réactive) qui s'appuie
- * sur un DOM existant plutôt que créé par JS.
- */
-export function createPrerenderedDOM(html: string): void {
-  document.body.innerHTML = html;
 }
 
 /**

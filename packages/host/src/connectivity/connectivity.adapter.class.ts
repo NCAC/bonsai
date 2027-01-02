@@ -12,7 +12,7 @@ import type {
 
 /**
  * What the connectivity adapter knows of the network: online, offline, or
- * unknown (`null`) when the host does not say. « Online » is an observation of
+ * unknown (`null`) when the host does not say. "Online" is an observation of
  * the host, not a proof of access to any outside system (sheet, rubric 9).
  */
 export type TConnectivityReading = { readonly online: boolean | null };
@@ -21,7 +21,7 @@ export type TConnectivityReading = { readonly online: boolean | null };
 export type TConnectivityObservation = TConnectivityReading & { readonly sequence: number };
 
 /**
- * The Channel of the connectivity adapter (sheet « connectivité »).
+ * The Channel of the connectivity adapter (sheet `docs/adaptateurs/connectivite.md`).
  *
  *   - Commands: `refresh` (common trunk) only.
  *   - Queries: `online` — the integrated observation only, never `navigator.onLine` afresh.
@@ -45,7 +45,7 @@ type TConnectivityReaction = TAdapterReaction<
 
 /**
  * ConnectivityAdapter — the network connection as the host reports it (sheet
- * « connectivité », ADR-38). An adapter of the domain, one per root.
+ * `docs/adaptateurs/connectivite.md`, ADR-38). An adapter of the domain, one per root.
  *
  * No operation of the model takes the host online or offline: by the closed
  * world (C.4), each `online` / `offline` notification is an independent fact,

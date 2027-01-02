@@ -1,7 +1,7 @@
 /**
  * @bonsai/router - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
- * Date: 2026-12-25T19:21:44.784Z
+ * Date: 2027-01-01T20:45:12.234Z
  */
 import { Feature } from '@bonsai/feature';
 import { BonsaiError } from '@bonsai/error';
@@ -48,6 +48,7 @@ class RouteEntity extends Entity {
     }
 }
 
+const routerFeatureDependencies = {};
 /**
  * RouterFeature — the Feature of navigation provided by the framework (D15).
  *
@@ -66,7 +67,6 @@ class RouteEntity extends Entity {
  * traversal here as `navigate` with the mode `"pop"`, when it is established
  * independent (C.4).
  */
-const routerFeatureDependencies = {};
 class RouterFeature extends Feature {
     get dependencies() {
         return routerFeatureDependencies;

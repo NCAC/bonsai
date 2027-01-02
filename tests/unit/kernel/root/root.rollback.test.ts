@@ -85,7 +85,7 @@ describe("G7, I55 — a failing unit is rolled back", () => {
     const [error] = failures(root) as TransportError[];
     expect(failures(root)).toHaveLength(1);
     expect(error!.code).toBe("UNRECOVERABLE");
-    expect(error!.message).toContain("ne peut pas reprendre localement");
+    expect(error!.message).toContain("cannot resume locally");
     expect((error!.cause as Error).message).toBe("boom");
   });
 

@@ -1,7 +1,7 @@
 import { GENERATED, STATE_ICON } from "../invariants.constants";
 import { TCitation, TLine, TRegistry } from "../invariants.types";
 
-/** `⟨mode · état · tests⟩` tag of a line, shared by every generated view. */
+/** `⟨mode · état · tests⟩` tag of a line (the words of the generated page), shared by every view. */
 export const tag = (line: TLine, citations: Map<string, TCitation>) => {
   const citation = citations.get(line.id);
   const citationSummary =

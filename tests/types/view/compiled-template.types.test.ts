@@ -44,8 +44,10 @@ const features = {
     queries: ["todos", "count"] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 const uiEvents = { list: ui<HTMLElement>()([]) } satisfies TUIContract;
-type TSlotContract = TViewContract<typeof features, typeof uiEvents>;
+type TUiEvents = typeof uiEvents;
+type TSlotContract = TViewContract<TFeatures, TUiEvents>;
 
 // The exported data type is the declared one.
 const _data: TTodoListTemplateData = { todos: [] } satisfies TTodoListData;

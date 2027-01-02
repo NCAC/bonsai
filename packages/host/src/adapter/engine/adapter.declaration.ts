@@ -65,6 +65,12 @@ type TResult =
 
 const TRUNK_EVENTS = ["refreshed", "failed"] as const;
 
+/**
+ * The declaration of an adapter to the kernel: its Channel, its operations as
+ * Commands whose results come back as correlated facts, and its notifications.
+ *
+ * @internal
+ */
 export function declareAdapter(runtime: TAdapterRuntime): TComponentDeclaration {
   const { description, dependencies, namespace, part, root, signal } = runtime;
   const host = runtime.window;

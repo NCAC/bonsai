@@ -34,7 +34,7 @@ export type TLifecycleObservation = TLifecycleReading & {
 type TSignal = { readonly classification: TNotificationClassification };
 
 /**
- * The Channel of the lifecycle adapter (sheet « cycle de vie »).
+ * The Channel of the lifecycle adapter (sheet `docs/adaptateurs/cycle-de-vie.md`).
  *
  *   - Commands: `guardExit`, `releaseExit`, and `refresh` (common trunk).
  *   - Queries: `visibility`, `hasFocus` — the integrated observation only.

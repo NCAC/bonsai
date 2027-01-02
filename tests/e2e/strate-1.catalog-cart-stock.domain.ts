@@ -16,6 +16,7 @@ export const seen: Array<{ step: string; cause: TCausalContext }> = [];
 // ─── catalog ────────────────────────────────────────────────────────────────
 
 export type TProduct = { id: string; name: string; price: number; discontinued: boolean };
+/** The state of the catalogue: its products. */
 export class CatalogEntity extends Entity<{ products: TProduct[] }, "catalog:discontinueProduct"> {
   protected defineInitialState() {
     return {
@@ -27,6 +28,7 @@ export class CatalogEntity extends Entity<{ products: TProduct[] }, "catalog:dis
     };
   }
 }
+/** The Channel of the catalogue: discontinue a product; `productsChanged`; the products, one product, its price. */
 export type TCatalogChannel = {
   commands: { discontinue: { productId: string } };
   events: { productsChanged: null };
@@ -36,10 +38,12 @@ export type TCatalogChannel = {
     price: { params: { id: string }; result: number };
   };
 };
+/** The catalogue depends on no other Feature. */
 export const catalogFeatureDependencies = {} as const satisfies TFeatureDependencies;
 
 export type TCatalogFeatureDependencies = typeof catalogFeatureDependencies;
 
+/** The catalogue: lists the products, discontinues one. */
 export class CatalogFeature
   extends Feature<CatalogEntity, TCatalogChannel, "catalog", TCatalogFeatureDependencies>
   implements TFeatureCallbacks<TCatalogChannel, CatalogEntity, TCatalogFeatureDependencies>
@@ -78,22 +82,26 @@ export class CatalogFeature
 // ─── cart (reads the price in catalog) ──────────────────────────────────────
 
 export type TLine = { productId: string; quantity: number; price: number };
+/** The state of the cart: its lines. */
 export class CartEntity extends Entity<{ lines: TLine[] }, "cart:addProduct"> {
   protected defineInitialState() {
     return { lines: [] };
   }
 }
+/** The Channel of the cart: add a product; `productAdded`; the count and the total. */
 export type TCartChannel = {
   commands: { addProduct: { productId: string } };
   events: { productAdded: { productId: string } };
   queries: { count: { params: null; result: number }; total: { params: null; result: number } };
 };
+/** The cart queries the catalogue. */
 export const cartFeatureDependencies = {
   queries: [CatalogFeature.channel]
 } as const satisfies TFeatureDependencies;
 
 export type TCartFeatureDependencies = typeof cartFeatureDependencies;
 
+/** The cart: adds a product at the price the catalogue gives. */
 export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", TCartFeatureDependencies>
   implements TFeatureCallbacks<TCartChannel, CartEntity, TCartFeatureDependencies>
 {
@@ -142,17 +150,20 @@ export class StockEntity
     return { levels: { firstCard: 3, p2: 5, thirdCard: 1 } };
   }
 }
+/** The Channel of the stock: `levelChanged`; the total level. */
 export type TStockChannel = {
   commands: Record<never, never>;
   events: { levelChanged: { productId: string; level: number } };
   queries: { total: { params: null; result: number } };
 };
+/** The stock listens to the cart. */
 export const stockFeatureDependencies = {
   listens: [CartFeature.channel]
 } as const satisfies TFeatureDependencies;
 
 export type TStockFeatureDependencies = typeof stockFeatureDependencies;
 
+/** The stock: lowers the level of a product added to the cart. */
 export class StockFeature
   extends Feature<StockEntity, TStockChannel, "stock", TStockFeatureDependencies>
   implements TFeatureCallbacks<TStockChannel, StockEntity, TStockFeatureDependencies>

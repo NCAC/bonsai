@@ -28,6 +28,8 @@ import {
   uiElements,
   uiEvents
 } from "./view.fixtures";
+type TDrive = typeof drive;
+type TComposerFeatures = typeof composerFeatures;
 
 describe("View on the kernel", () => {
   beforeEach(() => {
@@ -144,8 +146,9 @@ describe("View on the kernel", () => {
         return "inner";
       }
     }
+    type TInnerViewClass = typeof InnerView;
     class InnerComposer
-      extends Composer<TComposerContract<Record<string, never>, { inner: typeof InnerView }>>
+      extends Composer<TComposerContract<Record<string, never>, { inner: TInnerViewClass }>>
     {
       get features() {
         return {};
@@ -174,8 +177,9 @@ describe("View on the kernel", () => {
         return { body: { slot: ".slot", composer: InnerComposer } } as const;
       }
     }
+    type TOuterClass = typeof Outer;
     class OuterComposer
-      extends Composer<TComposerContract<Record<string, never>, { outer: typeof Outer }>>
+      extends Composer<TComposerContract<Record<string, never>, { outer: TOuterClass }>>
     {
       get features() {
         return {};
@@ -209,7 +213,8 @@ describe("View on the kernel", () => {
       }
     }
     const probingViews = { counter: Probing };
-    type TProbing = TComposerContract<typeof composerFeatures, typeof probingViews>;
+    type TProbingViews = typeof probingViews;
+    type TProbing = TComposerContract<TComposerFeatures, TProbingViews>;
     class ProbingComposer extends Composer<TProbing> {
       get features() {
         return composerFeatures;
@@ -229,7 +234,7 @@ describe("View on the kernel", () => {
         } as const;
       }
     }
-    const failedMessages = (driver: ReturnType<typeof drive>): string[] =>
+    const failedMessages = (driver: ReturnType<TDrive>): string[] =>
       driver.root.trace.flatMap((entry) =>
         entry.type === "effects"
           ? entry.report.filter((line) => line.outcome === "failed").map((line) =>

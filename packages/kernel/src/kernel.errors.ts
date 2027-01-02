@@ -12,6 +12,7 @@
 import { BonsaiError } from "@bonsai/error";
 import type { TInvariantIssue } from "./types/kernel.component.types";
 
+/** Why the transport refused a message, each code with the rule it enforces. */
 export type TTransportErrorCode =
   | "UNKNOWN_TARGET" // no such Channel in this root (G6)
   | "UNDECLARED_MESSAGE" // message absent from the declared contract (D16)
@@ -31,6 +32,7 @@ export type TTransportErrorCode =
   | "NOT_AUTHORIZED" // a Command of the user interface whose trigger grants no right (D18)
   | "ROOT_ABANDONED"; // the root failed to start
 
+/** Raised when the transport refuses a message: unknown target, undeclared message, no unit… */
 export class TransportError extends BonsaiError {
   override readonly name: string = "TransportError";
   declare readonly code: TTransportErrorCode;
@@ -102,6 +104,7 @@ function describeIssues(issues: ReadonlyArray<TInvariantIssue>): string {
   }`;
 }
 
+/** Why the Manifest cannot be ordered. */
 export type TManifestErrorCode =
   | "UNKNOWN_DEPENDENCY" // an initial dependency names no namespace of the Manifest (C.1)
   | "CYCLIC_DEPENDENCIES"; // initial dependencies form a cycle (C.1)

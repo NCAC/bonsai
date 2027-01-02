@@ -94,8 +94,9 @@ describe("Reaction of an adapter (ADR-36)", () => {
 
   it("an adapter of the interface commands only what its dependencies declare (TS2345)", () => {
     const dependencies = { triggers: [RouterFeature.channel] } as const;
+    type TDependencies = typeof dependencies;
     const react = (
-      reaction: TAdapterReaction<"interface", TPingChannel, number, typeof dependencies>
+      reaction: TAdapterReaction<"interface", TPingChannel, number, TDependencies>
     ): void => {
       reaction.trigger(
         RouterFeature.channel,
@@ -114,12 +115,13 @@ describe("Reaction of an adapter (ADR-36)", () => {
 
   it("the dependencies of an adapter of the domain have no triggers (TS2344)", () => {
     const dependencies = { triggers: [RouterFeature.channel] } as const;
+    type TDependencies = typeof dependencies;
     type TDomainWithTriggers = TAdapterDescription<
       "domain",
       TPingChannel,
       number,
       // @ts-expect-error TS2344 — `triggers` does not exist for the domain
-      typeof dependencies,
+      TDependencies,
       number
     >;
     void (null as unknown as TDomainWithTriggers);

@@ -21,15 +21,18 @@ export type TScrollReading = TScrollPosition & {
  * a smooth scrolling goes on after it.
  */
 export type TScrollRequestResult =
-  | {
-    readonly operation: "to" | "toTop";
-    readonly requested: TScrollPosition;
-    readonly observed: TScrollPosition;
-  }
+  | TScrollMoveResult
   | { readonly operation: "restore"; readonly restoration: TScrollRestoration };
 
+/** The result of a move (`to`, `toTop`): the position asked, and the one observed. */
+export type TScrollMoveResult = {
+  readonly operation: "to" | "toTop";
+  readonly requested: TScrollPosition;
+  readonly observed: TScrollPosition;
+};
+
 /**
- * The Channel of the scroll adapter (sheet « défilement »).
+ * The Channel of the scroll adapter (sheet `docs/adaptateurs/defilement.md`).
  *
  *   - Commands: `to`, `toTop`, `restore` (mode of restoration), `refresh`.
  *   - Queries: `position`, `restoration` — the integrated observation only.

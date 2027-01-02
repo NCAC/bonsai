@@ -21,6 +21,7 @@ import type { TSwitchCreate, TSwitchSetup } from "./view.projection-switch.types
 const START = /^bonsai-if:(-?\d+)$/;
 const END = "/bonsai-if";
 
+/** The conditional zone of a template: the active branch between two comment markers. */
 export class ProjectionSwitch<TNodes = unknown> {
   readonly #start: Comment;
   readonly #end: Comment;

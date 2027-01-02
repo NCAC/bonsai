@@ -1,18 +1,18 @@
 /**
- * Tests de type — Compile-time enforcement du manifest applicatif (ADR-08)
+ * Type tests — compile-time enforcement of the application manifest (ADR-08)
  *
- * Ces tests ne s'exécutent **pas** au runtime — ils vérifient que TypeScript
- * rejette correctement les manifestes mal formés via `@ts-expect-error`.
+ * These tests do **not** run: they check that TypeScript
+ * rejects malformed manifests, through `@ts-expect-error`.
  *
- * Si un `@ts-expect-error` ne déclenche plus d'erreur (parce que le typage
- * a été relâché), le compilateur lève « Unused '@ts-expect-error' directive »
- * → la régression est détectée immédiatement.
+ * If a `@ts-expect-error` no longer raises an error (because the typing
+ * was loosened), the compiler reports "Unused '@ts-expect-error' directive":
+ * the regression is caught at once.
  *
- * Couvre les invariants ADR-08 :
- *   I21 — Format camelCase compile-time
- *   I28 / I57 / I71 — Mots réservés (`local`, `router`)
- *   I68 — Pas de static namespace
- *   I72 — `TSelfNamespace` ↔ clé du manifest
+ * Covers the invariants of ADR-08:
+ *   I21 — camelCase format, at compile time
+ *   I28, I57, I71 — reserved words (`local`, `router`)
+ *   I68 — no static namespace
+ *   I72 — `TSelfNamespace` ↔ key of the manifest
  *   I69 — the manifest is the single source of a Feature's identity: proved
  *         together by I68 (no static namespace) and I72 (TSelfNamespace = key)
  *
@@ -39,11 +39,11 @@ class NoopEntity extends Entity<TNoopState, never> {
   }
 }
 
-// Ces fixtures ne prouvent que les invariants namespace d'ADR-08 — `TChannel`
-// reste générique. `static channel` est désormais requis au compile-time par
-// `StrictManifest` (ADR-09, I95) ; `listens`/`queries` sont des
-// getters instance (M1 — I93). Couverture des handlers : hors scope de ce test
-// (cf. feature-callbacks.types.test.ts pour I92).
+// These fixtures prove only the namespace invariants of ADR-08 — `TChannel`
+// stays generic. `static channel` is now required at compile time by
+// `StrictManifest` (ADR-09, I95); `listens` and `queries` are
+// instance getters (M1 — I93). The handlers are out of the scope of this test
+// (see feature-callbacks.types.test.ts for I92).
 class CartFeature extends Feature<NoopEntity, TChannelDefinition, "cart"> {
   static readonly channel: TChannelToken<TChannelDefinition, "cart"> = {
     namespace: "cart"
@@ -91,7 +91,7 @@ describe("ADR-08 — Compile-time type enforcement", () => {
     type TWithDigit = CamelCaseNamespace<"cart2">; // digit
     type TEmpty = CamelCaseNamespace<"">; // empty
 
-    // @ts-expect-error — TPascalCase résout à `never`, "Cart" n'est pas assignable
+    // @ts-expect-error — TPascalCase resolves to `never`: "Cart" is not assignable
     const _first: TPascalCase = "Cart";
     // @ts-expect-error
     const _second: TKebabCase = "my-cart";
@@ -108,11 +108,11 @@ describe("ADR-08 — Compile-time type enforcement", () => {
     void _fifth;
   });
 
-  it("RESERVED_NAMESPACES contient 'local' et 'router' (I28, I57, I71)", () => {
+  it("RESERVED_NAMESPACES holds 'local' and 'router' (I28, I57, I71)", () => {
     type Reserved = ReservedNamespace;
     const _local: Reserved = "local";
     const _router: Reserved = "router";
-    // @ts-expect-error — "cart" n'est pas réservé
+    // @ts-expect-error — "cart" is not reserved
     const _cart: Reserved = "cart";
     void _local;
     void _router;
@@ -120,7 +120,7 @@ describe("ADR-08 — Compile-time type enforcement", () => {
     void RESERVED_NAMESPACES;
   });
 
-  it("StrictManifest<TManifest> — clé valide + TSelfNamespace aligné = OK", () => {
+  it("StrictManifest<TManifest> — a valid key with a matching TSelfNamespace is accepted", () => {
     type AppManifest = {
       cart: unknown;
       user: unknown;
@@ -132,22 +132,22 @@ describe("ADR-08 — Compile-time type enforcement", () => {
     void _features;
   });
 
-  it("StrictManifest<TManifest> — TSelfNamespace désaligné de la clé → erreur (I72)", () => {
+  it("StrictManifest<TManifest> — a TSelfNamespace that differs from the key is an error (I72)", () => {
     type AppManifest = {
       cart: unknown;
       user: unknown;
     };
     const _features = {
       cart: CartFeature,
-      // CartFeature a TSelfNamespace="cart", on le met sous la clé "user"
-      // → violation I72, refusée par satisfies
+      // CartFeature has TSelfNamespace="cart"; placed under the key "user",
+      // it breaks I72, and satisfies refuses it
       // @ts-expect-error
       user: CartFeature
     } satisfies StrictManifest<AppManifest>;
     void _features;
   });
 
-  it("StrictManifest<TManifest> — Feature sans `static channel` → erreur (I95, ADR-09)", () => {
+  it("StrictManifest<TManifest> — a Feature without `static channel` is an error (I95, ADR-09)", () => {
     type AppManifest = {
       cart: unknown;
     };
@@ -164,53 +164,53 @@ describe("ADR-08 — Compile-time type enforcement", () => {
       }
     }
     const _features = {
-      // Pas de `static channel` → ne satisfait pas TStrictFeatureClass<"cart">.
-      // C'est le filet compile-time M3 (avant : runtime #validateManifest I73).
+      // No `static channel`: it does not satisfy TStrictFeatureClass<"cart">.
+      // The compile-time net of M3 (before: the runtime #validateManifest, I73).
       // @ts-expect-error
       cart: NoChannelFeature
     } satisfies StrictManifest<AppManifest>;
     void _features;
   });
 
-  it("StrictManifest<TManifest> — clé non camelCase → never (I21)", () => {
+  it("StrictManifest<TManifest> — a key that is not camelCase → never (I21)", () => {
     type AppManifest = {
       "my-cart": unknown;
     };
     const _features = {
-      // La clé "my-cart" est non camelCase → la valeur attendue est `never`
-      // → aucune classe ne peut la satisfaire.
+      // The key "my-cart" is not camelCase: the expected value is `never`,
+      // so no class can satisfy it.
       // @ts-expect-error
       "my-cart": CartFeature
     } satisfies StrictManifest<AppManifest>;
     void _features;
   });
 
-  it("StrictManifest<TManifest> — clé réservée → never (I71)", () => {
+  it("StrictManifest<TManifest> — a reserved key → never (I71)", () => {
     type AppManifest = {
       local: unknown;
     };
     const _features = {
-      // "local" est réservé → la valeur attendue est `never`
+      // "local" is reserved: the expected value is `never`
       // @ts-expect-error
       local: CartFeature
     } satisfies StrictManifest<AppManifest>;
     void _features;
   });
 
-  it("StrictManifest<TManifest> — clé `router` réservée → never (I28, I71)", () => {
+  it("StrictManifest<TManifest> — the reserved key `router` → never (I28, I71)", () => {
     type AppManifest = {
       router: unknown;
     };
     const _features = {
-      // "router" est réservé au Router framework → la valeur attendue est `never`
+      // "router" is reserved for the Router of the framework: the expected value is `never`
       // @ts-expect-error
       router: CartFeature
     } satisfies StrictManifest<AppManifest>;
     void _features;
   });
 
-  it("Le `static namespace` n'existe plus sur Feature (I68)", () => {
-    // CartFeature ne porte plus aucun `static namespace`.
+  it("`static namespace` no longer exists on Feature (I68)", () => {
+    // CartFeature carries no `static namespace` any more.
     // @ts-expect-error — Property 'namespace' does not exist on type 'typeof CartFeature'
     const _namespace = CartFeature.namespace;
     void _namespace;

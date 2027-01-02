@@ -60,10 +60,11 @@ class CartEntity extends Entity<TCartState, "cart:addItem"> {
 // Feature — possède l'Entity, traite les Commands, émet les Events, répond aux Queries.
 // Le namespace vient de la clé du manifest applicatif (ADR-08) — pas de `static namespace`.
 const cartFeatureDependencies = {} as const satisfies TFeatureDependencies; // listens, queries, dependsOn
+type TCartFeatureDependencies = typeof cartFeatureDependencies;
 
 class CartFeature
-  extends Feature<CartEntity, TCartDef, "cart", typeof cartFeatureDependencies>
-  implements TFeatureCallbacks<TCartDef, CartEntity, typeof cartFeatureDependencies>
+  extends Feature<CartEntity, TCartDef, "cart", TCartFeatureDependencies>
+  implements TFeatureCallbacks<TCartDef, CartEntity, TCartFeatureDependencies>
 {
   static readonly channel: TChannelToken<TCartDef, "cart"> = { namespace: "cart", events: ["itemAdded"] };
   get dependencies() { return cartFeatureDependencies; }
@@ -87,18 +88,20 @@ const features = {
   cart: { feature: CartFeature, listens: ["itemAdded"] as const,
           triggers: ["addItem"] as const, queries: ["total"] as const },
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 
 const uiEvents = {
   addButton: ui<HTMLButtonElement>()(["click"]),
   total: ui<HTMLSpanElement>()([]),
 } satisfies TUIContract;
+type TUiEvents = typeof uiEvents;
 
 const uiElements = {
   addButton: "[data-ui='addButton']",
   total: "[data-ui='total']",
-} satisfies TUIElements<typeof uiEvents>;
+} satisfies TUIElements<TUiEvents>;
 
-type TCartViewContract = TViewContract<typeof features, typeof uiEvents>;
+type TCartViewContract = TViewContract<TFeatures, TUiEvents>;
 
 class CartView extends View<TCartViewContract> implements TViewCallbacks<TCartViewContract> {
   get features()   { return features; }

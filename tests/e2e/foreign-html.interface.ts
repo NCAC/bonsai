@@ -1,7 +1,7 @@
 /**
- * Gate de l'ADR-46 — l'interface : des Views qui adoptent le HTML qu'un autre
- * serveur a rendu. Aucune n'a de `markup` : chacune déclare `uiElements.root`,
- * et le Composer désigne l'élément de chaque instance par son `root`.
+ * Gate of ADR-46 — the interface: Views that adopt the HTML another server
+ * rendered. None has a `markup`: each declares `uiElements.root`, and the
+ * Composer designates the element of each instance by its `root`.
  */
 
 import {
@@ -20,7 +20,7 @@ import {
 } from "@bonsai/core";
 import { FieldsFeature } from "./foreign-html.domain";
 
-// ─── Un champ texte adopté ──────────────────────────────────────────────────
+// ─── 1. An adopted text field ──────────────────────────────────────────────
 
 const textFeatures = {
   fields: {
@@ -30,14 +30,19 @@ const textFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TTextFeatures = typeof textFeatures;
+/** The field itself, its input, its character count and its remove button. */
 const textUi = {
   root: ui<HTMLElement>()(["click"]),
   input: ui<HTMLInputElement>()(["input"], { capture: ["value"] }),
   count: ui<HTMLElement>()([]),
   remove: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
-type TTextContract = TViewContract<typeof textFeatures, typeof textUi, { fieldId: string }>;
+type TTextUi = typeof textUi;
+/** The contract, with the identifier of the field as parameter. */
+type TTextContract = TViewContract<TTextFeatures, TTextUi, { fieldId: string }>;
 
+/** A text field adopted from the server: counts its characters, removes itself. */
 export class TextFieldView extends View<TTextContract> implements TViewCallbacks<TTextContract> {
   get features() {
     return textFeatures;
@@ -45,7 +50,7 @@ export class TextFieldView extends View<TTextContract> implements TViewCallbacks
   get uiEvents() {
     return textUi;
   }
-  // `root` : l'élément rendu par le serveur ; les autres clés sont cherchées dedans.
+  // `root`: the element rendered by the server; the other keys are looked for inside it.
   get uiElements() {
     return {
       root: ".TextField",
@@ -68,10 +73,11 @@ export class TextFieldView extends View<TTextContract> implements TViewCallbacks
   }
 }
 
-// ─── Un champ média adopté, sans interaction ───────────────────────────────
+// ─── 2. An adopted media field, without interaction ────────────────────────
 
 type TMediaContract = TViewContract<{}, {}, { fieldId: string }>;
 
+/** A media field adopted from the server, without interaction. */
 export class MediaFieldView extends View<TMediaContract> {
   get features() {
     return {};
@@ -84,14 +90,19 @@ export class MediaFieldView extends View<TMediaContract> {
   }
 }
 
-// ─── Le Composer : un élément par champ ─────────────────────────────────────
+// ─── 3. The Composer: one element per field ────────────────────────────────
 
 const fieldsComposerFeatures = {
   fields: { feature: FieldsFeature, listens: ["removed"], queries: ["list"] }
 } as const;
+type TFieldsComposerFeatures = typeof fieldsComposerFeatures;
+/** One View per type of field. */
 const fieldViews = { text: TextFieldView, media: MediaFieldView } as const;
-type TFieldsComposerContract = TComposerContract<typeof fieldsComposerFeatures, typeof fieldViews>;
+type TFieldViews = typeof fieldViews;
+/** The contract of the Composer. */
+type TFieldsComposerContract = TComposerContract<TFieldsComposerFeatures, TFieldViews>;
 
+/** One entry per field of the domain, each with the `root` of its element. */
 export class FieldsComposer extends Composer<TFieldsComposerContract> {
   get features() {
     return fieldsComposerFeatures;

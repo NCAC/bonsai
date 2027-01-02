@@ -1,23 +1,23 @@
 /**
- * Vérification informative — ADRs candidats au statut `🔵 Tested` (ADR-32).
+ * Informative check — ADRs that are candidates for the status `🔵 Tested` (ADR-32).
  *
- * Pour chaque ADR `🟢 Accepted` ayant une ligne `Invariants impactés` non vide :
- *   - extrait les ID `I<N>` de cette ligne
- *   - vérifie que chaque ID est cité par convention `[I<N>]` dans au moins un
- *     fichier sous `tests/`
- *   - signale l'ADR comme candidat à la promotion `Tested`
+ * For each `🟢 Accepted` ADR whose line `Invariants impactés` is not empty:
+ *   - extracts the IDs `I<N>` of that line
+ *   - checks that each ID is cited by the convention `[I<N>]` in at least one
+ *     file under `tests/`
+ *   - reports the ADR as a candidate for the promotion to `Tested`
  *
- * Le critère C-Sem (sémantique sans invariants) n'est pas mécaniquement
- * vérifiable — ces ADRs sont juste listés comme "review manuelle requise".
+ * The criterion C-Sem (semantics without invariants) cannot be checked
+ * mechanically — these ADRs are only listed as "manual review required".
  *
- * Le critère C-Proc (process/structurel) est ignoré ici — par définition pas
- * de promotion à attendre.
+ * The criterion C-Proc (process, structure) is ignored here — by definition,
+ * no promotion is expected.
  *
- * Sortie : 0 toujours (script informatif, jamais bloquant).
+ * Exit code: always 0 (an informative script, never blocking).
  *
  * Usage : `npx tsx lib/adr-tested-status.cli.ts`
  *
- * @see ADR-32 — Statut `Tested` comme gate de preuve d'architecture
+ * @see ADR-32 — the status `Tested` as a gate of architectural proof
  */
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -39,22 +39,22 @@ type AdrInformation = {
   status: "Proposed" | "Accepted" | "Tested" | "Suspended" | "Superseded" | "Unknown";
   invariants: number[];
   hasInvariantsLine: boolean;
-  /** Ligne `Livré` marquée ⏳ ou ⚠️ — l'ADR ne peut pas être promu `Tested`. */
+  /** Line `Livré` marked ⏳ or ⚠️ — the ADR cannot be promoted to `Tested`. */
   notDelivered: boolean;
 };
 
 // ─── Parsing ADR ─────────────────────────────────────────────────────────────
 
 /**
- * Étend une description textuelle d'invariants en liste d'IDs.
- * Reconnaît :
- *   - tokens isolés : `I82`
- *   - ranges français : `I68 à I72` → [I68, I69, I70, I71, I72]
- *   - ranges avec tirets : `I68-I72` ou `I68–I72` → idem
+ * Expands a textual description of invariants into a list of IDs.
+ * Recognizes:
+ *   - single tokens: `I82`
+ *   - ranges written in French: `I68 à I72` → [I68, I69, I70, I71, I72]
+ *   - ranges with dashes: `I68-I72` or `I68–I72` → the same
  */
 function expandInvariantList(raw: string): number[] {
   const ids = new Set<number>();
-  // Matche d'abord les ranges : `I<N>` séparé par "à", "-", "–" puis `I<M>`
+  // Match the ranges first: `I<N>` separated by "à", "-", "–", then `I<M>`
   const rangePattern = /I(\d+)\s*(?:à|-|–|—)\s*I(\d+)/g;
   const rangeMatches: [number, number][] = [];
   for (const match of raw.matchAll(rangePattern)) {
@@ -65,7 +65,7 @@ function expandInvariantList(raw: string): number[] {
       rangeMatches.push([start, end]);
     }
   }
-  // Puis les tokens isolés (sans interférer avec les ranges déjà capturés)
+  // Then the single tokens (without interfering with the ranges already captured)
   const consumed = raw.replace(rangePattern, " ");
   for (const match of consumed.matchAll(/I(\d+)/g)) {
     ids.add(parseInt(match[1], 10));
@@ -108,7 +108,7 @@ function readAllAdrs(): AdrInformation[] {
   });
 }
 
-// ─── Scan des tests ──────────────────────────────────────────────────────────
+// ─── Scan of the tests ───────────────────────────────────────────────────────
 
 function readAllTestContent(): string {
   const collected: string[] = [];
@@ -128,11 +128,11 @@ function readAllTestContent(): string {
   return collected.join("\n");
 }
 
-// ─── Vérification ────────────────────────────────────────────────────────────
+// ─── Check ───────────────────────────────────────────────────────────────────
 
 function findCitedInvariants(testContent: string): Set<number> {
   const cited = new Set<number>();
-  // Convention ADR-32 — bare `I<N>` avec frontière de mot, ou `[I<N>]`
+  // Convention of ADR-32 — a bare `I<N>` with a word boundary, or `[I<N>]`
   for (const match of testContent.matchAll(/\bI(\d+)\b/g)) {
     cited.add(parseInt(match[1], 10));
   }
@@ -167,17 +167,17 @@ function main(): void {
   lines.push("");
 
   if (candidates.length > 0) {
-    lines.push(`🔵 ${candidates.length} ADR(s) candidat(s) à la promotion Accepted → Tested :`);
+    lines.push(`🔵 ${candidates.length} ADR(s) candidate(s) for the promotion Accepted → Tested:`);
     for (const adr of candidates) {
       lines.push(
-        `   ADR-${adr.id} — invariants prouvés : [I${adr.invariants.join(", I")}]`
+        `   ADR-${adr.id} — invariants proved: [I${adr.invariants.join(", I")}]`
       );
     }
     lines.push("");
   }
 
   if (partial.length > 0) {
-    lines.push(`⚠️  ${partial.length} ADR(s) avec couverture partielle :`);
+    lines.push(`⚠️  ${partial.length} ADR(s) with a partial coverage:`);
     for (const { adr, missing } of partial) {
       lines.push(
         `   ADR-${adr.id} — manquants : [I${missing.join(", I")}]`
@@ -187,7 +187,7 @@ function main(): void {
   }
 
   if (uncovered.length > 0) {
-    lines.push(`❌ ${uncovered.length} ADR(s) sans citation d'aucun de leurs invariants :`);
+    lines.push(`❌ ${uncovered.length} ADR(s) citing none of their invariants:`);
     for (const adr of uncovered) {
       lines.push(
         `   ADR-${adr.id} — invariants : [I${adr.invariants.join(", I")}]`
@@ -197,16 +197,16 @@ function main(): void {
   }
 
   if (tested.length > 0) {
-    lines.push(`🔵 ${tested.length} ADR(s) déjà Tested.`);
+    lines.push(`🔵 ${tested.length} ADR(s) already Tested.`);
   }
 
   if (candidates.length === 0 && partial.length === 0 && uncovered.length === 0) {
-    lines.push("✅ Aucun ADR Accepted avec invariants impactés en attente de promotion.");
+    lines.push("✅ No Accepted ADR with impacted invariants is waiting for promotion.");
   }
 
   console.log(lines.join("\n"));
 
-  // Toujours exit 0 — script purement informatif (cf. ADR-32).
+  // Always exit 0 — a purely informative script (see ADR-32).
   process.exit(0);
 }
 

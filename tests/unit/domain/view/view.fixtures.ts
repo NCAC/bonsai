@@ -80,15 +80,17 @@ export const features = {
     queries: ["count"] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 export const uiEvents = {
   label: ui<HTMLElement>()([]),
   button: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
+type TUiEvents = typeof uiEvents;
 export const uiElements = {
   label: "[data-ui='label']",
   button: "[data-ui='button']"
-} satisfies TUIElements<typeof uiEvents>;
-export type TContract = TViewContract<typeof features, typeof uiEvents>;
+} satisfies TUIElements<TUiEvents>;
+export type TContract = TViewContract<TFeatures, TUiEvents>;
 
 /** Observation points of the Views under test, reset per test. */
 export const seen: {
@@ -142,8 +144,10 @@ export class CounterView extends View<TContract> implements TViewCallbacks<TCont
 export const composerFeatures = {
   counter: { feature: CounterFeature, listens: [] as const, queries: [] as const }
 };
+type TComposerFeatures = typeof composerFeatures;
 export const composerViews = { counter: CounterView };
-export type TSlotContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+type TComposerViews = typeof composerViews;
+export type TSlotContract = TComposerContract<TComposerFeatures, TComposerViews>;
 export class HostComposer extends Composer<TSlotContract> {
   get features() {
     return composerFeatures;

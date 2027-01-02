@@ -1,7 +1,7 @@
 /**
  * @bonsai/kernel - Version 1.0.0-rc.1
  * Bundled by Bonsai Build System
- * Date: 2027-01-01T12:47:53.280Z
+ * Date: 2027-01-01T20:45:04.886Z
  */
 import { BonsaiError } from '@bonsai/error';
 import { Immer } from '@bonsai/immer';
@@ -16,6 +16,7 @@ import { Immer } from '@bonsai/immer';
  * the causal context where it was born (`context`, ADR-04). `cause` keeps its
  * standard `Error.cause` meaning: the original error being reported.
  */
+/** Raised when the transport refuses a message: unknown target, undeclared message, no unit… */
 class TransportError extends BonsaiError {
     constructor(code, message, cause) {
         super(code, message, { cause });
@@ -124,6 +125,7 @@ function copy(value, seen) {
     }
     return Object.freeze(target);
 }
+/** Captures a transmitted value: a detached deep copy, deeply frozen (G2, A3.d). */
 function capture(value) {
     return copy(value, new Map());
 }
@@ -171,6 +173,7 @@ function describeComponent(instance, options) {
  */
 /** Name of the startup unit's owner: its failure is thrown, not reported. */
 const STARTUP_OWNER = "root";
+/** Reports one entry of the trace on the console, if no component receives it (O2). */
 function reportToConsole(entry, output = console) {
     switch (entry.type) {
         case "unit-failed":
@@ -245,6 +248,7 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
  * @internal
  */
 let rootCounter = 0;
+/** Creates the state of a new root from its options. */
 function createRootState(options) {
     const state = {
         id: `r${++rootCounter}`,
@@ -288,6 +292,7 @@ function createRootState(options) {
 function nextId(state, prefix) {
     return `${state.id}:${prefix}${++state.counter}`;
 }
+/** Appends an entry to the trace, a ring buffer, and passes it to the listener, if any (ADR-40). */
 function recordTrace(state, entry) {
     state.trace.push(entry);
     if (state.trace.length > state.traceLimit)
@@ -308,10 +313,12 @@ function recordTrace(state, entry) {
  *
  * @internal
  */
+/** The causal context of a new origin: a fact admitted from the host, or the startup (A5). */
 function originContext(state, kind) {
     const id = nextId(state, "m");
     return Object.freeze({ id, parentId: null, originId: id, originKind: kind, depth: 0 });
 }
+/** The causal context of a message caused by another: same origin, one level deeper (D9). */
 function childContext(state, parent) {
     return Object.freeze({
         id: nextId(state, "m"),
@@ -594,6 +601,12 @@ function freeElements(container, selectors) {
  */
 /** UI key that designates the element of the part itself, whatever its selector (ADR-46). */
 const ROOT_KEY = "root";
+/**
+ * Admits the host events that a component declares on its part: a fact is
+ * admitted to the innermost part that owns its target (D10, I40).
+ *
+ * @internal
+ */
 function registerHostSources(state, { record, element }) {
     for (const [type, declaration] of Object.entries(record.declaration.dom ?? {})) {
         const local = typeof declaration === "string" ? declaration : declaration.local;
@@ -762,6 +775,12 @@ function preparePartMaterialization(state, { record, part, placement, cause, uni
  *
  * @internal
  */
+/**
+ * Creates a component inside the current unit: its record, its Channel if it
+ * has one, its subscriptions, then its initialization (§2.5).
+ *
+ * @internal
+ */
 function createComponent(state, scope) {
     return initializeComponent(state, declareComponent(state, scope), scope);
 }
@@ -918,6 +937,12 @@ function attributePart(state, { record, placement, cause, unit }) {
 /**
  * Destruction of a component and its descendants: a cascade, bottom-up,
  * provisional until the unit validates (C.7).
+ *
+ * @internal
+ */
+/**
+ * Destroys a component and its descendants, bottom up, inside the current unit;
+ * its parts leave the host once the unit validates (T3, A4.e).
  *
  * @internal
  */
@@ -1116,6 +1141,12 @@ function createReadContext(state, { self, cause, unit }) {
  * @internal
  */
 Immer.enablePatches();
+/**
+ * The context given to a component for one validation unit: its operations
+ * are valid only while that unit is open (A5.a).
+ *
+ * @internal
+ */
 function createUnitContext(state, { self, cause, unit }) {
     const guard = () => {
         if (state.currentUnit !== unit || !unit.open) {
@@ -1501,7 +1532,7 @@ function runUnit(state, { owner, cause, body, right = false }) {
     if (failure === null && unit.poisoned !== null) {
         // The author intercepted a Query failure: the unit fails anyway (G7).
         failure = {
-            error: new TransportError("UNRECOVERABLE", "Query refusée ou en échec : l'unité est annulée et ne peut pas reprendre localement (G7)", unit.poisoned.error)
+            error: new TransportError("UNRECOVERABLE", "Query refused or failed: the unit is cancelled and cannot resume locally (G7)", unit.poisoned.error)
         };
     }
     if (failure === null)
@@ -1596,6 +1627,7 @@ function reportLongRun(state, report) {
     }
 }
 
+/** Builds the read-only view of a root; it reads the state, never changes it. */
 function inspectRoot(state) {
     const living = () => Array.from(state.registry.values()).filter((channel) => channel.alive);
     const recordOf = (namespace) => {

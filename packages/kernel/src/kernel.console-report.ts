@@ -18,6 +18,7 @@ export type TTraceConsole = Pick<Console, "error" | "warn">;
 /** Name of the startup unit's owner: its failure is thrown, not reported. */
 const STARTUP_OWNER = "root";
 
+/** Reports one entry of the trace on the console, if no component receives it (O2). */
 export function reportToConsole(entry: TTraceEntry, output: TTraceConsole = console): void {
   switch (entry.type) {
     case "unit-failed":

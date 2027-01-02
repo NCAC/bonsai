@@ -2,6 +2,9 @@ import type { TAdmission } from "@bonsai/kernel";
 import type { TNotificationDescription } from "../adapter.description.types";
 import type { ClosedWorld } from "./adapter.closed-world";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type TAnyNotification = TNotificationDescription<any, any>;
+
 /**
  * The listeners of the notifications of an adapter (C.4, D19, ADR-38): each
  * occurrence admitted by the source is captured, qualified at the moment of its
@@ -10,10 +13,6 @@ import type { ClosedWorld } from "./adapter.closed-world";
  *
  * @internal
  */
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type TAnyNotification = TNotificationDescription<any, any>;
-
 export function notificationListeners(
   host: Window,
   closedWorld: ClosedWorld,

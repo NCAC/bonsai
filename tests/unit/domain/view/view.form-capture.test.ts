@@ -25,7 +25,8 @@ const formEvents = {
   note: ui<HTMLTextAreaElement>()(["input"], { capture: ["value"] }),
   form: ui<HTMLFormElement>()(["submit"], { cancelDefault: ["submit"] })
 };
-type TFormContract = TViewContract<{}, typeof formEvents>;
+type TFormEvents = typeof formEvents;
+type TFormContract = TViewContract<{}, TFormEvents>;
 
 /** What the handlers received, in order. */
 const received: unknown[] = [];
@@ -73,7 +74,8 @@ class FormView extends View<TFormContract> implements TViewCallbacks<TFormContra
 }
 
 const views = { form: FormView };
-type TPageContract = TComposerContract<Record<string, never>, typeof views>;
+type TViews = typeof views;
+type TPageContract = TComposerContract<Record<string, never>, TViews>;
 class PageComposer extends Composer<TPageContract> {
   get features() {
     return {};

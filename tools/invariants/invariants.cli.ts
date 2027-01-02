@@ -1,12 +1,12 @@
 /**
- * Registre des invariants — génération et contrôle.
+ * Registry of the invariants — generation and check.
  *
- *   pnpm invariants         régénère docs/invariants/generated/ (arbre.md et roles/*.md)
- *   pnpm invariants:check   échoue si le registre est incohérent, si le fichier généré n'est pas à jour,
- *                           ou si la table de la spec contredit l'état d'une ligne du registre
+ *   pnpm invariants         regenerates docs/invariants/generated/ (arbre.md and roles/*.md)
+ *   pnpm invariants:check   fails if the registry is inconsistent, if the generated file is stale,
+ *                           or if the table of the spec contradicts the state of a line of the registry
  *
- * Sources : docs/invariants/principes.yaml et docs/invariants/P*.yaml.
- * Les citations `I<n>` sont détectées dans tous les fichiers *.test.ts / *.test-d.ts du dépôt.
+ * Sources: docs/invariants/principes.yaml and docs/invariants/P*.yaml.
+ * Citations `I<n>` are detected in every *.test.ts / *.test-d.ts file of the repository.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -36,7 +36,7 @@ checkSpecTable(join(ROOT, "docs/spec/reference/invariants.md"), { lines, report 
 const markdown = renderTree(registry, citations);
 const views = renderRoleViews(registry, citations);
 
-// ---------- écriture / contrôle ----------
+// ---------- write / check ----------
 const outputs = new Map<string, string>([[OUT, markdown]]);
 for (const [fileName, content] of views) outputs.set(join(ROLES_DIRECTORY, fileName), content);
 
@@ -44,7 +44,7 @@ if (process.argv.includes("--check")) {
   for (const [path, content] of outputs) {
     if (!existsSync(path) || readFileSync(path, "utf8") !== content) {
       errors.push(
-        `${relative(ROOT, path)} n'est pas à jour : lancer "pnpm invariants"`
+        `${relative(ROOT, path)} is stale: run "pnpm invariants"`
       );
     }
   }
@@ -52,7 +52,7 @@ if (process.argv.includes("--check")) {
     for (const fileName of readdirSync(ROLES_DIRECTORY)) {
       if (!views.has(fileName)) {
         errors.push(
-          `${relative(ROOT, join(ROLES_DIRECTORY, fileName))} n'est plus généré : le supprimer`
+          `${relative(ROOT, join(ROLES_DIRECTORY, fileName))} is no longer generated: remove it`
         );
       }
     }
@@ -65,7 +65,7 @@ if (process.argv.includes("--check")) {
   console.log(
     `✔ ${
       relative(ROOT, OUT)
-    } + ${views.size} vue(s) par rôle (${lines.length} lignes, ${branches.length} branche(s))`
+    } + ${views.size} view(s) by role (${lines.length} lines, ${branches.length} branch(es))`
   );
 }
 

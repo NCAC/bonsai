@@ -1,5 +1,5 @@
 /**
- * Test — the scroll adapter (sheet « défilement », ADR-38): requests engaged
+ * Test — the scroll adapter (sheet `docs/adaptateurs/defilement.md`, ADR-38): requests engaged
  * after validation, `scroll` of unknown antecedent coalesced per frame, mode of
  * restoration, projection of the routes.
  *
@@ -10,6 +10,7 @@ import { ScrollAdapter, scrollProjections } from "@bonsai/host";
 import { RouterFeature } from "@bonsai/router";
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import { drive, type TDrive } from "../../../helpers/drive";
+type TDriveType = typeof drive;
 
 const listened = ["scrolled", "requestResult", "refreshed", "failed"].map((event) => ({
   namespace: "scroll",
@@ -46,8 +47,7 @@ class ShopScroll extends ScrollAdapter {
 
 let current: TDrive | null = null;
 const start = (
-  adapter: NonNullable<NonNullable<Parameters<typeof drive>[1]>["adapters"]>[number] =
-    ScrollAdapter,
+  adapter: NonNullable<NonNullable<Parameters<TDriveType>[1]>["adapters"]>[number] = ScrollAdapter,
   router = false
 ): TDrive => {
   current = drive({}, { document, adapters: [adapter], router, listen: listened });

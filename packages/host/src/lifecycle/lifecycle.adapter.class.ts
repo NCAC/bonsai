@@ -15,9 +15,22 @@ import type {
   TLifecycleSignal
 } from "./lifecycle.channel.types";
 
+type TLifecycleReaction = TAdapterReaction<
+  "domain",
+  TLifecycleChannel,
+  TLifecycleObservation,
+  TNoAdapterDependencies
+>;
+
+/** Exit guard of the host: asks the browser to confirm leaving the page. */
+const confirmExit = (event: Event): void => {
+  event.preventDefault();
+  (event as BeforeUnloadEvent).returnValue = "";
+};
+
 /**
- * LifecycleAdapter — the adapter of the life of the page (sheet « cycle de
- * vie », ADR-37): visibility, focus of the window, freezing, restoration from
+ * LifecycleAdapter — the adapter of the life of the page (sheet
+ * `docs/adaptateurs/cycle-de-vie.md`, ADR-37): visibility, focus of the window, freezing, restoration from
  * the back-forward cache, closing, and the exit guard.
  *
  * An adapter of the domain, one per root. Its signals are always of unknown
@@ -35,20 +48,6 @@ import type {
  * a veto nor a last save. The focus of an element outside a View is not the
  * focus of the window (18.30).
  */
-
-type TLifecycleReaction = TAdapterReaction<
-  "domain",
-  TLifecycleChannel,
-  TLifecycleObservation,
-  TNoAdapterDependencies
->;
-
-/** Exit guard of the host: asks the browser to confirm leaving the page. */
-const confirmExit = (event: Event): void => {
-  event.preventDefault();
-  (event as BeforeUnloadEvent).returnValue = "";
-};
-
 export class LifecycleAdapter extends Adapter<
   "domain",
   TLifecycleChannel,

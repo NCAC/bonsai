@@ -141,8 +141,9 @@ const cartTemplates = {
     select: (summary) => summary.total // optionnel : dérivation de présentation pure (A4.d)
   })
 } as const;
+type TCartTemplates = typeof cartTemplates;
 
-class CartView extends View<TCartContract> implements TViewCallbacks<TCartContract, typeof cartTemplates> {
+class CartView extends View<TCartContract> implements TViewCallbacks<TCartContract, TCartTemplates> {
   override get templates(): TViewTemplates<TCartContract> { return cartTemplates; }
 }
 ```
@@ -166,8 +167,10 @@ const fieldUi = {
   root: ui<HTMLElement>()(["click"]),                           // tout le champ
   input: ui<HTMLInputElement>()(["input"], { capture: ["value"] })
 } satisfies TUIContract;
+type TFieldUi = typeof fieldUi;
+type TFieldContract = TViewContract<TFieldFeatures, TFieldUi, { fieldId: string }>;
 
-class TextFieldView extends View<TViewContract<typeof features, typeof fieldUi, { fieldId: string }>> {
+class TextFieldView extends View<TFieldContract> {
   get uiEvents()   { return fieldUi; }
   get uiElements() { return { root: ".TextField", input: ".TextField-input" }; }  // pas de markup
   onRootClick(): void { this.getUI("root").attribute("data-state", "active"); }
@@ -232,23 +235,27 @@ Trois modules (ADR-14), puis leur composition :
 const cartViewFeatures = {
   cart: { feature: CartFeature, listens: ["itemAdded"] as const, triggers: ["addItem"] as const, queries: ["itemCount"] as const }
 } satisfies TFeatureContract;
+type TCartViewFeatures = typeof cartViewFeatures;
 
 // Module 2 — UI : événements (ADR-15) et sous-type d'élément ; helper curryfié (I85), `events` toujours présent (I86)
 const cartViewUiEvents = {
   itemCount: ui<HTMLElement>()([]),
   addButton: ui<HTMLButtonElement>()(["click"])
 } satisfies TUIContract;
+type TCartViewUiEvents = typeof cartViewUiEvents;
 
 // Module 3 — sélecteurs (ADR-21)
 const cartViewUiElements = {
   itemCount: "[data-ui='itemCount']",
   addButton: "[data-ui='addButton']"
-} satisfies TUIElements<typeof cartViewUiEvents>;
+} satisfies TUIElements<TCartViewUiEvents>;
 
-type TCartViewContract = TViewContract<typeof cartViewFeatures, typeof cartViewUiEvents>;
+type TCartViewContract = TViewContract<TCartViewFeatures, TCartViewUiEvents>;
 
 // Paramètres de création (ADR-18, A3.d) : troisième paramètre, facultatif (aucun par défaut)
-type TProductViewContract = TViewContract<typeof productFeatures, typeof productUiEvents, { readonly productId: string }>;
+type TProductFeatures = typeof productFeatures;
+type TProductUiEvents = typeof productUiEvents;
+type TProductViewContract = TViewContract<TProductFeatures, TProductUiEvents, { readonly productId: string }>;
 ```
 
 - **Paramètres de création** : le troisième paramètre `TParams` de `TViewContract` déclare ce que la View attend de son Composer. `this.params` et la fonction `params` d'un binding de template le reçoivent typé ; le Composer doit le donner exactement : obligatoire si un champ est requis, interdit si la View n'en déclare pas, propriété inconnue ou de mauvais type refusée (`TViewParamsOf<TView>`, `TComposition`). Rien n'est vérifié à l'exécution : les params viennent d'un Composer, code typé ; un schéma valibot facultatif est une piste (ROADMAP).
@@ -425,6 +432,7 @@ const accountViewUiEvents = {
   cartBadge:      ui<HTMLSpanElement>()([]),                   // couvert par template
   nav:            ui<HTMLElement>()(['click']),
 } satisfies TUIContract;
+type TAccountViewUiEvents = typeof accountViewUiEvents;
 
 // ═══ Étape 3 — Module sélecteurs CSS (overridable ADR-21) ═══
 
@@ -435,7 +443,7 @@ const accountViewUiElements = {
   logoutButton:   '.AccountView-logoutButton',
   cartBadge:      '.AccountView-cartBadge',
   nav:            '.AccountView-nav',
-} satisfies TUIElements<typeof accountViewUiEvents>;
+} satisfies TUIElements<TAccountViewUiEvents>;
 
 // ═══ Étape 4 — Type composé ═══
 
@@ -622,7 +630,9 @@ Le localState **n'est pas** dans le snapshot des Entities ([devtools](../devtool
 
 ```typescript
 type TWizardLocal = { step: number; errors: string[] };
-type TWizardContract = TViewContract<typeof wizardFeatures, typeof wizardUi, {}, TWizardLocal>;
+type TWizardFeatures = typeof wizardFeatures;
+type TWizardUi = typeof wizardUi;
+type TWizardContract = TViewContract<TWizardFeatures, TWizardUi, {}, TWizardLocal>;
 
 class WizardView extends View<TWizardContract> implements TViewCallbacks<TWizardContract> {
   get features()   { return wizardFeatures; }

@@ -28,8 +28,9 @@ const adapters = {
     queries: ["location"] as const
   }
 } satisfies TAdapterContract;
+type TAdapters = typeof adapters;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TContract = TViewContract<{}, {}, {}, {}, typeof adapters>;
+type TContract = TViewContract<{}, {}, {}, {}, TAdapters>;
 
 // Never executed: the calls are only type-checked.
 const viewCalls = (context: TFactContext<TContract>): void => {
@@ -46,8 +47,9 @@ const viewCalls = (context: TFactContext<TContract>): void => {
 const composerAdapters = {
   history: { adapter: HistoryAdapter, listens: [] as const, queries: ["location"] as const }
 };
+type TComposerAdapters = typeof composerAdapters;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TSlot = TComposerContract<{}, {}, typeof composerAdapters>;
+type TSlot = TComposerContract<{}, {}, TComposerAdapters>;
 const composerCalls = (context: TComposeContext<TSlot>): void => {
   context.query("history:location", null).sequence.toFixed();
   // @ts-expect-error — a Composer addresses no Command (D12)
@@ -64,8 +66,9 @@ const misnamed = {
     queries: [] as const
   }
 } satisfies TAdapterContract;
+type TMisnamedType = typeof misnamed;
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type TMisnamed = TViewContract<{}, {}, {}, {}, typeof misnamed>;
+type TMisnamed = TViewContract<{}, {}, {}, {}, TMisnamedType>;
 const misnamedCalls = (context: TFactContext<TMisnamed>): void => {
   // @ts-expect-error — "nav" is not the namespace of HistoryAdapter: no payload
   context.trigger("nav:back", null);

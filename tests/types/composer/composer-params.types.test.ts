@@ -47,19 +47,21 @@ const features = {
     queries: ["ids", "name"] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 const uiEvents = { name: ui<HTMLElement>()([]) } satisfies TUIContract;
+type TUiEvents = typeof uiEvents;
 
 type TProductContract = TViewContract<
-  typeof features,
-  typeof uiEvents,
+  TFeatures,
+  TUiEvents,
   { readonly productId: string }
 >;
 type TFilterContract = TViewContract<
-  typeof features,
-  typeof uiEvents,
+  TFeatures,
+  TUiEvents,
   { readonly query?: string }
 >;
-type TEmptyContract = TViewContract<typeof features, typeof uiEvents>;
+type TEmptyContract = TViewContract<TFeatures, TUiEvents>;
 
 declare const NameTemplate: TProjectionTemplate<string>;
 
@@ -93,6 +95,7 @@ class ProductView extends View<TProductContract> {
     return id;
   }
 }
+type TProductViewClass = typeof ProductView;
 class FilterView extends View<TFilterContract> {
   get features() {
     return features;
@@ -135,7 +138,7 @@ type TSlotContract = TComposerContract<
 >;
 
 // The params of a View class are those of its contract.
-const _productParams: TViewParamsOf<typeof ProductView> = { productId: "p" };
+const _productParams: TViewParamsOf<TProductViewClass> = { productId: "p" };
 
 class _Composer extends Composer<TSlotContract> {
   get features() {

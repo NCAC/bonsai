@@ -14,6 +14,12 @@ import { ownerPartOf } from "./root.part-ownership";
 /** UI key that designates the element of the part itself, whatever its selector (ADR-46). */
 const ROOT_KEY = "root";
 
+/**
+ * Admits the host events that a component declares on its part: a fact is
+ * admitted to the innermost part that owns its target (D10, I40).
+ *
+ * @internal
+ */
 export function registerHostSources(
   state: TRootState,
   { record, element }: { readonly record: TComponentRecord; readonly element: Element }

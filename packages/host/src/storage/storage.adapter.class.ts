@@ -12,29 +12,6 @@ import type {
   TStorageValue
 } from "./storage.channel.types";
 
-/**
- * StorageAdapter — the common base of the local and session storage adapters
- * (sheets « stockage local » and « stockage de session », ADR-37).
- *
- * An adapter of the domain with several instances, one per key prefix, whose
- * perimeters never extend one another (B.3). It exchanges JSON values: it
- * serializes on writing, parses on reading, and keeps what it knows of each
- * entry — present, known to be absent, or unavailable.
- *
- *   - Commands `<ns>:set|remove|clear|refresh`, engaged after validation (C.3).
- *   - Queries `<ns>:get|keys`, on the integrated observation only (C.5).
- *   - Events `<ns>:changed|changedElsewhere|refreshed|failed`.
- *
- * A change made by another document reaches it as a `storage` notification of
- * unknown antecedent: it is integrated and announced, and grants no right to
- * command (D18). The source is fixed by the class (`area`), never by the
- * application (B.4).
- *
- * Known limits: a `clear` interrupted by the host has removed some entries and
- * is announced by `failed`, the observation unchanged (a `refresh` reads the
- * host again); `get` returns the union of the value types of the entries.
- */
-
 type TStorageReaction = TAdapterReaction<
   "domain",
   TStorageChannel,
@@ -64,6 +41,28 @@ const withEntries = (
   return Object.freeze({ entries: Object.freeze(entries), unavailable: observation.unavailable });
 };
 
+/**
+ * StorageAdapter — the common base of the local and session storage adapters
+ * (sheets `docs/adaptateurs/stockage-local.md` and `docs/adaptateurs/stockage-session.md`, ADR-37).
+ *
+ * An adapter of the domain with several instances, one per key prefix, whose
+ * perimeters never extend one another (B.3). It exchanges JSON values: it
+ * serializes on writing, parses on reading, and keeps what it knows of each
+ * entry — present, known to be absent, or unavailable.
+ *
+ *   - Commands `<ns>:set|remove|clear|refresh`, engaged after validation (C.3).
+ *   - Queries `<ns>:get|keys`, on the integrated observation only (C.5).
+ *   - Events `<ns>:changed|changedElsewhere|refreshed|failed`.
+ *
+ * A change made by another document reaches it as a `storage` notification of
+ * unknown antecedent: it is integrated and announced, and grants no right to
+ * command (D18). The source is fixed by the class (`area`), never by the
+ * application (B.4).
+ *
+ * Known limits: a `clear` interrupted by the host has removed some entries and
+ * is announced by `failed`, the observation unchanged (a `refresh` reads the
+ * host again); `get` returns the union of the value types of the entries.
+ */
 export abstract class StorageAdapter extends ScopedAdapter<
   "domain",
   TStorageChannel,

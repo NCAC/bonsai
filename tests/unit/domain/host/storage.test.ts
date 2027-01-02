@@ -1,6 +1,6 @@
 /**
- * Test — the local and session storage adapters (sheets « stockage local » et
- * « stockage de session », ADR-37): JSON values, observation integrated,
+ * Test — the local and session storage adapters (sheets `docs/adaptateurs/stockage-local.md` and
+ * `docs/adaptateurs/stockage-session.md`, ADR-37): JSON values, observation integrated,
  * changes made elsewhere, disjoint perimeters.
  *
  * @jest-environment jsdom

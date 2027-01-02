@@ -27,6 +27,7 @@ export function wasAdopted(element: Element): boolean {
   return adopted.has(element);
 }
 
+/** What the materialization of a part needs: its owner, its place, and the unit. */
 export type TPartMaterialization = {
   /** The component the part is attributed to. */
   readonly record: TComponentRecord;

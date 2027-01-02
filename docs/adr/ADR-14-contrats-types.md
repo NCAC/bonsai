@@ -48,7 +48,9 @@ const features = {
     queries:  ["total"]     as const,
   },
 } satisfies TFeatureContract;
-type TContract = TViewContract<typeof features, typeof uiEvents>;   // uiEvents : ADR-15
+type TFeatures = typeof features;
+type TUiEvents = typeof uiEvents;
+type TContract = TViewContract<TFeatures, TUiEvents>;   // uiEvents : ADR-15
 
 class CartView extends View<TContract> implements TViewCallbacks<TContract> {
   get features()   { return features; }        // lus une seule fois, à la description

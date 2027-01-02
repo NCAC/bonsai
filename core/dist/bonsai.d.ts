@@ -24919,6 +24919,7 @@ declare function hardInvariant(condition: unknown, { message, invariant, compone
  */
 declare function warning(condition: unknown, message: string): void;
 
+/** The options of a root, fixed by the Application at its creation. */
 type TRootOptions = {
     /** Causal bound fixed by the Manifest (D9). */
     readonly causalBound: number;
@@ -24956,6 +24957,7 @@ type TChannelRegistryEntry = {
     /** Each declared Event, with its subscribers in the order of delivery. */
     readonly events: Readonly<Record<string, readonly string[]>>;
 };
+/** A read-only view of a root, for the DevTools and the tests. */
 type TRootInspection = {
     /** The living Channels, in the order of their creation. */
     channels(): TChannelRegistryEntry[];
@@ -25986,6 +25988,8 @@ declare class RouteEntity extends Entity<TRoute, "router:setRoute"> {
     protected defineInitialState(): TRoute;
 }
 
+declare const routerFeatureDependencies: {};
+type TRouterFeatureDependencies = typeof routerFeatureDependencies;
 /**
  * RouterFeature — the Feature of navigation provided by the framework (D15).
  *
@@ -26004,8 +26008,6 @@ declare class RouteEntity extends Entity<TRoute, "router:setRoute"> {
  * traversal here as `navigate` with the mode `"pop"`, when it is established
  * independent (C.4).
  */
-declare const routerFeatureDependencies: {};
-type TRouterFeatureDependencies = typeof routerFeatureDependencies;
 declare class RouterFeature extends Feature<RouteEntity, TRouterChannel, "router", TRouterFeatureDependencies> implements TFeatureCallbacks<TRouterChannel, RouteEntity, TRouterFeatureDependencies> {
     /** Framework class: may take the reserved namespace `router` (I71). */
     static readonly framework = true;
@@ -26085,6 +26087,7 @@ type TAdapterChannelDefinition = {
 };
 /** Names of the lanes that the base class handles itself (common trunk). */
 type TTrunkCommand = "refresh";
+/** Events that the base class emits itself: the result of a refresh. */
 type TTrunkEvent = "refreshed" | "failed";
 /** Commands of the Channel that the adapter describes as operations on the host. */
 type TOperationName<TChannel extends TAdapterChannelDefinition> = Exclude<keyof TChannel["commands"] & string, TTrunkCommand>;
@@ -26478,7 +26481,7 @@ type TProjections<TDependencies extends TProjectionDependencies, TProjector> = {
 
 /**
  * What the connectivity adapter knows of the network: online, offline, or
- * unknown (`null`) when the host does not say. « Online » is an observation of
+ * unknown (`null`) when the host does not say. "Online" is an observation of
  * the host, not a proof of access to any outside system (sheet, rubric 9).
  */
 type TConnectivityReading = {
@@ -26489,7 +26492,7 @@ type TConnectivityObservation = TConnectivityReading & {
     readonly sequence: number;
 };
 /**
- * The Channel of the connectivity adapter (sheet « connectivité »).
+ * The Channel of the connectivity adapter (sheet `docs/adaptateurs/connectivite.md`).
  *
  *   - Commands: `refresh` (common trunk) only.
  *   - Queries: `online` — the integrated observation only, never `navigator.onLine` afresh.
@@ -26514,7 +26517,7 @@ type TConnectivityChannel = TAdapterChannel<{
 }, TConnectivityReading>;
 /**
  * ConnectivityAdapter — the network connection as the host reports it (sheet
- * « connectivité », ADR-38). An adapter of the domain, one per root.
+ * `docs/adaptateurs/connectivite.md`, ADR-38). An adapter of the domain, one per root.
  *
  * No operation of the model takes the host online or offline: by the closed
  * world (C.4), each `online` / `offline` notification is an independent fact,
@@ -26565,7 +26568,7 @@ type TDocumentObservation = TDocumentReading & {
 /** The projections a document performs: its own operations. */
 type TDocumentOperation = "setTitle" | "setMeta" | "setRootAttribute";
 /**
- * The Channel of the document adapter (sheet « document »).
+ * The Channel of the document adapter (sheet `docs/adaptateurs/document.md`).
  *
  *   - Commands: `setTitle`, `setMeta`, `setRootAttribute` (a `null` removes),
  *     and `refresh` (common trunk).
@@ -26623,7 +26626,7 @@ type TDocumentChannel = TAdapterChannel<{
  * Projections of the domain onto the document (A4.d, B.5, ADR-37): the only
  * extension point of `DocumentAdapter`. A subclass declares the Channels it
  * listens to and queries, and what each Event projects: the title
- * « (3) Mon panier » from `cart:itemAdded`. The dependencies of the document
+ * "(3) My cart" from `cart:itemAdded`. The dependencies of the document
  * are derived from it (B.4, ADR-36).
  */
 /** What the projections of a document may listen to, query and — for shortcuts — command. */
@@ -26660,6 +26663,24 @@ type TDocumentProjections<TDependencies extends TDocumentProjectionDependencies 
     };
 };
 
+/**
+ * DocumentAdapter — the adapter of the document outside the body (sheet
+ * `docs/adaptateurs/document.md`, ADR-37): title, metadata of the head, attributes of the root
+ * element (`lang`, `dir`…), and the global shortcuts of D10.
+ *
+ * An adapter of the user interface, one per host (B.2): only components of
+ * the user interface address it or receive its Events (A4.b). It receives the
+ * Events of the domain to project them (A4.d): a subclass declares them by
+ * the extension point `projections`.
+ *
+ *   - Commands `document:setTitle|setMeta|setRootAttribute|refresh`, engaged after validation.
+ *   - Queries `document:title|meta|rootAttribute`, on the integrated observation only.
+ *   - Events `document:shortcut|projectionResult|refreshed|failed`.
+ *
+ * A declared shortcut pressed anywhere in the document is admitted here as an
+ * independent fact; any other key press stays a fact of the part where it
+ * occurs. Fullscreen is out of strate 3b (ADR-37).
+ */
 declare class DocumentAdapter extends Adapter<"interface", TDocumentChannel, TDocumentObservation, TDocumentReading, TAdapterDependencies, TDocumentParams> {
     static readonly category = "document";
     static readonly part = "interface";
@@ -26695,7 +26716,7 @@ declare function documentProjections<const TDependencies extends TDocumentProjec
 
 /**
  * What the environment adapter knows of the user's preferences (sheet
- * « environnement »): preferred languages, normalized; time zone and regional
+ * `docs/adaptateurs/environnement.md`): preferred languages, normalized; time zone and regional
  * format, `null` when the host does not give them.
  */
 type TEnvironmentReading = {
@@ -26736,7 +26757,7 @@ type TEnvironmentChannel = TAdapterChannel<{
 }, TEnvironmentReading>;
 /**
  * EnvironmentAdapter — languages, time zone and regional format of the user
- * (sheet « environnement », ADR-38). An adapter of the domain, one per root.
+ * (sheet `docs/adaptateurs/environnement.md`, ADR-38). An adapter of the domain, one per root.
  *
  * No operation of the model changes them: by the closed world (C.4), a
  * `languagechange` notification is an independent fact. Its only extension
@@ -26807,6 +26828,11 @@ type THistoryChannel = TAdapterChannel<{
     readonly location: string;
 }>;
 
+declare const historyDependencies: {
+    readonly listens: readonly [TChannelToken<TRouterChannel, "router">];
+    readonly triggers: readonly [TChannelToken<TRouterChannel, "router">];
+};
+type THistoryDependencies = typeof historyDependencies;
 /**
  * HistoryAdapter — the adapter of the address and of the session history
  * (theory annex A.4, B.3; sheet `docs/adaptateurs/historique.md`; ADR-36).
@@ -26839,11 +26865,6 @@ type THistoryChannel = TAdapterChannel<{
  * follows it for a change of fragment); a traversal is closed by the host
  * notification or after `traversalTimeoutMs` (open point of the sheet, rubric 30).
  */
-declare const historyDependencies: {
-    readonly listens: readonly [TChannelToken<TRouterChannel, "router">];
-    readonly triggers: readonly [TChannelToken<TRouterChannel, "router">];
-};
-type THistoryDependencies = typeof historyDependencies;
 declare class HistoryAdapter extends Adapter<"interface", THistoryChannel, THistoryObservation, string, THistoryDependencies, THistoryParams> {
     static readonly category = "history";
     static readonly part = "interface";
@@ -26882,7 +26903,7 @@ type TSignal = {
     readonly classification: TNotificationClassification;
 };
 /**
- * The Channel of the lifecycle adapter (sheet « cycle de vie »).
+ * The Channel of the lifecycle adapter (sheet `docs/adaptateurs/cycle-de-vie.md`).
  *
  *   - Commands: `guardExit`, `releaseExit`, and `refresh` (common trunk).
  *   - Queries: `visibility`, `hasFocus` — the integrated observation only.
@@ -26913,6 +26934,26 @@ type TLifecycleChannel = TAdapterChannel<{
     };
 }, TLifecycleReading>;
 
+/**
+ * LifecycleAdapter — the adapter of the life of the page (sheet
+ * `docs/adaptateurs/cycle-de-vie.md`, ADR-37): visibility, focus of the window, freezing, restoration from
+ * the back-forward cache, closing, and the exit guard.
+ *
+ * An adapter of the domain, one per root. Its signals are always of unknown
+ * antecedent (C.4): nothing tells whether the user, the system or a script
+ * hid the page. They are integrated, then announced; they grant no right to
+ * command (D18), and a Feature reacts to them by its own Events.
+ *
+ *   - Commands `lifecycle:guardExit|releaseExit|refresh`, engaged after validation.
+ *   - Queries `lifecycle:visibility|hasFocus`, on the integrated observation only.
+ *   - Events `lifecycle:hidden|visible|focused|blurred|frozen|resumed|restored|closing`,
+ *     `guardResult`, `refreshed`, `failed`.
+ *
+ * Known limits (sheet, rubric 30): a closing may end the page before any final
+ * delivery; the guard must be set beforehand, and `closing` guarantees neither
+ * a veto nor a last save. The focus of an element outside a View is not the
+ * focus of the window (18.30).
+ */
 declare class LifecycleAdapter extends Adapter<"domain", TLifecycleChannel, TLifecycleObservation, TLifecycleReading, TNoAdapterDependencies, Readonly<Record<never, never>>> {
     static readonly category = "lifecycle";
     static readonly part = "domain";
@@ -26938,16 +26979,18 @@ type TScrollReading = TScrollPosition & {
  * after — a request carried out is not a scrolling achieved (sheet, rubric 18):
  * a smooth scrolling goes on after it.
  */
-type TScrollRequestResult = {
-    readonly operation: "to" | "toTop";
-    readonly requested: TScrollPosition;
-    readonly observed: TScrollPosition;
-} | {
+type TScrollRequestResult = TScrollMoveResult | {
     readonly operation: "restore";
     readonly restoration: TScrollRestoration;
 };
+/** The result of a move (`to`, `toTop`): the position asked, and the one observed. */
+type TScrollMoveResult = {
+    readonly operation: "to" | "toTop";
+    readonly requested: TScrollPosition;
+    readonly observed: TScrollPosition;
+};
 /**
- * The Channel of the scroll adapter (sheet « défilement »).
+ * The Channel of the scroll adapter (sheet `docs/adaptateurs/defilement.md`).
  *
  *   - Commands: `to`, `toTop`, `restore` (mode of restoration), `refresh`.
  *   - Queries: `position`, `restoration` — the integrated observation only.
@@ -26996,6 +27039,32 @@ type TScrollProjector<TDependencies> = {
 /** The declared projections of the scrolling: `router:routeChanged` → `toTop()`. */
 type TScrollProjections<TDependencies extends TProjectionDependencies = TProjectionDependencies> = TProjections<TDependencies, TScrollProjector<TDependencies>>;
 
+/**
+ * ScrollAdapter — the scrolling of the window and its restoration (sheet
+ * `docs/adaptateurs/defilement.md`, ADR-38).
+ *
+ * An adapter of the user interface, one per host (B.2): the scrolling of a
+ * container inside a part belongs to its View (D10). A `scroll` of the host
+ * carries no identifier of operation: it is of unknown antecedent, even right
+ * after a `scroll:to`, and it is coalesced to one per frame (D19).
+ *
+ * Its extension point is `projections`, as for the document (ADR-37):
+ *
+ * ```ts
+ * class ShopScroll extends ScrollAdapter {
+ *   protected override get projections() {
+ *     return scrollProjections({
+ *       dependencies: { listens: [RouterFeature.channel] },
+ *       on: { router: { routeChanged: ({ mode }, scroll) => mode === "push" && scroll.toTop() } }
+ *     });
+ *   }
+ * }
+ * ```
+ *
+ * The restoration on a traversal of the history stays the browser's
+ * (`scroll:restore` sets its mode); remembering a position by entry of the
+ * history is out of strate 3c (ADR-38).
+ */
 declare class ScrollAdapter extends Adapter<"interface", TScrollChannel, TScrollReading, TScrollReading, TAdapterDependencies, Readonly<Record<never, never>>> {
     static readonly category = "scroll";
     static readonly part = "interface";
@@ -27110,6 +27179,28 @@ type TStorageChannel<TEntries extends TStorageEntries = TStorageEntries> = TAdap
     readonly count: number;
 }>;
 
+/**
+ * StorageAdapter — the common base of the local and session storage adapters
+ * (sheets `docs/adaptateurs/stockage-local.md` and `docs/adaptateurs/stockage-session.md`, ADR-37).
+ *
+ * An adapter of the domain with several instances, one per key prefix, whose
+ * perimeters never extend one another (B.3). It exchanges JSON values: it
+ * serializes on writing, parses on reading, and keeps what it knows of each
+ * entry — present, known to be absent, or unavailable.
+ *
+ *   - Commands `<ns>:set|remove|clear|refresh`, engaged after validation (C.3).
+ *   - Queries `<ns>:get|keys`, on the integrated observation only (C.5).
+ *   - Events `<ns>:changed|changedElsewhere|refreshed|failed`.
+ *
+ * A change made by another document reaches it as a `storage` notification of
+ * unknown antecedent: it is integrated and announced, and grants no right to
+ * command (D18). The source is fixed by the class (`area`), never by the
+ * application (B.4).
+ *
+ * Known limits: a `clear` interrupted by the host has removed some entries and
+ * is announced by `failed`, the observation unchanged (a `refresh` reads the
+ * host again); `get` returns the union of the value types of the entries.
+ */
 declare abstract class StorageAdapter extends ScopedAdapter<"domain", TStorageChannel, TStorageObservation, TStorageObservation, TNoAdapterDependencies, TStorageParams> {
     static readonly part = "domain";
     /** The storage of the host this category reads and writes. */
@@ -27130,7 +27221,7 @@ declare abstract class StorageAdapter extends ScopedAdapter<"domain", TStorageCh
 
 /**
  * LocalStorageAdapter — the local storage of the host, one instance per key
- * prefix (sheet « stockage local », ADR-37). Shared by the documents of the
+ * prefix (sheet `docs/adaptateurs/stockage-local.md`, ADR-37). Shared by the documents of the
  * same origin, kept after the window is closed.
  *
  * ```ts
@@ -27144,7 +27235,7 @@ declare class LocalStorageAdapter extends StorageAdapter {
 }
 /**
  * SessionStorageAdapter — the session storage of the host, one instance per
- * key prefix (sheet « stockage de session », ADR-37). Kept for the session of
+ * key prefix (sheet `docs/adaptateurs/stockage-session.md`, ADR-37). Kept for the session of
  * the window only.
  */
 declare class SessionStorageAdapter extends StorageAdapter {
@@ -27186,7 +27277,7 @@ type TObserved = {
     readonly classification: TNotificationClassification;
 };
 /**
- * The Channel of the viewport adapter (sheet « viewport »).
+ * The Channel of the viewport adapter (sheet `docs/adaptateurs/viewport.md`).
  *
  *   - Commands: `refresh` (common trunk) only: it changes nothing of the host.
  *   - Queries: `size`, `orientation`, `breakpoint`, `prefersDark`,
@@ -27247,6 +27338,15 @@ type TViewportChannel = TAdapterChannel<{
     };
 }, TViewportReading>;
 
+/**
+ * ViewportAdapter — dimensions, breakpoints, orientation, preferences of the
+ * user and declared media queries (sheet `docs/adaptateurs/viewport.md`, ADR-38).
+ *
+ * An adapter of the domain, one per root, which changes nothing of the host.
+ * Its notifications are of unknown antecedent (C.4): a Feature may integrate
+ * them, never treat them as a decision of the user. `resized` is coalesced to
+ * one per frame of display (D19).
+ */
 declare class ViewportAdapter extends Adapter<"domain", TViewportChannel, TViewportReading, TViewportReading, TNoAdapterDependencies, TViewportParams> {
     static readonly category = "viewport";
     static readonly part = "domain";
@@ -27337,6 +27437,11 @@ type TComposition<TContract extends TComposerContract> = ReadonlyArray<TComposed
 /** Structural type of a concrete Composer class, independent of its contract. */
 type TComposerClass = abstract new (...args: any[]) => Composer<any>;
 
+/**
+ * Composer — the pure decider of a slot (D12): from the state of the domain,
+ * it resolves which Views the slot holds, under which keys and with which
+ * parameters, and the kernel reconciles them by key (T3).
+ */
 declare abstract class Composer<TContract extends TComposerContract = TComposerContract> {
     /** Features it listens to and queries (no `triggers`, D12). */
     abstract get features(): TContract["features"];
@@ -28079,7 +28184,7 @@ declare abstract class PresentationPart<TContract extends TViewContract = TViewC
 /** @internal Gives a Behavior instance the parameters its View declared. */
 declare const GIVE_PARAMS: unique symbol;
 /**
- * Behavior — reusable, blind part of the code of a View (ADR-21, théorie 16.7).
+ * Behavior — reusable, blind part of the code of a View (ADR-21, theory §16.7).
  * Same declarations as a View (`features`, `uiEvents`, `uiElements`,
  * `localState`, `templates` on its own keys) and the same handler contexts;
  * no `template`, no `composers`, no `behaviors`: it has no part.
@@ -28188,6 +28293,7 @@ type TSwitchCreate = (branch: number) => Node | null;
  * @packageDocumentation
  */
 
+/** The conditional zone of a template: the active branch between two comment markers. */
 declare class ProjectionSwitch<TNodes = unknown> {
     #private;
     /** Markers and content of a branch, as `create()` of a template inserts them. */
@@ -28286,6 +28392,10 @@ type TFoundationOptions = {
     readonly anchor?: string;
 };
 
+/**
+ * Foundation — the root of the presentation (D3): it admits the body of the
+ * document and declares its slots, each given to a Composer.
+ */
 declare abstract class Foundation {
     /**
      * Declares the Foundation's slots — Composer §1.3.
@@ -28321,6 +28431,7 @@ type TApplicationAdapter = TAdapterClass | TAdapterInstance;
 type TApplicationSnapshot = {
     readonly entities: Readonly<Record<string, unknown>>;
 };
+/** What the DevTools let a developer observe of a started Application (ADR-40). */
 type TBonsaiDevTools = {
     /** Observes the trace as it is written; returns the unsubscription. */
     onTrace(listener: (entry: TTraceEntry) => void): () => void;
@@ -28411,6 +28522,11 @@ type TStartOptions = {
     readonly serverState?: Readonly<Record<string, unknown>>;
 };
 
+/**
+ * The Application: the single entry point of a Bonsai program. It takes the
+ * Manifest of the Features and the Foundation, starts the root (§2.5, C.1),
+ * adopts the state rendered by the server (ADR-24), and stops everything.
+ */
 declare class Application<TManifest extends TFeaturesManifest = TFeaturesManifest> {
     #private;
     constructor(options?: TApplicationOptions<TManifest>);

@@ -10,6 +10,7 @@ import { View } from "@bonsai/view";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { resetDOM } from "../../../helpers/dom-setup";
 import { causes, created, keys, ListComposer, scenario, setup } from "./composer.fixtures";
+type TSetup = typeof setup;
 
 describe("Composer on the kernel", () => {
   beforeEach(() => {
@@ -44,7 +45,7 @@ describe("Composer on the kernel", () => {
         } as typeof Node.prototype.insertBefore
       );
     };
-    const lines = (driver: ReturnType<typeof setup>, key: string) =>
+    const lines = (driver: ReturnType<TSetup>, key: string) =>
       driver.root.trace.flatMap((entry) => (entry.type === "effects" ? entry.report : [])).filter((
         line
       ) => line.label === `materialize body/main/${key}`);

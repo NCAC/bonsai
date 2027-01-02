@@ -14,8 +14,9 @@ import { BonsaiError } from "@bonsai/error";
 import { beforeEach, describe, expect, it } from "@jest/globals";
 import { resetDOM } from "../../../helpers/dom-setup";
 import { calls, click, mount, seen, text } from "./view-local.fixtures";
+type TMount = typeof mount;
 
-const failedCodes = (driver: ReturnType<typeof mount>): string[] =>
+const failedCodes = (driver: ReturnType<TMount>): string[] =>
   driver.failures().map((failure) => (failure.error as BonsaiError).code ?? "error");
 
 describe("View local state (ADR-17)", () => {

@@ -8,11 +8,13 @@
 import type { TCausalContext, TOriginKind } from "../types/kernel.component.types";
 import { nextId, type TRootState } from "./root.state";
 
+/** The causal context of a new origin: a fact admitted from the host, or the startup (A5). */
 export function originContext(state: TRootState, kind: TOriginKind): TCausalContext {
   const id = nextId(state, "m");
   return Object.freeze({ id, parentId: null, originId: id, originKind: kind, depth: 0 });
 }
 
+/** The causal context of a message caused by another: same origin, one level deeper (D9). */
 export function childContext(state: TRootState, parent: TCausalContext): TCausalContext {
   return Object.freeze({
     id: nextId(state, "m"),

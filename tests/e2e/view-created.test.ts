@@ -1,13 +1,13 @@
 /**
- * Gate de l'ADR-47 — `onCreated`, la première projection d'une View :
+ * Gate of ADR-47 — `onCreated`, the first projection of a View:
  *
- *   - une View créée alors que le domaine a déjà un état l'affiche aussitôt,
- *     sans attendre un Event ;
- *   - la View d'abord, puis ses Behaviors ; `updateLocal` y relance les
- *     callbacks N1 de l'état local ;
- *   - une erreur fait échouer l'unité du créateur, qui n'écrit rien (G7) ;
- *   - `getUI` n'écrit que ce qui change : réécrire le HTML d'un serveur ne le
- *     modifie pas (H4).
+ *   - a View created while the domain already has a state shows it at once,
+ *     without waiting for an Event;
+ *   - the View first, then its Behaviors; `updateLocal` there runs the N1
+ *     callbacks of the local state;
+ *   - an error fails the unit of the creator, which writes nothing (G7);
+ *   - `getUI` writes only what changes: rewriting the HTML of a server does
+ *     not modify it (H4).
  *
  * @jest-environment jsdom
  */
@@ -40,22 +40,26 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import { resetDOM } from "../helpers/dom-setup";
 
-// ─── Domaine : un compteur ──────────────────────────────────────────────────
+// ─── 1. The domain: a counter ──────────────────────────────────────────────
 
 type TCounterChannel = {
   commands: { add: undefined };
   events: { changed: { count: number } };
   queries: { count: { params: null; result: number } };
 };
+/** The state: a count. */
 class CounterEntity extends Entity<{ count: number }, "counter:add"> {
   protected defineInitialState() {
     return { count: 0 };
   }
 }
+/** The counter depends on no other Feature. */
 const counterDependencies = {} as const satisfies TFeatureDependencies;
+type TCounterDependencies = typeof counterDependencies;
+/** The counter: `add` increments it and emits the new count. */
 class CounterFeature
-  extends Feature<CounterEntity, TCounterChannel, "counter", typeof counterDependencies>
-  implements TFeatureCallbacks<TCounterChannel, CounterEntity, typeof counterDependencies>
+  extends Feature<CounterEntity, TCounterChannel, "counter", TCounterDependencies>
+  implements TFeatureCallbacks<TCounterChannel, CounterEntity, TCounterDependencies>
 {
   static readonly channel: TChannelToken<TCounterChannel, "counter"> = {
     namespace: "counter",
@@ -69,7 +73,7 @@ class CounterFeature
   }
   onAddCommand(
     _payload: undefined,
-    context: TFeatureContext<TCounterChannel, CounterEntity, typeof counterDependencies>
+    context: TFeatureContext<TCounterChannel, CounterEntity, TCounterDependencies>
   ): void {
     context.mutate("counter:add", (draft) => {
       draft.count += 1;
@@ -81,20 +85,25 @@ class CounterFeature
   }
 }
 
-// ─── Interface ─────────────────────────────────────────────────────────────
+// ─── 2. The interface ──────────────────────────────────────────────────────
 
 const order: string[] = [];
 
+/** The counter: the panel listens to it and queries it. */
 const panelFeatures = {
   counter: { feature: CounterFeature, listens: ["changed"], triggers: [], queries: ["count"] }
 } as const;
+type TPanelFeatures = typeof panelFeatures;
+/** The count, and the badge written from the local state. */
 const panelUi = {
   count: ui<HTMLElement>()([]),
   badge: ui<HTMLElement>()([])
 } satisfies TUIContract;
-type TPanelContract = TViewContract<typeof panelFeatures, typeof panelUi, {}, { shown: number }>;
+type TPanelUi = typeof panelUi;
+/** The contract, with a local state: the count shown. */
+type TPanelContract = TViewContract<TPanelFeatures, TPanelUi, {}, { shown: number }>;
 
-/** Tracé : la Behavior écrit après la View. */
+/** Traced: the Behavior writes after the View. */
 class Tracing extends Behavior<TBehaviorContract<{}, {}>> {
   get features() {
     return {};
@@ -110,6 +119,7 @@ class Tracing extends Behavior<TBehaviorContract<{}, {}>> {
   }
 }
 
+/** The panel: writes the count at creation and on each change. */
 class PanelView extends View<TPanelContract> implements TViewCallbacks<TPanelContract> {
   get features() {
     return panelFeatures;
@@ -148,12 +158,17 @@ class PanelView extends View<TPanelContract> implements TViewCallbacks<TPanelCon
   }
 }
 
-/** Compose le panneau à partir de deux ajouts : il naît avec un état déjà là. */
+/** Composes the panel from two additions on: it is born with a state already there. */
 const composerFeatures = {
   counter: { feature: CounterFeature, listens: ["changed"], queries: ["count"] }
 } as const;
+type TComposerFeatures = typeof composerFeatures;
+/** The only View of the slot. */
 const composerViews = { panel: PanelView } as const;
-type TShowContract = TComposerContract<typeof composerFeatures, typeof composerViews>;
+type TComposerViews = typeof composerViews;
+/** The contract of the Composer. */
+type TShowContract = TComposerContract<TComposerFeatures, TComposerViews>;
+/** Composes the panel from two additions on. */
 class ShowComposer extends Composer<TShowContract> {
   get features() {
     return composerFeatures;
@@ -166,11 +181,17 @@ class ShowComposer extends Composer<TShowContract> {
   }
 }
 
+/** The button that adds one. */
 const addUi = { add: ui<HTMLButtonElement>()(["click"]) } satisfies TUIContract;
+type TAddUi = typeof addUi;
+/** The counter: the button commands `add`. */
 const addFeatures = {
   counter: { feature: CounterFeature, listens: [], triggers: ["add"], queries: [] }
 } as const;
-type TAddContract = TViewContract<typeof addFeatures, typeof addUi>;
+type TAddFeatures = typeof addFeatures;
+/** The contract of the button. */
+type TAddContract = TViewContract<TAddFeatures, TAddUi>;
+/** The button. */
 class AddView extends View<TAddContract> implements TViewCallbacks<TAddContract> {
   get features() {
     return addFeatures;
@@ -188,8 +209,11 @@ class AddView extends View<TAddContract> implements TViewCallbacks<TAddContract>
     context.trigger("counter:add", undefined);
   }
 }
+/** The only View of its slot. */
 const addViews = { add: AddView } as const;
-class AddComposer extends Composer<TComposerContract<{}, typeof addViews>> {
+type TAddViews = typeof addViews;
+/** Always composes the button. */
+class AddComposer extends Composer<TComposerContract<{}, TAddViews>> {
   get features() {
     return {};
   }
@@ -201,6 +225,7 @@ class AddComposer extends Composer<TComposerContract<{}, typeof addViews>> {
   }
 }
 
+/** The page: the button, then the panel. */
 class Page extends Foundation {
   get composers() {
     return {
@@ -210,6 +235,7 @@ class Page extends Foundation {
   }
 }
 
+// ─── Test harness ───────────────────────────────────────────────────────────
 let app: Application | null = null;
 const start = (foundation: new () => Foundation = Page): Application => {
   app = new Application({ features: { counter: CounterFeature }, foundation, document });
@@ -229,18 +255,18 @@ afterEach(() => {
 });
 
 describe("Gate ADR-47 — onCreated", () => {
-  it("une View créée alors que le domaine a un état l'affiche aussitôt, sans attendre un Event", () => {
+  it("a View created while the domain has a state shows it at once, without waiting for an Event", () => {
     start();
     expect($("#panel").textContent).toBe("");
     $("button").click();
     $("button").click();
-    // Le panneau naît au second ajout : onCreated lit la Query, pas le markup.
+    // The panel is born at the second addition: onCreated reads the Query, not the markup.
     expect($(".Panel-count").textContent).toBe("2");
     $("button").click();
     expect($(".Panel-count").textContent).toBe("3");
   });
 
-  it("la View d'abord, puis ses Behaviors ; updateLocal relance les callbacks N1", () => {
+  it("the View first, then its Behaviors; updateLocal runs the N1 callbacks", () => {
     start();
     $("button").click();
     $("button").click();
@@ -248,7 +274,7 @@ describe("Gate ADR-47 — onCreated", () => {
     expect($(".Panel-badge").textContent).toBe("vu 2");
   });
 
-  it("G7 — une erreur dans onCreated fait échouer l'unité du créateur, qui n'écrit rien", () => {
+  it("G7 — an error in onCreated fails the unit of the creator, which writes nothing", () => {
     class Failing extends View<TViewContract<{}, {}>> {
       get features() {
         return {};
@@ -263,11 +289,12 @@ describe("Gate ADR-47 — onCreated", () => {
         return `<p>jamais écrit</p>`;
       }
       onCreated(): void {
-        throw new Error("échec à la création");
+        throw new Error("failure at creation");
       }
     }
     const views = { failing: Failing } as const;
-    class FailingComposer extends Composer<TComposerContract<{}, typeof views>> {
+    type TViews = typeof views;
+    class FailingComposer extends Composer<TComposerContract<{}, TViews>> {
       get features() {
         return {};
       }
@@ -289,17 +316,18 @@ describe("Gate ADR-47 — onCreated", () => {
     } catch (error) {
       cause = String((error as Error).cause);
     }
-    expect(cause).toMatch(/échec à la création/);
+    expect(cause).toMatch(/failure at creation/);
     expect($("#panel").innerHTML).toBe("");
   });
 });
 
-// ─── getUI n'écrit que ce qui change ────────────────────────────────────────
+// ─── 3. getUI writes only what changes ─────────────────────────────────────
 
-describe("Gate ADR-47 — getUI n'écrit que ce qui change", () => {
+describe("Gate ADR-47 — getUI writes only what changes", () => {
   const cardUi = { title: ui<HTMLElement>()([]) } satisfies TUIContract;
+  type TCardUi = typeof cardUi;
   let value = "Bonsai";
-  class CardView extends View<TViewContract<{}, typeof cardUi>> {
+  class CardView extends View<TViewContract<{}, TCardUi>> {
     get features() {
       return {};
     }
@@ -319,7 +347,8 @@ describe("Gate ADR-47 — getUI n'écrit que ce qui change", () => {
     }
   }
   const views = { card: CardView } as const;
-  class CardComposer extends Composer<TComposerContract<{}, typeof views>> {
+  type TViews = typeof views;
+  class CardComposer extends Composer<TComposerContract<{}, TViews>> {
     get features() {
       return {};
     }
@@ -335,7 +364,7 @@ describe("Gate ADR-47 — getUI n'écrit que ce qui change", () => {
       return { card: { slot: "#card", composer: CardComposer } } as const;
     }
   }
-  /** Le HTML d'un autre serveur, déjà dans l'état que la View projette. */
+  /** The HTML of another server, already in the state the View projects. */
   const SERVER = `<div id="card"><article class="Card">` +
     `<h2 class="Card-title Card-title--lead" data-state="ready" style="color: red;">Bonsai</h2>` +
     `</article></div>`;
@@ -354,13 +383,13 @@ describe("Gate ADR-47 — getUI n'écrit que ce qui change", () => {
     return records;
   };
 
-  it("réécrire les valeurs déjà en place ne produit aucune mutation", () => {
+  it("rewriting the values already in place produces no mutation", () => {
     value = "Bonsai";
     document.body.innerHTML = SERVER;
     expect(mutationsAtStart()).toEqual([]);
   });
 
-  it("une valeur différente est écrite, et seulement elle", () => {
+  it("a different value is written, and only it", () => {
     value = "Bonsaï 1.0";
     document.body.innerHTML = SERVER.replace(" style=\"color: red;\"", " style=\"display: none;\"");
     const records = mutationsAtStart();

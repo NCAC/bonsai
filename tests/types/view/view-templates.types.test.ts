@@ -51,13 +51,15 @@ const features = {
     queries: ["items", "price"] as const
   }
 } satisfies TFeatureContract;
+type TFeatures = typeof features;
 const uiEvents = {
   list: ui<HTMLElement>()([]),
   price: ui<HTMLElement>()([])
 } satisfies TUIContract;
-const uiElements = { list: "ul", price: "b" } satisfies TUIElements<typeof uiEvents>;
+type TUiEvents = typeof uiEvents;
+const uiElements = { list: "ul", price: "b" } satisfies TUIElements<TUiEvents>;
 /** Created with an `id`: a `params` function of a binding reads it, typed. */
-type TSlotContract = TViewContract<typeof features, typeof uiEvents, { readonly id: string }>;
+type TSlotContract = TViewContract<TFeatures, TUiEvents, { readonly id: string }>;
 
 /** A template typed by its data; never run here. */
 const template = <TData>(): TProjectionTemplate<TData> => ({
@@ -146,10 +148,11 @@ const _keys_ko: TViewTemplates<TSlotContract> = { header: _ok_identity };
 
 // ─── I82 amended ─────────────────────────────────────────────────────────────
 
-const templates = { list: _ok_select } as const; // cites cart:itemAdded and cart:itemRemoved
+const templates = { list: _ok_select } as const;
+type TTemplates = typeof templates; // cites cart:itemAdded and cart:itemRemoved
 
 class TemplatedView extends View<TSlotContract>
-  implements TViewCallbacks<TSlotContract, typeof templates>
+  implements TViewCallbacks<TSlotContract, TTemplates>
 {
   get features() {
     return features;
@@ -168,7 +171,7 @@ class TemplatedView extends View<TSlotContract>
 
 // @ts-expect-error — onCartClearedEvent missing: "cleared" re-runs no binding
 class MissingHandlerView extends View<TSlotContract>
-  implements TViewCallbacks<TSlotContract, typeof templates>
+  implements TViewCallbacks<TSlotContract, TTemplates>
 {
   get features() {
     return features;
@@ -185,7 +188,7 @@ class MissingHandlerView extends View<TSlotContract>
 }
 
 class OptionalHandlerView extends View<TSlotContract>
-  implements TViewCallbacks<TSlotContract, typeof templates>
+  implements TViewCallbacks<TSlotContract, TTemplates>
 {
   get features() {
     return features;
@@ -205,7 +208,7 @@ class OptionalHandlerView extends View<TSlotContract>
 }
 
 class BadOptionalHandlerView extends View<TSlotContract>
-  implements TViewCallbacks<TSlotContract, typeof templates>
+  implements TViewCallbacks<TSlotContract, TTemplates>
 {
   get features() {
     return features;
