@@ -1,6 +1,6 @@
 /**
- * Le titre du document (adaptateur de l'interface, ADR-37) : la page et le
- * nombre d'articles du panier, projetés à chaque navigation et changement.
+ * The title of the document (an adapter of the interface, ADR-37): the page and
+ * the number of items in the cart, projected on each navigation and change.
  */
 import {
   DocumentAdapter,
@@ -12,12 +12,18 @@ import { cartChannel } from "../cart/cart.constants";
 import { catalogChannel, CATEGORIES } from "../catalog/catalog.constants";
 import { pageOf } from "./navigation.routes";
 
+// ─── 1. Dependencies ───────────────────────────────────────────────────────
+
+/** The route and the cart, listened to; the catalogue too, queried for the name of a product. */
 const titleDependencies = {
   listens: [RouterFeature.channel, cartChannel],
   queries: [RouterFeature.channel, cartChannel, catalogChannel]
 } as const;
+type TTitleDependencies = typeof titleDependencies;
 
-/** Le titre d'une page, sans le panier. */
+// ─── 2. Title of a page ────────────────────────────────────────────────────
+
+/** The title of a page, without the cart. */
 function pageTitle(path: string, productName: (id: string) => string | null): string {
   const page = pageOf(path);
   switch (page.kind) {
@@ -36,6 +42,9 @@ function pageTitle(path: string, productName: (id: string) => string | null): st
   }
 }
 
+// ─── 3. The adapter ────────────────────────────────────────────────────────
+
+/** Projects the title at start-up, then on each navigation and each change of the cart. */
 export class ShopDocument extends DocumentAdapter {
   protected override get projections() {
     return documentProjections({
@@ -48,8 +57,8 @@ export class ShopDocument extends DocumentAdapter {
     });
   }
 
-  /** « Panier (3) — Boutique Bonsai » : la page, le nombre d'articles s'il y en a. */
-  #title(document: TDocumentProjector<typeof titleDependencies>): void {
+  /** « Panier (3) — Boutique Bonsai »: the page, and the number of items if there are any. */
+  #title(document: TDocumentProjector<TTitleDependencies>): void {
     const route = document.query(
       RouterFeature.channel,
       "currentRoute",

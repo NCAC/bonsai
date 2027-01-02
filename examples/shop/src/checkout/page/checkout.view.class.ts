@@ -1,14 +1,15 @@
 /**
- * La commande : un cadre qui indique l'étape, et dans son slot la vue de
- * l'étape, choisie par un Composer sur l'état de la commande et du panier.
- * La saisie vit dans l'état local de chaque étape ; seule une étape validée
- * franchit la frontière (guide des formulaires, pattern D).
+ * The checkout: a frame that shows the step, and in its slot the View of the
+ * step, chosen by a Composer from the state of the checkout and of the cart.
+ * What is typed lives in the local state of each step; only a validated step
+ * crosses the boundary (forms guide, pattern D).
  */
 import {
   type TCreatedContext,
   type TEventContext,
   type TFeatureContract,
   type TUIContract,
+  type TUIElements,
   type TViewCallbacks,
   type TViewContract,
   ui,
@@ -18,6 +19,9 @@ import { CheckoutFeature } from "../checkout.feature.class";
 import type { TStep } from "../checkout.types";
 import { CheckoutStepsComposer } from "./checkout.steps-composer.class";
 
+// ─── 1. Features: what the frame listens to and queries ────────────────────
+
+/** The checkout, for its step. */
 const frameFeatures = {
   checkout: {
     feature: CheckoutFeature,
@@ -26,16 +30,38 @@ const frameFeatures = {
     queries: ["step"] as const
   }
 } satisfies TFeatureContract;
-const frameUi = { progress: ui<HTMLElement>()([]) } satisfies TUIContract;
-type TFrameContract = TViewContract<typeof frameFeatures, typeof frameUi>;
+type TFrameFeatures = typeof frameFeatures;
 
+// ─── 2. UI: the element the frame writes ───────────────────────────────────
+
+const frameUi = {
+  /** The label of the step, kept up to date. */
+  progress: ui<HTMLElement>()([])
+} satisfies TUIContract;
+type TFrameUi = typeof frameUi;
+
+// ─── 3. Elements: the ROCS class of each key ───────────────────────────────
+
+const frameElements = { progress: ".CheckoutPage-progress" } satisfies TUIElements<TFrameUi>;
+
+// ─── 4. Contract ───────────────────────────────────────────────────────────
+
+type TFrameContract = TViewContract<TFrameFeatures, TFrameUi>;
+
+// ─── 5. Labels ─────────────────────────────────────────────────────────────
+
+/** The label shown for each step. */
 const STEP_LABELS: Record<TStep, string> = {
   shipping: "Étape 1 sur 3 : livraison",
   payment: "Étape 2 sur 3 : paiement",
   done: "Étape 3 sur 3 : confirmation"
 };
 
+// ─── 6. The View ───────────────────────────────────────────────────────────
+
+/** The frame of the checkout; the steps are composed in its slot. */
 export class CheckoutView extends View<TFrameContract> implements TViewCallbacks<TFrameContract> {
+  // Declarations
   get features() {
     return frameFeatures;
   }
@@ -43,7 +69,7 @@ export class CheckoutView extends View<TFrameContract> implements TViewCallbacks
     return frameUi;
   }
   get uiElements() {
-    return { progress: ".CheckoutPage-progress" };
+    return frameElements;
   }
   override get markup() {
     return `<section class="CheckoutPage"><h1 class="CheckoutPage-title">Commande</h1>` +
@@ -52,13 +78,18 @@ export class CheckoutView extends View<TFrameContract> implements TViewCallbacks
   override get composers() {
     return { step: { slot: ".CheckoutPage-step", composer: CheckoutStepsComposer } } as const;
   }
-  // L'étape : écrite à la création, puis à chaque changement (ADR-47).
+
+  // Creation: the step is written once, then on each change (ADR-47)
   onCreated(context: TCreatedContext<TFrameContract>): void {
     this.#showStep(context);
   }
+
+  // Events of the domain
   onCheckoutStepChangedEvent(_payload: unknown, context: TEventContext<TFrameContract>): void {
     this.#showStep(context);
   }
+
+  // Private
   #showStep(context: TEventContext<TFrameContract>): void {
     this.getUI("progress").text(STEP_LABELS[context.query("checkout:step", null)]);
   }

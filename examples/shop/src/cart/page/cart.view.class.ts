@@ -1,4 +1,4 @@
-/** Le panier : quantités modifiables, lignes retirables, total, accès à la commande. */
+/** The cart: editable quantities, removable lines, the total, and the way to the checkout. */
 import {
   bind,
   type TCreatedContext,
@@ -20,6 +20,9 @@ import { href } from "../../navigation/navigation.routes";
 import { CartFeature } from "../cart.feature.class";
 import { CartLinesTemplate } from "./cart.lines.template";
 
+// ─── 1. Features: what the cart page listens to, triggers and queries ──────
+
+/** The cart, for its lines and its total; the page edits quantities and removes lines. */
 const cartFeatures = {
   cart: {
     feature: CartFeature,
@@ -28,23 +31,38 @@ const cartFeatures = {
     queries: ["lines", "summary"] as const
   }
 } satisfies TFeatureContract;
+type TCartFeatures = typeof cartFeatures;
+
+// ─── 2. UI: the elements the page writes or listens to ─────────────────────
 
 const cartUi = {
+  /** The zone the lines are projected into. */
   lines: ui<HTMLElement>()([]),
+  /** The total of the cart, kept up to date. */
   total: ui<HTMLElement>()([]),
+  /** The quantity field of a line; the product is the `data-item-id` of the line. */
   quantity: ui<HTMLInputElement>()(["change"], { data: ["itemId"], capture: ["value"] }),
+  /** The button that removes a line. */
   remove: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })
 } satisfies TUIContract;
+type TCartUi = typeof cartUi;
+
+// ─── 3. Elements: the ROCS class of each key ───────────────────────────────
 
 const cartElements = {
   lines: ".CartPage-lines",
   total: ".CartPage-total",
   quantity: ".CartLine-quantity",
   remove: ".CartLine-remove"
-} satisfies TUIElements<typeof cartUi>;
+} satisfies TUIElements<TCartUi>;
 
-type TCartContract = TViewContract<typeof cartFeatures, typeof cartUi>;
+// ─── 4. Contract ───────────────────────────────────────────────────────────
 
+type TCartContract = TViewContract<TCartFeatures, TCartUi>;
+
+// ─── 5. Templates ──────────────────────────────────────────────────────────
+
+/** The lines, or the notice of an empty cart, projected again on each change. */
 const cartTemplates = {
   lines: bind<TCartContract>()({
     template: CartLinesTemplate,
@@ -62,10 +80,15 @@ const cartTemplates = {
     })
   })
 } as const;
+type TCartTemplates = typeof cartTemplates;
 
+// ─── 6. The View ───────────────────────────────────────────────────────────
+
+/** The cart page; its link to the checkout goes through the router. */
 export class CartView extends View<TCartContract>
-  implements TViewCallbacks<TCartContract, typeof cartTemplates>
+  implements TViewCallbacks<TCartContract, TCartTemplates>
 {
+  // Declarations
   get features() {
     return cartFeatures;
   }
@@ -90,17 +113,17 @@ export class CartView extends View<TCartContract>
     return [LinksBehavior] as const;
   }
 
-  // Le total : écrit à la création, puis à chaque changement du panier (ADR-47).
+  // Creation: the total is written once, then on each change of the cart (ADR-47)
   onCreated(context: TCreatedContext<TCartContract>): void {
     this.#showTotal(context);
   }
+
+  // Events of the domain
   onCartChangedEvent(_payload: unknown, context: TEventContext<TCartContract>): void {
     this.#showTotal(context);
   }
-  #showTotal(context: TEventContext<TCartContract>): void {
-    this.getUI("total").text(euros(context.query("cart:summary", null).total));
-  }
 
+  // Facts of the host
   onQuantityChange(fact: TFact<"itemId", "value">, context: TFactContext<TCartContract>): void {
     const productId = fact.data.itemId;
     const quantity = Number(fact.value);
@@ -110,5 +133,10 @@ export class CartView extends View<TCartContract>
   }
   onRemoveClick(fact: TFact<"itemId">, context: TFactContext<TCartContract>): void {
     if (fact.data.itemId !== null) context.trigger("cart:remove", { productId: fact.data.itemId });
+  }
+
+  // Private
+  #showTotal(context: TEventContext<TCartContract>): void {
+    this.getUI("total").text(euros(context.query("cart:summary", null).total));
   }
 }

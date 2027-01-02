@@ -1,17 +1,17 @@
-/** Aides des parcours : ouvrir une page hydratée, compter les mutations, lire l'en-tête. */
+/** Helpers of the journeys: open a hydrated page, count the mutations, read the header. */
 import { expect, type Page, test as base } from "@playwright/test";
 
 declare global {
   interface Window {
-    /** Mutations effectives du `<body>` depuis la fin de l'analyse du HTML. */
+    /** Effective mutations of the `<body>` since the end of the parsing of the HTML. */
     __mutations?: string[];
   }
 }
 
 /**
- * Observe le `<body>` dès que le HTML du serveur est analysé, avant que les
- * modules ne s'exécutent : tout ce que l'hydratation réécrit y est noté. Une
- * écriture qui laisse la même valeur n'est pas une mutation effective.
+ * Observes the `<body>` as soon as the HTML of the server is parsed, before the
+ * modules run: everything the hydration writes again is noted. A write that
+ * leaves the same value is not an effective mutation.
  */
 function observeHydration(): void {
   window.__mutations = [];
@@ -42,16 +42,18 @@ function observeHydration(): void {
   });
 }
 
-/** Ouvre une adresse et attend que l'application ait pris la main. */
+/** Opens an address and waits until the application has taken over. */
 export async function open(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await expect(page.locator("html")).toHaveAttribute("data-bonsai", "started");
 }
 
+/** The number of items shown in the header. */
 export const cartCount = (page: Page) => page.locator(".ShopNavigation-cartCount");
 
+/** The test of Playwright, with a page that must log no error. */
 export const test = base.extend<{ errors: string[] }>({
-  // Chaque parcours échoue si la page journalise une erreur.
+  // Each journey fails if the page logs an error.
   errors: [
     async ({ page }, use) => {
       const errors: string[] = [];

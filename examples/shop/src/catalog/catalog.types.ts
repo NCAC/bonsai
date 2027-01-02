@@ -1,7 +1,11 @@
-/** Les types du catalogue : ses données, son Channel, et les données de ses templates. */
+/** The types of the catalogue: its data, its Channel, and the data of its templates. */
 
+// ─── 1. Data ───────────────────────────────────────────────────────────────
+
+/** A category of the catalogue, addressed by its slug. */
 export type TCategory = { readonly slug: string; readonly label: string };
 
+/** A product of the catalogue; its price is a number of euros. */
 export type TProduct = {
   readonly id: string;
   readonly name: string;
@@ -10,22 +14,28 @@ export type TProduct = {
   readonly description: string;
 };
 
+// ─── 2. Channel ────────────────────────────────────────────────────────────
+
+/** The catalogue only answers: no Command changes it. */
 export type TCatalogChannel = {
   commands: Record<never, never>;
-  /** Émis quand les produits changent (prix, disponibilité) : rien ne le fait dans l'exemple. */
+  /** Emitted when the products change (price, availability): nothing does it in the example. */
   events: { productsChanged: null };
   queries: {
-    /** Les produits d'une catégorie, ou tous avec `null`. */
+    /** The products of a category, or all of them with `null`. */
     products: { params: { category: string | null }; result: readonly TProduct[] };
-    /** Un produit, ou `null` s'il n'existe pas (fiche d'une adresse inconnue). */
+    /** A product, or `null` if it does not exist (the sheet of an unknown address). */
     product: { params: { id: string }; result: TProduct | null };
+    /** Every category, in the order of the menu. */
     categories: { params: null; result: readonly TCategory[] };
-    /** Une catégorie par son slug, ou `null` (tout le catalogue, ou un slug inconnu). */
+    /** A category by its slug, or `null` (the whole catalogue, or an unknown slug). */
     category: { params: { slug: string | null }; result: TCategory | null };
   };
 };
 
-/** Une carte de la liste des produits. */
+// ─── 3. Data of the templates ──────────────────────────────────────────────
+
+/** A card of the product list: the price is already formatted. */
 export type TProductCard = {
   readonly id: string;
   readonly name: string;
@@ -33,10 +43,10 @@ export type TProductCard = {
   readonly href: string;
 };
 
-/** Données du template `catalog.product-list`. */
+/** Data of the template `catalog.product-list`. */
 export type TProductListData = { readonly products: readonly TProductCard[] };
 
-/** Données du template `catalog.product-sheet` : `found` à `false` pour une adresse inconnue. */
+/** Data of the template `catalog.product-sheet`: `found` is `false` for an unknown address. */
 export type TProductSheetData = {
   readonly found: boolean;
   readonly id: string;

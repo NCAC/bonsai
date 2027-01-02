@@ -1,4 +1,4 @@
-/** La page d'un produit : sa fiche, ou l'avis qu'il n'existe pas. */
+/** The page of a product: its sheet, or the notice that it does not exist. */
 import {
   bind,
   type TFact,
@@ -19,17 +19,9 @@ import { CatalogFeature } from "../catalog.feature.class";
 import { euros } from "../catalog.price";
 import { CatalogProductSheetTemplate } from "./catalog.product-sheet.template";
 
-/** Ajouter au panier depuis la fiche : le produit est l'élément `data-item-id` de la fiche. */
-const productUi = {
-  page: ui<HTMLElement>()([]),
-  add: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })
-} satisfies TUIContract;
+// ─── 1. Features: what the product page queries and triggers ───────────────
 
-const productElements = {
-  page: ".ProductPage-details",
-  add: ".ProductSheet-add"
-} satisfies TUIElements<typeof productUi>;
-
+/** The catalogue, for the product; the cart, to add it. */
 const productFeatures = {
   catalog: {
     feature: CatalogFeature,
@@ -44,13 +36,37 @@ const productFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TProductFeatures = typeof productFeatures;
 
-type TProductContract = TViewContract<
-  typeof productFeatures,
-  typeof productUi,
-  { readonly id: string }
->;
+// ─── 2. UI: the elements the page writes or listens to ─────────────────────
 
+const productUi = {
+  /** The zone the sheet is projected into. */
+  page: ui<HTMLElement>()([]),
+  /** The button of the sheet; the product is the `data-item-id` of the sheet. */
+  add: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })
+} satisfies TUIContract;
+type TProductUi = typeof productUi;
+
+// ─── 3. Elements: the ROCS class of each key ───────────────────────────────
+
+const productElements = {
+  page: ".ProductPage-details",
+  add: ".ProductSheet-add"
+} satisfies TUIElements<TProductUi>;
+
+// ─── 4. Parameters ─────────────────────────────────────────────────────────
+
+/** The identifier of the product, taken from the address. */
+type TProductParams = { readonly id: string };
+
+// ─── 5. Contract ───────────────────────────────────────────────────────────
+
+type TProductContract = TViewContract<TProductFeatures, TProductUi, TProductParams>;
+
+// ─── 6. Templates ──────────────────────────────────────────────────────────
+
+/** The sheet of the product, or `found: false` when the address names no product. */
 const productTemplates = {
   page: bind<TProductContract>()({
     template: CatalogProductSheetTemplate,
@@ -69,10 +85,15 @@ const productTemplates = {
         }
   })
 } as const;
+type TProductTemplates = typeof productTemplates;
 
+// ─── 7. The View ───────────────────────────────────────────────────────────
+
+/** The product page, with a link back to the catalogue. */
 export class ProductView extends View<TProductContract>
-  implements TViewCallbacks<TProductContract, typeof productTemplates>
+  implements TViewCallbacks<TProductContract, TProductTemplates>
 {
+  // Declarations
   get features() {
     return productFeatures;
   }
@@ -93,6 +114,8 @@ export class ProductView extends View<TProductContract>
   override get behaviors() {
     return [LinksBehavior] as const;
   }
+
+  // Facts of the host
   onAddClick(fact: TFact<"itemId">, context: TFactContext<TProductContract>): void {
     if (fact.data.itemId !== null) context.trigger("cart:add", { productId: fact.data.itemId });
   }

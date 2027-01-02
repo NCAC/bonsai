@@ -1,4 +1,4 @@
-/** La page d'une adresse inconnue. */
+/** The page of an unknown address. */
 import {
   type TFeatureContract,
   type TUIContract,
@@ -9,12 +9,25 @@ import {
 import { LinksBehavior } from "./navigation.links-behavior.class";
 import { href } from "./navigation.routes";
 
-const emptyUi = {} satisfies TUIContract;
-type TNotFoundContract = TViewContract<Record<never, never>, typeof emptyUi>;
+// ─── 1. Features and UI: none, the page is static ──────────────────────────
 
+/** The page consumes no Feature. */
+type TNotFoundFeatures = Record<never, never>;
+/** The page writes nothing and listens to nothing; its link is handled by `LinksBehavior`. */
+const emptyUi = {} satisfies TUIContract;
+type TNotFoundUi = typeof emptyUi;
+
+// ─── 2. Contract ───────────────────────────────────────────────────────────
+
+type TNotFoundContract = TViewContract<TNotFoundFeatures, TNotFoundUi>;
+
+// ─── 3. The View ───────────────────────────────────────────────────────────
+
+/** A title and a link back to the catalogue. */
 export class NotFoundView extends View<TNotFoundContract>
   implements TViewCallbacks<TNotFoundContract>
 {
+  // Declarations
   get features() {
     return {} satisfies TFeatureContract;
   }

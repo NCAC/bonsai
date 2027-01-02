@@ -1,15 +1,23 @@
-/** Le catalogue : produits et catégories, en lecture seule. */
+/** The catalogue: products and categories, read-only. */
 import { Feature, type TFeatureCallbacks, type TFeatureDependencies } from "@bonsai/core";
 import { catalogChannel } from "./catalog.constants";
 import { CatalogEntity } from "./catalog.entity.class";
 import type { TCatalogChannel, TCategory, TProduct } from "./catalog.types";
 
-const catalogDependencies = {} as const satisfies TFeatureDependencies;
+// ─── 1. Dependencies ───────────────────────────────────────────────────────
 
+/** The catalogue needs no adapter: its data ship with the application. */
+const catalogDependencies = {} as const satisfies TFeatureDependencies;
+type TCatalogDependencies = typeof catalogDependencies;
+
+// ─── 2. The Feature ────────────────────────────────────────────────────────
+
+/** Answers the Queries of the catalogue from its Entity. */
 export class CatalogFeature
-  extends Feature<CatalogEntity, TCatalogChannel, "catalog", typeof catalogDependencies>
-  implements TFeatureCallbacks<TCatalogChannel, CatalogEntity, typeof catalogDependencies>
+  extends Feature<CatalogEntity, TCatalogChannel, "catalog", TCatalogDependencies>
+  implements TFeatureCallbacks<TCatalogChannel, CatalogEntity, TCatalogDependencies>
 {
+  // Declarations
   static readonly channel = catalogChannel;
   get dependencies() {
     return catalogDependencies;
@@ -17,6 +25,8 @@ export class CatalogFeature
   protected get Entity() {
     return CatalogEntity;
   }
+
+  // Queries
   onProductsQuery({ category }: { category: string | null }): readonly TProduct[] {
     const { products } = this.entity.state;
     return category === null

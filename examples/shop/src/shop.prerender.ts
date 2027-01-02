@@ -1,37 +1,41 @@
 /**
- * Le rendu serveur : la même Application, démarrée dans un DOM émulé
- * (happy-dom) à l'adresse demandée. Bonsai n'a pas de rendu serveur propre :
- * il adopte un HTML qui porte `data-bonsai-part` (ADR-39), quel que soit qui
- * l'a produit. Ici, le serveur le produit en exécutant le client.
+ * The server rendering: the same Application, started in an emulated DOM
+ * (happy-dom) at the requested address. Bonsai has no server rendering of its
+ * own: it adopts an HTML that carries `data-bonsai-part` (ADR-39), whoever
+ * produced it. Here, the server produces it by running the client.
  */
 import { Window } from "happy-dom";
 import { createShop, type TTraceEntry } from "./shop.application";
 
+// ─── 1. The rendered page ──────────────────────────────────────────────────
+
+/** What the server puts in the page. */
 export type TRendered = {
   readonly title: string;
-  /**
-   * Les slots de la Foundation, éléments compris : le noyau les marque aussi (`data-bonsai-part`).
-   */
+  /** The slots of the Foundation, elements included: the kernel marks them (`data-bonsai-part`). */
   readonly slots: string;
-  /** L'état des Entities, par namespace : le `serverState` du client (H5). */
+  /** The state of the Entities, by namespace: the `serverState` of the client (H5). */
   readonly state: Record<string, unknown>;
 };
 
 /**
- * Le squelette des slots de la Foundation. Les `id` sont les prises du JavaScript
- * (les slots de la Foundation) ; le style passe par les classes ROCS (§5).
+ * The skeleton of the slots of the Foundation. The `id` are the handles of the
+ * JavaScript (the slots of the Foundation); the style goes through the ROCS classes (§5).
  */
 export const SHELL =
   `<header id="header" class="ShopHeader"></header><main id="main" class="ShopMain"></main>`;
 
+// ─── 2. The globals of the host ────────────────────────────────────────────
+
 /**
- * Les globaux du navigateur que Bonsai lit sans passer par le `document` de
- * l'Application : le noyau et les templates compilés créent leurs nœuds avec
- * le `document` global, et `ProjectionSwitch` teste `instanceof Comment`.
+ * The globals of the browser that Bonsai reads without going through the
+ * `document` of the Application: the kernel and the compiled templates create
+ * their nodes with the global `document`, and `ProjectionSwitch` tests
+ * `instanceof Comment`.
  */
 const HOST_GLOBALS = ["document", "Comment"] as const;
 
-/** Exécute `run` avec les globaux de `window` à la place de ceux du processus (rendu synchrone). */
+/** Runs `run` with the globals of `window` instead of those of the process (synchronous). */
 function withHostGlobals<TResult>(window: Window, run: () => TResult): TResult {
   const saved = HOST_GLOBALS.map((name) =>
     [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const
@@ -63,15 +67,20 @@ function withHostGlobals<TResult>(window: Window, run: () => TResult): TResult {
   }
 }
 
-/** Les échecs d'une entrée de trace : unité en échec, ou effet engagé qui a échoué (C.3). */
+// ─── 3. Failures ───────────────────────────────────────────────────────────
+
+/** The failures of an entry of the trace: a failed unit, or a failed committed effect (C.3). */
 function failuresOf(entry: TTraceEntry): string[] {
   if (entry.type === "unit-failed") return [String(entry.error)];
   if (entry.type !== "effects") return [];
   return entry.report
     .filter((line) => line.outcome === "failed" && !line.admitted)
-    .map((line) => `effet « ${line.label} » de ${line.owner} : ${String(line.error)}`);
+    .map((line) => `effect "${line.label}" of ${line.owner}: ${String(line.error)}`);
 }
 
+// ─── 4. Rendering ──────────────────────────────────────────────────────────
+
+/** Renders the page of `url`; a failed unit or effect fails the rendering. */
 export function render(url: string): TRendered {
   const window = new Window({ url, width: 1024, height: 768 });
   const document = window.document as unknown as Document;
@@ -86,13 +95,12 @@ export function render(url: string): TRendered {
       });
       shop.start();
       const devTools = shop.devTools!;
-      // Une unité ou un effet en échec rendrait une page incomplète sans le dire : le rendu échoue
-      // avec.
+      // A failed unit or effect would render an incomplete page silently: the rendering fails.
       if (failures.length > 0) {
         shop.stop();
-        throw new Error(`rendu de ${url} : ${failures.join(" ; ")}`);
+        throw new Error(`rendering of ${url}: ${failures.join("; ")}`);
       }
-      // Seules les DevTools exposent l'état des Entities : il n'y a pas d'autre lecture publique.
+      // Only the DevTools expose the state of the Entities: there is no other public reading.
       const rendered: TRendered = {
         title: document.title,
         slots: document.getElementById("header")!.outerHTML +

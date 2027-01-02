@@ -1,9 +1,9 @@
-/** Rendu serveur et hydratation (ADR-24, ADR-39). */
+/** Server rendering and hydration (ADR-24, ADR-39). */
 import { cartCount, expect, open, test } from "./shop.fixtures";
 
-test.describe("rendu serveur", () => {
+test.describe("server rendering", () => {
   test(
-    "sans JavaScript, la page est complète et ses liens mènent aux pages du serveur",
+    "without JavaScript, the page is complete and its links lead to the pages of the server",
     async ({ browser }) => {
       const context = await browser.newContext({ javaScriptEnabled: false });
       const page = await context.newPage();
@@ -23,7 +23,7 @@ test.describe("rendu serveur", () => {
   );
 
   test(
-    "l'état des Entities accompagne la page, pour le client (serverState)",
+    "the state of the Entities comes with the page, for the client (serverState)",
     async ({ request }) => {
       const html = await (await request.get("/produit/ficus")).text();
       const json = /<script type="application\/json" id="bonsai-state">(.*?)<\/script>/s.exec(html)
@@ -41,13 +41,13 @@ test.describe("rendu serveur", () => {
   );
 });
 
-test.describe("hydratation", () => {
+test.describe("hydration", () => {
   test(
-    "le client adopte les parts du serveur sans rien réécrire (H1 à H4)",
+    "the client adopts the parts of the server without writing anything again (H1 to H4)",
     async ({ page }, testInfo) => {
       await open(page, "/categorie/arbres");
-      // Le serveur rend à 1 024 px : sur un téléphone, seul le menu change, replié par le viewport.
-      // Chaque état est porté par l'élément qu'il concerne (ROCS §6.2.2 (3)).
+      // The server renders at 1,024 px: on a phone, only the menu changes, folded by the viewport.
+      // Each state is carried by the element it concerns (ROCS §6.2.2 (3)).
       expect((await page.evaluate(() => window.__mutations))?.sort()).toEqual(
         testInfo.project.name === "mobile"
           ? [
@@ -58,13 +58,13 @@ test.describe("hydratation", () => {
           ]
           : []
       );
-      // Les parts adoptées sont vivantes : un clic sur une carte rendue par le serveur est traité.
+      // The adopted parts are alive: a click on a card rendered by the server is handled.
       await page.click(".CatalogProduct[data-item-id='genevrier'] .CatalogProduct-add");
       await expect(cartCount(page)).toHaveText("1");
     }
   );
 
-  test("une fiche inconnue et une adresse inconnue ont leur page", async ({ page }) => {
+  test("an unknown product and an unknown address have their page", async ({ page }) => {
     await open(page, "/produit/baobab");
     await expect(page.locator(".ProductPage-missing")).toHaveText("Ce produit n'existe pas.");
     await expect(page).toHaveTitle("Produit introuvable — Boutique Bonsai");

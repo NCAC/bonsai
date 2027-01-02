@@ -1,7 +1,7 @@
-/** Le panier : ajout, quantités, retrait, total, titre, et sa restauration au rechargement. */
+/** The cart: adding, quantities, removing, total, title, and its restoration on reload. */
 import { cartCount, expect, open, test } from "./shop.fixtures";
 
-test("ajouter, changer une quantité, retirer : le total et le titre suivent", async ({ page }) => {
+test("add, change a quantity, remove: the total and the title follow", async ({ page }) => {
   await open(page, "/");
   await page.click(".CatalogProduct[data-item-id='erable'] .CatalogProduct-add");
   await page.click(".CatalogProduct[data-item-id='ciseaux'] .CatalogProduct-add");
@@ -32,7 +32,7 @@ test("ajouter, changer une quantité, retirer : le total et le titre suivent", a
   await expect(page).toHaveTitle("Panier (3) — Boutique Bonsai");
 });
 
-test("après un rechargement, le panier est restauré depuis le stockage local", async ({ page }) => {
+test("after a reload, the cart is restored from the local storage", async ({ page }) => {
   await open(page, "/produit/pince");
   await page.click(".ProductSheet-add");
   await page.click(".ProductSheet-add");
@@ -40,13 +40,13 @@ test("après un rechargement, le panier est restauré depuis le stockage local",
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-bonsai", "started");
-  // Le serveur ne voit pas le stockage du navigateur : il rend un panier vide, le client le
-  // restaure (C.1).
+  // The server does not see the storage of the browser: it renders an empty cart, the client
+  // restores it (C.1).
   await expect(cartCount(page)).toHaveText("2");
   await expect(page).toHaveTitle("Pince concave (2) — Boutique Bonsai");
 });
 
-test("vider le panier en mettant la quantité à zéro", async ({ page }) => {
+test("empty the cart by setting the quantity to zero", async ({ page }) => {
   await open(page, "/produit/ficus");
   await page.click(".ProductSheet-add");
   await open(page, "/panier");

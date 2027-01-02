@@ -1,4 +1,4 @@
-/** Le catalogue : tous les produits, ou ceux d'une catégorie, avec l'ajout au panier. */
+/** The catalogue: every product, or those of a category, with adding to the cart. */
 import {
   bind,
   type TCreatedContext,
@@ -20,19 +20,9 @@ import { CatalogFeature } from "../catalog.feature.class";
 import { euros } from "../catalog.price";
 import { CatalogProductListTemplate } from "./catalog.product-list.template";
 
-/** Ajouter au panier depuis une carte : le produit est l'élément `data-item-id` de la carte. */
-const catalogUi = {
-  title: ui<HTMLElement>()([]),
-  page: ui<HTMLElement>()([]),
-  add: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })
-} satisfies TUIContract;
+// ─── 1. Features: what the catalogue page queries and triggers ─────────────
 
-const catalogElements = {
-  title: ".CatalogPage-title",
-  page: ".CatalogPage-products",
-  add: ".CatalogProduct-add"
-} satisfies TUIElements<typeof catalogUi>;
-
+/** The catalogue, for the products and the title; the cart, to add a product to it. */
 const catalogFeatures = {
   catalog: {
     feature: CatalogFeature,
@@ -47,13 +37,41 @@ const catalogFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TCatalogFeatures = typeof catalogFeatures;
 
-type TCatalogContract = TViewContract<
-  typeof catalogFeatures,
-  typeof catalogUi,
-  { readonly category: string | null }
->;
+// ─── 2. UI: the elements the page writes or listens to ─────────────────────
 
+const catalogUi = {
+  /** The title: the label of the category, or the whole catalogue. */
+  title: ui<HTMLElement>()([]),
+  /** The zone the product list is projected into. */
+  page: ui<HTMLElement>()([]),
+  /** The button of a card; the product is the `data-item-id` of the card. */
+  add: ui<HTMLButtonElement>()(["click"], { data: ["itemId"] })
+} satisfies TUIContract;
+type TCatalogUi = typeof catalogUi;
+
+// ─── 3. Elements: the ROCS class of each key ───────────────────────────────
+
+/** The ROCS role of each element is also its handle for the JavaScript. */
+const catalogElements = {
+  title: ".CatalogPage-title",
+  page: ".CatalogPage-products",
+  add: ".CatalogProduct-add"
+} satisfies TUIElements<TCatalogUi>;
+
+// ─── 4. Parameters ─────────────────────────────────────────────────────────
+
+/** The category given by the route, or `null` for the whole catalogue. */
+type TCatalogParams = { readonly category: string | null };
+
+// ─── 5. Contract ───────────────────────────────────────────────────────────
+
+type TCatalogContract = TViewContract<TCatalogFeatures, TCatalogUi, TCatalogParams>;
+
+// ─── 6. Templates ──────────────────────────────────────────────────────────
+
+/** The product list, queried for the category and projected again when the products change. */
 const catalogTemplates = {
   page: bind<TCatalogContract>()({
     template: CatalogProductListTemplate,
@@ -70,10 +88,15 @@ const catalogTemplates = {
     })
   })
 } as const;
+type TCatalogTemplates = typeof catalogTemplates;
 
+// ─── 7. The View ───────────────────────────────────────────────────────────
+
+/** The catalogue page; its links go through the router (`LinksBehavior`). */
 export class CatalogView extends View<TCatalogContract>
-  implements TViewCallbacks<TCatalogContract, typeof catalogTemplates>
+  implements TViewCallbacks<TCatalogContract, TCatalogTemplates>
 {
+  // Declarations
   get features() {
     return catalogFeatures;
   }
@@ -93,11 +116,14 @@ export class CatalogView extends View<TCatalogContract>
   override get behaviors() {
     return [LinksBehavior] as const;
   }
-  // La catégorie vient des paramètres de création : son titre est écrit une fois (ADR-47).
+
+  // Creation: the category comes from the parameters, so its title is written once (ADR-47)
   onCreated(context: TCreatedContext<TCatalogContract>): void {
     const category = context.query("catalog:category", { slug: this.params.category });
     this.getUI("title").text(category?.label ?? "Tout le catalogue");
   }
+
+  // Facts of the host
   onAddClick(fact: TFact<"itemId">, context: TFactContext<TCatalogContract>): void {
     if (fact.data.itemId !== null) context.trigger("cart:add", { productId: fact.data.itemId });
   }

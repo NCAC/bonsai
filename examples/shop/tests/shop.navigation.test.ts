@@ -1,13 +1,13 @@
-/** Navigation, défilement et viewport (ADR-37, ADR-38). */
+/** Navigation, scrolling and viewport (ADR-37, ADR-38). */
 import { expect, open, test } from "./shop.fixtures";
 
 test(
-  "les liens naviguent sans recharger ; le retour arrière revient à la page précédente",
+  "links navigate without reloading; going back returns to the previous page",
   async ({ page }) => {
     await open(page, "/");
-    // Un repère posé sur le document : un rechargement le ferait disparaître.
+    // A mark set on the document: a reload would make it disappear.
     await page.evaluate(() => {
-      document.documentElement.dataset["visit"] = "même document";
+      document.documentElement.dataset["visit"] = "same document";
     });
     await page.click(".CatalogProduct-name[href='/produit/genevrier']");
     await expect(page.locator("#main h1")).toHaveText("Genévrier de Chine");
@@ -16,11 +16,11 @@ test(
     await page.goBack();
     await expect(page).toHaveURL(/\/produit\/genevrier$/);
     await expect(page.locator("#main h1")).toHaveText("Genévrier de Chine");
-    await expect(page.locator("html")).toHaveAttribute("data-visit", "même document");
+    await expect(page.locator("html")).toHaveAttribute("data-visit", "same document");
   }
 );
 
-test("une nouvelle page commence en haut", async ({ page }) => {
+test("a new page starts at the top", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 320 });
   await open(page, "/");
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -30,27 +30,30 @@ test("une nouvelle page commence en haut", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
-test("le menu des catégories suit le point de rupture du viewport", async ({ page }, testInfo) => {
-  await open(page, "/");
-  const frame = page.locator(".CategoryMenu");
-  const menu = page.locator(".CategoryMenu-list");
-  const toggle = page.locator(".CategoryMenu-toggle");
+test(
+  "the menu of the categories follows the breakpoint of the viewport",
+  async ({ page }, testInfo) => {
+    await open(page, "/");
+    const frame = page.locator(".CategoryMenu");
+    const menu = page.locator(".CategoryMenu-list");
+    const toggle = page.locator(".CategoryMenu-toggle");
 
-  if (testInfo.project.name === "mobile") {
-    await expect(frame).toHaveAttribute("data-state", "compact");
-    await expect(menu).toBeHidden();
-    await toggle.click();
-    await expect(menu).toBeVisible();
-    await page.click(".CategoryMenu-link[href='/categorie/outils']");
-    await expect(page.locator("#main h1")).toHaveText("Outils");
-  } else {
-    await expect(frame).toHaveAttribute("data-state", "wide");
-    await expect(toggle).toBeHidden();
-    await expect(menu).toBeVisible();
-    // Le viewport rétréci passe sous le point de rupture : le menu se replie, sans rechargement.
-    await page.setViewportSize({ width: 500, height: 800 });
-    await expect(frame).toHaveAttribute("data-state", "compact");
-    await expect(menu).toBeHidden();
-    await expect(toggle).toBeVisible();
+    if (testInfo.project.name === "mobile") {
+      await expect(frame).toHaveAttribute("data-state", "compact");
+      await expect(menu).toBeHidden();
+      await toggle.click();
+      await expect(menu).toBeVisible();
+      await page.click(".CategoryMenu-link[href='/categorie/outils']");
+      await expect(page.locator("#main h1")).toHaveText("Outils");
+    } else {
+      await expect(frame).toHaveAttribute("data-state", "wide");
+      await expect(toggle).toBeHidden();
+      await expect(menu).toBeVisible();
+      // The narrowed viewport goes below the breakpoint: the menu folds, without a reload.
+      await page.setViewportSize({ width: 500, height: 800 });
+      await expect(frame).toHaveAttribute("data-state", "compact");
+      await expect(menu).toBeHidden();
+      await expect(toggle).toBeVisible();
+    }
   }
-});
+);

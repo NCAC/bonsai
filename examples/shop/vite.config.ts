@@ -1,6 +1,6 @@
 /**
- * Vite compile les styles SCSS avec l'importeur de packages Node, pour les URL
- * `pkg:@rocss/sass/...` des combinators (Dart Sass ≥ 1.71).
+ * Vite compiles the SCSS styles with the Node package importer, for the
+ * `pkg:@rocss/sass/...` URLs of the combinators (Dart Sass ≥ 1.71).
  */
 import { NodePackageImporter } from "sass";
 import { defineConfig } from "vite";

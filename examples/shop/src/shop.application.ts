@@ -1,7 +1,7 @@
 /**
- * L'Application de la boutique, la même pour le serveur et le client : seul le
- * `document` change, et le serveur active les DevTools pour lire l'état à
- * sérialiser.
+ * The Application of the shop, the same for the server and the client: only
+ * the `document` changes, and the server enables the DevTools to read the state
+ * to serialise.
  */
 import { Application, HistoryAdapter, ViewportAdapter } from "@bonsai/core";
 import { AccountFeature } from "./account/account.feature.class";
@@ -14,23 +14,33 @@ import { ShopDocument } from "./navigation/navigation.document-title.class";
 import { ShopScroll } from "./navigation/navigation.scroll.class";
 import { ShopFoundation } from "./shop.foundation.class";
 
-/** Sous 720 px de large, l'en-tête replie son menu (point de rupture `sm`). */
+// ─── 1. Breakpoints ────────────────────────────────────────────────────────
+
+/** Below 720 px wide, the header folds its menu (breakpoint `sm`). */
 export const BREAKPOINTS = { sm: 0, md: 720 } as const;
 
-/**
- * Une entrée de la trace du noyau : `@bonsai/core` n'exporte pas son type, il est dérivé de
- * `onTrace`.
- */
-export type TTraceEntry = Parameters<
-  NonNullable<NonNullable<ConstructorParameters<typeof Application>[0]>["onTrace"]>
->[0];
+// ─── 2. Options ────────────────────────────────────────────────────────────
 
+/** The class of the Application, whose constructor gives the type of the options. */
+type TApplicationClass = typeof Application;
+/** The options of an Application, as its constructor takes them. */
+type TApplicationOptions = NonNullable<ConstructorParameters<TApplicationClass>[0]>;
+/** The listener of the trace, among those options. */
+type TTraceListener = NonNullable<TApplicationOptions["onTrace"]>;
+/** An entry of the trace of the kernel: `@bonsai/core` does not export its type. */
+export type TTraceEntry = Parameters<TTraceListener>[0];
+
+/** What differs between the server and the client. */
 export type TShopOptions = {
+  /** Enabled by the server, to read the state of the Entities. */
   readonly devTools?: boolean;
-  /** Reçoit la trace du noyau ; par défaut, la console en développement. */
+  /** Receives the trace of the kernel; by default, the console in development. */
   readonly onTrace?: (entry: TTraceEntry) => void;
 };
 
+// ─── 3. The Application ────────────────────────────────────────────────────
+
+/** The four Features, the router, the Foundation, and the adapters of domain and interface. */
 export function createShop(document: Document, options: TShopOptions = {}) {
   return new Application({
     features: {

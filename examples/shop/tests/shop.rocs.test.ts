@@ -1,23 +1,24 @@
 /**
- * Conformité ROCS du HTML et du CSS **tels que le navigateur les a**, page par
- * page et état par état : pas seulement les templates, mais aussi ce que le
- * serveur, le noyau et les projections ont écrit.
+ * ROCS conformity of the HTML and the CSS **as the browser has them**, page by
+ * page and state by state: not only the templates, but also what the server,
+ * the kernel and the projections wrote.
  *
- * Le validateur `@rocss/rocs` (R01 à R09) est heuristique ; ce parcours y ajoute
- * des contrôles stricts propres à la boutique : une seule classe par élément,
- * aucun style en ligne, et une feuille sans sélecteur combiné ni `id`, dont les
- * seuls attributs ciblés sont des états posés sur l'élément lui-même.
+ * The validator `@rocss/rocs` (R01 to R09) is heuristic; this journey adds
+ * strict checks of the shop's own: a single class per element, no inline
+ * style, and a stylesheet with no combined selector nor `id`, whose only
+ * targeted attributes are states set on the element itself.
  */
 import type { Page } from "@playwright/test";
 import { analyzeHtml, analyzeScss } from "@rocss/rocs";
 import { expect, open, test } from "./shop.fixtures";
 
-/** Les attributs que le CSS de la boutique a le droit de cibler (ROCS §6.2.2 (2), (3)). */
+/** The attributes the CSS of the shop may target (ROCS §6.2.2 (2), (3)). */
 const STATE_ATTRIBUTES = new Set(["data-state", "hidden"]);
 
+/** A field of a form, by its `data-field`. */
 const field = (page: Page, name: string) => page.locator(`input[data-field='${name}']`);
 
-/** Le HTML vivant du document, et ce qu'en dit le validateur. */
+/** The live HTML of the document, and what the validator says of it. */
 async function checkHtml(page: Page, label: string): Promise<void> {
   const html = await page.evaluate(() => document.documentElement.outerHTML);
   expect(analyzeHtml(html, label), label).toEqual([]);
@@ -26,11 +27,11 @@ async function checkHtml(page: Page, label: string): Promise<void> {
       .filter((element) => element.classList.length > 1 || element.hasAttribute("style"))
       .map((element) => element.outerHTML.slice(0, 120))
   );
-  expect(offenders, `${label} : plusieurs classes ou un style en ligne`).toEqual([]);
+  expect(offenders, `${label}: several classes or an inline style`).toEqual([]);
 }
 
 test(
-  "la feuille chargée n'a ni sélecteur combiné, ni id, ni attribut hors des états",
+  "the loaded stylesheet has no combined selector, no id, no attribute other than states",
   async ({ page }) => {
     await open(page, "/");
     const selectors = await page.evaluate(() => {
@@ -45,23 +46,23 @@ test(
       return out;
     });
     expect(selectors.length).toBeGreaterThan(40);
-    // Le bootstrap (`:root`, `body`, le reset) est le seul à viser le document ou des balises.
+    // The bootstrap (`:root`, `body`, the reset) alone targets the document or tags.
     const bootstrap = new Set([":root", "body", "*, ::before, ::after", "button, input"]);
     const applicative = selectors.filter((selector) => !bootstrap.has(selector));
     for (const selector of applicative) {
-      expect(selector, "une seule classe ROCS, sans combinateur").toMatch(
+      expect(selector, "a single ROCS class, with no combinator").toMatch(
         /^\.[A-Za-z-]+(?:\[[^\]]+\]|:[a-z-]+)*$/
       );
       for (const [, name] of selector.matchAll(/\[([a-z-]+)/g)) {
-        expect(STATE_ATTRIBUTES.has(name!), `${selector} : attribut ${name}`).toBe(true);
+        expect(STATE_ATTRIBUTES.has(name!), `${selector}: attribute ${name}`).toBe(true);
       }
     }
     const css = selectors.map((selector) => `${selector} {}`).join("\n");
-    expect(analyzeScss(css, "feuille chargée")).toEqual([]);
+    expect(analyzeScss(css, "loaded stylesheet")).toEqual([]);
   }
 );
 
-test("le HTML de chaque page et de chaque état est conforme", async ({ page }) => {
+test("the HTML of each page and each state conforms", async ({ page }) => {
   for (
     const path of ["/", "/categorie/arbres", "/produit/erable", "/produit/baobab", "/jardinerie"]
   ) {
@@ -70,21 +71,21 @@ test("le HTML de chaque page et de chaque état est conforme", async ({ page }) 
   }
 
   await open(page, "/commande");
-  await checkHtml(page, "commande, panier vide");
+  await checkHtml(page, "checkout, empty cart");
 
   await open(page, "/produit/ficus");
   await page.click(".ProductSheet-add");
   await page.click(".ShopNavigation-cartLink");
-  await checkHtml(page, "panier");
+  await checkHtml(page, "cart");
 
   await page.click(".CartPage-checkoutLink");
   await page.click(".ShippingForm-submit");
-  await checkHtml(page, "livraison, avec erreur");
+  await checkHtml(page, "shipping, with an error");
   await field(page, "name").fill("Camille Martin");
   await field(page, "address").fill("12 rue des Érables");
   await field(page, "city").fill("Lyon");
   await page.click(".ShippingForm-submit");
-  await checkHtml(page, "paiement");
+  await checkHtml(page, "payment");
   await field(page, "cardholder").fill("Camille Martin");
   await field(page, "card").fill("4242424242424242");
   await page.click(".PaymentForm-submit");
@@ -92,15 +93,15 @@ test("le HTML de chaque page et de chaque état est conforme", async ({ page }) 
   await checkHtml(page, "confirmation");
 
   await page.click(".ShopNavigation-accountLink");
-  await checkHtml(page, "connexion");
+  await checkHtml(page, "sign-in");
   await field(page, "name").fill("Camille");
   await field(page, "email").fill("camille@example.org");
   await page.click(".SignInForm-submit");
   await expect(page.locator(".OrderHistoryEntry-id")).toHaveText(["CMD-0001"]);
-  await checkHtml(page, "compte, avec une commande");
+  await checkHtml(page, "account, with an order");
 
   await page.setViewportSize({ width: 480, height: 800 });
   await expect(page.locator(".CategoryMenu")).toHaveAttribute("data-state", "compact");
   await page.click(".CategoryMenu-toggle");
-  await checkHtml(page, "menu replié puis ouvert");
+  await checkHtml(page, "menu folded, then opened");
 });

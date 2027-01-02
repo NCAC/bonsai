@@ -1,8 +1,8 @@
 /**
- * Les liens internes, pour toutes les Views : un clic sur un `a[data-link]`
- * devient une navigation du routeur, et le chargement de la page par le
- * navigateur est annulé (D20). Sans JavaScript, le même lien charge la page
- * rendue par le serveur : il reste un vrai lien.
+ * The internal links, for every View: a click on an `a[data-link]` becomes a
+ * navigation of the router, and the loading of the page by the browser is
+ * cancelled (D20). Without JavaScript, the same link loads the page rendered by
+ * the server: it stays a real link.
  */
 import {
   Behavior,
@@ -13,9 +13,13 @@ import {
   type TFactContext,
   type TFeatureContract,
   type TUIContract,
+  type TUIElements,
   ui
 } from "@bonsai/core";
 
+// ─── 1. Features: what the links trigger ───────────────────────────────────
+
+/** The router, to navigate. */
 const linkFeatures = {
   router: {
     feature: RouterFeature,
@@ -24,16 +28,32 @@ const linkFeatures = {
     queries: [] as const
   }
 } satisfies TFeatureContract;
+type TLinkFeatures = typeof linkFeatures;
+
+// ─── 2. UI: the links the Behavior listens to ──────────────────────────────
 
 const linkUi = {
+  /** Any internal link; its address is its `data-link`, and the default loading is cancelled. */
   link: ui<HTMLAnchorElement>()(["click"], { cancelDefault: ["click"], data: ["link"] })
 } satisfies TUIContract;
+type TLinkUi = typeof linkUi;
 
-type TLinksContract = TBehaviorContract<typeof linkFeatures, typeof linkUi>;
+// ─── 3. Elements ───────────────────────────────────────────────────────────
 
+/** Every link marked as internal, in the View that carries the Behavior. */
+const linkElements = { link: "a[data-link]" } satisfies TUIElements<TLinkUi>;
+
+// ─── 4. Contract ───────────────────────────────────────────────────────────
+
+type TLinksContract = TBehaviorContract<TLinkFeatures, TLinkUi>;
+
+// ─── 5. The Behavior ───────────────────────────────────────────────────────
+
+/** Each click pushes a new entry in the history. */
 export class LinksBehavior extends Behavior<TLinksContract>
   implements TBehaviorCallbacks<TLinksContract>
 {
+  // Declarations
   get features() {
     return linkFeatures;
   }
@@ -41,8 +61,10 @@ export class LinksBehavior extends Behavior<TLinksContract>
     return linkUi;
   }
   get uiElements() {
-    return { link: "a[data-link]" };
+    return linkElements;
   }
+
+  // Facts of the host
   onLinkClick(fact: TFact<"link">, context: TFactContext<TLinksContract>): void {
     const location = fact.data.link;
     if (location !== null) context.trigger("router:navigate", { location, mode: "push" });

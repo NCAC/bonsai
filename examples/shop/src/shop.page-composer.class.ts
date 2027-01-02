@@ -1,6 +1,6 @@
 /**
- * Le Composer de la page courante : la View dérivée de la route (D15), et pour
- * le compte, la connexion ou le profil selon l'utilisateur.
+ * The Composer of the current page: the View derived from the route (D15), and
+ * for the account, the sign-in or the profile depending on the user.
  */
 import {
   Composer,
@@ -19,6 +19,9 @@ import { CheckoutView } from "./checkout/page/checkout.view.class";
 import { NotFoundView } from "./navigation/navigation.not-found-view.class";
 import { pageOf } from "./navigation/navigation.routes";
 
+// ─── 1. Features: what decides the page shown ──────────────────────────────
+
+/** The route, for the page; the account, for choosing between the sign-in and the profile. */
 const pageFeatures = {
   router: {
     feature: RouterFeature,
@@ -31,6 +34,11 @@ const pageFeatures = {
     queries: ["user"] as const
   }
 };
+type TPageFeatures = typeof pageFeatures;
+
+// ─── 2. Views of the catalogue ─────────────────────────────────────────────
+
+/** One View per page; the account has two, signed in or not. */
 const pageViews = {
   catalog: CatalogView,
   product: ProductView,
@@ -40,21 +48,29 @@ const pageViews = {
   profile: ProfileView,
   notFound: NotFoundView
 };
-type TPageSlot = TComposerContract<typeof pageFeatures, typeof pageViews>;
+type TPageViews = typeof pageViews;
 
+// ─── 3. Contract ───────────────────────────────────────────────────────────
+
+type TPageSlot = TComposerContract<TPageFeatures, TPageViews>;
+
+// ─── 4. The Composer ───────────────────────────────────────────────────────
+
+/** Composes again on each navigation, and when the user signs in or out. */
 export class PageComposer extends Composer<TPageSlot> {
+  // Declarations
   get features() {
     return pageFeatures;
   }
   get views() {
     return pageViews;
   }
+  // Composition
   resolve(context: TComposeContext<TPageSlot>): TComposition<TPageSlot> {
     const page = pageOf(context.query("router:currentRoute", null).path);
     switch (page.kind) {
       case "catalog":
-        // Une clé par catégorie : les paramètres de création ne changent pas après la création
-        // (A3.d).
+        // One key per category: the creation parameters do not change after the creation (A3.d).
         return [{
           view: "catalog",
           key: `catalog:${page.category ?? "tout"}`,

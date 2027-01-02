@@ -1,7 +1,7 @@
 /**
- * Le panier : des lignes au prix du moment de l'ajout, écrites dans le stockage
- * local après chaque changement, et restaurées au démarrage (C.1). Il se vide
- * quand une commande est passée : il écoute la commande (D17).
+ * The cart: lines at the price of the moment they were added, written to the
+ * local storage after each change, and restored at start-up (C.1). It empties
+ * itself when an order is placed: it listens to the checkout (D17).
  */
 import {
   Feature,
@@ -17,23 +17,40 @@ import { CartEntity } from "./cart.entity.class";
 import { cartStorage } from "./cart.storage";
 import type { TCartChannel, TCartSummary, TLine } from "./cart.types";
 
+// ─── 1. Dependencies ───────────────────────────────────────────────────────
+
+/**
+ * The checkout, listened to for the placed order; the catalogue, queried for
+ * the price; the storage, read and written, and started before the cart.
+ */
 const cartDependencies = {
   listens: [checkoutChannel],
   queries: [catalogChannel],
   adapters: { queries: [cartStorage.channel], triggers: [cartStorage.channel] },
   dependsOn: [cartStorage.channel]
 } as const satisfies TFeatureDependencies;
+type TCartDependencies = typeof cartDependencies;
 
-type TCartContext = TFeatureContext<TCartChannel, CartEntity, typeof cartDependencies>;
+// ─── 2. Context ────────────────────────────────────────────────────────────
 
+/** What the handlers receive: queries, mutations and emissions typed by the contract. */
+type TCartContext = TFeatureContext<TCartChannel, CartEntity, TCartDependencies>;
+
+// ─── 3. Summary ────────────────────────────────────────────────────────────
+
+/** The number of items and the total, computed from the lines. */
 const summaryOf = (lines: readonly TLine[]): TCartSummary => ({
   count: lines.reduce((count, line) => count + line.quantity, 0),
   total: lines.reduce((total, line) => total + line.quantity * line.price, 0)
 });
 
-export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", typeof cartDependencies>
-  implements TFeatureCallbacks<TCartChannel, CartEntity, typeof cartDependencies>
+// ─── 4. The Feature ────────────────────────────────────────────────────────
+
+/** Edits the lines and publishes each change. */
+export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", TCartDependencies>
+  implements TFeatureCallbacks<TCartChannel, CartEntity, TCartDependencies>
 {
+  // Declarations
   static readonly channel = cartChannel;
   get dependencies() {
     return cartDependencies;
@@ -42,6 +59,7 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", typeo
     return CartEntity;
   }
 
+  // Start-up
   override onInit(context: TCartContext): void {
     const saved = context.query(
       cartStorage.channel,
@@ -49,12 +67,13 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", typeo
       { key: "lines" }
     );
     if (saved.state !== "present") return;
-    // Restauré avant la publication du panier : personne ne le voit vide (C.1).
+    // Restored before the cart is published: nobody sees it empty (C.1).
     context.mutate("cart:restore", (draft) => {
       draft.lines = saved.value.map((line) => ({ ...line }));
     });
   }
 
+  // Commands
   onAddCommand({ productId }: { productId: string }, context: TCartContext): void {
     const product = context.query(
       catalogChannel,
@@ -94,10 +113,11 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", typeo
     this.#changed(context);
   }
 
-  /** Écouter la commande, c'est traiter chacun de ses Events : celui-ci ne la concerne pas. */
+  // Events of the checkout
+  /** Listening to the checkout means handling each of its Events: this one is not for the cart. */
   onCheckoutStepChangedEvent(): void {}
 
-  /** La commande est passée : le panier se vide de lui-même (chorégraphie, D17). */
+  /** The order is placed: the cart empties itself (choreography, D17). */
   onCheckoutOrderPlacedEvent(_payload: { order: TOrder }, context: TCartContext): void {
     context.mutate("cart:empty", (draft) => {
       draft.lines = [];
@@ -105,6 +125,7 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", typeo
     this.#changed(context);
   }
 
+  // Queries
   onLinesQuery(): readonly TLine[] {
     return this.entity.state.lines;
   }
@@ -112,7 +133,8 @@ export class CartFeature extends Feature<CartEntity, TCartChannel, "cart", typeo
     return summaryOf(this.entity.state.lines);
   }
 
-  /** Publie le changement et l'écrit dans le stockage, après validation (C.3). */
+  // Private
+  /** Publishes the change and writes it to the storage, after validation (C.3). */
   #changed(context: TCartContext): void {
     const lines = this.entity.state.lines;
     context.emit("changed", summaryOf(lines));

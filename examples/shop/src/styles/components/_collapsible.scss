@@ -1,5 +1,5 @@
-// Repliable : un élément qui disparaît quand l'attribut natif `hidden` est posé.
-// Nécessaire dès que l'élément fixe son propre `display`, qui l'emporterait sur `hidden`.
+// Collapsible: an element that disappears when the native `hidden` attribute is set.
+// Needed as soon as the element sets its own `display`, which would win over `hidden`.
 @use "../behaviors/layout";
 @use "../combinators/state";
 

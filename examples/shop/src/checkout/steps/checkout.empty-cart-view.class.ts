@@ -1,12 +1,25 @@
-/** L'avis d'un panier vide, à la place des étapes : rien à commander. */
+/** The notice of an empty cart, instead of the steps: there is nothing to order. */
 import { type TUIContract, type TViewCallbacks, type TViewContract, View } from "@bonsai/core";
 import { LinksBehavior } from "../../navigation/navigation.links-behavior.class";
 import { href } from "../../navigation/navigation.routes";
 
-const emptyUi = {} satisfies TUIContract;
-type TEmptyContract = TViewContract<Record<never, never>, typeof emptyUi>;
+// ─── 1. Features and UI: none, the notice is static ────────────────────────
 
+/** The notice consumes no Feature. */
+type TEmptyFeatures = Record<never, never>;
+/** The notice writes nothing and listens to nothing; its link is handled by `LinksBehavior`. */
+const emptyUi = {} satisfies TUIContract;
+type TEmptyUi = typeof emptyUi;
+
+// ─── 2. Contract ───────────────────────────────────────────────────────────
+
+type TEmptyContract = TViewContract<TEmptyFeatures, TEmptyUi>;
+
+// ─── 3. The View ───────────────────────────────────────────────────────────
+
+/** A message and a link back to the catalogue. */
 export class EmptyCartView extends View<TEmptyContract> implements TViewCallbacks<TEmptyContract> {
+  // Declarations
   get features() {
     return {};
   }

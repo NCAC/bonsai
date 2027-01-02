@@ -1,11 +1,14 @@
 /**
- * Les pages de la boutique, dérivées du chemin de la route.
+ * The pages of the shop, derived from the path of the route.
  *
- * Le routeur de Bonsai ne fait pas de correspondance de motifs (D15) : il donne
- * `{ path, query, hash }`, et l'application en dérive sa page. Une fonction
- * pure, partagée par le Composer de page et par le titre du document.
+ * The router of Bonsai does no pattern matching (D15): it gives
+ * `{ path, query, hash }`, and the application derives its page from it. A pure
+ * function, shared by the page Composer and by the title of the document.
  */
 
+// ─── 1. Pages ──────────────────────────────────────────────────────────────
+
+/** A page of the shop, with what its address carries. */
 export type TPage =
   | { readonly kind: "catalog"; readonly category: string | null }
   | { readonly kind: "product"; readonly id: string }
@@ -14,6 +17,9 @@ export type TPage =
   | { readonly kind: "account" }
   | { readonly kind: "notFound" };
 
+// ─── 2. Addresses ──────────────────────────────────────────────────────────
+
+/** The address of each page: the links and the routes are written from it. */
 export const href = {
   home: "/",
   category: (slug: string): string => `/categorie/${slug}`,
@@ -23,8 +29,12 @@ export const href = {
   account: "/compte"
 } as const;
 
+// ─── 3. From a path to a page ──────────────────────────────────────────────
+
+/** A slug or an identifier: anything else is an unknown address. */
 const segment = /^[a-z0-9-]+$/;
 
+/** The page of a path; an address that matches no page is `notFound`. */
 export function pageOf(path: string): TPage {
   const parts = path.split("/").filter((part) => part !== "");
   const [first, second, ...rest] = parts;

@@ -1,10 +1,11 @@
 /**
- * Les parcours de la boutique dans Chromium, contre le serveur de
- * développement : rendu serveur, hydratation, puis l'application elle-même,
- * à une taille de bureau et à une taille de téléphone.
+ * The journeys of the shop in Chromium, against the development server: server
+ * rendering, hydration, then the application itself, at a desktop size and at
+ * a phone size.
  */
 import { defineConfig, devices } from "@playwright/test";
 
+/** A port of its own, so that the tests do not reuse a development server by mistake. */
 const port = Number(process.env["SHOP_PORT"] ?? 5199);
 
 export default defineConfig({
@@ -19,7 +20,7 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "bureau",
+      name: "desktop",
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } }
     },
     { name: "mobile", use: { ...devices["Pixel 7"] } }

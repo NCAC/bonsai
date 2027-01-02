@@ -1,21 +1,24 @@
 /**
- * Le catalogue : son jeton de Channel et ses données, statiques et partagées
- * par le serveur et le client.
+ * The catalogue: the token of its Channel and its data, static and shared by
+ * the server and the client.
  */
 import type { TChannelToken } from "@bonsai/core";
 import type { TCatalogChannel, TCategory, TProduct } from "./catalog.types";
 
+/** The token of the Channel: its namespace and the Events it can emit. */
 export const catalogChannel: TChannelToken<TCatalogChannel, "catalog"> = {
   namespace: "catalog",
   events: ["productsChanged"]
 };
 
+/** The categories, in the order of the menu. */
 export const CATEGORIES: readonly TCategory[] = [
   { slug: "arbres", label: "Arbres" },
   { slug: "pots", label: "Pots" },
   { slug: "outils", label: "Outils" }
 ];
 
+/** The products on sale; their texts are the content of the demonstration. */
 export const PRODUCTS: readonly TProduct[] = [
   {
     id: "erable",

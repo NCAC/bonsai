@@ -1,6 +1,6 @@
-// Les étapes de la commande : formulaires, confirmation, panier vide. Les
-// formulaires partagent leur forme par les components, une règle par classe :
-// les combinators exigent un `&` composé unique (architecture Sass §1.2).
+// The steps of the checkout: forms, confirmation, empty cart. The forms share
+// their shape through the components, one rule per class: the combinators
+// require a single compound `&` (Sass architecture §1.2).
 @use "../../styles/components/action";
 @use "../../styles/components/stack";
 @use "../../styles/behaviors/text";

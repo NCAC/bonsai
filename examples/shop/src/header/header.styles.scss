@@ -1,7 +1,7 @@
-// L'en-tête : la barre de navigation et le menu des catégories. Le menu est en
-// ligne au-dessus du point de rupture, replié derrière son bouton en dessous ;
-// chaque état est porté par l'élément qu'il concerne (ROCS §6.2.2 (3)) :
-// `data-state` sur le menu, `hidden` sur le bouton et la liste.
+// The header: the navigation bar and the menu of the categories. The menu is in
+// a row above the breakpoint, folded behind its button below it; each state is
+// carried by the element it concerns (ROCS §6.2.2 (3)): `data-state` on the
+// menu, `hidden` on the button and the list.
 @use "../styles/components/action";
 @use "../styles/components/collapsible";
 @use "../styles/components/frame";

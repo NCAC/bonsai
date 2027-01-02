@@ -1,9 +1,11 @@
-/** La commande en trois étapes, et le compte client qui en garde l'historique. */
+/** The checkout in three steps, and the customer account that keeps its history. */
 import type { Page } from "@playwright/test";
 import { cartCount, expect, open, test } from "./shop.fixtures";
 
+/** A field of a form, by its `data-field`. */
 const field = (page: Page, name: string) => page.locator(`input[data-field='${name}']`);
 
+/** A valid shipping address. */
 async function fillShipping(page: Page): Promise<void> {
   await field(page, "name").fill("Camille Martin");
   await field(page, "address").fill("12 rue des Érables");
@@ -11,7 +13,7 @@ async function fillShipping(page: Page): Promise<void> {
 }
 
 test(
-  "livraison, paiement, confirmation : le panier se vide et le compte garde la commande",
+  "shipping, payment, confirmation: the cart empties and the account keeps the order",
   async ({ page }) => {
     await open(page, "/categorie/arbres");
     await page.click(".CatalogProduct[data-item-id='ficus'] .CatalogProduct-add");
@@ -20,7 +22,7 @@ test(
     await page.click("a[href='/commande']");
     await expect(page.locator(".CheckoutPage-progress")).toHaveText("Étape 1 sur 3 : livraison");
 
-    // Une soumission incomplète reste dans la View : rien n'entre dans le domaine.
+    // An incomplete submission stays in the View: nothing enters the domain.
     await page.click(".ShippingForm-submit");
     await expect(page.locator(".ShippingForm-errors")).toHaveText(
       "Nom, adresse et ville sont requis."
@@ -30,7 +32,7 @@ test(
     await page.click(".ShippingForm-submit");
     await expect(page.locator(".CheckoutPage-progress")).toHaveText("Étape 2 sur 3 : paiement");
 
-    // Retour : l'étape de livraison est recréée, la saisie était locale.
+    // Back: the shipping step is created again, what was typed was local.
     await page.click(".PaymentForm-back");
     await expect(page.locator(".CheckoutPage-progress")).toHaveText("Étape 1 sur 3 : livraison");
     await fillShipping(page);
@@ -49,7 +51,7 @@ test(
     await expect(page.locator(".OrderConfirmation-summary")).toHaveText(
       "Commande CMD-0001 confirmée : 2 article(s), 70,00 €, livraison à Lyon."
     );
-    // Chorégraphie (D17) : le panier s'est vidé, le compte a enregistré la commande.
+    // Choreography (D17): the cart has emptied, the account has recorded the order.
     await expect(cartCount(page)).toHaveText("0");
 
     await page.click(".ShopNavigation-accountLink");
@@ -61,7 +63,7 @@ test(
   }
 );
 
-test("sans article, la commande renvoie au catalogue", async ({ page }) => {
+test("without any item, the checkout leads back to the catalogue", async ({ page }) => {
   await open(page, "/commande");
   await expect(page.locator(".EmptyCartNotice-message")).toHaveText("Votre panier est vide.");
   await page.click(".EmptyCartNotice-catalogLink");
@@ -69,7 +71,7 @@ test("sans article, la commande renvoie au catalogue", async ({ page }) => {
 });
 
 test(
-  "le compte : connexion refusée puis acceptée, nom dans l'en-tête, déconnexion",
+  "the account: sign-in refused then accepted, name in the header, sign-out",
   async ({ page }) => {
     await open(page, "/compte");
     await field(page, "name").fill("Camille");
@@ -87,7 +89,7 @@ test(
       "Aucune commande pour l'instant."
     );
 
-    // La session survit à un rechargement de l'onglet (stockage de session).
+    // The session survives a reload of the tab (session storage).
     await page.reload();
     await expect(page.locator(".ShopNavigation-accountLink")).toHaveText("Camille");
 
